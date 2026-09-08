@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Spondere.Core\Spondere.Core.csproj" />
+    <ProjectReference Include="..\Spondere.Abstractions\Spondere.Abstractions.csproj" />
+    <ProjectReference Include="..\Spondere.Engine\Spondere.Engine.csproj" />
+  </ItemGroup>
+</Project>

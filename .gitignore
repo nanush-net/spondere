@@ -1,0 +1,29 @@
+# Whitelist mode: nothing tracked unless listed. Top-level negations only.
+# Creating a new root dir requires adding a line here - omissions are silent.
+/*
+
+# Root files
+!/.gitignore
+!/.gitattributes
+!/.editorconfig
+!/README.md
+!/LICENSE
+!/ARCHITECTURE.md
+!/.github/
+
+# Build + solution
+!/Spondere.sln
+!/Directory.Build.props
+!/Directory.Packages.props
+
+# Source
+!/src/
+!/tests/
+!/docs/
+
+# artifacts/ is intentionally ignored (build output, ArtifactsPath)
+
+# Targeted ignores inside whitelisted dirs
+**/bin/
+**/obj/
+**/appsettings.local.json
