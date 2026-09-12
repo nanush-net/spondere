@@ -1,0 +1,16 @@
+namespace Spondere.Core.Events;
+
+public static class StructuralEventTypes
+{
+    public const string RunStarted = "Spondere.RunStarted";
+
+    public const string NodeStarted = "Spondere.NodeStarted";
+
+    public const string NodeCompleted = "Spondere.NodeCompleted";
+
+    public const string NodeAborted = "Spondere.NodeAborted";
+
+    public const string RunAborted = "Spondere.RunAborted";
+
+    public const string RunCompleted = "Spondere.RunCompleted";
+}

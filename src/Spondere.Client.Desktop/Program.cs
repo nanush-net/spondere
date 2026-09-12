@@ -1,3 +1,9 @@
-// Scaffold placeholder. Avalonia bootstrap lands with the client shell
-Console.WriteLine("Spondere Desktop - scaffold placeholder. Avalonia bootstrap lands with the client shell.");
+using Microsoft.Extensions.Logging;
+using Spondere.Client.Demo;
+
+// Walking skeleton demo host.
+using ILoggerFactory loggerFactory = LoggerFactory.Create(builder =>
+    builder.AddSimpleConsole(options => options.SingleLine = true));
+
+await DemoRunner.RunAsync(loggerFactory);
 return 0;

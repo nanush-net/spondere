@@ -19,4 +19,3 @@ Status: alpha in development
 ## Licensing
 - Engine and application: AGPL-3.0 - see [LICENSE](LICENSE)
 - Plugin abstractions assembly (`Spondere.Abstractions`): Apache 2.0 - see [src/Spondere.Abstractions/LICENSE](src/Spondere.Abstractions/LICENSE). Custom node authors reference this assembly only.
-- A CLA will be required for external contributions (in place before public contributions open).
