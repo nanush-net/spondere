@@ -94,6 +94,27 @@ internal static class TestGraph
         return new DemoGraph(nodes, edges, "trigger-1");
     }
 
+    public static DemoGraph BuildInvalid(NodeRegistry nodeRegistry, CapabilityRegistry capabilityRegistry)
+    {
+        RegisterAll(nodeRegistry, capabilityRegistry);
+
+        var nodes = new List<GraphNode>
+        {
+            new("source-1", TestSourceNode.NodeType),
+            new("middle-1", TestMiddleNode.NodeType),
+            new("sink-1", TestSinkNode.NodeType),
+        };
+
+        var edges = new List<GraphEdge>
+        {
+            new("source-1", "out_a", "middle-1", "misc"), // Value -> Number: type mismatch on purpose
+            new("source-1", "out_b", "middle-1", "in"),
+            new("middle-1", "out", "sink-1", "in_a"),
+        };
+
+        return new DemoGraph(nodes, edges, "source-1");
+    }
+
     // Single registration point per registry: graph nodes here, capability there.
     private static void RegisterAll(NodeRegistry nodeRegistry, CapabilityRegistry capabilityRegistry)
     {

@@ -10,7 +10,10 @@ public sealed class TestMiddleNode : INode
 
     public NodeDescriptor Descriptor { get; } = new(
         NodeType,
-        InputPorts: [new PortDescriptor("in", "Spondere.Test.Value", PortDirection.Input)],
+        InputPorts: [
+            new PortDescriptor("in", "Spondere.Test.Value", PortDirection.Input),
+            new PortDescriptor("misc", "Spondere.Test.Number", PortDirection.Input),
+        ],
         OutputPorts: [new PortDescriptor("out", "Spondere.Test.Value", PortDirection.Output)]);
 
     public Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)

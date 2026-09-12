@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Logging;
 using Spondere.Client.Triggers;
+using Spondere.Core.Events;
 using Spondere.Engine.Registries;
 using Spondere.Engine.Runtime;
+using Spondere.Engine.Validation;
 
 namespace Spondere.Client.Demo;
 
@@ -19,13 +21,17 @@ public static class DemoRunner
         await RunGraphAsync(loggerFactory, TestGraph.BuildAbort, "stop-node");
 
         // Leg 4: host STOP - same funnel, host-side origin.
-        await RunHostStopAsync(loggerFactory);
+        await RunGraphAsync(loggerFactory, TestGraph.BuildHostStop, "host-stop", stopAfterFirstRun: true);
+
+        // Leg 5: validation refusal - report printed, nothing constructed.
+        await RunGraphAsync(loggerFactory, TestGraph.BuildInvalid, "invalid");
     }
 
     private static async Task RunGraphAsync(
         ILoggerFactory loggerFactory,
         Func<NodeRegistry, CapabilityRegistry, DemoGraph> build,
-        string label)
+        string label,
+        bool stopAfterFirstRun = false)
     {
         Console.WriteLine($"--- leg: {label} ---");
 
@@ -34,39 +40,23 @@ public static class DemoRunner
 
         DemoGraph graph = build(nodeRegistry, capabilityRegistry);
 
-        GraphRuntime runtime = new(
-            new ConsoleEventSink(),
-            loggerFactory,
-            graph.Nodes,
-            graph.Edges,
-            nodeRegistry,
-            capabilityRegistry);
+        ValidationOutcome outcome = GraphValidator.Validate(graph.Nodes, graph.Edges, nodeRegistry);
+        if (outcome.Graph is null)
+        {
+            PrintReport(outcome.Report!);
+            return;
+        }
 
-        runtime.Init();
+        ValidatedGraph validated = outcome.Graph;
+        Console.WriteLine($"graph hash: {validated.GraphHash}");
 
-        TriggerRegistry triggerRegistry = new();
-        triggerRegistry.Register(new ManualTrigger());
-
-        TriggerRouter router = new(triggerRegistry);
-        router.Bind("demo.manual", runtime, graph.EntryNodeId);
-
-        await router.InvokeTrigger("demo.manual");
-    }
-
-    private static async Task RunHostStopAsync(ILoggerFactory loggerFactory)
-    {
-        Console.WriteLine("--- leg: host-stop ---");
-
-        NodeRegistry nodeRegistry = new();
-        CapabilityRegistry capabilityRegistry = new();
-
-        DemoGraph graph = TestGraph.BuildHostStop(nodeRegistry, capabilityRegistry);
+        EventStream stream = new(Guid.NewGuid(), name: label);
+        Console.WriteLine($"stream: {stream.StreamId}");
 
         GraphRuntime runtime = new(
             new ConsoleEventSink(),
             loggerFactory,
-            graph.Nodes,
-            graph.Edges,
+            validated,
             nodeRegistry,
             capabilityRegistry);
 
@@ -79,9 +69,31 @@ public static class DemoRunner
         router.Bind("demo.manual", runtime, graph.EntryNodeId);
 
         Task runTask = router.InvokeTrigger("demo.manual");
-        await Task.Delay(100);
-        runtime.StopRun("stopped-by-host");
+
+        if (stopAfterFirstRun)
+        {
+            await Task.Delay(100);
+            runtime.StopRun("stopped-by-host");
+        }
 
         await runTask;
+
+        if (stopAfterFirstRun)
+            return;
+
+        // Second walk appends to the same stream: distinct run_id, same EventStream.
+        await router.InvokeTrigger("demo.manual");
+    }
+
+    private static void PrintReport(ValidationReport report)
+    {
+        Console.WriteLine("validation failed:");
+
+        foreach (ValidationIssue issue in report.Issues)
+        {
+            Console.WriteLine($"  [{issue.Check}] {issue.Key ?? "-"}");
+            Console.WriteLine($"    problem:    {issue.Problem}");
+            Console.WriteLine($"    resolution: {issue.Resolution}");
+        }
     }
 }

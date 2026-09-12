@@ -25,4 +25,6 @@ internal sealed class NodeRegistry
 
         return node;
     }
+
+    public bool Has(string nodeType) => _nodesByType.ContainsKey(nodeType);
 }

@@ -6,6 +6,7 @@ using Spondere.Core;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
 using Spondere.Engine.Registries;
+using Spondere.Engine.Validation;
 
 namespace Spondere.Engine.Runtime;
 
@@ -18,6 +19,8 @@ internal sealed class GraphRuntime
     private readonly IReadOnlyList<GraphNode> _nodes;
     private readonly IReadOnlyList<GraphEdge> _edges;
 
+    private readonly string _graphHash;
+
     private Dictionary<string, NodeInputState> _nodeInputStates = [];
     private Dictionary<string, InputBuffer> _buffers = [];
     private Dictionary<string, List<InputBuffer>> _buffersByNode = [];
@@ -29,17 +32,17 @@ internal sealed class GraphRuntime
     internal GraphRuntime(
         IEventSink eventSink,
         ILoggerFactory loggerFactory,
-        IReadOnlyList<GraphNode> nodes,
-        IReadOnlyList<GraphEdge> edges,
+        ValidatedGraph graph,
         NodeRegistry nodeRegistry,
         CapabilityRegistry capabilityRegistry)
     {
         _eventSink = eventSink;
         _loggerFactory = loggerFactory;
         _logger = loggerFactory.CreateLogger<GraphRuntime>();
-        _binder = new NodeBinder(eventSink, loggerFactory, nodes, edges, nodeRegistry, capabilityRegistry);
-        _nodes = nodes;
-        _edges = edges;
+        _nodes = graph.Nodes;
+        _edges = graph.Edges;
+        _graphHash = graph.GraphHash;
+        _binder = new NodeBinder(eventSink, loggerFactory, _nodes, _edges, nodeRegistry, capabilityRegistry);
     }
 
     internal void Init()
@@ -126,7 +129,7 @@ internal sealed class GraphRuntime
 
     private async Task RunUntilCompletedAsync(GraphRunState run)
     {
-        await EmitRunEventAsync(run.RunId, StructuralEventTypes.RunStarted, run.CancellationToken);
+        await EmitRunEventAsync(run.RunId, StructuralEventTypes.RunStarted, run.CancellationToken, new { graph_hash = _graphHash });
         await run.Completion.Task;
 
         if (run.Stopped)
