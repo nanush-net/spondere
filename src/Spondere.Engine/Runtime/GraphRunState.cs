@@ -4,11 +4,17 @@ internal sealed record GraphRunState
 {
     public Guid RunId { get; }
 
-    public int InFlight { get; private set; }
+    public int ActiveNodeCount { get; private set; }
 
     public CancellationToken CancellationToken { get; }
 
     public TaskCompletionSource Completion { get; }
+
+    // Fires when ActiveNodeCount reaches zero. The lifecycle continuation
+    // (terminal event, release) runs before Completion resolves.
+    public TaskCompletionSource WorkCompleted { get; }
+
+    public RunPhase Phase { get; private set; } = RunPhase.Active;
 
     public bool Stopped { get; private set; }
 
@@ -22,10 +28,11 @@ internal sealed record GraphRunState
         _cancellationSource = new CancellationTokenSource();
         CancellationToken = _cancellationSource.Token;
         Completion = new TaskCompletionSource();
+        WorkCompleted = new TaskCompletionSource();
     }
 
     // Full halt: idempotent; first caller records the outcome and cancels the token.
-    internal void Stop(string? reason)
+    internal void RequestStop(string? reason)
     {
         if (Stopped)
             return;
@@ -33,22 +40,37 @@ internal sealed record GraphRunState
         Stopped = true;
         StopReason = reason;
         _cancellationSource.Cancel();
+
+        // A stopped run with no active nodes never completes a node, so the
+        // work-completed signal fires here too.
+        if (ActiveNodeCount == 0)
+            MarkWorkCompleted();
     }
 
-    // Node-start admissibility in one atomic step (drain window): no node starts
-    // after Stop; on success the in-flight count is claimed in the same step.
-    internal bool TryBeginNode()
+    // Work admission in one atomic step: no node starts after RequestStop or
+    // once work is complete - a rejected admission parks the delivery.
+    internal bool TryAcceptWork()
     {
-        if (Stopped)
+        if (Stopped || WorkCompleted.Task.IsCompleted)
             return false;
 
-        InFlight++;
+        ActiveNodeCount++;
         return true;
     }
 
-    internal bool TryEndNode()
+    internal bool TryReleaseWork()
     {
-        InFlight--;
-        return InFlight == 0;
+        ActiveNodeCount--;
+        return ActiveNodeCount == 0;
     }
+
+    // No active nodes remaining.
+    internal void MarkWorkCompleted() => WorkCompleted.TrySetResult();
+
+    // Completing: no active nodes, terminal event emitting, no joins.
+    internal void MarkCompleting() => Phase = RunPhase.Completing;
+
+    // Public completion resolves only after the terminal event is durable and
+    // runtime state is released.
+    internal void ResolveCompletion() => Completion.TrySetResult();
 }

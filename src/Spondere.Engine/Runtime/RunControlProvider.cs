@@ -14,5 +14,5 @@ internal sealed class RunControlProvider : IRunControl
     }
 
     // Routes into the single abort funnel shared with user STOP.
-    public void Stop(string? reason) => _run.Stop(reason);
+    public void Stop(string? reason) => _run.RequestStop(reason);
 }

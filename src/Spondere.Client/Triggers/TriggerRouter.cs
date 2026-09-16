@@ -19,10 +19,10 @@ internal sealed class TriggerRouter
         _routes.Add(triggerId, (runtime, nodeId));
     }
 
-    public Task InvokeTrigger(string triggerId, object? payload = null)
+    public void InvokeTrigger(string triggerId, object? payload = null)
     {
         (GraphRuntime runtime, string nodeId) = ResolveBinding(triggerId);
-        return runtime.InvokeTriggerNode(nodeId, payload);
+        runtime.InvokeTriggerNode(nodeId, payload);
     }
 
     private (GraphRuntime, string) ResolveBinding(string triggerId)

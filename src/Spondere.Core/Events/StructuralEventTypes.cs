@@ -2,6 +2,8 @@ namespace Spondere.Core.Events;
 
 public static class StructuralEventTypes
 {
+    public const string StreamCreated = "Spondere.StreamCreated";
+
     public const string RunStarted = "Spondere.RunStarted";
 
     public const string NodeStarted = "Spondere.NodeStarted";

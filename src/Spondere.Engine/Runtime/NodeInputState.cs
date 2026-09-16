@@ -23,9 +23,10 @@ internal sealed class NodeInputState
         TryBecomeSatisfied(allPortsSatisfied);
     }
 
-    internal void SatisfyExternally()
+    internal void FireTrigger()
     {
-        TryBecomeSatisfied(true);
+        Satisfied?.Invoke(_nodeId);
+        _satisfiedPorts.Clear();
     }
 
     internal void Reset()

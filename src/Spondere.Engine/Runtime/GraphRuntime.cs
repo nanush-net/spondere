@@ -15,7 +15,7 @@ internal sealed class GraphRuntime
     private readonly IEventSink _eventSink;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<GraphRuntime> _logger;
-    private readonly NodeBinder _binder;
+    private readonly NodeBinder _nodeBinder;
     private readonly IReadOnlyList<GraphNode> _nodes;
     private readonly IReadOnlyList<GraphEdge> _edges;
 
@@ -26,8 +26,11 @@ internal sealed class GraphRuntime
     private Dictionary<string, List<InputBuffer>> _buffersByNode = [];
     private Dictionary<string, List<GraphEdge>> _edgesBySource = [];
     private GraphRunState? _run;
+    private readonly Queue<(string NodeId, object? Payload)> _pendingTriggers = new();
     private Dictionary<string, object?> _triggerPayloads = [];
     private CapabilityScope? _capabilityScope;
+
+    internal Task? RunCompletion => _run?.Completion.Task;
 
     internal GraphRuntime(
         IEventSink eventSink,
@@ -42,12 +45,12 @@ internal sealed class GraphRuntime
         _nodes = graph.Nodes;
         _edges = graph.Edges;
         _graphHash = graph.GraphHash;
-        _binder = new NodeBinder(eventSink, loggerFactory, _nodes, _edges, nodeRegistry, capabilityRegistry);
+        _nodeBinder = new NodeBinder(eventSink, loggerFactory, _nodes, _edges, nodeRegistry, capabilityRegistry);
     }
 
     internal void Init()
     {
-        _binder.Bind();
+        _nodeBinder.Bind();
 
         _nodeInputStates = CreateNodeInputStates();
 
@@ -69,42 +72,44 @@ internal sealed class GraphRuntime
             .ToDictionary(g => g.Key, g => g.ToList());
     }
 
-    internal Task InvokeTriggerNode(string nodeId, object? payload = null)
+    internal void InvokeTriggerNode(string nodeId, object? payload = null)
     {
         _triggerPayloads[nodeId] = payload;
-        GetNodeInputState(nodeId).SatisfyExternally();
 
-        return _run is not null ? _run.Completion.Task : Task.CompletedTask;
-    }
-
-    internal void StopRun(string? reason)
-    {
-        GraphRunState? run = _run;
-        if (run is null)
-            throw new InvalidOperationException("No active run to stop.");
-
-        run.Stop(reason);
-    }
-
-    private void OnNodeSatisfied(string nodeId)
-    {
-        GraphRunState? run = _run;
-        if (run is null)
-            run = StartRun();
-
-        if (!run.TryBeginNode())
+        if (_run is { Phase: RunPhase.Completing })
+        {
+            _pendingTriggers.Enqueue((nodeId, payload));
             return;
+        }
 
-        StartNode(_binder.NodesById[nodeId], run);
+        // Run exists before the trigger fires so the callback hits a live run.
+        if (_run is null)
+            StartRun();
+
+        _nodeInputStates[nodeId].FireTrigger();
     }
 
     private GraphRunState StartRun()
     {
         GraphRunState run = new(Guid.NewGuid());
-        _capabilityScope = new CapabilityScope(run, _binder);
+        _capabilityScope = new CapabilityScope(run, _nodeBinder);
         _run = run;
         _ = RunUntilCompletedAsync(run);
         return run;
+    }
+
+    internal void RequestStopRun(string? reason)
+    {
+        if (_run is null)
+            throw new InvalidOperationException("No active run to stop.");
+
+        _run.RequestStop(reason);
+    }
+
+    private void OnNodeSatisfied(string nodeId)
+    {
+        if (_run is { } run && run.TryAcceptWork())
+            StartNode(_nodeBinder.NodesById[nodeId], run);
     }
 
     private void StartNode(GraphNode node, GraphRunState run)
@@ -119,31 +124,39 @@ internal sealed class GraphRuntime
         _ = ExecuteNodeAsync(node, run, context);
     }
 
-    private NodeInputState GetNodeInputState(string nodeId)
-    {
-        if (!_nodeInputStates.TryGetValue(nodeId, out NodeInputState? state))
-            throw new InvalidOperationException($"Node '{nodeId}' not part of this graph.");
-
-        return state;
-    }
-
     private async Task RunUntilCompletedAsync(GraphRunState run)
     {
         await EmitRunEventAsync(run.RunId, StructuralEventTypes.RunStarted, run.CancellationToken, new { graph_hash = _graphHash });
-        await run.Completion.Task;
+        await run.WorkCompleted.Task;
+
+        // No joins once work is complete. The run reference stays through
+        // the completing window for terminal-event emission.
+        run.MarkCompleting();
 
         if (run.Stopped)
         {
-            // Aborted runs reset walk state - buffers, input states, payload slots.
-            // Completed runs persist buffers (queue-node content).
-            ResetRunState();
+            ResetRunState(resetPersistent: true);
             await EmitRunEventAsync(run.RunId, StructuralEventTypes.RunAborted, CancellationToken.None, new { reason = run.StopReason });
-            _run = null;
+            ReleaseRun(run);
             return;
         }
 
+        ResetRunState(resetPersistent: false);
         await EmitRunEventAsync(run.RunId, StructuralEventTypes.RunCompleted, run.CancellationToken);
+        ReleaseRun(run);
+    }
+
+    private void ReleaseRun(GraphRunState run)
+    {
         _run = null;
+        run.ResolveCompletion();
+
+        int count = _pendingTriggers.Count;
+        for (int i = 0; i < count; i++)
+        {
+            (string nodeId, object? payload) = _pendingTriggers.Dequeue();
+            InvokeTriggerNode(nodeId, payload);
+        }
     }
 
     private NodeContext CreateNodeContext(GraphNode node)
@@ -165,21 +178,21 @@ internal sealed class GraphRuntime
 
         NodeResult? result = await wrapper.ExecuteAsync(
             node,
-            _binder.GetNodeImplementation(node.NodeId),
+            _nodeBinder.GetNodeImplementation(node.NodeId),
             context,
             run.CancellationToken);
 
         if (result is not null)
             DeliverOutputs(node, result);
 
-        if (run.TryEndNode())
-            run.Completion.TrySetResult();
+        if (run.TryReleaseWork())
+            run.MarkWorkCompleted();
     }
 
-    private void ResetRunState()
+    private void ResetRunState(bool resetPersistent)
     {
         foreach (InputBuffer buffer in _buffers.Values)
-            buffer.Consume();
+            buffer.Reset(includePersistent: !resetPersistent);
 
         foreach (NodeInputState state in _nodeInputStates.Values)
             state.Reset();
@@ -232,7 +245,7 @@ internal sealed class GraphRuntime
             if (buffers.ContainsKey(bufferKey))
                 continue;
 
-            PortDescriptor portDescriptor = _binder.InputPortsByNode[edge.TargetNodeId]
+            PortDescriptor portDescriptor = _nodeBinder.InputPortsByNode[edge.TargetNodeId]
                 .First(p => p.Name == edge.TargetPort);
 
             int connectedSourceCount = _edges
@@ -244,7 +257,8 @@ internal sealed class GraphRuntime
                 edge.TargetNodeId,
                 edge.TargetPort,
                 portDescriptor.Convergence,
-                connectedSourceCount);
+                connectedSourceCount,
+                portDescriptor.PersistContent);
 
             buffers[bufferKey] = buffer;
         }

@@ -8,6 +8,7 @@ internal sealed class InputBuffer
     private readonly string _portName;
     private readonly ConvergenceSemantics _convergence;
     private readonly int _connectedSourceCount;
+    private readonly bool _persistContent;
     private readonly List<object?> _payloads = [];
     private readonly HashSet<string> _doneSourceIds = []; // a source node that delivered its payload to this target
     private bool _satisfied;
@@ -18,8 +19,9 @@ internal sealed class InputBuffer
 
     internal Action<string, string>? Satisfied;
 
-    internal InputBuffer(string nodeId, string portName, ConvergenceSemantics convergence, int connectedSourceCount)
+    internal InputBuffer(string nodeId, string portName, ConvergenceSemantics convergence, int connectedSourceCount, bool persistContent)
     {
+        _persistContent = persistContent;
         _nodeId = nodeId;
         _portName = portName;
         _convergence = convergence;
@@ -55,5 +57,17 @@ internal sealed class InputBuffer
         _doneSourceIds.Clear();
         _satisfied = false;
         return payloads;
+    }
+
+    // Run-end reset: persistent buffers survive a completed run (queue-node
+    // content); an abort resets everything, persistence included.
+    internal void Reset(bool includePersistent)
+    {
+        if (!includePersistent && _persistContent)
+            return;
+
+        _payloads.Clear();
+        _doneSourceIds.Clear();
+        _satisfied = false;
     }
 }
