@@ -1,13 +1,21 @@
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Spondere.Abstractions.Inference;
+using Spondere.Inference;
 using Spondere.Server.Endpoints;
+using Spondere.Server.Inference;
 using Spondere.Server.Stores;
 
 // Boot: derive seq floor as max of persistent cursor and stream tips, create
-// the shared sequencer, compose the store registry, and start the HTTP host.
-// The server owns seq assignment and durability - the client never assigns seq.
+// the shared sequencer, compose the store registry, wire inference dispatch,
+// and start the HTTP host. The server owns seq assignment and durability -
+// the client never assigns seq. Tenant scoping: all storage paths are
+// {dataRoot}/{tenantId}/... via Tenant-Id header (default: "default").
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
-// The wire format is snake_case - shared serialization settings (D-ES-022).
+builder.Logging.AddSimpleConsole(options => options.SingleLine = true);
+
+// The wire format is snake_case - shared serialization settings.
 // The server's HTTP JSON options must match so request body binding and
 // response serialization use the same property names as the persisted stream.
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -26,12 +34,34 @@ long floor = Math.Max(
     FileEventStore.RecoverMaxSeq(root));
 
 EventSequencer sequencer = new(root, floor);
-EventStoreRegistry registry = new(root, sequencer);
+EventStoreRegistry eventStoreRegistry = new(root, sequencer);
+ContentStoreRegistry contentStoreRegistry = new(root);
 
-builder.Services.AddSingleton(registry);
+builder.Services.AddSingleton(eventStoreRegistry);
+builder.Services.AddSingleton(contentStoreRegistry);
+
+// Inference dispatch hosting.
+string inferenceEndpoint = builder.Configuration["Inference:Endpoint"]
+    ?? throw new InvalidOperationException("Inference:Endpoint is not configured.");
+
+builder.Services.AddSingleton<InferenceSessionManager>();
+builder.Services.AddSingleton<InferenceRequestHandler>();
+builder.Services.AddSingleton<OpenAIAdapter>();
+builder.Services.AddSingleton<IInferenceAdapter>(sp => sp.GetRequiredService<OpenAIAdapter>());
+builder.Services.AddSingleton<InferenceDispatcher>(sp =>
+{
+    ILoggerFactory loggerFactory = sp.GetRequiredService<ILoggerFactory>();
+    return new InferenceDispatcher(
+        new HttpClient(),
+        inferenceEndpoint,
+        sp.GetRequiredService<IInferenceAdapter>(),
+        loggerFactory.CreateLogger<InferenceDispatcher>());
+});
 
 WebApplication app = builder.Build();
 
 app.MapEventStoreEndpoints();
+app.MapContentStoreEndpoints();
+app.MapInferenceEndpoints();
 
 app.Run();

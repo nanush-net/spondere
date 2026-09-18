@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
     <ProjectReference Include="..\Spondere.Core\Spondere.Core.csproj" />
+    <ProjectReference Include="..\Spondere.Abstractions\Spondere.Abstractions.csproj" />
+    <ProjectReference Include="..\Spondere.Inference\Spondere.Inference.csproj" />
   </ItemGroup>
 </Project>

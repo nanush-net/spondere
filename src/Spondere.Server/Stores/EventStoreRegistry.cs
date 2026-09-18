@@ -3,14 +3,13 @@ using Spondere.Core.Events;
 
 namespace Spondere.Server.Stores;
 
-// One FileEventStore per stream, created on first append and cached. The
-// registry holds live stores so subsequent appends to the same stream reuse
-// the same StreamCreated state and file path.
+// Per-tenant, per-stream FileEventStore registry. One store per (tenant, stream),
+// created on first append and cached. Tenant root: {root}/{tenantId}/
 internal sealed class EventStoreRegistry
 {
     private readonly string _root;
     private readonly EventSequencer _sequencer;
-    private readonly ConcurrentDictionary<string, FileEventStore> _stores = new();
+    private readonly ConcurrentDictionary<(string tenant, string stream), FileEventStore> _stores = new();
 
     internal EventStoreRegistry(string root, EventSequencer sequencer)
     {
@@ -18,8 +17,13 @@ internal sealed class EventStoreRegistry
         _sequencer = sequencer;
     }
 
-    internal IEventStore GetOrAdd(string streamId)
+    internal IEventStore GetOrAdd(string tenantId, string streamId)
     {
-        return _stores.GetOrAdd(streamId, id => new FileEventStore(id, _root, _sequencer));
+        return _stores.GetOrAdd((tenantId, streamId), key =>
+        {
+            string tenantRoot = Path.Combine(_root, key.tenant);
+            Directory.CreateDirectory(tenantRoot);
+            return new FileEventStore(key.stream, tenantRoot, _sequencer);
+        });
     }
 }

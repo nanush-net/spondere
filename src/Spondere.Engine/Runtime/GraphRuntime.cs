@@ -1,8 +1,10 @@
 using Microsoft.Extensions.Logging;
 using Spondere.Abstractions;
+using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Core;
+using Spondere.Core.Content;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
 using Spondere.Engine.Registries;
@@ -18,7 +20,7 @@ internal sealed class GraphRuntime
     private readonly NodeBinder _nodeBinder;
     private readonly IReadOnlyList<GraphNode> _nodes;
     private readonly IReadOnlyList<GraphEdge> _edges;
-
+    private readonly IContentStore? _contentStore;
     private readonly string _graphHash;
 
     private Dictionary<string, NodeInputState> _nodeInputStates = [];
@@ -28,16 +30,19 @@ internal sealed class GraphRuntime
     private GraphRunState? _run;
     private readonly Queue<(string NodeId, object? Payload)> _pendingTriggers = new();
     private Dictionary<string, object?> _triggerPayloads = [];
-    private CapabilityScope? _capabilityScope;
+    private CapabilityProviders? _capabilityProviders;
 
     internal Task? RunCompletion => _run?.Completion.Task;
+
+    internal event Action<IContentStream>? ContentStreamCreated;
 
     internal GraphRuntime(
         IEventSink eventSink,
         ILoggerFactory loggerFactory,
         ValidatedGraph graph,
         NodeRegistry nodeRegistry,
-        CapabilityRegistry capabilityRegistry)
+        CapabilityRegistry capabilityRegistry,
+        IContentStore? contentStore)
     {
         _eventSink = eventSink;
         _loggerFactory = loggerFactory;
@@ -45,6 +50,7 @@ internal sealed class GraphRuntime
         _nodes = graph.Nodes;
         _edges = graph.Edges;
         _graphHash = graph.GraphHash;
+        _contentStore = contentStore;
         _nodeBinder = new NodeBinder(eventSink, loggerFactory, _nodes, _edges, nodeRegistry, capabilityRegistry);
     }
 
@@ -92,7 +98,7 @@ internal sealed class GraphRuntime
     private GraphRunState StartRun()
     {
         GraphRunState run = new(Guid.NewGuid());
-        _capabilityScope = new CapabilityScope(run, _nodeBinder);
+        _capabilityProviders = new CapabilityProviders(run, _nodeBinder);
         _run = run;
         _ = RunUntilCompletedAsync(run);
         return run;
@@ -116,10 +122,14 @@ internal sealed class GraphRuntime
     {
         _logger.LogInformation("Started node {NodeId} ({NodeType})", node.NodeId, node.NodeType);
 
-        NodeContext context = CreateNodeContext(node);
+        NodeContext context = CreateNodeContext(node, run);
         _triggerPayloads.Remove(node.NodeId);
 
         _nodeInputStates[node.NodeId].Reset();
+
+        IContentStream? contentStream = context.GetCapability<IContentStream>();
+        if (contentStream is not null)
+            ContentStreamCreated?.Invoke(contentStream);
 
         _ = ExecuteNodeAsync(node, run, context);
     }
@@ -159,17 +169,20 @@ internal sealed class GraphRuntime
         }
     }
 
-    private NodeContext CreateNodeContext(GraphNode node)
+    private NodeContext CreateNodeContext(GraphNode node, GraphRunState run)
     {
         Dictionary<string, IReadOnlyList<object?>> inputs = [];
         foreach (InputBuffer buffer in _buffersByNode[node.NodeId])
             inputs[buffer.PortName] = buffer.Consume();
 
+        EventEmitter eventEmitter = new(_eventSink, _contentStore, run.RunId, node.NodeId, node.NodeType);
+
         return new NodeContext(
             node.NodeId,
             inputs,
             _triggerPayloads.GetValueOrDefault(node.NodeId),
-            _capabilityScope!.ProvidersSnapshot(node));
+            eventEmitter,
+            _capabilityProviders!.ProvidersSnapshot(node));
     }
 
     private async Task ExecuteNodeAsync(GraphNode node, GraphRunState run, NodeContext context)
@@ -181,6 +194,8 @@ internal sealed class GraphRuntime
             _nodeBinder.GetNodeImplementation(node.NodeId),
             context,
             run.CancellationToken);
+
+        context.GetCapability<IContentStream>()?.Close();
 
         if (result is not null)
             DeliverOutputs(node, result);

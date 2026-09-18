@@ -110,7 +110,7 @@ internal sealed class FileEventStore : IEventStore
         if (!Directory.Exists(root))
             return max;
 
-        foreach (string filePath in Directory.EnumerateFiles(root, "*.jsonl"))
+        foreach (string filePath in Directory.EnumerateFiles(root, "*.jsonl", SearchOption.AllDirectories))
             max = Math.Max(max, ReadTailSeq(filePath));
 
         return max;

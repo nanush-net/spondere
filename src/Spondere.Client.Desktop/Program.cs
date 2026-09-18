@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Logging;
 using Spondere.Client.Demo;
 
-// Walking skeleton demo host.
+// LLM vertical slice demo host.
 using ILoggerFactory loggerFactory = LoggerFactory.Create(builder =>
     builder.AddSimpleConsole(options => options.SingleLine = true));
 
-await DemoRunner.RunAsync(loggerFactory);
+await LlmDemoRunner.RunAsync(loggerFactory);
 return 0;
