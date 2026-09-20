@@ -15,6 +15,8 @@ public sealed class LlmNode : INode
 {
     public const string NodeType = "Spondere.LLM";
 
+    public NodeDefaults? Defaults => null;
+
     public NodeDescriptor Descriptor { get; } = new(
         NodeType,
         InputPorts:

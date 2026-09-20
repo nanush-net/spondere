@@ -4,9 +4,12 @@ using Spondere.Abstractions.Capabilities;
 using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Nodes;
+using Spondere.Abstractions.Types;
 using Spondere.Client.Demo.Nodes;
 using Spondere.Client.Server;
 using Spondere.Client.Triggers;
+using Spondere.Config;
+using Spondere.Core.Config;
 using Spondere.Core.Content;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
@@ -24,6 +27,8 @@ internal sealed record DemoGraph(IReadOnlyList<GraphNode> Nodes, IReadOnlyList<G
 // Leg A: local pool - InferenceDispatcher direct to localhost provider.
 // Leg B: server pool - RemoteInferenceDispatcher through Spondere server.
 // Both legs stream tokens to console via IContentStream channel subscription.
+// Config values (system_prompt, model) come from a profile, resolved at
+// pre-execution, injected into NodeContext for unconnected LlmNode inputs.
 public static class LlmDemoRunner
 {
     public static async Task RunAsync(ILoggerFactory loggerFactory)
@@ -31,14 +36,14 @@ public static class LlmDemoRunner
         string serverUrl = Environment.GetEnvironmentVariable("SpondereServerUrl")
             ?? "http://localhost:9192";
 
-        string tenantId = Environment.GetEnvironmentVariable("SpondereTenant")
+        string userId = Environment.GetEnvironmentVariable("SpondereUser")
             ?? "default";
 
         Console.WriteLine("=== Leg A: Local Pool ===");
         await RunLegAsync(
             loggerFactory,
             serverUrl,
-            tenantId,
+            userId,
             poolPrefix: "local",
             isLocalPool: true);
 
@@ -47,7 +52,7 @@ public static class LlmDemoRunner
         await RunLegAsync(
             loggerFactory,
             serverUrl,
-            tenantId,
+            userId,
             poolPrefix: "server",
             isLocalPool: false);
     }
@@ -55,17 +60,20 @@ public static class LlmDemoRunner
     private static async Task RunLegAsync(
         ILoggerFactory loggerFactory,
         string serverUrl,
-        string tenantId,
+        string userId,
         string poolPrefix,
         bool isLocalPool)
     {
         string providerEndpoint = Environment.GetEnvironmentVariable("SpondereProviderUrl")
             ?? "http://localhost:11434";
 
+        string modelId = Environment.GetEnvironmentVariable("SpondereModel")
+            ?? "llama3.1";
+
         // --- Transport + content store (shared: server is source of truth) ---
         ServerTransport transport = new(
             new HttpClient { BaseAddress = new Uri(serverUrl) },
-            tenantId);
+            userId);
 
         RemoteContentStore contentStore = new(transport);
 
@@ -84,7 +92,7 @@ public static class LlmDemoRunner
             dispatcher = new RemoteInferenceDispatcher(
                 new HttpClient(),
                 serverUrl,
-                tenantId);
+                userId);
         }
 
         // --- Registries ---
@@ -92,12 +100,7 @@ public static class LlmDemoRunner
         CapabilityRegistry capabilityRegistry = new();
 
         // Register nodes.
-        ChatEntryNode entryNode = new(
-            poolPrefix,
-            systemPrompt: "You are a helpful assistant. Keep responses concise.",
-            userMessage: "What is 2+2?");
-
-        nodeRegistry.Register(entryNode);
+        nodeRegistry.Register(new ChatEntryNode("What is 2+2?"));
         nodeRegistry.Register(new LlmNode());
 
         // Register capabilities.
@@ -116,7 +119,35 @@ public static class LlmDemoRunner
             typeof(IRunControl),
             run => new RunControlProvider(run));
 
+        // --- Type registry: system types (Spondere.ModelRef, Spondere.SystemPrompt) ---
+        TypeRegistry typeRegistry = new();
+
+        typeRegistry.RegisterDefinition(new TypeDefinition
+        {
+            TypeName = "Spondere.ModelRef",
+            ClrType = typeof(ModelRef),
+            Category = TypeCategory.Resource,
+            SupportsPool = true,
+            SupportsFreeForm = false,
+            PoolName = "spondere.models"
+        });
+        typeRegistry.RegisterDefinition(new TypeDefinition
+        {
+            TypeName = "Spondere.SystemPrompt",
+            ClrType = typeof(string),
+            Category = TypeCategory.Resource,
+            SupportsPool = true,
+            SupportsFreeForm = true,
+            PoolName = "spondere.prompts"
+        });
+
+        // Alpha: no prompt pool, so spondere.prompts has no validator.
+        typeRegistry.RegisterValidator(new ModelPoolValidator());
+
         // --- Graph: entry -> llm ---
+        // Only user_message is wired (port). system_prompt and model are
+        // unconnected, auto-surfaced (Resource types, L3, D-GE-015) - they
+        // come from the config profile, not from edges.
         List<GraphNode> nodes =
         [
             new("entry", ChatEntryNode.NodeType),
@@ -125,9 +156,7 @@ public static class LlmDemoRunner
 
         List<GraphEdge> edges =
         [
-            new("entry", "system_prompt", "llm", "system_prompt"),
             new("entry", "user_message", "llm", "user_message"),
-            new("entry", "model", "llm", "model"),
         ];
 
         DemoGraph graph = new(nodes, edges, "entry");
@@ -149,6 +178,149 @@ public static class LlmDemoRunner
         ValidatedGraph validated = outcome.Graph;
         Console.WriteLine($"graph hash: {validated.GraphHash}");
 
+        // --- Extract config surface ---
+        ExtractionOutcome extraction = ConfigSurfaceExtractor.Extract(validated, nodeRegistry, typeRegistry);
+        if (extraction.HasIssues)
+        {
+            Console.WriteLine("config surface extraction failed:");
+            foreach (ConfigIssue issue in extraction.Issues)
+            {
+                Console.WriteLine($"  [{issue.IssueType}] {issue.Key}");
+                Console.WriteLine($"    {issue.Message}");
+            }
+            return;
+        }
+
+        Console.WriteLine($"config surface: {extraction.Surface.Inputs.Count} inputs");
+        foreach (ConfigInput input in extraction.Surface.Inputs)
+            Console.WriteLine($"  {input.Key} ({input.TypeName}, {(input.Required ? "required" : "optional")})");
+
+        // --- Store<T>: persist archetype and instance to the server ---
+        RemoteStore<Archetype> archetypeStore = new(transport, "archetypes", a => a.Id);
+        RemoteStore<Instance> instanceStore = new(transport, "instances", i => i.Id);
+
+        // Build a default layout: one section per node, items in descriptor order.
+        List<LayoutSection> layoutSections = new();
+        foreach (GraphNode node in validated.Nodes)
+        {
+            List<LayoutItem> items = extraction.Surface.Inputs
+                .Where(i => i.NodeId == node.NodeId)
+                .Select(i => new LayoutItem(i.Key, null))
+                .ToList();
+
+            layoutSections.Add(new LayoutSection(node.NodeId, null, collapsible: true, items));
+        }
+        ConfigPageLayout layout = new(layoutSections);
+
+        // Create archetype (store assigns the ID). The config surface is not
+        // stored on the archetype - it is recomputed from the graph + type
+        // registry on load.
+        Archetype archetype = new(
+            id: string.Empty,
+            graph: validated,
+            layout: layout,
+            validationHash: validated.GraphHash);
+
+        Archetype persistedArchetype = await archetypeStore.CreateAsync(archetype, CancellationToken.None);
+        Console.WriteLine($"archetype created: {persistedArchetype.Id}");
+        Console.WriteLine($"  validation hash: {persistedArchetype.ValidationHash}");
+        Console.WriteLine($"  layout sections: {persistedArchetype.Layout.Sections.Count}");
+
+        // Read it back.
+        Archetype? loadedArchetype = await archetypeStore.ReadAsync(persistedArchetype.Id, CancellationToken.None);
+        if (loadedArchetype is null)
+        {
+            Console.WriteLine("ERROR: archetype read-back failed");
+            return;
+        }
+        Console.WriteLine($"archetype read-back: {loadedArchetype.Id} (hash match: {loadedArchetype.ValidationHash == persistedArchetype.ValidationHash})");
+
+        // --- Build profile ---
+        Dictionary<string, ConfigEntry> profileValues = new()
+        {
+            ["llm.system_prompt"] = new ConfigEntry(
+                ConfigSource.FreeForm,
+                "You are a helpful assistant. Keep responses concise."),
+            ["llm.model"] = new ConfigEntry(
+                ConfigSource.Pool,
+                new ModelRef { Pool = poolPrefix, ModelId = modelId }),
+        };
+        Profile profile = new(profileValues);
+
+        // --- Build instance (establishes the entity shape, D-CS-017) ---
+        // ArchetypeRef is now the store-assigned archetype entity ID (CP3).
+        Instance instance = new(
+            id: string.Empty,
+            archetypeRef: persistedArchetype.Id,
+            profile: profile,
+            isPublic: true,
+            description: $"LLM demo - {poolPrefix} pool",
+            category: "demo",
+            tags: ["llm", poolPrefix]);
+
+        Instance persistedInstance = await instanceStore.CreateAsync(instance, CancellationToken.None);
+        Console.WriteLine($"instance created: {persistedInstance.Id}");
+        Console.WriteLine($"  archetype ref: {persistedInstance.ArchetypeRef}");
+
+        // Read it back.
+        Instance? loadedInstance = await instanceStore.ReadAsync(persistedInstance.Id, CancellationToken.None);
+        if (loadedInstance is null)
+        {
+            Console.WriteLine("ERROR: instance read-back failed");
+            return;
+        }
+        Console.WriteLine($"instance read-back: {loadedInstance.Id} (archetype ref match: {loadedInstance.ArchetypeRef == persistedInstance.ArchetypeRef})");
+
+        // List archetypes and instances.
+        IReadOnlyList<Archetype> allArchetypes = await archetypeStore.ListAsync(null, CancellationToken.None);
+        Console.WriteLine($"archetypes on server: {allArchetypes.Count}");
+
+        IReadOnlyList<Instance> allInstances = await instanceStore.ListAsync(null, CancellationToken.None);
+        Console.WriteLine($"instances on server: {allInstances.Count}");
+
+        // --- Validate config (structural, D-CS-026) ---
+        ConfigValidationReport validationReport = ConfigValidator.Validate(extraction.Surface, persistedInstance.Profile);
+        if (validationReport.HasIssues)
+        {
+            Console.WriteLine("config validation failed:");
+            foreach (ConfigIssue issue in validationReport.Issues)
+            {
+                Console.WriteLine($"  [{issue.IssueType}] {issue.Key}");
+                Console.WriteLine($"    {issue.Message}");
+            }
+            return;
+        }
+
+        // --- Build pool context ---
+        PoolContext poolContext = new()
+        {
+            PoolType = isLocalPool ? PoolType.Local : PoolType.Server,
+            Entries = [new PoolEntry { Id = modelId }]
+        };
+
+        // --- Resolve config (pool validation, D-CS-019) ---
+        ConfigResolver resolver = new(typeRegistry);
+        ResolutionResult resolution = await resolver.ResolveAsync(
+            extraction.Surface,
+            persistedInstance.Profile,
+            poolContext,
+            CancellationToken.None);
+
+        if (resolution.HasIssues)
+        {
+            Console.WriteLine("config resolution failed:");
+            foreach (ConfigIssue issue in resolution.Issues)
+            {
+                Console.WriteLine($"  [{issue.IssueType}] {issue.Key}");
+                Console.WriteLine($"    {issue.Message}");
+            }
+            return;
+        }
+
+        Console.WriteLine("config resolved:");
+        foreach (KeyValuePair<string, object> kvp in resolution.Config.Values)
+            Console.WriteLine($"  {kvp.Key} = {kvp.Value}");
+
         // --- Event stream ---
         EventStream stream = new(Guid.NewGuid(), name: $"llm-{poolPrefix}");
         Console.WriteLine($"stream: {stream.StreamId}");
@@ -163,7 +335,8 @@ public static class LlmDemoRunner
             validated,
             nodeRegistry,
             capabilityRegistry,
-            contentStore);
+            contentStore,
+            resolution.Config);
 
         // Subscribe to content stream tokens -> console.
         runtime.ContentStreamCreated += contentStream =>

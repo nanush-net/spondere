@@ -3,7 +3,7 @@ using Spondere.Core.Content;
 namespace Spondere.Client.Server;
 
 // IContentStore backed by the Spondere server over HTTP. Uses ServerTransport
-// byte methods. Tenant header sent by ServerTransport.
+// byte methods. User header sent by ServerTransport.
 internal sealed class RemoteContentStore : IContentStore
 {
     private readonly ServerTransport _transport;

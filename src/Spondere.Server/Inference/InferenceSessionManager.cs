@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 
 namespace Spondere.Server.Inference;
 
-// Tracks active inference requests by session key ({tenantId}/{requestId}).
+// Tracks active inference requests by session key ({userId}/{requestId}).
 // Each session holds a ServerContentStream (the shared buffer). Session
 // lifecycle is owned here: after inference completes, a grace-period timer
 // removes the session. Subscribers never call Remove - they are passive

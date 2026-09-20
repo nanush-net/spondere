@@ -1,3 +1,5 @@
+using Spondere.Core.Graphs;
+
 namespace Spondere.Engine.Validation;
 
 internal sealed record ValidationOutcome

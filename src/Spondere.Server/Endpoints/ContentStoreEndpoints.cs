@@ -4,7 +4,7 @@ using Spondere.Server.Stores;
 namespace Spondere.Server.Endpoints;
 
 // Minimal HTTP endpoints for IContentStore. Raw bytes in/out.
-// Tenant-scoped via Tenant-Id header.
+// User-scoped via User-Id header.
 internal static class ContentStoreEndpoints
 {
     internal static void MapContentStoreEndpoints(this WebApplication app)
@@ -19,8 +19,8 @@ internal static class ContentStoreEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        string tenantId = GetTenantId(context);
-        IContentStore store = registry.GetOrAdd(tenantId);
+        string userId = GetUserId(context);
+        IContentStore store = registry.GetOrAdd(userId);
 
         using MemoryStream ms = new();
         await context.Request.Body.CopyToAsync(ms, cancellationToken);
@@ -36,17 +36,17 @@ internal static class ContentStoreEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        string tenantId = GetTenantId(context);
-        IContentStore store = registry.GetOrAdd(tenantId);
+        string userId = GetUserId(context);
+        IContentStore store = registry.GetOrAdd(userId);
 
         ReadOnlyMemory<byte> content = await store.GetAsync(contentRef, cancellationToken);
 
         return Results.File(content.ToArray(), "application/octet-stream");
     }
 
-    internal static string GetTenantId(HttpContext context)
+    internal static string GetUserId(HttpContext context)
     {
-        string tenantId = context.Request.Headers["Tenant-Id"].ToString();
-        return string.IsNullOrEmpty(tenantId) ? "default" : tenantId;
+        string userId = context.Request.Headers["User-Id"].ToString();
+        return string.IsNullOrEmpty(userId) ? "default" : userId;
     }
 }

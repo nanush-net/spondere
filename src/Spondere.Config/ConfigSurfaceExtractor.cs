@@ -1,0 +1,98 @@
+using System.Text.Json;
+using Spondere.Abstractions.Nodes;
+using Spondere.Abstractions.Ports;
+using Spondere.Abstractions.Types;
+using Spondere.Core.Config;
+using Spondere.Core.Graphs;
+
+namespace Spondere.Config;
+
+// Walks a ValidatedGraph and produces an ExtractionOutcome (D-GE-009):
+// the ConfigSurface for resolved inputs, keyed issues (D-CS-030) for states
+// the walk could not classify. Port wins over config (D-GE-010); unconnected
+// resource types are auto-surfaced (L3, D-GE-015); unconnected payload types
+// are surfaced if flagged in NodeConfig.SurfacedInputs (L2, D-GE-011).
+// A port whose type has no TypeDefinition is emitted as an issue
+// ("port-type-not-registered") and skipped as an input - the user must
+// install the type provider; it is never silently dropped.
+// An unregistered node type cannot occur in the pipeline (only
+// GraphValidator produces a ValidatedGraph); it is likewise surfaced,
+// so contract misuse reports instead of crashing.
+internal static class ConfigSurfaceExtractor
+{
+    public static ExtractionOutcome Extract(
+        ValidatedGraph graph,
+        INodeDescriptorLookup nodeDescriptorLookup,
+        TypeRegistry typeRegistry)
+    {
+        HashSet<(string NodeId, string PortName)> connectedInputs = graph.Edges
+            .Select(e => (e.TargetNodeId, e.TargetPort))
+            .ToHashSet();
+
+        List<ConfigInput> inputs = [];
+        List<ConfigIssue> issues = [];
+
+        foreach (GraphNode node in graph.Nodes)
+        {
+            NodeDescriptor? descriptor = nodeDescriptorLookup.ResolveDescriptor(node.NodeType);
+            if (descriptor is null)
+            {
+                // Only validated graphs reach Extract. Surfaced as an issue so contract misuse reports clearly instead of crashing.
+                issues.Add(new ConfigIssue(
+                    node.NodeId,
+                    "node-type-not-registered",
+                    $"Node type '{node.NodeType}' is not registered (node '{node.NodeId}'). Register or install the node type."));
+                continue;
+            }
+
+            NodeDefaults? nodeDefaults = nodeDescriptorLookup.ResolveDefaults(node.NodeType);
+
+            foreach (PortDescriptor port in descriptor.InputPorts)
+            {
+                if (connectedInputs.Contains((node.NodeId, port.Name)))
+                    continue;
+
+                if (!typeRegistry.HasDefinition(port.TypeName))
+                {
+                    issues.Add(new ConfigIssue(
+                        $"{node.NodeId}.{port.Name}",
+                        "port-type-not-registered",
+                        $"Type '{port.TypeName}' is not registered. Install the plugin providing it."));
+                    continue;
+                }
+
+                TypeDefinition typeDefinition = typeRegistry.ResolveDefinition(port.TypeName);
+
+                if (typeDefinition.Category == TypeCategory.Resource
+                    || node.Config?.SurfacedInputs.Contains(port.Name) == true)
+                {
+                    inputs.Add(CreateConfigInput(node, port, typeDefinition, nodeDefaults));
+                }
+            }
+        }
+
+        return new ExtractionOutcome(new ConfigSurface(inputs), issues);
+    }
+
+    private static ConfigInput CreateConfigInput(GraphNode node, PortDescriptor port, TypeDefinition typeDefinition, NodeDefaults? nodeDefaults)
+    {
+        return new ConfigInput(
+            $"{node.NodeId}.{port.Name}",
+            node.NodeId,
+            port.Name,
+            port.TypeName,
+            typeDefinition,
+            port.Required,
+            ResolveDefault(nodeDefaults?.Values, port.Name),
+            ResolveDefault(node.Config?.Values, port.Name));
+    }
+
+    // Absent key resolves to null, never to a JsonElement holding Undefined.
+    private static JsonElement? ResolveDefault(IReadOnlyDictionary<string, JsonElement>? values, string name)
+    {
+        if (values is not null && values.TryGetValue(name, out JsonElement value))
+            return value;
+
+        return null;
+    }
+}

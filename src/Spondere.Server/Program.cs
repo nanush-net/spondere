@@ -7,10 +7,10 @@ using Spondere.Server.Inference;
 using Spondere.Server.Stores;
 
 // Boot: derive seq floor as max of persistent cursor and stream tips, create
-// the shared sequencer, compose the store registry, wire inference dispatch,
+// the shared sequencer, compose the store registries, wire inference dispatch,
 // and start the HTTP host. The server owns seq assignment and durability -
-// the client never assigns seq. Tenant scoping: all storage paths are
-// {dataRoot}/{tenantId}/... via Tenant-Id header (default: "default").
+// the client never assigns seq. User scoping: all storage paths are
+// {dataRoot}/{userId}/... via User-Id header (default: "default").
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.AddSimpleConsole(options => options.SingleLine = true);
@@ -36,9 +36,11 @@ long floor = Math.Max(
 EventSequencer sequencer = new(root, floor);
 EventStoreRegistry eventStoreRegistry = new(root, sequencer);
 ContentStoreRegistry contentStoreRegistry = new(root);
+StoreRegistry storeRegistry = new(root);
 
 builder.Services.AddSingleton(eventStoreRegistry);
 builder.Services.AddSingleton(contentStoreRegistry);
+builder.Services.AddSingleton(storeRegistry);
 
 // Inference dispatch hosting.
 string inferenceEndpoint = builder.Configuration["Inference:Endpoint"]
@@ -63,5 +65,6 @@ WebApplication app = builder.Build();
 app.MapEventStoreEndpoints();
 app.MapContentStoreEndpoints();
 app.MapInferenceEndpoints();
+app.MapStoreEndpoints(storeRegistry);
 
 app.Run();

@@ -12,7 +12,7 @@ namespace Spondere.Client.Server;
 // /inference/{requestId}/stream?from={cursor} and continues.
 //
 // Singleton-safe: holds only immutable config (_httpClient, _serverUrl,
-// _tenantId). All per-invocation state lives as locals inside InvokeAsync.
+// _userId). All per-invocation state lives as locals inside InvokeAsync.
 internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
 {
     private static readonly JsonSerializerOptions RequestJsonOptions = new()
@@ -27,7 +27,7 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
 
     private readonly HttpClient _httpClient;
     private readonly string _serverUrl;
-    private readonly string _tenantId;
+    private readonly string _userId;
 
     // Per-invocation cursor state. Survives across the disconnect/reconnect
     // boundary so the client resumes from the correct position. One per
@@ -43,11 +43,11 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
         Disconnected
     }
 
-    internal RemoteInferenceDispatcher(HttpClient httpClient, string serverUrl, string tenantId)
+    internal RemoteInferenceDispatcher(HttpClient httpClient, string serverUrl, string userId)
     {
         _httpClient = httpClient;
         _serverUrl = serverUrl;
-        _tenantId = tenantId;
+        _userId = userId;
     }
 
     public async Task<InferenceResult> InvokeAsync(InferenceRequest request, IContentStream? contentStream, CancellationToken cancellationToken)
@@ -75,7 +75,7 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
 
         using StringContent body = new(json, Encoding.UTF8, "application/json");
         using HttpRequestMessage httpRequest = new(HttpMethod.Post, $"{_serverUrl}/inference") { Content = body };
-        httpRequest.Headers.Add("Tenant-Id", _tenantId);
+        httpRequest.Headers.Add("User-Id", _userId);
 
         // HttpResponseMessage is not disposed here because the response stream
         // needs to stay open for the caller to read. The caller disposes via
@@ -179,7 +179,7 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
     private async Task<Stream> OpenReconnectStreamAsync(string requestId, int from, CancellationToken cancellationToken)
     {
         using HttpRequestMessage httpRequest = new(HttpMethod.Get, $"{_serverUrl}/inference/{requestId}/stream?from={from}");
-        httpRequest.Headers.Add("Tenant-Id", _tenantId);
+        httpRequest.Headers.Add("User-Id", _userId);
 
         HttpResponseMessage response = await _httpClient.SendAsync(
             httpRequest,

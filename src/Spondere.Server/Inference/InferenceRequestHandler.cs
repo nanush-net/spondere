@@ -36,12 +36,12 @@ internal sealed class InferenceRequestHandler
     // (including the result line) or the client disconnects.
     internal async Task StartAsync(
         InferenceRequest request,
-        string tenantId,
+        string userId,
         string requestId,
         Stream output,
         CancellationToken cancellationToken)
     {
-        string sessionKey = $"{tenantId}/{requestId}";
+        string sessionKey = $"{userId}/{requestId}";
 
         ServerContentStream stream = new(requestId);
         _sessionManager.GetOrAdd(sessionKey, stream);
@@ -60,12 +60,12 @@ internal sealed class InferenceRequestHandler
     // the session is not found (expired or unknown).
     internal async Task<bool> TryReconnectAsync(
         string requestId,
-        string tenantId,
+        string userId,
         int from,
         Stream output,
         CancellationToken cancellationToken)
     {
-        string sessionKey = $"{tenantId}/{requestId}";
+        string sessionKey = $"{userId}/{requestId}";
 
         ServerContentStream? stream = _sessionManager.Get(sessionKey);
         if (stream is null)

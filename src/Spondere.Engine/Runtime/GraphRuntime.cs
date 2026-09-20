@@ -3,6 +3,7 @@ using Spondere.Abstractions;
 using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
+using Spondere.Config;
 using Spondere.Core;
 using Spondere.Core.Content;
 using Spondere.Core.Events;
@@ -22,6 +23,7 @@ internal sealed class GraphRuntime
     private readonly IReadOnlyList<GraphEdge> _edges;
     private readonly IContentStore? _contentStore;
     private readonly string _graphHash;
+    private readonly ResolvedConfig? _resolvedConfig;
 
     private Dictionary<string, NodeInputState> _nodeInputStates = [];
     private Dictionary<string, InputBuffer> _buffers = [];
@@ -42,7 +44,8 @@ internal sealed class GraphRuntime
         ValidatedGraph graph,
         NodeRegistry nodeRegistry,
         CapabilityRegistry capabilityRegistry,
-        IContentStore? contentStore)
+        IContentStore? contentStore,
+        ResolvedConfig? resolvedConfig = null)
     {
         _eventSink = eventSink;
         _loggerFactory = loggerFactory;
@@ -51,6 +54,7 @@ internal sealed class GraphRuntime
         _edges = graph.Edges;
         _graphHash = graph.GraphHash;
         _contentStore = contentStore;
+        _resolvedConfig = resolvedConfig;
         _nodeBinder = new NodeBinder(eventSink, loggerFactory, _nodes, _edges, nodeRegistry, capabilityRegistry);
     }
 
@@ -174,6 +178,23 @@ internal sealed class GraphRuntime
         Dictionary<string, IReadOnlyList<object?>> inputs = [];
         foreach (InputBuffer buffer in _buffersByNode[node.NodeId])
             inputs[buffer.PortName] = buffer.Consume();
+
+        // Inject resolved config values for unconnected inputs (D-GE-010:
+        // port > config > default). Port values already populated from buffers;
+        // config values fill in what ports do not.
+        if (_resolvedConfig is not null)
+        {
+            string prefix = $"{node.NodeId}.";
+            foreach (KeyValuePair<string, object> kvp in _resolvedConfig.Values)
+            {
+                if (kvp.Key.StartsWith(prefix))
+                {
+                    string inputName = kvp.Key[prefix.Length..];
+                    if (!inputs.ContainsKey(inputName))
+                        inputs[inputName] = [kvp.Value];
+                }
+            }
+        }
 
         EventEmitter eventEmitter = new(_eventSink, _contentStore, run.RunId, node.NodeId, node.NodeType);
 

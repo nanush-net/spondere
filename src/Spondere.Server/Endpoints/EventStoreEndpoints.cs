@@ -6,7 +6,7 @@ namespace Spondere.Server.Endpoints;
 // Minimal HTTP endpoints mapping 1:1 to IEventStore. Each endpoint delegates
 // to the store; the server owns seq assignment and durability. HTTP JSON
 // options are configured globally in Program.cs (snake_case).
-// Tenant-scoped via Tenant-Id header.
+// User-scoped via User-Id header.
 internal static class EventStoreEndpoints
 {
     internal static void MapEventStoreEndpoints(this WebApplication app)
@@ -23,8 +23,8 @@ internal static class EventStoreEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        string tenantId = ContentStoreEndpoints.GetTenantId(context);
-        IEventStore store = registry.GetOrAdd(tenantId, streamId);
+        string userId = ContentStoreEndpoints.GetUserId(context);
+        IEventStore store = registry.GetOrAdd(userId, streamId);
         EventEnvelope persisted = await store.AppendAsync(streamId, envelope, cancellationToken);
 
         return Results.Json(persisted);
@@ -37,8 +37,8 @@ internal static class EventStoreEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        string tenantId = ContentStoreEndpoints.GetTenantId(context);
-        IEventStore store = registry.GetOrAdd(tenantId, streamId);
+        string userId = ContentStoreEndpoints.GetUserId(context);
+        IEventStore store = registry.GetOrAdd(userId, streamId);
         IReadOnlyList<string> lines = await store.ReadAfterAsync(streamId, seq, cancellationToken);
 
         return Results.Json(lines);
@@ -50,8 +50,8 @@ internal static class EventStoreEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        string tenantId = ContentStoreEndpoints.GetTenantId(context);
-        IEventStore store = registry.GetOrAdd(tenantId, streamId);
+        string userId = ContentStoreEndpoints.GetUserId(context);
+        IEventStore store = registry.GetOrAdd(userId, streamId);
         IReadOnlyList<string> lines = await store.ReadAllAsync(streamId, cancellationToken);
 
         return Results.Json(lines);

@@ -1,6 +1,4 @@
-using Spondere.Core.Graphs;
-
-namespace Spondere.Engine.Validation;
+namespace Spondere.Core.Graphs;
 
 public sealed record ValidatedGraph
 {

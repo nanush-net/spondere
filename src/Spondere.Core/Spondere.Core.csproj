@@ -1,2 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Spondere.Abstractions\Spondere.Abstractions.csproj" />
+  </ItemGroup>
 </Project>

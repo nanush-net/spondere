@@ -3,8 +3,8 @@ using Spondere.Core.Content;
 
 namespace Spondere.Server.Stores;
 
-// Per-tenant FileContentStore registry. One store per tenant, cached.
-// Tenant root: {root}/{tenantId}/content/
+// Per-user FileContentStore registry. One store per user, cached.
+// User root: {root}/{userId}/content/
 internal sealed class ContentStoreRegistry
 {
     private readonly string _root;
@@ -15,12 +15,12 @@ internal sealed class ContentStoreRegistry
         _root = root;
     }
 
-    internal IContentStore GetOrAdd(string tenantId)
+    internal IContentStore GetOrAdd(string userId)
     {
-        return _stores.GetOrAdd(tenantId, id =>
+        return _stores.GetOrAdd(userId, id =>
         {
-            string tenantRoot = Path.Combine(_root, id, "content");
-            return new FileContentStore(tenantRoot);
+            string userRoot = Path.Combine(_root, id, "content");
+            return new FileContentStore(userRoot);
         });
     }
 }

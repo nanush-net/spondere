@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Spondere.Abstractions\Spondere.Abstractions.csproj" />
     <ProjectReference Include="..\Spondere.Core\Spondere.Core.csproj" />
+    <ProjectReference Include="..\Spondere.Config\Spondere.Config.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />

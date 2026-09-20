@@ -146,7 +146,7 @@ internal static class GraphValidator
         {
             nodes = nodes
                 .OrderBy(n => n.NodeId)
-                .Select(n => new { n.NodeId, n.NodeType }),
+                .Select(n => new { n.NodeId, n.NodeType, Config = n.Config }),
             edges = edges
                 .OrderBy(e => e.SourceNodeId)
                 .ThenBy(e => e.SourcePort)
