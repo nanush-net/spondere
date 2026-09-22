@@ -16,12 +16,15 @@ internal sealed class ServerContentStream : IContentStream
     {
         Id = requestId;
         NodeId = "server";
+        NodeType = "Spondere.Server";
         RunId = Guid.NewGuid();
     }
 
     public string Id { get; }
 
     public string NodeId { get; }
+
+    public string NodeType { get; }
 
     public Guid RunId { get; }
 

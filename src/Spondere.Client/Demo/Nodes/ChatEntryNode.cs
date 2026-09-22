@@ -1,3 +1,6 @@
+using System.Text;
+using Spondere.Abstractions.Content;
+using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 
@@ -28,15 +31,25 @@ public sealed class ChatEntryNode : INode
             new PortDescriptor("user_message", "Spondere.UserMessage", PortDirection.Output),
         ]);
 
-    public Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
+    public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         string userMessage = context.TriggerPayload as string ?? _userMessage;
 
-        return Task.FromResult(NodeResult.Completed(new Dictionary<string, object?>
+        byte[] userMessageBytes = Encoding.UTF8.GetBytes(userMessage);
+        string contentRef = ContentHasher.ComputeHash(userMessageBytes);
+
+        await context.EventEmitter.EmitAsync(
+            "Spondere.UserInputReceived",
+            new { content_ref = contentRef },
+            contentRef,
+            userMessageBytes,
+            cancellationToken);
+
+        return NodeResult.Completed(new Dictionary<string, object?>
         {
             ["user_message"] = userMessage,
-        }));
+        });
     }
 }

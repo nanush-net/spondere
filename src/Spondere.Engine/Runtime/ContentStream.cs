@@ -8,16 +8,19 @@ internal sealed class ContentStream : IContentStream
 {
     private readonly Dictionary<string, ContentChannel> _channels = [];
 
-    internal ContentStream(string nodeId, Guid runId)
+    internal ContentStream(string nodeId, string nodeType, Guid runId)
     {
         Id = Guid.NewGuid().ToString();
         NodeId = nodeId;
+        NodeType = nodeType;
         RunId = runId;
     }
 
     public string Id { get; }
 
     public string NodeId { get; }
+
+    public string NodeType { get; }
 
     public Guid RunId { get; }
 

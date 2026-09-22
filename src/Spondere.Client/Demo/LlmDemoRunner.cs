@@ -112,7 +112,7 @@ public static class LlmDemoRunner
         capabilityRegistry.RegisterNodeScopedCapability(
             CapabilityNames.ContentStream,
             typeof(IContentStream),
-            (run, node) => new ContentStream(node.NodeId, run.RunId));
+            (run, node) => new ContentStream(node.NodeId, node.NodeType, run.RunId));
 
         capabilityRegistry.RegisterRunScopedCapability(
             CapabilityNames.RunControl,

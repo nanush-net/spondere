@@ -5,5 +5,5 @@ using Spondere.Client.Demo;
 using ILoggerFactory loggerFactory = LoggerFactory.Create(builder =>
     builder.AddSimpleConsole(options => options.SingleLine = true));
 
-await LlmDemoRunner.RunAsync(loggerFactory);
+await ChatProjectionDemoRunner.RunAsync(loggerFactory);
 return 0;
