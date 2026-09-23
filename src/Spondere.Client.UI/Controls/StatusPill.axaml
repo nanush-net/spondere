@@ -1,0 +1,36 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Spondere.Client.UI.Controls">
+    <Styles.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://Spondere.Client.UI/Themes/SpondereColorTokens.axaml" />
+                <ResourceInclude Source="avares://Spondere.Client.UI/Themes/SpondereSpacingTokens.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Styles.Resources>
+
+    <Style Selector="local|StatusPill">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border CornerRadius="{StaticResource RadiusPill}"
+                        Background="{StaticResource PrimaryWashBrush}"
+                        Padding="6,2">
+                    <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceXS}" VerticalAlignment="Center">
+                        <Border Width="6" Height="6" CornerRadius="{StaticResource RadiusDot}"
+                                Background="{StaticResource PrimaryBrush}" />
+                        <TextBlock Text="{TemplateBinding Text}"
+                                   FontFamily="{StaticResource MonoFont}"
+                                   FontSize="{StaticResource FontXXS}"
+                                   Foreground="{StaticResource PrimaryBrush}" />
+                    </StackPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
+    <Style Selector="local|StatusPill:not(:active)">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+
+</Styles>

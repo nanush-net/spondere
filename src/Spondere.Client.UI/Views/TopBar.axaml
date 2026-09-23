@@ -1,0 +1,91 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lucide="using:Lucide.Avalonia"
+             xmlns:ctrl="using:Spondere.Client.UI.Controls"
+             x:Class="Spondere.Client.UI.Views.TopBar"
+             x:Name="Root"
+             Height="{StaticResource ChromeSize}">
+    <UserControl.Styles>
+        <Style Selector="Border.topbar-root">
+            <Setter Property="Background" Value="{StaticResource Bg2Brush}" />
+        </Style>
+        <Style Selector="TextBlock.brand-name">
+            <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+            <Setter Property="FontSize" Value="{StaticResource FontM}" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="LetterSpacing" Value="6" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.menu-item">
+            <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
+            <Setter Property="FontSize" Value="{StaticResource FontS}" />
+            <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusS}" />
+            <Setter Property="Padding" Value="10,6" />
+        </Style>
+        <Style Selector="Button.menu-item:pointerover">
+            <Setter Property="Background" Value="{StaticResource InfoWashBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+        </Style>
+        <Style Selector="Button.win-btn">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusS}" />
+            <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style Selector="Button.win-btn:pointerover">
+            <Setter Property="Background" Value="{StaticResource InfoWashBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+        </Style>
+        <Style Selector="Button.win-close:pointerover">
+            <Setter Property="Background" Value="{StaticResource DangerBrush}" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+    </UserControl.Styles>
+    <Border Classes="topbar-root">
+        <DockPanel LastChildFill="True">
+            <!-- Window controls (right-docked) -->
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{StaticResource SpaceXXS}"
+                        VerticalAlignment="Center">
+                <Button Classes="win-btn" x:Name="MinimizeBtn"
+                        Click="OnMinimize">
+                    <lucide:LucideIcon Kind="Minus" Size="14" />
+                </Button>
+                <Button Classes="win-btn" x:Name="MaximizeBtn"
+                        Click="OnMaximize">
+                    <lucide:LucideIcon Kind="Square" Size="12" x:Name="MaximizeIcon" />
+                </Button>
+                <Button Classes="win-btn win-close"
+                        Click="OnClose">
+                    <lucide:LucideIcon Kind="X" Size="14" />
+                </Button>
+            </StackPanel>
+
+            <!-- Spacer -->
+            <Control DockPanel.Dock="Right" />
+
+            <!-- Brand + menu -->
+            <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceXXXL}" VerticalAlignment="Center"
+                        Margin="{StaticResource MarginTopBarLeft}">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceM}">
+                    <Image Source="avares://Spondere.Client.UI/Assets/Images/LogoMark.png"
+                           Width="22" Height="22"
+                           VerticalAlignment="Center"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <TextBlock Classes="brand-name" Text="SPONDERE" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceXXS}">
+                    <Button Classes="menu-item" Content="File" />
+                    <Button Classes="menu-item" Content="Window" />
+                    <Button Classes="menu-item" Content="Help" />
+                </StackPanel>
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</UserControl>

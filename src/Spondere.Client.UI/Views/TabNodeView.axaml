@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Spondere.Client.UI.ViewModels"
+             xmlns:layout="using:Spondere.Client.UI.Layout"
+             x:Class="Spondere.Client.UI.Views.TabNodeView"
+             x:Name="Root"
+             x:DataType="layout:TabNode">
+    <TabControl ItemsSource="{Binding Panes}"
+                SelectedItem="{Binding ActivePane}">
+        <TabControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:PaneViewModel">
+                <Border>
+                    <Border.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Split Right"
+                                      Command="{Binding #Root.DataContext.SplitRightCommand}"
+                                      CommandParameter="{Binding}" />
+                            <MenuItem Header="Split Left"
+                                      Command="{Binding #Root.DataContext.SplitLeftCommand}"
+                                      CommandParameter="{Binding}" />
+                            <MenuItem Header="Split Down"
+                                      Command="{Binding #Root.DataContext.SplitDownCommand}"
+                                      CommandParameter="{Binding}" />
+                            <MenuItem Header="Split Up"
+                                      Command="{Binding #Root.DataContext.SplitUpCommand}"
+                                      CommandParameter="{Binding}" />
+                            <Separator />
+                            <MenuItem Header="Swap Up"
+                                      Command="{Binding #Root.DataContext.SwapUpCommand}"
+                                      CommandParameter="{Binding}" />
+                            <MenuItem Header="Swap Down"
+                                      Command="{Binding #Root.DataContext.SwapDownCommand}"
+                                      CommandParameter="{Binding}" />
+                            <MenuItem Header="Swap Left"
+                                      Command="{Binding #Root.DataContext.SwapLeftCommand}"
+                                      CommandParameter="{Binding}" />
+                            <MenuItem Header="Swap Right"
+                                      Command="{Binding #Root.DataContext.SwapRightCommand}"
+                                      CommandParameter="{Binding}" />
+                            <Separator />
+                            <MenuItem Header="Tab Mode"
+                                      Command="{Binding #Root.DataContext.TabModeCommand}"
+                                      CommandParameter="{Binding}" />
+                        </ContextMenu>
+                    </Border.ContextMenu>
+                    <TextBlock Text="{Binding Title}" />
+                </Border>
+            </DataTemplate>
+        </TabControl.ItemTemplate>
+        <TabControl.ContentTemplate>
+            <DataTemplate x:DataType="vm:PaneViewModel">
+                <Border Background="{StaticResource Bg0Brush}"
+                        Padding="12">
+                    <TextBlock Text="{Binding Title}"
+                               Foreground="{StaticResource TextBrush}"
+                               FontSize="16" />
+                </Border>
+            </DataTemplate>
+        </TabControl.ContentTemplate>
+    </TabControl>
+</UserControl>

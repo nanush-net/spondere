@@ -1,0 +1,57 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:lucide="using:Lucide.Avalonia"
+             xmlns:ctrl="using:Spondere.Client.UI.Controls"
+             x:Class="Spondere.Client.UI.Views.IconBar"
+             x:Name="Root"
+             Width="{StaticResource ChromeSize}">
+    <UserControl.Styles>
+        <Style Selector="Border.iconbar-root">
+            <Setter Property="Background" Value="{StaticResource Bg2Brush}" />
+            <Setter Property="Padding" Value="6,0" />
+        </Style>
+        <Style Selector="Border.avatar">
+            <Setter Property="Width" Value="{StaticResource AvatarSize}" />
+            <Setter Property="Height" Value="{StaticResource AvatarSize}" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusXXL}" />
+            <Setter Property="Background" Value="{StaticResource PrimaryWashBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PrimaryBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="TextBlock.avatar-text">
+            <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+            <Setter Property="FontSize" Value="{StaticResource FontXXS}" />
+            <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+    <Border Classes="iconbar-root">
+        <DockPanel LastChildFill="True">
+            <!-- Avatar (bottom) -->
+            <Border Classes="avatar" DockPanel.Dock="Bottom" Margin="{StaticResource MarginAvatarBottom}">
+                <TextBlock Classes="avatar-text" Text="MT" />
+            </Border>
+
+            <!-- Spacer -->
+            <Control DockPanel.Dock="Bottom" />
+
+            <!-- Icons (top, fill) -->
+            <StackPanel Orientation="Vertical" Spacing="{StaticResource SpaceXS}"
+                        HorizontalAlignment="Center" Margin="{StaticResource MarginIconTop}">
+                <ctrl:IconButton Kind="Users" IsActive="True"
+                                 AccentDirection="Left" IconSize="{StaticResource IconXXXL}" Padding="{StaticResource PadIconButton}"
+                                 TooltipText="Roster" />
+                <ctrl:IconButton Kind="FolderTree"
+                                 AccentDirection="Left" IconSize="{StaticResource IconXXXL}" Padding="{StaticResource PadIconButton}"
+                                 TooltipText="Workspaces" />
+                <ctrl:IconButton Kind="LayoutGrid"
+                                 AccentDirection="None" IconSize="{StaticResource IconXXXL}" Padding="{StaticResource PadIconButton}"
+                                 TooltipText="Catalog" />
+                <ctrl:IconButton Kind="Settings"
+                                 AccentDirection="None" IconSize="{StaticResource IconXXXL}" Padding="{StaticResource PadIconButton}"
+                                 TooltipText="Admin" />
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</UserControl>

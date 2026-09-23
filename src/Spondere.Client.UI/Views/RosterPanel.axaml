@@ -1,0 +1,68 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Spondere.Client.UI.ViewModels"
+             xmlns:views="using:Spondere.Client.UI.Views"
+             x:Class="Spondere.Client.UI.Views.RosterPanel"
+             x:Name="Root"
+             x:DataType="vm:RosterViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.panel-root">
+            <Setter Property="Background" Value="{StaticResource Bg0Brush}" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusL}" />
+            <Setter Property="ClipToBounds" Value="True" />
+        </Style>
+        <Style Selector="Border.panel-header">
+            <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Padding" Value="{StaticResource PadPanelHeader}" />
+        </Style>
+        <Style Selector="TextBlock.panel-title">
+            <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+            <Setter Property="FontSize" Value="{StaticResource FontXXS}" />
+            <Setter Property="Foreground" Value="{StaticResource TextSubtleBrush}" />
+            <Setter Property="LetterSpacing" Value="1" />
+        </Style>
+        <Style Selector="ContentPresenter">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border Classes="panel-root">
+        <DockPanel LastChildFill="True">
+            <Border Classes="panel-header" DockPanel.Dock="Top">
+                <TextBlock Classes="panel-title" Text="ROSTER" />
+            </Border>
+
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Instances}" Padding="{StaticResource PadPanelBody}">
+                    <ItemsControl.Styles>
+                        <Style Selector="ContentPresenter">
+                            <Setter Property="HorizontalAlignment" Value="Stretch" />
+                        </Style>
+                    </ItemsControl.Styles>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:InstanceViewModel">
+                            <StackPanel Orientation="Vertical">
+                                <views:InstanceRow />
+                                <ItemsControl ItemsSource="{Binding Streams}"
+                                              IsVisible="{Binding IsExpanded}"
+                                              Margin="{StaticResource MarginStreamIndent}">
+                                    <ItemsControl.Styles>
+                                        <Style Selector="ContentPresenter">
+                                            <Setter Property="HorizontalAlignment" Value="Stretch" />
+                                        </Style>
+                                    </ItemsControl.Styles>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:StreamViewModel">
+                                            <views:StreamRow />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</UserControl>

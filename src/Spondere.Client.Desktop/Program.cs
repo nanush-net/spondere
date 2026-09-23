@@ -1,9 +1,14 @@
-using Microsoft.Extensions.Logging;
-using Spondere.Client.Demo;
+using Avalonia;
+using Spondere.Client.UI;
 
-// LLM vertical slice demo host.
-using ILoggerFactory loggerFactory = LoggerFactory.Create(builder =>
-    builder.AddSimpleConsole(options => options.SingleLine = true));
+// Spondere desktop client - Avalonia app entry point.
+class Program
+{
+    [STAThread]
+    public static void Main(string[] args) =>
+        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
 
-await ChatProjectionDemoRunner.RunAsync(loggerFactory);
-return 0;
+    public static AppBuilder BuildAvaloniaApp() =>
+        AppBuilder.Configure<App>()
+            .UsePlatformDetect();
+}

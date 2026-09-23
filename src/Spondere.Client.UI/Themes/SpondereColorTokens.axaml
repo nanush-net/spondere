@@ -1,0 +1,38 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Spondere dark theme - from avalonia_color_theme_dark.md -->
+    <SolidColorBrush x:Key="Bg0Brush"            Color="#14100B" />
+    <SolidColorBrush x:Key="Bg1Brush"            Color="#1D1812" />
+    <SolidColorBrush x:Key="Bg2Brush"            Color="#282119" />
+    <SolidColorBrush x:Key="Bg3Brush"            Color="#352B20" />
+    <SolidColorBrush x:Key="ScrimBrush"          Color="#80000000" />
+    <SolidColorBrush x:Key="TransparentBrush"    Color="Transparent" />
+    <SolidColorBrush x:Key="HairlineBrush"       Color="#1AFFFFFF" />
+    <SolidColorBrush x:Key="HairlineStrongBrush" Color="#3DFFFFFF" />
+    <SolidColorBrush x:Key="PrimaryBrush"        Color="#9DBD4A" />
+    <SolidColorBrush x:Key="PrimaryBrightBrush"  Color="#A8D93C" />
+    <SolidColorBrush x:Key="PrimaryDeepBrush"    Color="#7FA82C" />
+    <SolidColorBrush x:Key="PrimaryWashBrush"    Color="#2E9DBD4A" />
+    <SolidColorBrush x:Key="OnPrimaryBrush"      Color="#14100B" />
+    <SolidColorBrush x:Key="InfoBrush"           Color="#6D96AF" />
+    <SolidColorBrush x:Key="InfoWashBrush"       Color="#246D96AF" />
+    <SolidColorBrush x:Key="DetailBrush"         Color="#CCADD0" />
+    <SolidColorBrush x:Key="SuccessBrush"        Color="#9DBD4A" />
+    <SolidColorBrush x:Key="WarningBrush"        Color="#B8B76A" />
+    <SolidColorBrush x:Key="DangerBrush"         Color="#E5534B" />
+    <SolidColorBrush x:Key="DangerWashBrush"     Color="#24E5534B" />
+    <SolidColorBrush x:Key="TextBrush"           Color="#FFFFFF" />
+    <SolidColorBrush x:Key="TextMutedBrush"      Color="#B8FFFFFF" />
+    <SolidColorBrush x:Key="TextSubtleBrush"     Color="#8CFFFFFF" />
+    <SolidColorBrush x:Key="SelectionBrush"      Color="#3D9DBD4A" />
+    <SolidColorBrush x:Key="EditorBgBrush"       Color="#14100B" />
+    <SolidColorBrush x:Key="EditorTextBrush"     Color="#E8E6DF" />
+    <SolidColorBrush x:Key="CodeKeywordBrush"    Color="#A8D93C" />
+    <SolidColorBrush x:Key="CodeTypeBrush"       Color="#6D96AF" />
+    <SolidColorBrush x:Key="CodeStringBrush"     Color="#CCADD0" />
+    <SolidColorBrush x:Key="CodeMuteBrush"       Color="#73FFFFFF" />
+
+    <FontFamily x:Key="DisplayFont">avares://Spondere.Client.UI/Assets/Fonts/Marcellus-Regular.ttf#Marcellus</FontFamily>
+    <FontFamily x:Key="BodyFont">avares://Spondere.Client.UI/Assets/Fonts/Inter.ttf#Inter</FontFamily>
+    <FontFamily x:Key="MonoFont">avares://Spondere.Client.UI/Assets/Fonts/JetBrainsMono-Regular.ttf#JetBrains Mono</FontFamily>
+</ResourceDictionary>

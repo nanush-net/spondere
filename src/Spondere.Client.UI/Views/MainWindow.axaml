@@ -1,0 +1,44 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Spondere.Client.UI.ViewModels"
+        xmlns:views="using:Spondere.Client.UI.Views"
+        x:Class="Spondere.Client.UI.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="Spondere"
+        WindowState="Maximized"
+        Background="{StaticResource Bg2Brush}">
+    <Grid RowDefinitions="44,*,26" ColumnDefinitions="298,*">
+        <!-- Top bar (spans both columns) -->
+        <views:TopBar Grid.Row="0" Grid.ColumnSpan="2" />
+
+        <!-- Sidebar: icon bar + roster panel -->
+        <Grid Grid.Row="1" Grid.Column="0" ColumnDefinitions="44,*">
+            <views:IconBar Grid.Column="0" />
+            <views:RosterPanel Grid.Column="1" Margin="{StaticResource MarginRosterPanel}"
+                               DataContext="{Binding RosterViewModel}" />
+        </Grid>
+
+        <!-- Center area -->
+        <Border Grid.Row="1" Grid.Column="1" Padding="{StaticResource MarginCenterArea}" Background="{StaticResource Bg2Brush}">
+            <Border Background="{StaticResource Bg0Brush}" CornerRadius="{StaticResource RadiusL}" ClipToBounds="True">
+                <TabControl ItemsSource="{Binding Viewports}"
+                            SelectedItem="{Binding ActiveViewport}">
+                    <TabControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ViewportViewModel">
+                            <TextBlock Text="{Binding Title}" />
+                        </DataTemplate>
+                    </TabControl.ItemTemplate>
+                    <TabControl.ContentTemplate>
+                        <DataTemplate x:DataType="vm:ViewportViewModel">
+                            <ContentControl x:CompileBindings="False" Content="{Binding Layout}" />
+                        </DataTemplate>
+                    </TabControl.ContentTemplate>
+                </TabControl>
+            </Border>
+        </Border>
+
+        <!-- Status bar (spans both columns) -->
+        <views:StatusBar Grid.Row="2" Grid.ColumnSpan="2"
+                         DataContext="{Binding StatusBarViewModel}" />
+    </Grid>
+</Window>

@@ -1,0 +1,4 @@
+<!-- Content is built in code-behind (SplitNodeView.axaml.cs) based on Orientation -->
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Spondere.Client.UI.Views.SplitNodeView" />

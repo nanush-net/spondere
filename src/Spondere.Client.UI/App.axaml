@@ -1,0 +1,29 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:layout="using:Spondere.Client.UI.Layout"
+             xmlns:views="using:Spondere.Client.UI.Views"
+             x:Class="Spondere.Client.UI.App"
+             RequestedThemeVariant="Dark">
+    <Application.Styles>
+        <FluentTheme />
+        <StyleInclude Source="avares://Spondere.Client.UI/Themes/Styles.axaml" />
+        <StyleInclude Source="avares://Spondere.Client.UI/Controls/IconButton.axaml" />
+        <StyleInclude Source="avares://Spondere.Client.UI/Controls/StatusPill.axaml" />
+    </Application.Styles>
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://Spondere.Client.UI/Themes/SpondereColorTokens.axaml" />
+                <ResourceInclude Source="avares://Spondere.Client.UI/Themes/SpondereSpacingTokens.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+    <Application.DataTemplates>
+        <DataTemplate DataType="{x:Type layout:TabNode}">
+            <views:TabNodeView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type layout:SplitNode}">
+            <views:SplitNodeView />
+        </DataTemplate>
+    </Application.DataTemplates>
+</Application>

@@ -1,0 +1,87 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Spacing scale (2px steps) -->
+    <x:Double x:Key="SpaceXXS">2</x:Double>
+    <x:Double x:Key="SpaceXS">4</x:Double>
+    <x:Double x:Key="SpaceS">6</x:Double>
+    <x:Double x:Key="SpaceM">8</x:Double>
+    <x:Double x:Key="SpaceL">10</x:Double>
+    <x:Double x:Key="SpaceXL">12</x:Double>
+    <x:Double x:Key="SpaceXXL">14</x:Double>
+    <x:Double x:Key="SpaceXXXL">16</x:Double>
+    <x:Double x:Key="Space4XL">20</x:Double>
+    <x:Double x:Key="Space5XL">28</x:Double>
+
+    <!-- Font sizes (free-stepped) -->
+    <x:Double x:Key="FontXXS">10</x:Double>
+    <x:Double x:Key="FontXS">11</x:Double>
+    <x:Double x:Key="FontS">12</x:Double>
+    <x:Double x:Key="FontM">13</x:Double>
+    <x:Double x:Key="FontL">14</x:Double>
+    <x:Double x:Key="FontXL">16</x:Double>
+    <x:Double x:Key="FontXXL">18</x:Double>
+
+    <!-- Icon sizes (same scale as spacing) -->
+    <x:Double x:Key="IconXXS">2</x:Double>
+    <x:Double x:Key="IconXS">4</x:Double>
+    <x:Double x:Key="IconS">6</x:Double>
+    <x:Double x:Key="IconM">8</x:Double>
+    <x:Double x:Key="IconL">10</x:Double>
+    <x:Double x:Key="IconXL">12</x:Double>
+    <x:Double x:Key="IconXXL">14</x:Double>
+    <x:Double x:Key="IconXXXL">16</x:Double>
+    <x:Double x:Key="Icon4XL">20</x:Double>
+    <x:Double x:Key="Icon5XL">28</x:Double>
+
+    <!-- Radii (free-stepped) -->
+    <CornerRadius x:Key="RadiusDot">3</CornerRadius>
+    <CornerRadius x:Key="RadiusS">4</CornerRadius>
+    <CornerRadius x:Key="RadiusM">6</CornerRadius>
+    <CornerRadius x:Key="RadiusL">10</CornerRadius>
+    <CornerRadius x:Key="RadiusXL">12</CornerRadius>
+    <CornerRadius x:Key="RadiusXXL">14</CornerRadius>
+    <CornerRadius x:Key="RadiusPill">999</CornerRadius>
+
+    <!-- Structural sizes -->
+    <x:Double x:Key="ChromeSize">44</x:Double>
+    <x:Double x:Key="StatusBarHeight">26</x:Double>
+    <x:Double x:Key="SidebarWidth">298</x:Double>
+    <x:Double x:Key="AvatarSize">28</x:Double>
+    <x:Double x:Key="IconButtonSize">32</x:Double>
+
+    <!-- Thickness tokens (composed from spacing scale) -->
+    <!-- PadRowInstance: SpaceM, SpaceS -->
+    <Thickness x:Key="PadRowInstance">8,6</Thickness>
+    <!-- PadRowStream: SpaceM, SpaceXS -->
+    <Thickness x:Key="PadRowStream">8,4</Thickness>
+    <!-- PadPanelHeader: SpaceXL, SpaceM, SpaceXL, SpaceS -->
+    <Thickness x:Key="PadPanelHeader">12,8,12,6</Thickness>
+    <!-- PadPanelBody: SpaceS, SpaceXS, SpaceS, SpaceL -->
+    <Thickness x:Key="PadPanelBody">6,4,6,10</Thickness>
+    <!-- MarginRowGap: 0, 0, 0, SpaceXXS -->
+    <Thickness x:Key="MarginRowGap">0,0,0,2</Thickness>
+    <!-- MarginStreamIndent: Space5XL, SpaceXXS, 0, SpaceS -->
+    <Thickness x:Key="MarginStreamIndent">28,2,0,6</Thickness>
+    <!-- MarginRosterPanel: SpaceS, 0, SpaceM, 0 -->
+    <Thickness x:Key="MarginRosterPanel">6,0,8,0</Thickness>
+    <!-- MarginCenterArea: 0, 0, SpaceM, 0 -->
+    <Thickness x:Key="MarginCenterArea">0,0,8,0</Thickness>
+    <!-- MarginDotGap: 0, 0, SpaceS, 0 (dot right margin) -->
+    <Thickness x:Key="MarginDotGap">0,0,6,0</Thickness>
+    <!-- MarginTabGap: 0, 0, SpaceS, 0 (viewport tab right margin) -->
+    <Thickness x:Key="MarginTabGap">0,0,6,0</Thickness>
+    <!-- MarginTabPaneGap: 0, 0, SpaceXS, 0 (pane tab right margin) -->
+    <Thickness x:Key="MarginTabPaneGap">0,0,4,0</Thickness>
+    <!-- MarginAvatarBottom: 0, 0, 0, SpaceL -->
+    <Thickness x:Key="MarginAvatarBottom">0,0,0,10</Thickness>
+    <!-- MarginIconTop: 0, SpaceL, 0, 0 -->
+    <Thickness x:Key="MarginIconTop">0,10,0,0</Thickness>
+    <!-- MarginTopBarLeft: SpaceXXL, 0, 0, 0 -->
+    <Thickness x:Key="MarginTopBarLeft">14,0,0,0</Thickness>
+    <!-- PadIconButton: SpaceS (uniform) -->
+    <Thickness x:Key="PadIconButton">6</Thickness>
+    <!-- PadIconButtonSm: SpaceXS (uniform) -->
+    <Thickness x:Key="PadIconButtonSm">4</Thickness>
+
+</ResourceDictionary>

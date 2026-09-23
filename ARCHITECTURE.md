@@ -12,8 +12,8 @@
 | `Spondere.Inference` | Abstractions | Shared inference adapter stack: `InferenceDispatcher`, `OpenAIAdapter`. Used by both client (local pool) and server (server pool). |
 | `Spondere.Nodes` | Abstractions | Built-in node implementations. Dogfoods the plugin API - references Abstractions only. |
 | `Spondere.Client` | Core, Abstractions, Config, Engine, Inference, Nodes | Client composition point: engine, gate, `ServerTransport` + `RemoteEventStore` (seam interfaces over HTTP, D-DE-009). |
-| `Spondere.Client.UI` | Client | Avalonia view layer: app shell, canvas, inspector, projections rendering. |
-| `Spondere.Client.Desktop` (exe) | Client.UI, Client | Desktop host process. |
+| `Spondere.Client.UI` | Client | Avalonia view layer: app shell, layout tree (D-UI-042), canvas, inspector, projections rendering. |
+| `Spondere.Client.Desktop` (exe) | Client.UI, Client | Desktop host process (Avalonia bootstrap). |
 
 ## Process shape
 
