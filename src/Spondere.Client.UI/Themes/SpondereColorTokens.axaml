@@ -5,6 +5,7 @@
     <SolidColorBrush x:Key="Bg1Brush"            Color="#1D1812" />
     <SolidColorBrush x:Key="Bg2Brush"            Color="#282119" />
     <SolidColorBrush x:Key="Bg3Brush"            Color="#352B20" />
+    <SolidColorBrush x:Key="ElevatedBrush"       Color="#20FFFFFF" />
     <SolidColorBrush x:Key="ScrimBrush"          Color="#80000000" />
     <SolidColorBrush x:Key="TransparentBrush"    Color="Transparent" />
     <SolidColorBrush x:Key="HairlineBrush"       Color="#1AFFFFFF" />
@@ -16,9 +17,10 @@
     <SolidColorBrush x:Key="OnPrimaryBrush"      Color="#14100B" />
     <SolidColorBrush x:Key="InfoBrush"           Color="#6D96AF" />
     <SolidColorBrush x:Key="InfoWashBrush"       Color="#246D96AF" />
+    <SolidColorBrush x:Key="NeutralBrush"        Color="#4C4C4C" />
     <SolidColorBrush x:Key="DetailBrush"         Color="#CCADD0" />
     <SolidColorBrush x:Key="SuccessBrush"        Color="#9DBD4A" />
-    <SolidColorBrush x:Key="WarningBrush"        Color="#B8B76A" />
+    <SolidColorBrush x:Key="WarningBrush"        Color="#C78021" />
     <SolidColorBrush x:Key="DangerBrush"         Color="#E5534B" />
     <SolidColorBrush x:Key="DangerWashBrush"     Color="#24E5534B" />
     <SolidColorBrush x:Key="TextBrush"           Color="#FFFFFF" />
@@ -33,6 +35,6 @@
     <SolidColorBrush x:Key="CodeMuteBrush"       Color="#73FFFFFF" />
 
     <FontFamily x:Key="DisplayFont">avares://Spondere.Client.UI/Assets/Fonts/Marcellus-Regular.ttf#Marcellus</FontFamily>
-    <FontFamily x:Key="BodyFont">avares://Spondere.Client.UI/Assets/Fonts/Inter.ttf#Inter</FontFamily>
+    <FontFamily x:Key="BodyFont">avares://Spondere.Client.UI/Assets/Fonts/OpenSans-Regular.ttf#Open Sans</FontFamily>
     <FontFamily x:Key="MonoFont">avares://Spondere.Client.UI/Assets/Fonts/JetBrainsMono-Regular.ttf#JetBrains Mono</FontFamily>
 </ResourceDictionary>

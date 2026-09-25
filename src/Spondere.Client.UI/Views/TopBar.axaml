@@ -43,36 +43,57 @@
             <Setter Property="Background" Value="{StaticResource InfoWashBrush}" />
             <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
         </Style>
+        <Style Selector="Button#TitleBarDoubleClickCatcher">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button#TitleBarDoubleClickCatcher /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button#TitleBarDoubleClickCatcher:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button#TitleBarDoubleClickCatcher:pressed /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
         <Style Selector="Button.win-close:pointerover">
             <Setter Property="Background" Value="{StaticResource DangerBrush}" />
             <Setter Property="Foreground" Value="White" />
         </Style>
     </UserControl.Styles>
-    <Border Classes="topbar-root">
+    <Border Classes="topbar-root"
+            WindowDecorationProperties.ElementRole="TitleBar">
         <DockPanel LastChildFill="True">
             <!-- Window controls (right-docked) -->
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{StaticResource SpaceXXS}"
-                        VerticalAlignment="Center">
+                        VerticalAlignment="Center"
+                        ZIndex="2">
                 <Button Classes="win-btn" x:Name="MinimizeBtn"
-                        Click="OnMinimize">
+                        Click="OnMinimize"
+                        WindowDecorationProperties.ElementRole="MinimizeButton">
                     <lucide:LucideIcon Kind="Minus" Size="14" />
                 </Button>
                 <Button Classes="win-btn" x:Name="MaximizeBtn"
-                        Click="OnMaximize">
+                        Click="OnMaximize"
+                        WindowDecorationProperties.ElementRole="MaximizeButton">
                     <lucide:LucideIcon Kind="Square" Size="12" x:Name="MaximizeIcon" />
                 </Button>
                 <Button Classes="win-btn win-close"
-                        Click="OnClose">
+                        Click="OnClose"
+                        WindowDecorationProperties.ElementRole="CloseButton">
                     <lucide:LucideIcon Kind="X" Size="14" />
                 </Button>
             </StackPanel>
 
-            <!-- Spacer -->
-            <Control DockPanel.Dock="Right" />
-
-            <!-- Brand + menu -->
-            <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceXXXL}" VerticalAlignment="Center"
-                        Margin="{StaticResource MarginTopBarLeft}">
+            <!-- Brand + menu (docked left, takes only needed space) -->
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="{StaticResource SpaceXXXL}" VerticalAlignment="Center"
+                        Margin="{StaticResource MarginTopBarLeft}"
+                        ZIndex="1">
                 <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceM}">
                     <Image Source="avares://Spondere.Client.UI/Assets/Images/LogoMark.png"
                            Width="22" Height="22"
@@ -86,6 +107,17 @@
                     <Button Classes="menu-item" Content="Help" />
                 </StackPanel>
             </StackPanel>
+
+            <!-- Catcher (fills remaining space between menu and window buttons) -->
+            <Button x:Name="TitleBarDoubleClickCatcher"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    CornerRadius="0"
+                    Padding="0"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch"
+                    PointerReleased="OnCatcherPointerReleased"
+                    WindowDecorationProperties.ElementRole="TitleBar" />
         </DockPanel>
     </Border>
 </UserControl>

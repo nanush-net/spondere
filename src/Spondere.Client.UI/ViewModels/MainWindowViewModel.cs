@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Spondere.Client.UI.Layout;
 
 namespace Spondere.Client.UI.ViewModels;
@@ -19,24 +21,55 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private StatusBarViewModel? _statusBarViewModel;
 
+    public ICommand CloseViewportCommand { get; }
+
     public MainWindowViewModel(RosterViewModel rosterViewModel, StatusBarViewModel statusBarViewModel)
     {
         _rosterViewModel = rosterViewModel;
         _statusBarViewModel = statusBarViewModel;
+        CloseViewportCommand = new RelayCommand<ViewportViewModel>(CloseViewport);
 
         ViewportViewModel chat1Viewport = CreateViewportViewModel("viewport-chat-1", "Chat 1", ViewportContext.Stream);
+        chat1Viewport.InstanceName = "Doc Writer";
+        chat1Viewport.StreamName = "Draft chapter 4";
+        chat1Viewport.StreamId = "strm-001";
+        chat1Viewport.StreamStatus = StreamStatus.Running;
         chat1Viewport.Layout = CreateSplitLayout(chat1Viewport, "chat-1");
 
         ViewportViewModel chat2Viewport = CreateViewportViewModel("viewport-chat-2", "Chat 2", ViewportContext.Stream);
+        chat2Viewport.InstanceName = "Doc Writer";
+        chat2Viewport.StreamName = "Review pass";
+        chat2Viewport.StreamId = "strm-002";
+        chat2Viewport.StreamStatus = StreamStatus.Idle;
         chat2Viewport.Layout = CreateSplitLayout(chat2Viewport, "chat-2");
 
-        ViewportViewModel chat3Viewport = CreateViewportViewModel("viewport-chat-3", "Chat 3 - Some Long Name", ViewportContext.Stream);
+        ViewportViewModel chat3Viewport = CreateViewportViewModel("viewport-chat-3", "Chat 3 - Research planning session", ViewportContext.Stream);
+        chat3Viewport.InstanceName = "Research Scout";
+        chat3Viewport.StreamName = "Research planning session";
+        chat3Viewport.StreamId = "strm-003";
+        chat3Viewport.StreamStatus = StreamStatus.Hitl;
         chat3Viewport.Layout = CreateSplitLayout(chat3Viewport, "chat-3");
 
         Viewports.Add(chat1Viewport);
         Viewports.Add(chat2Viewport);
         Viewports.Add(chat3Viewport);
         ActiveViewport = chat1Viewport;
+    }
+
+    private void CloseViewport(ViewportViewModel? viewport)
+    {
+        if (viewport is null)
+            return;
+
+        int index = Viewports.IndexOf(viewport);
+        Viewports.Remove(viewport);
+
+        if (ActiveViewport == viewport)
+        {
+            ActiveViewport = Viewports.Count > 0
+                ? Viewports[Math.Clamp(index, 0, Viewports.Count - 1)]
+                : null;
+        }
     }
 
     private static ViewportViewModel CreateViewportViewModel(string id, string title, ViewportContext viewportContext)
@@ -52,9 +85,9 @@ public partial class MainWindowViewModel : ObservableObject
     // Split layout matching the mockup: chat | config-over-graph
     private static SplitNode CreateSplitLayout(ViewportViewModel owner, string viewportId)
     {
-        TabNode chatTab = CreateTabNode(owner, viewportId, "Chat", SurfaceType.Projection);
-        TabNode configTab = CreateTabNode(owner, viewportId, "Config", SurfaceType.Config);
-        TabNode graphTab = CreateTabNode(owner, viewportId, "Graph", SurfaceType.Graph);
+        TabNode chatTab = CreateTabNode(owner, viewportId, "Chat", SurfaceType.Projection, "MessageSquare");
+        TabNode configTab = CreateTabNode(owner, viewportId, "Config", SurfaceType.Config, "Settings");
+        TabNode graphTab = CreateTabNode(owner, viewportId, "Graph", SurfaceType.Graph, "Share2");
 
         SplitNode rightSplit = CreateSplitNode(SplitOrientation.Vertical, configTab, graphTab, 0.7f);
         SplitNode root = CreateSplitNode(SplitOrientation.Horizontal, chatTab, rightSplit, 0.5f);
@@ -78,16 +111,19 @@ public partial class MainWindowViewModel : ObservableObject
         return split;
     }
 
-    private static TabNode CreateTabNode(ViewportViewModel owner, string viewportId, string title, SurfaceType surfaceType)
+    private static TabNode CreateTabNode(ViewportViewModel owner, string viewportId, string title, SurfaceType surfaceType, string iconName)
     {
         TabNode tabNode = new() { OwnerViewport = owner };
-        tabNode.Panes.Add(new PaneViewModel
+        PaneViewModel pane = new()
         {
             Id = $"pane-{viewportId}-{title.ToLower()}",
             Title = title,
-            Surface = surfaceType
-        });
-        tabNode.ActivePane = tabNode.Panes[0];
+            Surface = surfaceType,
+            IconName = iconName
+        };
+        tabNode.Panes.Add(pane);
+        tabNode.ActivePane = pane;
+        owner.AllPanes.Add(pane);
         return tabNode;
     }
 }

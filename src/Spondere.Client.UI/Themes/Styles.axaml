@@ -1,11 +1,50 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Spondere.Client.UI.ViewModels"
+        xmlns:ctrl="using:Spondere.Client.UI.Controls">
     <Styles.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://Spondere.Client.UI/Themes/SpondereColorTokens.axaml" />
                 <ResourceInclude Source="avares://Spondere.Client.UI/Themes/SpondereSpacingTokens.axaml" />
             </ResourceDictionary.MergedDictionaries>
+
+            <!-- Override WindowDrawnDecorations: clear the overlay layer so our custom
+                 ElementRole-marked controls handle title bar drag + caption buttons.
+                 Without this, the default overlay draws its own caption buttons and
+                 title text on top of our content, intercepting clicks (Avalonia #21170). -->
+            <ControlTheme x:Key="{x:Type WindowDrawnDecorations}" TargetType="WindowDrawnDecorations">
+                <Setter Property="DefaultTitleBarHeight" Value="0" />
+                <Setter Property="DefaultFrameThickness" Value="0,0,0,0" />
+                <Setter Property="DefaultShadowThickness" Value="16" />
+                <Setter Property="Template">
+                    <WindowDrawnDecorationsTemplate>
+                        <WindowDrawnDecorationsContent>
+                          <WindowDrawnDecorationsContent.Underlay>
+                            <Panel>
+                              <Border Margin="{TemplateBinding ShadowThickness}"
+                                      Background="{DynamicResource WindowBackground}"
+                                      BorderThickness="1"
+                                      BorderBrush="{DynamicResource WindowBorderBrush}"
+                                      BoxShadow="0 8 32 0 #40000000"/>
+                            </Panel>
+                          </WindowDrawnDecorationsContent.Underlay>
+
+                            <!-- No overlay, no fullscreen popover.
+                                 Our TopBar has ElementRole-marked controls. -->
+                        </WindowDrawnDecorationsContent>
+                    </WindowDrawnDecorationsTemplate>
+                </Setter>
+                <!-- Hide shadow when maximized or fullscreen. -->
+                <Style Selector="^:maximized /template/ Border">
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
+                </Style>
+                <Style Selector="^:fullscreen /template/ Border">
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="BoxShadow" Value="0 0 0 0 Transparent" />
+                </Style>
+            </ControlTheme>
         </ResourceDictionary>
     </Styles.Resources>
 
@@ -20,6 +59,15 @@
         <Setter Property="FontWeight" Value="Normal" />
     </Style>
 
+    <!-- Viewport tab strip area: canvas floor, hairline bottom border, padded -->
+    <Style Selector="TabControl.viewport-tabs">
+        <Setter Property="Padding" Value="0,0,0,0" />
+        <Setter Property="Margin" Value="0,0,0,0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}" />
+    </Style>
+
     <!-- Viewport capsule tabs (center area top-level) -->
     <Style Selector="TabItem.viewport-tab">
         <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
@@ -29,8 +77,37 @@
         <Setter Property="BorderBrush" Value="Transparent" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource RadiusM}" />
-        <Setter Property="Padding" Value="12,4" />
-        <Setter Property="Margin" Value="{StaticResource MarginTabGap}" />
+        <Setter Property="Padding" Value="12,2" />
+        <Setter Property="Margin" Value="8,8,0,7" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="LetterSpacing" Value="1" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <ContentPresenter Content="{TemplateBinding Header}"
+                                          ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                          VerticalAlignment="Center" />
+                        <ctrl:IconButton Kind="X"
+                                         IconSize="12"
+                                         Padding="3"
+                                         CornerRadius="{StaticResource RadiusS}"
+                                         VerticalAlignment="Center"
+                                         Opacity="0"
+                                         IsHitTestVisible="False"
+                                         Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CloseViewportCommand}"
+                                         CommandParameter="{TemplateBinding DataContext}" />
+                    </StackPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
     </Style>
     <Style Selector="TabItem.viewport-tab:pointerover">
         <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
@@ -43,27 +120,14 @@
         <Setter Property="BorderBrush" Value="{StaticResource PrimaryWashBrush}" />
     </Style>
 
-    <!-- Pane sub-tabs (inside splits) - same capsule, tighter padding -->
-    <Style Selector="TabItem.pane-tab">
-        <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
-        <Setter Property="FontSize" Value="{StaticResource FontXS}" />
-        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{StaticResource RadiusM}" />
-        <Setter Property="Padding" Value="8,4" />
-        <Setter Property="Margin" Value="{StaticResource MarginTabPaneGap}" />
+    <!-- Close button visibility: show on selected and hover (opacity, not IsVisible, to preserve layout) -->
+    <Style Selector="TabItem.viewport-tab:selected ctrl|IconButton">
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="IsHitTestVisible" Value="True" />
     </Style>
-    <Style Selector="TabItem.pane-tab:pointerover">
-        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-        <Setter Property="Background" Value="{StaticResource Bg1Brush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}" />
-    </Style>
-    <Style Selector="TabItem.pane-tab:selected">
-        <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
-        <Setter Property="Background" Value="{StaticResource PrimaryWashBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource PrimaryWashBrush}" />
+    <Style Selector="TabItem.viewport-tab:pointerover ctrl|IconButton">
+        <Setter Property="Opacity" Value="1" />
+        <Setter Property="IsHitTestVisible" Value="True" />
     </Style>
 
     <!-- ToolTip -->

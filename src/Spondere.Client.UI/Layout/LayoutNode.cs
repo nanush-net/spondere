@@ -8,4 +8,10 @@ public abstract partial class LayoutNode : ObservableObject
 {
     [ObservableProperty]
     private SplitNode? _parent;
+
+    // Raise IsRoot notification on TabNode when Parent changes.
+    partial void OnParentChanged(SplitNode? value)
+    {
+        OnPropertyChanged(nameof(TabNode.IsRoot));
+    }
 }

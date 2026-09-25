@@ -20,6 +20,10 @@ public partial class TabNode : LayoutNode
     // Allows commands to replace the root when a split creates a new root.
     internal ViewportViewModel? OwnerViewport { get; set; }
 
+    // True when this node is the layout root (no parent).
+    // Root TabNodes hide the tab strip; non-root show capsule tabs.
+    public bool IsRoot => Parent is null;
+
     [RelayCommand]
     public void SplitRight(PaneViewModel? pane)
     {

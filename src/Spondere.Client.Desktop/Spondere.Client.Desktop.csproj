@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <NoWarn>AVALONIA_X11_CSD</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Spondere.Client.UI\Spondere.Client.UI.csproj" />

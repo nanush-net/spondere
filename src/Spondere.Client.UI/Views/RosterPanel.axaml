@@ -20,7 +20,7 @@
             <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
             <Setter Property="FontSize" Value="{StaticResource FontXXS}" />
             <Setter Property="Foreground" Value="{StaticResource TextSubtleBrush}" />
-            <Setter Property="LetterSpacing" Value="1" />
+            <Setter Property="LetterSpacing" Value="{StaticResource LetterSpacingL}" />
         </Style>
         <Style Selector="ContentPresenter">
             <Setter Property="HorizontalAlignment" Value="Stretch" />

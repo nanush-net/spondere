@@ -22,6 +22,7 @@
             <Setter Property="FontSize" Value="{StaticResource FontM}" />
             <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="LetterSpacing" Value="{StaticResource LetterSpacingS}" />
         </Style>
         <Style Selector="TextBlock.caret">
             <Setter Property="FontSize" Value="{StaticResource FontXXS}" />

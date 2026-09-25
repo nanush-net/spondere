@@ -5,40 +5,90 @@
         x:Class="Spondere.Client.UI.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="Spondere"
+        Width="1280" Height="800"
         WindowState="Maximized"
-        Background="{StaticResource Bg2Brush}">
-    <Grid RowDefinitions="44,*,26" ColumnDefinitions="298,*">
-        <!-- Top bar (spans both columns) -->
-        <views:TopBar Grid.Row="0" Grid.ColumnSpan="2" />
+        Background="Transparent"
+        ExtendClientAreaToDecorationsHint="True"
+        WindowDecorations="None"
+        TransparencyLevelHint="Transparent"
+        PointerMoved="OnWindowPointerMoved">
+    <Grid>
+        <!-- Rounded content container. Window background is transparent so
+             corners show through. Resize grips are siblings outside this border. -->
+        <Border x:Name="ContentBorder"
+                CornerRadius="8"
+                ClipToBounds="True"
+                Background="{StaticResource Bg2Brush}">
+            <Grid RowDefinitions="44,*,26" ColumnDefinitions="298,*">
+                <!-- Top bar (spans both columns) -->
+                <views:TopBar Grid.Row="0" Grid.ColumnSpan="2" />
 
-        <!-- Sidebar: icon bar + roster panel -->
-        <Grid Grid.Row="1" Grid.Column="0" ColumnDefinitions="44,*">
-            <views:IconBar Grid.Column="0" />
-            <views:RosterPanel Grid.Column="1" Margin="{StaticResource MarginRosterPanel}"
-                               DataContext="{Binding RosterViewModel}" />
-        </Grid>
+                <!-- Sidebar: icon bar + roster panel -->
+                <Grid Grid.Row="1" Grid.Column="0" ColumnDefinitions="44,*">
+                    <views:IconBar Grid.Column="0" />
+                    <views:RosterPanel Grid.Column="1" Margin="{StaticResource MarginRosterPanel}"
+                                       DataContext="{Binding RosterViewModel}" />
+                </Grid>
 
-        <!-- Center area -->
-        <Border Grid.Row="1" Grid.Column="1" Padding="{StaticResource MarginCenterArea}" Background="{StaticResource Bg2Brush}">
-            <Border Background="{StaticResource Bg0Brush}" CornerRadius="{StaticResource RadiusL}" ClipToBounds="True">
-                <TabControl ItemsSource="{Binding Viewports}"
-                            SelectedItem="{Binding ActiveViewport}">
-                    <TabControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:ViewportViewModel">
-                            <TextBlock Text="{Binding Title}" />
-                        </DataTemplate>
-                    </TabControl.ItemTemplate>
-                    <TabControl.ContentTemplate>
-                        <DataTemplate x:DataType="vm:ViewportViewModel">
-                            <ContentControl x:CompileBindings="False" Content="{Binding Layout}" />
-                        </DataTemplate>
-                    </TabControl.ContentTemplate>
-                </TabControl>
-            </Border>
+                <!-- Center area -->
+                <Border Grid.Row="1" Grid.Column="1" Padding="{StaticResource MarginCenterArea}" Background="{StaticResource Bg2Brush}">
+                    <Border Background="{StaticResource Bg0Brush}" CornerRadius="{StaticResource RadiusL}" ClipToBounds="True">
+                        <TabControl x:Name="ViewportTabs"
+                                    Classes="viewport-tabs"
+                                    ItemsSource="{Binding Viewports}"
+                                    SelectedItem="{Binding ActiveViewport}"
+                                    ContainerPrepared="OnViewportTabContainerPrepared">
+                            <TabControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ViewportViewModel">
+                                    <TextBlock Text="{Binding DisplayName}" />
+                                </DataTemplate>
+                            </TabControl.ItemTemplate>
+                            <TabControl.ContentTemplate>
+                                <DataTemplate x:DataType="vm:ViewportViewModel">
+                                    <Grid RowDefinitions="Auto,*">
+                                        <views:ViewportHeader Grid.Row="0" />
+                                        <ContentControl Grid.Row="1"
+                                                        x:CompileBindings="False"
+                                                        Content="{Binding Layout}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </TabControl.ContentTemplate>
+                        </TabControl>
+                    </Border>
+                </Border>
+
+                <!-- Status bar (spans both columns) -->
+                <views:StatusBar Grid.Row="2" Grid.ColumnSpan="2"
+                                 DataContext="{Binding StatusBarViewModel}" />
+            </Grid>
         </Border>
 
-        <!-- Status bar (spans both columns) -->
-        <views:StatusBar Grid.Row="2" Grid.ColumnSpan="2"
-                         DataContext="{Binding StatusBarViewModel}" />
+        <!-- Resize grips: transparent borders on window edges.
+             WindowDrawnDecorations template was cleared, so we provide
+             resize hit-test zones manually via ElementRole. -->
+        <Border Width="8" HorizontalAlignment="Left" VerticalAlignment="Stretch"
+                Background="Transparent" ZIndex="100"
+                WindowDecorationProperties.ElementRole="ResizeW" />
+        <Border Width="8" HorizontalAlignment="Right" VerticalAlignment="Stretch"
+                Background="Transparent" ZIndex="100"
+                WindowDecorationProperties.ElementRole="ResizeE" />
+        <Border Height="8" HorizontalAlignment="Stretch" VerticalAlignment="Top"
+                Background="Transparent" ZIndex="100"
+                WindowDecorationProperties.ElementRole="ResizeN" />
+        <Border Height="8" HorizontalAlignment="Stretch" VerticalAlignment="Bottom"
+                Background="Transparent" ZIndex="100"
+                WindowDecorationProperties.ElementRole="ResizeS" />
+        <Border Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Top"
+                Background="Transparent" ZIndex="100"
+                WindowDecorationProperties.ElementRole="ResizeNW" />
+        <Border Width="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Top"
+                Background="Transparent" ZIndex="100"
+                WindowDecorationProperties.ElementRole="ResizeNE" />
+        <Border Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                Background="Transparent" ZIndex="100"
+                WindowDecorationProperties.ElementRole="ResizeSW" />
+        <Border Width="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Background="Transparent" ZIndex="100"
+                WindowDecorationProperties.ElementRole="ResizeSE" />
     </Grid>
 </Window>

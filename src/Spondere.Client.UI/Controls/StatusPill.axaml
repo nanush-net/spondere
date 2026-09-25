@@ -11,26 +11,35 @@
     </Styles.Resources>
 
     <Style Selector="local|StatusPill">
+        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
         <Setter Property="Template">
             <ControlTemplate>
                 <Border CornerRadius="{StaticResource RadiusPill}"
-                        Background="{StaticResource PrimaryWashBrush}"
-                        Padding="6,2">
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        Padding="8,2">
                     <StackPanel Orientation="Horizontal" Spacing="{StaticResource SpaceXS}" VerticalAlignment="Center">
                         <Border Width="6" Height="6" CornerRadius="{StaticResource RadiusDot}"
-                                Background="{StaticResource PrimaryBrush}" />
+                                Background="{TemplateBinding DotBrush}" />
                         <TextBlock Text="{TemplateBinding Text}"
                                    FontFamily="{StaticResource MonoFont}"
                                    FontSize="{StaticResource FontXXS}"
-                                   Foreground="{StaticResource PrimaryBrush}" />
+                                   Foreground="{TemplateBinding Foreground}" />
                     </StackPanel>
                 </Border>
             </ControlTemplate>
         </Setter>
     </Style>
 
+    <Style Selector="local|StatusPill:active">
+        <Setter Property="Background" Value="{StaticResource PrimaryWashBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+
     <Style Selector="local|StatusPill:not(:active)">
         <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
 
 </Styles>

@@ -44,28 +44,40 @@ public partial class SplitNodeView : UserControl
         ContentControl firstControl = new() { Content = split.First };
         ContentControl secondControl = new() { Content = split.Second };
 
+        var hairline = (Avalonia.Media.IBrush?)Application.Current?.FindResource("HairlineBrush");
+
+        // Splitter: transparent hit area for easy dragging, with a 1px hairline visual overlaid
+        double hitSize = (double)(Application.Current?.FindResource("SplitterHitSize") ?? 8.0);
         GridSplitter splitter = new()
         {
-            Background = (Avalonia.Media.IBrush?)Application.Current?.FindResource("HairlineBrush"),
+            Background = Avalonia.Media.Brushes.Transparent,
             ResizeDirection = isVertical ? GridResizeDirection.Rows : GridResizeDirection.Columns
         };
-        if (isVertical)
-            splitter.Height = 4;
-        else
-            splitter.Width = 4;
+        Border splitterLine = new()
+        {
+            Background = hairline,
+            IsHitTestVisible = false
+        };
 
-        Border firstBorder = new()
+        if (isVertical)
         {
-            Background = (Avalonia.Media.IBrush?)Application.Current?.FindResource("Bg1Brush"),
-            Margin = new Avalonia.Thickness(2),
-            Child = firstControl
-        };
-        Border secondBorder = new()
+            splitter.Height = hitSize;
+            splitter.MinHeight = hitSize;
+            splitterLine.Height = 1;
+            splitterLine.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+            splitterLine.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+        }
+        else
         {
-            Background = (Avalonia.Media.IBrush?)Application.Current?.FindResource("Bg1Brush"),
-            Margin = new Avalonia.Thickness(2),
-            Child = secondControl
-        };
+            splitter.Width = hitSize;
+            splitter.MinWidth = hitSize;
+            splitterLine.Width = 1;
+            splitterLine.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center;
+            splitterLine.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch;
+        }
+
+        Border firstBorder = new() { Child = firstControl };
+        Border secondBorder = new() { Child = secondControl };
 
         Grid grid = new();
 
@@ -89,6 +101,13 @@ public partial class SplitNodeView : UserControl
         grid.Children.Add(firstBorder);
         grid.Children.Add(splitter);
         grid.Children.Add(secondBorder);
+
+        // Overlay the 1px hairline in the same cell as the splitter (on top, non-interactive)
+        if (isVertical)
+            Grid.SetRow(splitterLine, 1);
+        else
+            Grid.SetColumn(splitterLine, 1);
+        grid.Children.Add(splitterLine);
 
         Content = grid;
     }

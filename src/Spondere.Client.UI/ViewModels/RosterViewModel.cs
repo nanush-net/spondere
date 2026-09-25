@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Spondere.Client.UI.Layout;
 
 namespace Spondere.Client.UI.ViewModels;
 
@@ -17,8 +18,8 @@ public partial class RosterViewModel : ObservableObject
             IsExpanded = true,
             Streams =
             {
-                new StreamViewModel { Name = "Draft chapter 4", IsRunning = true, IsActive = true },
-                new StreamViewModel { Name = "Review pass", IsRunning = false, IsActive = false }
+                new StreamViewModel { Name = "Draft chapter 4", Status = StreamStatus.Running, IsActive = true },
+                new StreamViewModel { Name = "Review pass", Status = StreamStatus.Idle, IsActive = false }
             }
         });
 

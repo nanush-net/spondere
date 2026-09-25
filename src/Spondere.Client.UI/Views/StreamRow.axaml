@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctrl="using:Spondere.Client.UI.Controls"
              xmlns:vm="using:Spondere.Client.UI.ViewModels"
+             xmlns:views="using:Spondere.Client.UI.Views"
              x:Class="Spondere.Client.UI.Views.StreamRow"
              x:Name="Root"
              x:DataType="vm:StreamViewModel">
@@ -27,6 +28,7 @@
             <Setter Property="FontSize" Value="{StaticResource FontM}" />
             <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
             <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="LetterSpacing" Value="{StaticResource LetterSpacingS}" />
         </Style>
         <Style Selector="Border.row-card.active TextBlock.row-name">
             <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
@@ -34,17 +36,10 @@
         <Style Selector="Border.row-card:pointerover TextBlock.row-name">
             <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
         </Style>
-        <Style Selector="Border.dot-idle">
+        <Style Selector="Border.status-dot">
             <Setter Property="Width" Value="6" />
             <Setter Property="Height" Value="6" />
             <Setter Property="CornerRadius" Value="{StaticResource RadiusDot}" />
-            <Setter Property="Background" Value="{StaticResource HairlineStrongBrush}" />
-        </Style>
-        <Style Selector="Border.dot-running">
-            <Setter Property="Width" Value="6" />
-            <Setter Property="Height" Value="6" />
-            <Setter Property="CornerRadius" Value="{StaticResource RadiusDot}" />
-            <Setter Property="Background" Value="{StaticResource PrimaryBrush}" />
         </Style>
         <Style Selector="StackPanel.actions">
             <Setter Property="Orientation" Value="Horizontal" />
@@ -61,14 +56,10 @@
             <StackPanel Classes="actions" DockPanel.Dock="Right">
                 <ctrl:IconButton Kind="X" IconSize="12" Padding="3" TooltipText="Close stream" />
             </StackPanel>
-            <Border Classes="dot-running" Margin="{StaticResource MarginDotGap}"
+            <Border Classes="status-dot" Margin="{StaticResource MarginDotGap}"
                     DockPanel.Dock="Left"
                     VerticalAlignment="Center"
-                    IsVisible="{Binding IsRunning}" />
-            <Border Classes="dot-idle" Margin="{StaticResource MarginDotGap}"
-                    DockPanel.Dock="Left"
-                    VerticalAlignment="Center"
-                    IsVisible="{Binding !IsRunning}" />
+                    Background="{Binding Status, Converter={x:Static views:StreamStatusToBrushConverter.Instance}}" />
             <TextBlock Classes="row-name"
                        Text="{Binding Name}" />
         </DockPanel>

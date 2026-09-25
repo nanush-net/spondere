@@ -12,6 +12,7 @@
     <x:Double x:Key="SpaceXXXL">16</x:Double>
     <x:Double x:Key="Space4XL">20</x:Double>
     <x:Double x:Key="Space5XL">28</x:Double>
+    <x:Double x:Key="Space10XL">56</x:Double>
 
     <!-- Font sizes (free-stepped) -->
     <x:Double x:Key="FontXXS">10</x:Double>
@@ -21,6 +22,11 @@
     <x:Double x:Key="FontL">14</x:Double>
     <x:Double x:Key="FontXL">16</x:Double>
     <x:Double x:Key="FontXXL">18</x:Double>
+
+    <!-- Letter spacing -->
+    <x:Double x:Key="LetterSpacingS">0.25</x:Double>
+    <x:Double x:Key="LetterSpacingM">0.5</x:Double>
+    <x:Double x:Key="LetterSpacingL">1.0</x:Double>
 
     <!-- Icon sizes (same scale as spacing) -->
     <x:Double x:Key="IconXXS">2</x:Double>
@@ -83,5 +89,13 @@
     <Thickness x:Key="PadIconButton">6</Thickness>
     <!-- PadIconButtonSm: SpaceXS (uniform) -->
     <Thickness x:Key="PadIconButtonSm">4</Thickness>
+    <!-- PadViewportHeader: tight vertical, aired horizontal (Space10XL vertical, SpaceXXL horizontal) -->
+    <Thickness x:Key="PadViewportHeader">14,8,4,8</Thickness>
+    <Thickness x:Key="PillBorder">1</Thickness>
+    <!-- MarginStreamBlocks: extra left margin to widen gap from instance block (Space10XL total = Space5XL spacing + Space5XL margin) -->
+    <Thickness x:Key="MarginStreamBlocks">28,0,0,0</Thickness>
+
+    <!-- SplitterHitSize: GridSplitter drag hit area (visual is 1px hairline overlaid) -->
+    <x:Double x:Key="SplitterHitSize">8</x:Double>
 
 </ResourceDictionary>

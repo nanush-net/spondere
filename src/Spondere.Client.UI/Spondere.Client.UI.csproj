@@ -15,9 +15,9 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Console" />
   </ItemGroup>
   <ItemGroup>
-    <AvaloniaResource Include="Assets/Fonts/Inter.ttf" />
-    <AvaloniaResource Include="Assets/Fonts/Inter-Medium.ttf" />
-    <AvaloniaResource Include="Assets/Fonts/Inter-Light.ttf" />
+    <AvaloniaResource Include="Assets/Fonts/OpenSans-Regular.ttf" />
+    <AvaloniaResource Include="Assets/Fonts/OpenSans-Medium.ttf" />
+    <AvaloniaResource Include="Assets/Fonts/OpenSans-Light.ttf" />
     <AvaloniaResource Include="Assets/Fonts/JetBrainsMono-Regular.ttf" />
     <AvaloniaResource Include="Assets/Fonts/JetBrainsMono-Bold.ttf" />
     <AvaloniaResource Include="Assets/Fonts/Marcellus-Regular.ttf" />

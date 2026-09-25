@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.X11;
 using Spondere.Client.UI;
 
 // Spondere desktop client - Avalonia app entry point.
@@ -10,5 +11,9 @@ class Program
 
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
-            .UsePlatformDetect();
+            .UsePlatformDetect()
+            .With(new X11PlatformOptions
+            {
+                EnableDrawnDecorations = true
+            });
 }
