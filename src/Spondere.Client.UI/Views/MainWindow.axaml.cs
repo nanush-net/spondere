@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Media;
+using Spondere.Client.UI.ViewModels;
 
 namespace Spondere.Client.UI.Views;
 
@@ -15,15 +15,10 @@ public partial class MainWindow : Window
         PropertyChanged += OnWindowPropertyChanged;
     }
 
-    // Add the "viewport-tab" style class to each generated TabItem container.
-    // Classes is not an AvaloniaProperty, so it can't be set via a Style setter.
-    private void OnViewportTabContainerPrepared(object? sender, ContainerPreparedEventArgs e)
-    {
-        if (e.Container is TabItem tabItem)
-        {
-            tabItem.Classes.Add("viewport-tab");
-        }
-    }
+    // Typed reorder delegate for the viewport TabStrip (avoids reflection;
+    // keeps ObservableCollection.Move single-notify semantics).
+    public System.Action<int, int> ReorderViewports =>
+        (from, to) => (DataContext as MainWindowViewModel)?.Viewports.Move(from, to);
 
     // Toggle corner radius: rounded when normal, square when maximized/fullscreen.
     private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)

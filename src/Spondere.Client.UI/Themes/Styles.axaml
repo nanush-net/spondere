@@ -1,7 +1,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:Spondere.Client.UI.ViewModels"
-        xmlns:ctrl="using:Spondere.Client.UI.Controls">
+        xmlns:ctrl="using:Spondere.Client.UI.Controls"
+        xmlns:lucide="using:Lucide.Avalonia">
     <Styles.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -59,75 +59,27 @@
         <Setter Property="FontWeight" Value="Normal" />
     </Style>
 
-    <!-- Viewport tab strip area: canvas floor, hairline bottom border, padded -->
-    <Style Selector="TabControl.viewport-tabs">
-        <Setter Property="Padding" Value="0,0,0,0" />
-        <Setter Property="Margin" Value="0,0,0,0" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0,0,0,1" />
-        <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}" />
-    </Style>
-
-    <!-- Viewport capsule tabs (center area top-level) -->
-    <Style Selector="TabItem.viewport-tab">
-        <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
-        <Setter Property="FontSize" Value="{StaticResource FontXS}" />
-        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{StaticResource RadiusM}" />
-        <Setter Property="Padding" Value="12,2" />
-        <Setter Property="Margin" Value="8,8,0,7" />
-        <Setter Property="MinWidth" Value="0" />
-        <Setter Property="MinHeight" Value="0" />
-        <Setter Property="HorizontalAlignment" Value="Left" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="LetterSpacing" Value="1" />
-        <Setter Property="Template">
-            <ControlTemplate>
-                <Border Background="{TemplateBinding Background}"
-                        BorderBrush="{TemplateBinding BorderBrush}"
-                        BorderThickness="{TemplateBinding BorderThickness}"
-                        CornerRadius="{TemplateBinding CornerRadius}"
-                        Padding="{TemplateBinding Padding}">
-                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <ContentPresenter Content="{TemplateBinding Header}"
-                                          ContentTemplate="{TemplateBinding HeaderTemplate}"
-                                          VerticalAlignment="Center" />
-                        <ctrl:IconButton Kind="X"
-                                         IconSize="12"
-                                         Padding="3"
-                                         CornerRadius="{StaticResource RadiusS}"
-                                         VerticalAlignment="Center"
-                                         Opacity="0"
-                                         IsHitTestVisible="False"
-                                         Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CloseViewportCommand}"
-                                         CommandParameter="{TemplateBinding DataContext}" />
-                    </StackPanel>
-                </Border>
-            </ControlTemplate>
-        </Setter>
-    </Style>
-    <Style Selector="TabItem.viewport-tab:pointerover">
-        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
-        <Setter Property="Background" Value="{StaticResource Bg1Brush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}" />
-    </Style>
-    <Style Selector="TabItem.viewport-tab:selected">
-        <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
+    <!-- Drag ghost: the tab that follows the pointer during a reorder drag.
+         Global because it floats on the window overlay layer, outside every
+         control's style scope. Mirrors the active tab appearance (pane and
+         viewport active looks are identical), lifted with a shadow. -->
+    <Style Selector="Border.tab-ghost">
         <Setter Property="Background" Value="{StaticResource PrimaryWashBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource PrimaryWashBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource RadiusM}" />
+        <Setter Property="Padding" Value="{StaticResource PadPaneTab}" />
+        <Setter Property="BoxShadow" Value="0 6 16 0 #60000000" />
     </Style>
-
-    <!-- Close button visibility: show on selected and hover (opacity, not IsVisible, to preserve layout) -->
-    <Style Selector="TabItem.viewport-tab:selected ctrl|IconButton">
-        <Setter Property="Opacity" Value="1" />
-        <Setter Property="IsHitTestVisible" Value="True" />
+    <Style Selector="Border.tab-ghost TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
     </Style>
-    <Style Selector="TabItem.viewport-tab:pointerover ctrl|IconButton">
-        <Setter Property="Opacity" Value="1" />
-        <Setter Property="IsHitTestVisible" Value="True" />
+    <Style Selector="Border.tab-ghost lucide|LucideIcon">
+        <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
+    </Style>
+    <!-- No interactive affordances (menu / close) on the ghost. -->
+    <Style Selector="Border.tab-ghost ctrl|IconButton">
+        <Setter Property="Opacity" Value="0" />
     </Style>
 
     <!-- ToolTip -->

@@ -39,15 +39,6 @@
                     Spacing="{StaticResource Space5XL}"
                     VerticalAlignment="Center">
 
-            <!-- Surface toggler -->
-            <views:SurfaceToggler />
-
-            <!-- Divider -->
-            <Border Width="1"
-                    Height="16"
-                    Background="{StaticResource HairlineStrongBrush}"
-                    VerticalAlignment="Center" />
-
             <!-- Instance block -->
             <StackPanel Classes="header-block">
                 <TextBlock Classes="eyebrow" Text="INSTANCE" />

@@ -9,6 +9,7 @@
         <StyleInclude Source="avares://Spondere.Client.UI/Themes/Styles.axaml" />
         <StyleInclude Source="avares://Spondere.Client.UI/Controls/IconButton.axaml" />
         <StyleInclude Source="avares://Spondere.Client.UI/Controls/StatusPill.axaml" />
+        <StyleInclude Source="avares://Spondere.Client.UI/Controls/TabButton.axaml" />
     </Application.Styles>
     <Application.Resources>
         <ResourceDictionary>

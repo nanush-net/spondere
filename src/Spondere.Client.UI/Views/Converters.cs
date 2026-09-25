@@ -60,31 +60,6 @@ public class StreamStatusToBrushConverter : IValueConverter
     }
 }
 
-// Maps SurfaceType to LucideIconKind for the surface toggler.
-public class SurfaceTypeToIconKindConverter : IValueConverter
-{
-    public static readonly SurfaceTypeToIconKindConverter Instance = new();
-
-    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        if (value is not SurfaceType surface)
-            return null;
-
-        return surface switch
-        {
-            SurfaceType.Projection => Lucide.Avalonia.LucideIconKind.MessageSquare,
-            SurfaceType.Config => Lucide.Avalonia.LucideIconKind.Settings,
-            SurfaceType.Graph => Lucide.Avalonia.LucideIconKind.Share2,
-            _ => null
-        };
-    }
-
-    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        throw new NotSupportedException();
-    }
-}
-
 // Returns true when the viewport context is Stream (shows stream blocks in header).
 public class ViewportContextToBoolConverter : IValueConverter
 {

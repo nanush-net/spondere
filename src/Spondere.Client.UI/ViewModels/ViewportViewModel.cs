@@ -1,5 +1,5 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Lucide.Avalonia;
 using Spondere.Client.UI.Layout;
 
 namespace Spondere.Client.UI.ViewModels;
@@ -41,14 +41,20 @@ public partial class ViewportViewModel : ObservableObject
     public string DisplayName => Context switch
     {
         ViewportContext.Stream => StreamName,
-        ViewportContext.InstanceSettings => InstanceName,
-        ViewportContext.Standalone => Title,
+        ViewportContext.Instance => InstanceName,
+        ViewportContext.Archetype => Title,
         _ => Title
     };
 
-    // Flattened collection of all panes across the layout tree.
-    // The surface toggler binds to this - it does not walk the tree.
-    public ObservableCollection<PaneViewModel> AllPanes { get; } = [];
+    public LucideIconKind Icon => Context switch
+    {
+        ViewportContext.Stream          => LucideIconKind.EthernetPort,
+        ViewportContext.Instance        => LucideIconKind.FileBox,
+        ViewportContext.Archetype       => LucideIconKind.Box,
+        ViewportContext.Catalog         => LucideIconKind.LayoutGrid,
+        ViewportContext.Admin           => LucideIconKind.Settings,
+        _                               => LucideIconKind.Dot
+    };
 
     // Replaces the layout root. Called by LayoutCommands when a split
     // or collapse operation affects the root node.

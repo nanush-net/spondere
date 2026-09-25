@@ -94,8 +94,13 @@
     <Thickness x:Key="PillBorder">1</Thickness>
     <!-- MarginStreamBlocks: extra left margin to widen gap from instance block (Space10XL total = Space5XL spacing + Space5XL margin) -->
     <Thickness x:Key="MarginStreamBlocks">28,0,0,0</Thickness>
+    <!-- PadPaneTabStripe: pane tab stripe inner padding (SpaceM horizontal, SpaceXS vertical) -->
+    <Thickness x:Key="PadPaneTabStripe">8,4</Thickness>
+    <!-- PadPaneTab: pane tab capsule inner padding (SpaceL horizontal, SpaceXXS vertical) -->
+    <Thickness x:Key="PadPaneTab">10,2</Thickness>
 
-    <!-- SplitterHitSize: GridSplitter drag hit area (visual is 1px hairline overlaid) -->
-    <x:Double x:Key="SplitterHitSize">8</x:Double>
+    <!-- SplitterHandleSize: split divider handle - drag hit band and icon room
+         (the visual separator itself is a 1px hairline) -->
+    <x:Double x:Key="SplitterHandleSize">14</x:Double>
 
 </ResourceDictionary>

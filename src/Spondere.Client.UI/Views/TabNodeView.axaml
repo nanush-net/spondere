@@ -3,73 +3,106 @@
              xmlns:vm="using:Spondere.Client.UI.ViewModels"
              xmlns:layout="using:Spondere.Client.UI.Layout"
              xmlns:ctrl="using:Spondere.Client.UI.Controls"
-             xmlns:lucide="using:Lucide.Avalonia"
+             xmlns:views="using:Spondere.Client.UI.Views"
              x:Class="Spondere.Client.UI.Views.TabNodeView"
              x:Name="Root"
              x:DataType="layout:TabNode">
+    <UserControl.Styles>
+        <!-- Stripe chrome variant for pane tab stripes -->
+        <Style Selector="ctrl|TabStrip Border.tab-stripe">
+            <Setter Property="Background" Value="{StaticResource Bg1Brush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Padding" Value="{StaticResource PadPaneTabStripe}" />
+        </Style>
+        <!-- The tab face is the shared TabButton control (Controls/TabButton.axaml),
+             so pane and viewport tabs are edited in one place. -->
+    </UserControl.Styles>
 
-    <!-- Single pane body: active pane content + kebab menu.
-         No tab strip - mockup panes are bare content with a kebab affordance. -->
+    <Grid RowDefinitions="Auto,*">
+        <!-- Tab stripe: one tab button per pane in this group -->
+        <ctrl:TabStrip Grid.Row="0"
+                       ItemsSource="{Binding Panes}"
+                       SelectedItem="{Binding ActivePane}"
+                       ReorderAction="{Binding #Root.ReorderPanes}">
+            <ctrl:TabStrip.ItemTemplate>
+                <DataTemplate x:DataType="vm:PaneViewModel">
+                    <ctrl:TabButton
+                        Title="{Binding Title}"
+                        Icon="{Binding Icon}"
+                        IconSize="{StaticResource IconXL}">
+                        <ctrl:TabButton.Actions>
+                            <ctrl:IconButton
+                                             Kind="EllipsisVertical"
+                                             IconSize="{StaticResource IconXL}"
+                                             Padding="{StaticResource PadIconButtonSm}"
+                                             TooltipText="Pane menu"
+                                             Click="OnPaneMenuClick">
+                                <ctrl:IconButton.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Split Right"
+                                                  Command="{Binding $parent[ctrl:TabStrip].DataContext.SplitRightCommand}"
+                                                  CommandParameter="{Binding}" />
+                                        <MenuItem Header="Split Left"
+                                                  Command="{Binding $parent[ctrl:TabStrip].DataContext.SplitLeftCommand}"
+                                                  CommandParameter="{Binding}" />
+                                        <MenuItem Header="Split Down"
+                                                  Command="{Binding $parent[ctrl:TabStrip].DataContext.SplitDownCommand}"
+                                                  CommandParameter="{Binding}" />
+                                        <MenuItem Header="Split Up"
+                                                  Command="{Binding $parent[ctrl:TabStrip].DataContext.SplitUpCommand}"
+                                                  CommandParameter="{Binding}" />
+                                        <Separator />
+                                        <MenuItem Header="Move Into Right"
+                                                  Command="{Binding $parent[ctrl:TabStrip].DataContext.MoveIntoRightCommand}"
+                                                  CommandParameter="{Binding}" />
+                                        <MenuItem Header="Move Into Left"
+                                                  Command="{Binding $parent[ctrl:TabStrip].DataContext.MoveIntoLeftCommand}"
+                                                  CommandParameter="{Binding}" />
+                                        <MenuItem Header="Move Into Down"
+                                                  Command="{Binding $parent[ctrl:TabStrip].DataContext.MoveIntoDownCommand}"
+                                                  CommandParameter="{Binding}" />
+                                        <MenuItem Header="Move Into Up"
+                                                  Command="{Binding $parent[ctrl:TabStrip].DataContext.MoveIntoUpCommand}"
+                                                  CommandParameter="{Binding}" />
+                                        <Separator />
+                                        <MenuItem Header="Swap Up"
+                                                  Command="{Binding $parent[ctrl:TabStrip].DataContext.SwapUpCommand}"
+                                                  CommandParameter="{Binding}" />
+                                        <MenuItem Header="Swap Down"
+                                                  Command="{Binding $parent[ctrl:TabStrip].DataContext.SwapDownCommand}"
+                                                  CommandParameter="{Binding}" />
+                                        <MenuItem Header="Swap Left"
+                                                  Command="{Binding $parent[ctrl:TabStrip].DataContext.SwapLeftCommand}"
+                                                  CommandParameter="{Binding}" />
+                                        <MenuItem Header="Swap Right"
+                                                  Command="{Binding $parent[ctrl:TabStrip].DataContext.SwapRightCommand}"
+                                                  CommandParameter="{Binding}" />
+                                        <Separator />
+                                        <MenuItem Header="Tab Mode"
+                                                  Command="{Binding $parent[ctrl:TabStrip].DataContext.TabModeCommand}"
+                                                  CommandParameter="{Binding}" />
+                                    </ContextMenu>
+                                </ctrl:IconButton.ContextMenu>
+                            </ctrl:IconButton>
+                        </ctrl:TabButton.Actions>
+                    </ctrl:TabButton>
+                </DataTemplate>
+            </ctrl:TabStrip.ItemTemplate>
+        </ctrl:TabStrip>
 
-    <Grid>
-        <ContentControl x:CompileBindings="False"
-                        Content="{Binding #Root.DataContext.ActivePane}">
+        <!-- Body: the active tab's content -->
+        <ContentControl Grid.Row="1"
+                        x:CompileBindings="False"
+                        Content="{Binding ActivePane}">
             <ContentControl.ContentTemplate>
                 <DataTemplate x:DataType="vm:PaneViewModel">
-                    <Grid>
-                        <!-- Kebab menu (top-right) -->
-                        <ctrl:IconButton Kind="{x:Static lucide:LucideIconKind.EllipsisVertical}"
-                                         IconSize="14"
-                                         Padding="4"
-                                         Width="24"
-                                         Height="24"
-                                         HorizontalAlignment="Right"
-                                         VerticalAlignment="Top"
-                                         Margin="0,4,4,0"
-                                         TooltipText="Pane menu">
-                            <ctrl:IconButton.ContextMenu>
-                                <ContextMenu>
-                                    <MenuItem Header="Split Right"
-                                              Command="{Binding #Root.DataContext.SplitRightCommand}"
-                                              CommandParameter="{Binding}" />
-                                    <MenuItem Header="Split Left"
-                                              Command="{Binding #Root.DataContext.SplitLeftCommand}"
-                                              CommandParameter="{Binding}" />
-                                    <MenuItem Header="Split Down"
-                                              Command="{Binding #Root.DataContext.SplitDownCommand}"
-                                              CommandParameter="{Binding}" />
-                                    <MenuItem Header="Split Up"
-                                              Command="{Binding #Root.DataContext.SplitUpCommand}"
-                                              CommandParameter="{Binding}" />
-                                    <Separator />
-                                    <MenuItem Header="Swap Up"
-                                              Command="{Binding #Root.DataContext.SwapUpCommand}"
-                                              CommandParameter="{Binding}" />
-                                    <MenuItem Header="Swap Down"
-                                              Command="{Binding #Root.DataContext.SwapDownCommand}"
-                                              CommandParameter="{Binding}" />
-                                    <MenuItem Header="Swap Left"
-                                              Command="{Binding #Root.DataContext.SwapLeftCommand}"
-                                              CommandParameter="{Binding}" />
-                                    <MenuItem Header="Swap Right"
-                                              Command="{Binding #Root.DataContext.SwapRightCommand}"
-                                              CommandParameter="{Binding}" />
-                                    <Separator />
-                                    <MenuItem Header="Tab Mode"
-                                              Command="{Binding #Root.DataContext.TabModeCommand}"
-                                              CommandParameter="{Binding}" />
-                                </ContextMenu>
-                            </ctrl:IconButton.ContextMenu>
-                        </ctrl:IconButton>
-
-                        <!-- Placeholder content -->
-                        <TextBlock Text="{Binding Title}"
-                                   FontFamily="{StaticResource MonoFont}"
-                                   FontSize="{StaticResource FontXXS}"
-                                   Foreground="{StaticResource TextSubtleBrush}"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center" />
-                    </Grid>
+                    <TextBlock Text="{Binding Title}"
+                               FontFamily="{StaticResource MonoFont}"
+                               FontSize="{StaticResource FontXXS}"
+                               Foreground="{StaticResource TextSubtleBrush}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
                 </DataTemplate>
             </ContentControl.ContentTemplate>
         </ContentControl>

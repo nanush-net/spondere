@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Lucide.Avalonia;
 using Spondere.Client.UI.Layout;
 
 namespace Spondere.Client.UI.ViewModels;
@@ -78,16 +79,16 @@ public partial class MainWindowViewModel : ObservableObject
         {
             Id = id,
             Title = title,
-            Context = viewportContext
+            Context = viewportContext,
         };
     }
 
     // Split layout matching the mockup: chat | config-over-graph
     private static SplitNode CreateSplitLayout(ViewportViewModel owner, string viewportId)
     {
-        TabNode chatTab = CreateTabNode(owner, viewportId, "Chat", SurfaceType.Projection, "MessageSquare");
-        TabNode configTab = CreateTabNode(owner, viewportId, "Config", SurfaceType.Config, "Settings");
-        TabNode graphTab = CreateTabNode(owner, viewportId, "Graph", SurfaceType.Graph, "Share2");
+        TabNode chatTab = CreateTabNode(owner, viewportId, "Chat", SurfaceType.Projection, LucideIconKind.MessageSquare);
+        TabNode configTab = CreateTabNode(owner, viewportId, "Config", SurfaceType.Config, LucideIconKind.Settings);
+        TabNode graphTab = CreateTabNode(owner, viewportId, "Graph", SurfaceType.Graph, LucideIconKind.Share2);
 
         SplitNode rightSplit = CreateSplitNode(SplitOrientation.Vertical, configTab, graphTab, 0.7f);
         SplitNode root = CreateSplitNode(SplitOrientation.Horizontal, chatTab, rightSplit, 0.5f);
@@ -111,7 +112,7 @@ public partial class MainWindowViewModel : ObservableObject
         return split;
     }
 
-    private static TabNode CreateTabNode(ViewportViewModel owner, string viewportId, string title, SurfaceType surfaceType, string iconName)
+    private static TabNode CreateTabNode(ViewportViewModel owner, string viewportId, string title, SurfaceType surfaceType, LucideIconKind icon)
     {
         TabNode tabNode = new() { OwnerViewport = owner };
         PaneViewModel pane = new()
@@ -119,11 +120,10 @@ public partial class MainWindowViewModel : ObservableObject
             Id = $"pane-{viewportId}-{title.ToLower()}",
             Title = title,
             Surface = surfaceType,
-            IconName = iconName
+            Icon = icon
         };
         tabNode.Panes.Add(pane);
         tabNode.ActivePane = pane;
-        owner.AllPanes.Add(pane);
         return tabNode;
     }
 }

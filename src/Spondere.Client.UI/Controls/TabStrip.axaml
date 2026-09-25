@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="using:Spondere.Client.UI.Controls"
+             x:Class="Spondere.Client.UI.Controls.TabStrip"
+             x:Name="Root">
+    <UserControl.Styles>
+        <!-- Every tab is a click target for selection -->
+        <Style Selector="ContentPresenter">
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <!-- The drag ghost is styled globally (Themes/Styles.axaml) because it
+             floats on the window overlay layer, outside this control's style
+             scope. -->
+    </UserControl.Styles>
+
+    <!-- Stripe chrome is intentionally unstyled here - each consumer styles
+         Border.tab-stripe in its own scope, so pane and viewport stripes can
+         differ. The drag ghost is not here: it floats on the window overlay
+         layer (styled globally) so it renders above all panes. -->
+    <Border Classes="tab-stripe">
+        <ItemsControl x:Name="TabItems" ContainerPrepared="OnContainerPrepared">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="{StaticResource SpaceXS}" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+        </ItemsControl>
+    </Border>
+</UserControl>

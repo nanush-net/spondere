@@ -2,7 +2,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Spondere.Client.UI.ViewModels"
         xmlns:views="using:Spondere.Client.UI.Views"
+        xmlns:ctrl="using:Spondere.Client.UI.Controls"
         x:Class="Spondere.Client.UI.Views.MainWindow"
+        x:Name="Root"
         x:DataType="vm:MainWindowViewModel"
         Title="Spondere"
         Width="1280" Height="800"
@@ -12,6 +14,18 @@
         WindowDecorations="None"
         TransparencyLevelHint="Transparent"
         PointerMoved="OnWindowPointerMoved">
+    <Window.Styles>
+        <!-- Stripe chrome variant for the viewport tab stripe -->
+        <Style Selector="ctrl|TabStrip Border.tab-stripe">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Padding" Value="{StaticResource PadPaneTabStripe}" />
+        </Style>
+        <!-- The tab face is the shared TabButton control (Controls/TabButton.axaml),
+             so pane and viewport tabs are edited in one place. -->
+    </Window.Styles>
+
     <Grid>
         <!-- Rounded content container. Window background is transparent so
              corners show through. Resize grips are siblings outside this border. -->
@@ -33,27 +47,46 @@
                 <!-- Center area -->
                 <Border Grid.Row="1" Grid.Column="1" Padding="{StaticResource MarginCenterArea}" Background="{StaticResource Bg2Brush}">
                     <Border Background="{StaticResource Bg0Brush}" CornerRadius="{StaticResource RadiusL}" ClipToBounds="True">
-                        <TabControl x:Name="ViewportTabs"
-                                    Classes="viewport-tabs"
-                                    ItemsSource="{Binding Viewports}"
-                                    SelectedItem="{Binding ActiveViewport}"
-                                    ContainerPrepared="OnViewportTabContainerPrepared">
-                            <TabControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:ViewportViewModel">
-                                    <TextBlock Text="{Binding DisplayName}" />
-                                </DataTemplate>
-                            </TabControl.ItemTemplate>
-                            <TabControl.ContentTemplate>
-                                <DataTemplate x:DataType="vm:ViewportViewModel">
-                                    <Grid RowDefinitions="Auto,*">
-                                        <views:ViewportHeader Grid.Row="0" />
-                                        <ContentControl Grid.Row="1"
-                                                        x:CompileBindings="False"
-                                                        Content="{Binding Layout}" />
-                                    </Grid>
-                                </DataTemplate>
-                            </TabControl.ContentTemplate>
-                        </TabControl>
+                        <Grid RowDefinitions="Auto,*">
+                            <!-- Viewport tab strip (same mechanism as pane tabs) -->
+                            <ctrl:TabStrip Grid.Row="0"
+                                           ItemsSource="{Binding Viewports}"
+                                           SelectedItem="{Binding ActiveViewport}"
+                                           ReorderAction="{Binding #Root.ReorderViewports}">
+                                <ctrl:TabStrip.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ViewportViewModel">
+                                        <ctrl:TabButton
+                                          Title="{Binding DisplayName}"
+                                          Icon="{Binding Icon}">
+                                            <ctrl:TabButton.Actions>
+                                                <ctrl:IconButton Kind="X"
+                                                                 IconSize="{StaticResource IconXL}"
+                                                                 Padding="{StaticResource PadIconButtonSm}"
+                                                                 TooltipText="Close viewport"
+                                                                 Command="{Binding $parent[ctrl:TabStrip].DataContext.CloseViewportCommand}"
+                                                                 CommandParameter="{Binding}" />
+                                            </ctrl:TabButton.Actions>
+                                        </ctrl:TabButton>
+                                    </DataTemplate>
+                                </ctrl:TabStrip.ItemTemplate>
+                            </ctrl:TabStrip>
+
+                            <!-- Body: the active viewport's header + layout tree -->
+                            <ContentControl Grid.Row="1"
+                                            x:CompileBindings="False"
+                                            Content="{Binding ActiveViewport}">
+                                <ContentControl.ContentTemplate>
+                                    <DataTemplate x:DataType="vm:ViewportViewModel">
+                                        <Grid RowDefinitions="Auto,*">
+                                            <views:ViewportHeader Grid.Row="0" />
+                                            <ContentControl Grid.Row="1"
+                                                            x:CompileBindings="False"
+                                                            Content="{Binding Layout}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ContentControl.ContentTemplate>
+                            </ContentControl>
+                        </Grid>
                     </Border>
                 </Border>
 
