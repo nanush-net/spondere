@@ -1,10 +1,11 @@
 using System.Text.Json;
-using Spondere.Core.Events;
+using Spondere.Core;
+using Spondere.Core.Persistence;
 
 namespace Spondere.Client.Projections;
 
 // Serializes and deserializes ProjectionState to/from JSON for cache storage.
-// Pure functions - no state. Uses EventStreamJson.Options for snake_case naming
+// Pure functions - no state. Uses SpondereJson.Options for snake_case naming
 // consistency with the event stream format. (D-ES-018)
 internal static class StateSerializer
 {
@@ -20,7 +21,7 @@ internal static class StateSerializer
                 kvp => (object)kvp.Value.Select(item => item.Fields).ToList()),
         };
 
-        return JsonSerializer.Serialize(stateObj, EventStreamJson.Options);
+        return JsonSerializer.Serialize(stateObj, SpondereJson.Options);
     }
 
     // Deserialize projection state from a JSON string (cache file) into an

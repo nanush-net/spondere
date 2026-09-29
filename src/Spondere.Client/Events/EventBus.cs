@@ -7,24 +7,24 @@ namespace Spondere.Client.Events;
 // after server confirmation). Server-first preserved (D-ES-012). (D-ES-025)
 internal sealed class EventBus : IEventBus
 {
-    private readonly IEventStore _store;
-    private readonly string _streamId;
+    private readonly IEventStreamStore _store;
+    private readonly string _eventStreamId;
     private readonly List<Action<string, EventEnvelope>> _subscribers = [];
 
-    internal EventBus(IEventStore store, string streamId)
+    internal EventBus(IEventStreamStore store, string eventStreamId)
     {
         _store = store;
-        _streamId = streamId;
+        _eventStreamId = eventStreamId;
     }
 
     public async ValueTask<EventEnvelope> AppendAsync(EventEnvelope envelope, CancellationToken cancellationToken)
     {
-        EventEnvelope persisted = await _store.AppendAsync(_streamId, envelope, cancellationToken);
+        EventEnvelope persisted = await _store.AppendAsync(_eventStreamId, envelope, cancellationToken);
 
         // No lock + snapshot: subscribers are added/removed only during activate/deactivate,
         // not during notification. Revisit if a handler ever subscribes/unsubscribes inside a callback.
         foreach (Action<string, EventEnvelope> handler in _subscribers)
-            handler(_streamId, persisted);
+            handler(_eventStreamId, persisted);
 
         return persisted;
     }

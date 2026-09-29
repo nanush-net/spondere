@@ -56,7 +56,9 @@
     <Border Classes="row-card">
         <DockPanel LastChildFill="True">
             <StackPanel Classes="actions" DockPanel.Dock="Right">
-                <ctrl:IconButton Kind="Plus" IconSize="13" Padding="3" TooltipText="New stream" />
+                <ctrl:IconButton Kind="Plus" IconSize="13" Padding="3" TooltipText="New stream"
+                                 Command="{Binding CreateStreamCommand}"
+                                 CommandParameter="{Binding}" />
                 <ctrl:IconButton Kind="Settings" IconSize="13" Padding="3" TooltipText="Instance settings" />
             </StackPanel>
             <TextBlock Classes="caret"
@@ -70,8 +72,16 @@
                     DockPanel.Dock="Left"
                     VerticalAlignment="Center"
                     IsVisible="{Binding !IsRunning}" />
-            <TextBlock Classes="row-name"
-                       Text="{Binding Name}" />
+            <Button Background="Transparent"
+                    BorderThickness="0"
+                    Padding="0"
+                    CornerRadius="0"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Left"
+                    Command="{Binding ToggleExpandedCommand}">
+                <TextBlock Classes="row-name"
+                           Text="{Binding Name}" />
+            </Button>
         </DockPanel>
     </Border>
 </UserControl>

@@ -1,7 +1,9 @@
 using System.Text.Json;
 using Spondere.Abstractions.Content;
 using Spondere.Client.Events;
+using Spondere.Core;
 using Spondere.Core.Events;
+using Spondere.Core.Persistence;
 
 namespace Spondere.Client.Projections;
 
@@ -24,7 +26,7 @@ namespace Spondere.Client.Projections;
 internal sealed class ProjectionEngine
 {
     private readonly ProjectionDefinition _definition;
-    private readonly IEventStore _eventStore;
+    private readonly IEventStreamStore _eventStreamStore;
     private readonly EventBusRegistry _busRegistry;
     private readonly StateCache _cache;
     private readonly ContentCache _contentCache;
@@ -42,13 +44,13 @@ internal sealed class ProjectionEngine
 
     internal ProjectionEngine(
         ProjectionDefinition definition,
-        IEventStore eventStore,
+        IEventStreamStore eventStreamStore,
         EventBusRegistry busRegistry,
         StateCache cache,
         ContentCache contentCache)
     {
         _definition = definition;
-        _eventStore = eventStore;
+        _eventStreamStore = eventStreamStore;
         _busRegistry = busRegistry;
         _cache = cache;
         _contentCache = contentCache;
@@ -62,20 +64,20 @@ internal sealed class ProjectionEngine
     // pin content refs on state.
     internal async Task ActivateAsync(CancellationToken cancellationToken)
     {
-        foreach (string streamId in _definition.StreamIds)
+        foreach (string eventStreamId in _definition.EventStreamIds)
         {
-            CacheData? cached = _cache.Load(streamId, _definition.Name);
+            CacheData? cached = _cache.Load(eventStreamId, _definition.Name);
 
             if (cached is not null && cached.ProjectionConfigHash == _definition.ConfigHash)
             {
-                await CatchUpAsync(streamId, cached, cancellationToken);
+                await CatchUpAsync(eventStreamId, cached, cancellationToken);
             }
             else
             {
-                await FullRebuildAsync(streamId, cancellationToken);
+                await FullRebuildAsync(eventStreamId, cancellationToken);
             }
 
-            IDisposable subscription = _busRegistry.GetOrCreate(streamId).Subscribe(OnLiveEvent);
+            IDisposable subscription = _busRegistry.GetOrCreate(eventStreamId).Subscribe(OnLiveEvent);
             _busSubscriptions.Add(subscription);
         }
 
@@ -95,10 +97,10 @@ internal sealed class ProjectionEngine
 
         string serializedState = StateSerializer.Serialize(_state);
 
-        foreach (string streamId in _definition.StreamIds)
+        foreach (string eventStreamId in _definition.EventStreamIds)
         {
-            CacheData data = new(streamId, _state.LastSeq, _definition.ConfigHash, serializedState);
-            await _cache.SaveAsync(streamId, _definition.Name, data, cancellationToken);
+            CacheData data = new(eventStreamId, _state.LastSeq, _definition.ConfigHash, serializedState);
+            await _cache.SaveAsync(eventStreamId, _definition.Name, data, cancellationToken);
         }
     }
 
@@ -111,46 +113,46 @@ internal sealed class ProjectionEngine
     }
 
     // Live event handler - wired to the event bus subscriber.
-    private void OnLiveEvent(string streamId, EventEnvelope envelope)
+    private void OnLiveEvent(string eventStreamId, EventEnvelope envelope)
     {
-        _reducer.ReduceEvent(_state, streamId, envelope);
+        _reducer.ReduceEvent(_state, eventStreamId, envelope);
         PinStateContentRefs();
         NotifyStateChanged();
     }
 
     // Catch-up path: load cache, ReadAfter(last_seq), feed events to reducer.
-    private async Task CatchUpAsync(string streamId, CacheData cached, CancellationToken cancellationToken)
+    private async Task CatchUpAsync(string eventStreamId, CacheData cached, CancellationToken cancellationToken)
     {
         StateSerializer.Deserialize(_state, cached.SerializedState);
 
-        IReadOnlyList<string> lines = await _eventStore.ReadAfterAsync(streamId, cached.LastSeq, cancellationToken);
+        IReadOnlyList<string> lines = await _eventStreamStore.ReadAfterAsync(eventStreamId, cached.LastSeq, cancellationToken);
         List<EventEnvelope> events = DeserializeEvents(lines);
 
         foreach (EventEnvelope envelope in events)
-            _reducer.ReduceEvent(_state, streamId, envelope);
+            _reducer.ReduceEvent(_state, eventStreamId, envelope);
     }
 
     // Full rebuild path: ReadAll, feed all events to reducer, save cache.
-    private async Task FullRebuildAsync(string streamId, CancellationToken cancellationToken)
+    private async Task FullRebuildAsync(string eventStreamId, CancellationToken cancellationToken)
     {
-        IReadOnlyList<string> lines = await _eventStore.ReadAllAsync(streamId, cancellationToken);
+        IReadOnlyList<string> lines = await _eventStreamStore.ReadAllAsync(eventStreamId, cancellationToken);
         List<EventEnvelope> events = DeserializeEvents(lines);
 
         foreach (EventEnvelope envelope in events)
-            _reducer.ReduceEvent(_state, streamId, envelope);
+            _reducer.ReduceEvent(_state, eventStreamId, envelope);
 
         string serializedState = StateSerializer.Serialize(_state);
-        CacheData data = new(streamId, _state.LastSeq, _definition.ConfigHash, serializedState);
-        await _cache.SaveAsync(streamId, _definition.Name, data, cancellationToken);
+        CacheData data = new(eventStreamId, _state.LastSeq, _definition.ConfigHash, serializedState);
+        await _cache.SaveAsync(eventStreamId, _definition.Name, data, cancellationToken);
     }
 
-    // Deserialize raw JSON lines (from IEventStore) into EventEnvelope list.
+    // Deserialize raw JSON lines (from IEventStreamStore) into EventEnvelope list.
     private static List<EventEnvelope> DeserializeEvents(IReadOnlyList<string> lines)
     {
         List<EventEnvelope> events = new(lines.Count);
         foreach (string line in lines)
         {
-            EventEnvelope? envelope = JsonSerializer.Deserialize<EventEnvelope>(line, EventStreamJson.Options);
+            EventEnvelope? envelope = JsonSerializer.Deserialize<EventEnvelope>(line, SpondereJson.Options);
             if (envelope is not null)
                 events.Add(envelope);
         }

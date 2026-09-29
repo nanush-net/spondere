@@ -1,41 +1,50 @@
 using System.Text.Json;
+using Spondere.Core;
 using Spondere.Core.Persistence;
 
 namespace Spondere.Server.Stores;
 
-// File-backed JSON implementation of IStore<T> (D-CS-006). One JSON file
+// File-backed JSON implementation of IEntityStore<T> (D-CS-006). One JSON file
 // per entity: {root}/{id}.json. Writes are atomic through AtomicWrite
-// (D-ES-018). The store assigns entity IDs as GUIDs.
+// (D-ES-018). The caller assigns entity IDs; the store persists what it's
+// given and rejects empty or pre-existing IDs.
 //
-// Entity serialization is delegated to a StoreSerializer<T> that knows
-// how to serialize/deserialize each entity type and extract its ID.
-// The store itself is type-agnostic - it reads, writes, and lists files.
-internal sealed class FileStore<T> : IStore<T> where T : class
+// Entity-specific logic (id extraction, filtering) is delegated to an
+// EntityTypeInfo<T>. The store itself is type-agnostic - it reads, writes,
+// and lists files. Serialization options are shared system-wide
+// (SpondereJson.Options), not per-type.
+internal sealed class FileEntityStore<T> : IEntityStore<T> where T : class
 {
     private readonly string _root;
-    private readonly StoreSerializer<T> _serializer;
+    private readonly EntityTypeInfo<T> _typeInfo;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
 
-    internal FileStore(string root, StoreSerializer<T> serializer)
+    internal FileEntityStore(string root, EntityTypeInfo<T> typeInfo)
     {
         _root = root;
-        _serializer = serializer;
+        _typeInfo = typeInfo;
     }
 
     public async ValueTask<T> CreateAsync(T entity, CancellationToken cancellationToken)
     {
+        string id = _typeInfo.GetId(entity);
+
+        if (string.IsNullOrEmpty(id))
+            throw new InvalidOperationException("Entity ID must be set before create. The caller is responsible for ID assignment.");
+
+        string path = GetFilePath(id);
+
         await _writeGate.WaitAsync(cancellationToken);
         try
         {
-            string id = Guid.NewGuid().ToString("N");
-            T withId = _serializer.AssignId(entity, id);
-            string json = JsonSerializer.Serialize(withId, _serializer.Options);
-            string path = GetFilePath(id);
+            if (File.Exists(path))
+                throw new InvalidOperationException($"Entity '{id}' already exists.");
 
+            string json = JsonSerializer.Serialize(entity, SpondereJson.Options);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             await AtomicWrite.WriteAllTextAsync(path, json, cancellationToken);
 
-            return withId;
+            return entity;
         }
         finally
         {
@@ -51,7 +60,7 @@ internal sealed class FileStore<T> : IStore<T> where T : class
             return null;
 
         string json = await File.ReadAllTextAsync(path, cancellationToken);
-        return JsonSerializer.Deserialize<T>(json, _serializer.Options);
+        return JsonSerializer.Deserialize<T>(json, SpondereJson.Options);
     }
 
     public async ValueTask<T> UpdateAsync(T entity, CancellationToken cancellationToken)
@@ -59,8 +68,8 @@ internal sealed class FileStore<T> : IStore<T> where T : class
         await _writeGate.WaitAsync(cancellationToken);
         try
         {
-            string id = _serializer.GetId(entity);
-            string json = JsonSerializer.Serialize(entity, _serializer.Options);
+            string id = _typeInfo.GetId(entity);
+            string json = JsonSerializer.Serialize(entity, SpondereJson.Options);
             string path = GetFilePath(id);
 
             if (!File.Exists(path))
@@ -97,7 +106,7 @@ internal sealed class FileStore<T> : IStore<T> where T : class
 
     public async ValueTask<IReadOnlyList<T>> ListAsync(StoreFilter? filter, CancellationToken cancellationToken)
     {
-        string directory = GetEntityDirectory();
+        string directory = _root;
 
         if (!Directory.Exists(directory))
             return Array.Empty<T>();
@@ -109,19 +118,17 @@ internal sealed class FileStore<T> : IStore<T> where T : class
             cancellationToken.ThrowIfCancellationRequested();
 
             string json = await File.ReadAllTextAsync(filePath, cancellationToken);
-            T? entity = JsonSerializer.Deserialize<T>(json, _serializer.Options);
+            T? entity = JsonSerializer.Deserialize<T>(json, SpondereJson.Options);
 
             if (entity is null)
                 continue;
 
-            if (filter is null || _serializer.MatchesFilter(entity, filter))
+            if (filter is null || _typeInfo.MatchesFilter(entity, filter))
                 results.Add(entity);
         }
 
         return results;
     }
-
-    private string GetEntityDirectory() => _root;
 
     private string GetFilePath(string id) => Path.Combine(_root, $"{id}.json");
 }

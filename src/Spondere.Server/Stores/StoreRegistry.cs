@@ -1,16 +1,17 @@
 using System.Collections.Concurrent;
 using Spondere.Core.Config;
+using Spondere.Core.Events;
 using Spondere.Core.Persistence;
 
 namespace Spondere.Server.Stores;
 
-// Per-user, per-entity-type FileStore<T> registry. One store per
+// Per-user, per-entity-type FileEntityStore<T> registry. One store per
 // (user, entity type), created on first access and cached.
 // User root: {root}/{userId}/{entityType}/
 //
 // The registry holds stores for all entity types (Archetype, Instance,
-// Promoted) keyed by (userId, Type). Each entity type has its own
-// StoreSerializer<T> registered at composition.
+// Promoted, EventStream) keyed by (userId, Type). Each entity type has its
+// own EntityTypeInfo<T> registered at composition.
 internal sealed class StoreRegistry
 {
     private readonly string _root;
@@ -21,28 +22,34 @@ internal sealed class StoreRegistry
         _root = root;
     }
 
-    internal IStore<Archetype> GetArchetypeStore(string userId)
+    internal IEntityStore<Archetype> GetArchetypeStore(string userId)
     {
-        return (IStore<Archetype>)_stores.GetOrAdd((userId, typeof(Archetype)), _ =>
-            CreateStore<Archetype>(userId, "archetypes", new ArchetypeSerializer()));
+        return (IEntityStore<Archetype>)_stores.GetOrAdd((userId, typeof(Archetype)), _ =>
+            CreateStore<Archetype>(userId, "archetypes", new ArchetypeTypeInfo()));
     }
 
-    internal IStore<Instance> GetInstanceStore(string userId)
+    internal IEntityStore<Instance> GetInstanceStore(string userId)
     {
-        return (IStore<Instance>)_stores.GetOrAdd((userId, typeof(Instance)), _ =>
-            CreateStore<Instance>(userId, "instances", new InstanceSerializer()));
+        return (IEntityStore<Instance>)_stores.GetOrAdd((userId, typeof(Instance)), _ =>
+            CreateStore<Instance>(userId, "instances", new InstanceTypeInfo()));
     }
 
-    internal IStore<Promoted> GetPromotedStore(string userId)
+    internal IEntityStore<Promoted> GetPromotedStore(string userId)
     {
-        return (IStore<Promoted>)_stores.GetOrAdd((userId, typeof(Promoted)), _ =>
-            CreateStore<Promoted>(userId, "promoted", new PromotedSerializer()));
+        return (IEntityStore<Promoted>)_stores.GetOrAdd((userId, typeof(Promoted)), _ =>
+            CreateStore<Promoted>(userId, "promoted", new PromotedTypeInfo()));
     }
 
-    private FileStore<T> CreateStore<T>(string userId, string entityDirectoryName, StoreSerializer<T> serializer) where T : class
+    internal IEntityStore<EventStream> GetEventStreamStore(string userId)
+    {
+        return (IEntityStore<EventStream>)_stores.GetOrAdd((userId, typeof(EventStream)), _ =>
+            CreateStore<EventStream>(userId, "streams", new EventStreamTypeInfo()));
+    }
+
+    private FileEntityStore<T> CreateStore<T>(string userId, string entityDirectoryName, EntityTypeInfo<T> typeInfo) where T : class
     {
         string entityRoot = Path.Combine(_root, userId, entityDirectoryName);
         Directory.CreateDirectory(entityRoot);
-        return new FileStore<T>(entityRoot, serializer);
+        return new FileEntityStore<T>(entityRoot, typeInfo);
     }
 }

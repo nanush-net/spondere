@@ -4,7 +4,7 @@ using System.Net.Http.Headers;
 namespace Spondere.Client.Server;
 
 // Shared HTTP transport to the Spondere server. All remote seam adapters
-// (RemoteEventStore, RemoteContentStore, RemoteStore<T>) route through one
+// (RemoteEventStreamStore, RemoteContentStore, RemoteStore<T>) route through one
 // transport. User header (User-Id) is sent on every request for per-user
 // scoping.
 internal sealed class ServerTransport

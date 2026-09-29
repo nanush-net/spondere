@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Spondere.Client.UI.Composition;
 using Spondere.Client.UI.ViewModels;
@@ -19,8 +20,13 @@ public class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        IConfiguration configuration = new ConfigurationBuilder()
+            .SetBasePath(AppContext.BaseDirectory)
+            .AddJsonFile("appsettings.json", optional: false)
+            .Build();
+
         ServiceCollection services = new();
-        services.AddSpondereServices();
+        services.AddSpondereServices(configuration);
         _provider = services.BuildServiceProvider();
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
@@ -31,8 +37,26 @@ public class App : Application
                 DataContext = _provider.GetRequiredService<MainWindowViewModel>()
             };
             desktop.ShutdownRequested += (_, _) => _provider?.Dispose();
+
+            // Fire-and-forget roster load. The window appears immediately;
+            // the roster populates once the server responds.
+            RosterViewModel roster = _provider.GetRequiredService<RosterViewModel>();
+            _ = LoadRosterAsync(roster);
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static async Task LoadRosterAsync(RosterViewModel roster)
+    {
+        try
+        {
+            await roster.LoadAsync(CancellationToken.None);
+        }
+        catch
+        {
+            // RosterViewModel.LoadAsync already logs internally.
+            // Swallow here so the fire-and-forget doesn't surface as unhandled.
+        }
     }
 }

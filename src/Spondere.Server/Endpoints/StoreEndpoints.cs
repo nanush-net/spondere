@@ -20,31 +20,31 @@ internal static class StoreEndpoints
     private static void MapEntityStore<T>(
         WebApplication app,
         string routePrefix,
-        Func<string, IStore<T>> getStore,
+        Func<string, IEntityStore<T>> getStore,
         Func<T, string> getId) where T : class
     {
         app.MapPost($"/{routePrefix}", async (T entity, HttpContext ctx, CancellationToken ct) =>
         {
             string userId = ContentStoreEndpoints.GetUserId(ctx);
-            IStore<T> store = getStore(userId);
-            T created = await store.CreateAsync(entity, ct);
+            IEntityStore<T> entityStore = getStore(userId);
+            T created = await entityStore.CreateAsync(entity, ct);
             return Results.Json(created);
         });
 
         app.MapGet($"/{routePrefix}", async (HttpContext ctx, CancellationToken ct) =>
         {
             string userId = ContentStoreEndpoints.GetUserId(ctx);
-            IStore<T> store = getStore(userId);
+            IEntityStore<T> entityStore = getStore(userId);
             StoreFilter? filter = BuildFilter(ctx);
-            IReadOnlyList<T> entities = await store.ListAsync(filter, ct);
+            IReadOnlyList<T> entities = await entityStore.ListAsync(filter, ct);
             return Results.Json(entities);
         });
 
         app.MapGet($"/{routePrefix}/{{id}}", async (string id, HttpContext ctx, CancellationToken ct) =>
         {
             string userId = ContentStoreEndpoints.GetUserId(ctx);
-            IStore<T> store = getStore(userId);
-            T? entity = await store.ReadAsync(id, ct);
+            IEntityStore<T> entityStore = getStore(userId);
+            T? entity = await entityStore.ReadAsync(id, ct);
             return entity is not null ? Results.Json(entity) : Results.NotFound();
         });
 
@@ -56,16 +56,16 @@ internal static class StoreEndpoints
                 return Results.BadRequest($"Route ID '{id}' does not match entity ID '{bodyId}'.");
 
             string userId = ContentStoreEndpoints.GetUserId(ctx);
-            IStore<T> store = getStore(userId);
-            T updated = await store.UpdateAsync(entity, ct);
+            IEntityStore<T> entityStore = getStore(userId);
+            T updated = await entityStore.UpdateAsync(entity, ct);
             return Results.Json(updated);
         });
 
         app.MapDelete($"/{routePrefix}/{{id}}", async (string id, HttpContext ctx, CancellationToken ct) =>
         {
             string userId = ContentStoreEndpoints.GetUserId(ctx);
-            IStore<T> store = getStore(userId);
-            bool deleted = await store.DeleteAsync(id, ct);
+            IEntityStore<T> entityStore = getStore(userId);
+            bool deleted = await entityStore.DeleteAsync(id, ct);
             return deleted ? Results.Ok() : Results.NotFound();
         });
     }

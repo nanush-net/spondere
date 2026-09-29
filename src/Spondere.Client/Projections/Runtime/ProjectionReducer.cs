@@ -16,49 +16,49 @@ internal sealed class ProjectionReducer
 
     // Process an event: evaluate each rule, execute matching actions.
     // Returns true if any rule matched (caller may use this for logging).
-    internal void ReduceEvent(ProjectionState state, string streamId, EventEnvelope envelope)
+    internal void ReduceEvent(ProjectionState state, string eventStreamId, EventEnvelope envelope)
     {
         foreach (ReducerRule rule in _definition.Rules)
         {
             if (!FieldValueExtractor.MatchesFilters(rule.Filters, envelope))
                 continue;
 
-            ExecuteAction(state, rule.Action, streamId, envelope);
+            ExecuteAction(state, rule.Action, eventStreamId, envelope);
         }
 
         if (envelope.Seq is not null && envelope.Seq.Value > state.LastSeq)
             state.LastSeq = envelope.Seq.Value;
     }
 
-    private static void ExecuteAction(ProjectionState state, RuleAction action, string streamId, EventEnvelope envelope)
+    private static void ExecuteAction(ProjectionState state, RuleAction action, string eventStreamId, EventEnvelope envelope)
     {
         switch (action.ActionType)
         {
             case RuleActionType.Set:
-                ExecuteSet(state, action, streamId, envelope);
+                ExecuteSet(state, action, eventStreamId, envelope);
                 break;
 
             case RuleActionType.Append:
-                ExecuteAppend(state, action, streamId, envelope);
+                ExecuteAppend(state, action, eventStreamId, envelope);
                 break;
 
             case RuleActionType.Update:
-                ExecuteUpdate(state, action, streamId, envelope);
+                ExecuteUpdate(state, action, eventStreamId, envelope);
                 break;
         }
     }
 
-    private static void ExecuteSet(ProjectionState state, RuleAction action, string streamId, EventEnvelope envelope)
+    private static void ExecuteSet(ProjectionState state, RuleAction action, string eventStreamId, EventEnvelope envelope)
     {
         if (!state.ValueSlots.ContainsKey(action.TargetSlot))
             return;
 
         FieldMapping mapping = action.SetFields[0];
-        object? value = FieldValueExtractor.ExtractValue(mapping, streamId, envelope, streamNodeId: null, streamRunId: null);
+        object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null);
         state.ValueSlots[action.TargetSlot] = value;
     }
 
-    private static void ExecuteAppend(ProjectionState state, RuleAction action, string streamId, EventEnvelope envelope)
+    private static void ExecuteAppend(ProjectionState state, RuleAction action, string eventStreamId, EventEnvelope envelope)
     {
         if (!state.CollectionSlots.TryGetValue(action.TargetSlot, out List<CollectionItem>? collection))
             return;
@@ -66,14 +66,14 @@ internal sealed class ProjectionReducer
         CollectionItem item = new();
         foreach (FieldMapping mapping in action.SetFields)
         {
-            object? value = FieldValueExtractor.ExtractValue(mapping, streamId, envelope, streamNodeId: null, streamRunId: null);
+            object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null);
             item.SetField(mapping.TargetItemFieldName, value);
         }
 
         collection.Add(item);
     }
 
-    private static void ExecuteUpdate(ProjectionState state, RuleAction action, string streamId, EventEnvelope envelope)
+    private static void ExecuteUpdate(ProjectionState state, RuleAction action, string eventStreamId, EventEnvelope envelope)
     {
         if (!state.CollectionSlots.TryGetValue(action.TargetSlot, out List<CollectionItem>? collection))
             return;
@@ -83,12 +83,12 @@ internal sealed class ProjectionReducer
 
         foreach (CollectionItem item in collection)
         {
-            if (!FieldValueExtractor.MatchesItem(action.MatchConditions, item, streamId, envelope, streamNodeId: null, streamRunId: null))
+            if (!FieldValueExtractor.MatchesItem(action.MatchConditions, item, eventStreamId, envelope, streamNodeId: null, streamRunId: null))
                 continue;
 
             foreach (FieldMapping mapping in action.SetFields)
             {
-                object? value = FieldValueExtractor.ExtractValue(mapping, streamId, envelope, streamNodeId: null, streamRunId: null);
+                object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null);
                 item.SetField(mapping.TargetItemFieldName, value);
             }
         }

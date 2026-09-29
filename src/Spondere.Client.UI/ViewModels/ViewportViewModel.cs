@@ -24,7 +24,7 @@ public partial class ViewportViewModel : ObservableObject
     private string _streamName = "";
 
     [ObservableProperty]
-    private string _streamId = "";
+    private string _eventStreamId = "";
 
     [ObservableProperty]
     private StreamStatus _streamStatus = StreamStatus.Idle;

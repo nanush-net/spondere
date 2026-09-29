@@ -11,6 +11,9 @@
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Lucide.Avalonia" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Json" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
     <PackageReference Include="Microsoft.Extensions.Logging" />
     <PackageReference Include="Microsoft.Extensions.Logging.Console" />
   </ItemGroup>
@@ -22,5 +25,10 @@
     <AvaloniaResource Include="Assets/Fonts/JetBrainsMono-Bold.ttf" />
     <AvaloniaResource Include="Assets/Fonts/Marcellus-Regular.ttf" />
     <AvaloniaResource Include="Assets/Images/LogoMark.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="appsettings.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 </Project>

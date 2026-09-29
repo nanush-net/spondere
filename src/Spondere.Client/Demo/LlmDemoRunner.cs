@@ -76,6 +76,7 @@ public static class LlmDemoRunner
             userId);
 
         RemoteContentStore contentStore = new(transport);
+        RemoteEventStreamService eventStreamService = new(transport);
 
         // --- Inference dispatcher (leg-specific) ---
         IInferenceDispatcher dispatcher;
@@ -196,8 +197,8 @@ public static class LlmDemoRunner
             Console.WriteLine($"  {input.Key} ({input.TypeName}, {(input.Required ? "required" : "optional")})");
 
         // --- Store<T>: persist archetype and instance to the server ---
-        RemoteStore<Archetype> archetypeStore = new(transport, "archetypes", a => a.Id);
-        RemoteStore<Instance> instanceStore = new(transport, "instances", i => i.Id);
+        RemoteEntityStore<Archetype> archetypeEntityStore = new(transport, "archetypes", a => a.Id);
+        RemoteEntityStore<Instance> instanceEntityStore = new(transport, "instances", i => i.Id);
 
         // Build a default layout: one section per node, items in descriptor order.
         List<LayoutSection> layoutSections = new();
@@ -216,18 +217,18 @@ public static class LlmDemoRunner
         // stored on the archetype - it is recomputed from the graph + type
         // registry on load.
         Archetype archetype = new(
-            id: string.Empty,
+            id: Guid.NewGuid().ToString("N"),
             graph: validated,
             layout: layout,
             validationHash: validated.GraphHash);
 
-        Archetype persistedArchetype = await archetypeStore.CreateAsync(archetype, CancellationToken.None);
+        Archetype persistedArchetype = await archetypeEntityStore.CreateAsync(archetype, CancellationToken.None);
         Console.WriteLine($"archetype created: {persistedArchetype.Id}");
         Console.WriteLine($"  validation hash: {persistedArchetype.ValidationHash}");
         Console.WriteLine($"  layout sections: {persistedArchetype.Layout.Sections.Count}");
 
         // Read it back.
-        Archetype? loadedArchetype = await archetypeStore.ReadAsync(persistedArchetype.Id, CancellationToken.None);
+        Archetype? loadedArchetype = await archetypeEntityStore.ReadAsync(persistedArchetype.Id, CancellationToken.None);
         if (loadedArchetype is null)
         {
             Console.WriteLine("ERROR: archetype read-back failed");
@@ -250,7 +251,7 @@ public static class LlmDemoRunner
         // --- Build instance (establishes the entity shape, D-CS-017) ---
         // ArchetypeRef is now the store-assigned archetype entity ID (CP3).
         Instance instance = new(
-            id: string.Empty,
+            id: Guid.NewGuid().ToString("N"),
             archetypeRef: persistedArchetype.Id,
             profile: profile,
             isPublic: true,
@@ -258,12 +259,12 @@ public static class LlmDemoRunner
             category: "demo",
             tags: ["llm", poolPrefix]);
 
-        Instance persistedInstance = await instanceStore.CreateAsync(instance, CancellationToken.None);
+        Instance persistedInstance = await instanceEntityStore.CreateAsync(instance, CancellationToken.None);
         Console.WriteLine($"instance created: {persistedInstance.Id}");
         Console.WriteLine($"  archetype ref: {persistedInstance.ArchetypeRef}");
 
         // Read it back.
-        Instance? loadedInstance = await instanceStore.ReadAsync(persistedInstance.Id, CancellationToken.None);
+        Instance? loadedInstance = await instanceEntityStore.ReadAsync(persistedInstance.Id, CancellationToken.None);
         if (loadedInstance is null)
         {
             Console.WriteLine("ERROR: instance read-back failed");
@@ -271,11 +272,13 @@ public static class LlmDemoRunner
         }
         Console.WriteLine($"instance read-back: {loadedInstance.Id} (archetype ref match: {loadedInstance.ArchetypeRef == persistedInstance.ArchetypeRef})");
 
-        // List archetypes and instances.
-        IReadOnlyList<Archetype> allArchetypes = await archetypeStore.ListAsync(null, CancellationToken.None);
+        // List archetypes and instances. Note: ListAsync deserializes every
+        // file on the server side - two HTTP round-trips for diagnostic output.
+        // Fine for demo; would be wasteful if called frequently in production.
+        IReadOnlyList<Archetype> allArchetypes = await archetypeEntityStore.ListAsync(null, CancellationToken.None);
         Console.WriteLine($"archetypes on server: {allArchetypes.Count}");
 
-        IReadOnlyList<Instance> allInstances = await instanceStore.ListAsync(null, CancellationToken.None);
+        IReadOnlyList<Instance> allInstances = await instanceEntityStore.ListAsync(null, CancellationToken.None);
         Console.WriteLine($"instances on server: {allInstances.Count}");
 
         // --- Validate config (structural, D-CS-026) ---
@@ -321,11 +324,15 @@ public static class LlmDemoRunner
         foreach (KeyValuePair<string, object> kvp in resolution.Config.Values)
             Console.WriteLine($"  {kvp.Key} = {kvp.Value}");
 
-        // --- Event stream ---
-        EventStream stream = new(Guid.NewGuid(), name: $"llm-{poolPrefix}");
-        Console.WriteLine($"stream: {stream.StreamId}");
+        // --- Event stream (server-side compound creation: entity + tape + StreamCreated) ---
+        EventStream eventStream = await eventStreamService.CreateAsync(
+            $"LLM Demo - {poolPrefix} pool",
+            instanceRef: persistedInstance.Id,
+            CancellationToken.None);
+        string eventStreamId = eventStream.Id;
+        Console.WriteLine($"event stream: {eventStreamId}");
 
-        ConsoleEventSink sink = new(new RemoteEventStore(transport), stream.StreamId);
+        ConsoleEventSink sink = new(new RemoteEventStreamStore(transport), eventStreamId);
         Console.WriteLine("events:");
 
         // --- Runtime ---

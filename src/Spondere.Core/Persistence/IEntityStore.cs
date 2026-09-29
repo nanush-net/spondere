@@ -7,9 +7,10 @@ namespace Spondere.Core.Persistence;
 // interfaces. Specialized query interfaces sit on top and filter Store
 // results (D-CS-006).
 //
-// The store assigns entity IDs. The caller provides the entity without
-// an ID for Create; the store assigns and returns the persisted entity.
-public interface IStore<T> where T : class
+// The caller assigns entity IDs. The store persists what it's given and
+// returns the persisted entity. The store rejects creates with an empty
+// ID or a pre-existing ID.
+public interface IEntityStore<T> where T : class
 {
     ValueTask<T> CreateAsync(T entity, CancellationToken cancellationToken);
 

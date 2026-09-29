@@ -63,7 +63,7 @@ internal sealed class StreamBinder
         CollectionItem? matchingItem = null;
         foreach (CollectionItem item in collection)
         {
-            if (FieldValueExtractor.MatchesItem(binding.MatchConditions, item, streamId: null, envelope: null, streamNodeId: nodeId, streamRunId: runId))
+            if (FieldValueExtractor.MatchesItem(binding.MatchConditions, item, eventStreamId: null, envelope: null, streamNodeId: nodeId, streamRunId: runId))
             {
                 matchingItem = item;
                 break;
@@ -87,7 +87,7 @@ internal sealed class StreamBinder
         CollectionItem newItem = new();
         foreach (FieldMapping field in binding.CreateFields)
         {
-            object? value = FieldValueExtractor.ExtractValue(field, streamId: null, envelope: null, streamNodeId: nodeId, streamRunId: runId);
+            object? value = FieldValueExtractor.ExtractValue(field, eventStreamId: null, envelope: null, streamNodeId: nodeId, streamRunId: runId);
             newItem.SetField(field.TargetItemFieldName, value);
         }
 

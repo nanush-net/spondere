@@ -1,43 +1,89 @@
 using System.Text.Json;
+using Spondere.Core;
 using Spondere.Core.Events;
+using Spondere.Core.Persistence;
 
 namespace Spondere.Server.Stores;
 
-// Per-stream append-only JSON Lines store. The store is the single appender:
-// first append creates the file with StreamCreated, every later event takes the
+// Per-stream append-only JSON Lines store. The store is the single appender.
+// StreamCreated is written at creation time via InitializeAsync (called by
+// EventStreamService), not lazily on first append. Every event takes the
 // next seq from the shared server-global sequencer - one authoritative order
-// across all streams. A pre-existing file (prior boot) skips StreamCreated.
-// Flush to disk before returning; the confirmation the engine awaits is durable.
-internal sealed class FileEventStore : IEventStore
+// across all streams. A pre-existing file (prior boot) is detected and
+// StreamCreated is not re-emitted. Flush to disk before returning; the
+// confirmation the engine awaits is durable.
+internal sealed class FileEventStreamStore : IEventStreamStore
 {
-    private readonly string _streamId;
+    private readonly string _eventStreamId;
     private readonly EventSequencer _sequencer;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
 
-    // First append writes StreamCreated (lazy stream birth).
+    // Set by InitializeAsync or by detecting a pre-existing file.
     private bool _streamCreated;
 
-    internal FileEventStore(string streamId, string rootDirectory, EventSequencer sequencer)
+    internal FileEventStreamStore(string eventStreamId, string rootDirectory, EventSequencer sequencer)
     {
-        _streamId = streamId;
+        _eventStreamId = eventStreamId;
         _sequencer = sequencer;
 
         // Root is resolved once at composition; the store only places its file.
-        FilePath = Path.Combine(rootDirectory, $"{_streamId}.jsonl");
+        FilePath = Path.Combine(rootDirectory, $"{_eventStreamId}.jsonl");
     }
 
     internal string FilePath { get; }
 
-    public async ValueTask<EventEnvelope> AppendAsync(string streamId, EventEnvelope envelope, CancellationToken cancellationToken)
+    // Called by EventStreamService at creation time. Writes StreamCreated as
+    // the tape's first event. If the file already exists (prior boot), the
+    // stream is already initialized and this is a no-op.
+    internal async Task InitializeAsync(CancellationToken cancellationToken)
     {
-        if (streamId != _streamId)
-            throw new InvalidOperationException($"Store serves stream '{_streamId}', append targeted '{streamId}'.");
+        if (File.Exists(FilePath))
+        {
+            _streamCreated = true;
+            return;
+        }
+
+        await _writeGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (File.Exists(FilePath))
+            {
+                _streamCreated = true;
+                return;
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+
+            long birthSeq = await _sequencer.Next(cancellationToken);
+            EventEnvelope streamCreated = CreateStreamCreatedEnvelope(birthSeq);
+
+            await using FileStream file = new(FilePath, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+            await using StreamWriter writer = new(file);
+
+            string line = JsonSerializer.Serialize(streamCreated, SpondereJson.Options);
+            await writer.WriteLineAsync(line.AsMemory(), cancellationToken);
+            await writer.FlushAsync(cancellationToken);
+
+            file.Flush(flushToDisk: true);
+
+            _streamCreated = true;
+        }
+        finally
+        {
+            _writeGate.Release();
+        }
+    }
+
+    public async ValueTask<EventEnvelope> AppendAsync(string eventStreamId, EventEnvelope envelope, CancellationToken cancellationToken)
+    {
+        if (eventStreamId != _eventStreamId)
+            throw new InvalidOperationException($"Store serves event stream '{_eventStreamId}', append targeted '{eventStreamId}'.");
 
         await _writeGate.WaitAsync(cancellationToken);
         try
         {
             // A pre-existing file means the stream was created in a prior boot.
-            // The registry prevents double-creation within one process; this
+            // The service prevents double-creation within one process; this
             // handles the reboot case. StreamCreated is not re-emitted.
             if (!_streamCreated && File.Exists(FilePath))
                 _streamCreated = true;
@@ -47,16 +93,9 @@ internal sealed class FileEventStore : IEventStore
             await using FileStream file = new(FilePath, FileMode.Append, FileAccess.Write, FileShare.Read);
             await using StreamWriter writer = new(file);
 
-            if (!_streamCreated)
-            {
-                long birthSeq = await _sequencer.Next(cancellationToken);
-                await WriteEnvelopeAsync(writer, CreateStreamCreatedEnvelope(birthSeq), cancellationToken);
-                _streamCreated = true;
-            }
-
             EventEnvelope persisted = WithSeq(envelope, await _sequencer.Next(cancellationToken));
 
-            string line = JsonSerializer.Serialize(persisted, EventStreamJson.Options);
+            string line = JsonSerializer.Serialize(persisted, SpondereJson.Options);
             await writer.WriteLineAsync(line.AsMemory(), cancellationToken);
             await writer.FlushAsync(cancellationToken);
 
@@ -70,10 +109,10 @@ internal sealed class FileEventStore : IEventStore
         }
     }
 
-    public ValueTask<IReadOnlyList<string>> ReadAfterAsync(string streamId, long seq, CancellationToken cancellationToken)
+    public ValueTask<IReadOnlyList<string>> ReadAfterAsync(string eventStreamId, long seq, CancellationToken cancellationToken)
     {
-        if (streamId != _streamId)
-            throw new InvalidOperationException($"Store serves stream '{_streamId}', read targeted '{streamId}'.");
+        if (eventStreamId != _eventStreamId)
+            throw new InvalidOperationException($"Store serves event stream '{_eventStreamId}', read targeted '{eventStreamId}'.");
 
         if (!File.Exists(FilePath))
             return new(Array.Empty<string>());
@@ -89,10 +128,10 @@ internal sealed class FileEventStore : IEventStore
         return new((IReadOnlyList<string>)lines);
     }
 
-    public ValueTask<IReadOnlyList<string>> ReadAllAsync(string streamId, CancellationToken cancellationToken)
+    public ValueTask<IReadOnlyList<string>> ReadAllAsync(string eventStreamId, CancellationToken cancellationToken)
     {
-        if (streamId != _streamId)
-            throw new InvalidOperationException($"Store serves stream '{_streamId}', read targeted '{streamId}'.");
+        if (eventStreamId != _eventStreamId)
+            throw new InvalidOperationException($"Store serves event stream '{_eventStreamId}', read targeted '{eventStreamId}'.");
 
         if (!File.Exists(FilePath))
             return new(Array.Empty<string>());
@@ -193,7 +232,7 @@ internal sealed class FileEventStore : IEventStore
 
     private static async Task WriteEnvelopeAsync(StreamWriter writer, EventEnvelope envelope, CancellationToken cancellationToken)
     {
-        string line = JsonSerializer.Serialize(envelope, EventStreamJson.Options);
+        string line = JsonSerializer.Serialize(envelope, SpondereJson.Options);
         await writer.WriteLineAsync(line.AsMemory(), cancellationToken);
     }
 }

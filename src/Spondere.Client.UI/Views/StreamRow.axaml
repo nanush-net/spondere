@@ -60,8 +60,18 @@
                     DockPanel.Dock="Left"
                     VerticalAlignment="Center"
                     Background="{Binding Status, Converter={x:Static views:StreamStatusToBrushConverter.Instance}}" />
-            <TextBlock Classes="row-name"
-                       Text="{Binding Name}" />
+            <Button Background="Transparent"
+                    BorderThickness="0"
+                    Padding="0"
+                    CornerRadius="0"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Left"
+                    x:CompileBindings="False"
+                    Command="{Binding $parent[ItemsControl].DataContext.OpenStreamCommand}"
+                    CommandParameter="{Binding}">
+                <TextBlock Classes="row-name"
+                           Text="{Binding Name}" />
+            </Button>
         </DockPanel>
     </Border>
 </UserControl>

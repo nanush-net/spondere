@@ -36,14 +36,14 @@ internal enum RuleActionType
 //   EventEnvelopeField - a field from the event envelope (node_id, run_id, etc.)
 //   EventDataField     - a field from the event's data payload (content_ref, model, etc.)
 //   StreamField        - a field from the content stream identity (node_id, run_id)
-//   StreamId           - the stream id from the bus delivery
+//   EventStreamId      - the event stream id from the bus delivery
 // If none specified, the value is a literal defined in the definition.
 internal enum ValueSource
 {
     EventEnvelopeField,
     EventDataField,
     StreamField,
-    StreamId
+    EventStreamId
 }
 
 // What a filter condition matches against on an event.

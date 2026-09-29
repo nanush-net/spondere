@@ -1,14 +1,18 @@
 namespace Spondere.Core.Events;
 
+// An event stream - the object that owns a stream's identity and metadata.
 public sealed record EventStream
 {
-    public string StreamId { get; }
+    public string Id { get; }                 // server-minted Event Stream ID
 
-    public string Name { get; }
+    public string Name { get; }               // user-given display name
 
-    public EventStream(Guid id, string name)
+    public string? InstanceRef { get; }       // related Graph Instance id
+
+    public EventStream(string id, string name, string? instanceRef)
     {
-        StreamId = $"stream-{id}";
+        Id = id;
         Name = name;
+        InstanceRef = instanceRef;
     }
 }

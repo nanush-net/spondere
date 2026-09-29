@@ -1,0 +1,125 @@
+using Spondere.Client.Server;
+using Spondere.Core.Config;
+using Spondere.Core.Events;
+using Spondere.Core.Graphs;
+using Spondere.Core.Persistence;
+
+namespace Spondere.Client.Services;
+
+// The creation service the UI uses to bring real entities into existence:
+// archetypes, instances, promoted entries, and event streams. One service,
+// one job - orchestrate creation and listing through the server-backed
+// stores. The UI binds to the results; the orchestration (build the entity,
+// call the store, list) lives here, not in the view models.
+//
+// Public so the UI can consume it; the constructor is internal because only
+// Spondere.Client can build the server-backed stores. Registration happens
+// through AddSpondereClient.
+//
+// Archetypes and instances: the client mints the ID (GUID) and the store
+// persists it as-is. Promoted entries: same - client mints, store persists.
+// Event streams: creation is a compound act on the server (entity + tape +
+// StreamCreated), so it goes through RemoteEventStreamService which calls
+// POST /streams. The server mints the event stream ID.
+public sealed class EntityCreationService
+{
+    private readonly IEntityStore<Archetype> _archetypes;
+    private readonly IEntityStore<Instance> _instances;
+    private readonly IEntityStore<Promoted> _promoted;
+    private readonly RemoteEventStreamService _eventStreamService;
+    private readonly string _userId;
+
+    internal EntityCreationService(
+        IEntityStore<Archetype> archetypes,
+        IEntityStore<Instance> instances,
+        IEntityStore<Promoted> promoted,
+        RemoteEventStreamService eventStreamService,
+        string userId)
+    {
+        _archetypes = archetypes;
+        _instances = instances;
+        _promoted = promoted;
+        _eventStreamService = eventStreamService;
+        _userId = userId;
+    }
+
+    public Task<IReadOnlyList<Archetype>> ListArchetypesAsync(CancellationToken cancellationToken) =>
+        _archetypes.ListAsync(null, cancellationToken).AsTask();
+
+    public Task<Archetype> CreateArchetypeAsync(
+        ValidatedGraph graph,
+        ConfigPageLayout layout,
+        CancellationToken cancellationToken)
+    {
+        // Client mints the ID. Validation hash is the graph hash (D-GE-021).
+        string id = Guid.NewGuid().ToString("N");
+        Archetype archetype = new(
+            id,
+            graph,
+            layout,
+            validationHash: graph.GraphHash);
+
+        return _archetypes.CreateAsync(archetype, cancellationToken).AsTask();
+    }
+
+    public Task<IReadOnlyList<Instance>> ListInstancesAsync(CancellationToken cancellationToken) =>
+        _instances.ListAsync(null, cancellationToken).AsTask();
+
+    public Task<Instance> CreateInstanceAsync(
+        string archetypeRef,
+        Profile profile,
+        string? description,
+        CancellationToken cancellationToken)
+    {
+        // Client mints the ID. Visibility/taxonomy default for a local
+        // vertical-slice instance; not surfaced in the UI yet.
+        string id = Guid.NewGuid().ToString("N");
+        Instance instance = new(
+            id,
+            archetypeRef,
+            profile,
+            isPublic: false,
+            description,
+            category: null,
+            tags: []);
+
+        return _instances.CreateAsync(instance, cancellationToken).AsTask();
+    }
+
+    // --- Promoted (per-user roster entries, D-CS-012/D-CS-022) ---
+
+    public Task<IReadOnlyList<Promoted>> ListPromotedAsync(CancellationToken cancellationToken) =>
+        _promoted.ListAsync(null, cancellationToken).AsTask();
+
+    public Task<Promoted> CreatePromotedAsync(
+        string instanceRef,
+        string displayName,
+        string? icon,
+        CancellationToken cancellationToken)
+    {
+        // Client mints the ID. The display name is per-user (D-CS-021).
+        string id = Guid.NewGuid().ToString("N");
+        Promoted promoted = new(
+            id,
+            userId: _userId,
+            instanceRef,
+            display: new PromotedDisplay(displayName, icon));
+
+        return _promoted.CreateAsync(promoted, cancellationToken).AsTask();
+    }
+
+    // --- Event streams (server-side compound creation) ---
+
+    public Task<IReadOnlyList<EventStream>> ListEventStreamsAsync(string? instanceRef, CancellationToken cancellationToken) =>
+        _eventStreamService.ListAsync(instanceRef, cancellationToken);
+
+    public Task<EventStream> CreateEventStreamAsync(
+        string name,
+        string? instanceRef,
+        CancellationToken cancellationToken)
+    {
+        // Server mints the ID and performs the compound creation (entity +
+        // tape + StreamCreated). The client receives the created EventStream.
+        return _eventStreamService.CreateAsync(name, instanceRef, cancellationToken);
+    }
+}

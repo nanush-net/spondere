@@ -25,7 +25,7 @@ namespace Spondere.Client.Projections;
 //   thinking channel -> thinking_traces.live_content (match: node_id, run_id, Streaming; create if missing)
 internal static class ChatProjectionDefinition
 {
-    internal static ProjectionDefinition Create(string streamId)
+    internal static ProjectionDefinition Create(string eventStreamId)
     {
         StateShape shape = new(
             valueSlots:
@@ -186,7 +186,7 @@ internal static class ChatProjectionDefinition
         return new ProjectionDefinition(
             name: "chat",
             configHash: "chat-projection-v1",
-            streamIds: [streamId],
+            eventStreamIds: [eventStreamId],
             stateShape: shape,
             rules: rules,
             streamBindings: streamBindings);

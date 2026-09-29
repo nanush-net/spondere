@@ -10,7 +10,7 @@ internal static class FieldValueExtractor
 {
     // Extract a value from an event envelope or content stream based on a field mapping.
     // Returns null for literal mappings (handled by caller).
-    internal static object? ExtractValue(FieldMapping mapping, string? streamId, EventEnvelope? envelope, string? streamNodeId, Guid? streamRunId)
+    internal static object? ExtractValue(FieldMapping mapping, string? eventStreamId, EventEnvelope? envelope, string? streamNodeId, Guid? streamRunId)
     {
         if (mapping.Source is null)
             return mapping.LiteralValue;
@@ -20,7 +20,7 @@ internal static class FieldValueExtractor
             ValueSource.EventEnvelopeField => ExtractEnvelopeField(envelope, mapping.SourceFieldName),
             ValueSource.EventDataField => ExtractDataField(envelope, mapping.SourceFieldName),
             ValueSource.StreamField => ExtractStreamField(streamNodeId, streamRunId, mapping.SourceFieldName),
-            ValueSource.StreamId => streamId,
+            ValueSource.EventStreamId => eventStreamId,
             _ => null,
         };
     }
@@ -47,11 +47,11 @@ internal static class FieldValueExtractor
     }
 
     // Check if a collection item matches all match conditions.
-    internal static bool MatchesItem(IReadOnlyList<FieldMapping> matchConditions, CollectionItem item, string? streamId, EventEnvelope? envelope, string? streamNodeId, Guid? streamRunId)
+    internal static bool MatchesItem(IReadOnlyList<FieldMapping> matchConditions, CollectionItem item, string? eventStreamId, EventEnvelope? envelope, string? streamNodeId, Guid? streamRunId)
     {
         foreach (FieldMapping condition in matchConditions)
         {
-            object? expected = ExtractValue(condition, streamId, envelope, streamNodeId, streamRunId);
+            object? expected = ExtractValue(condition, eventStreamId, envelope, streamNodeId, streamRunId);
             object? actual = item.GetField(condition.TargetItemFieldName);
 
             if (!ValuesEqual(expected, actual))
@@ -80,7 +80,7 @@ internal static class FieldValueExtractor
         };
     }
 
-    // Event data arrives as JsonElement after server round-trip (RemoteEventStore
+    // Event data arrives as JsonElement after server round-trip (RemoteEventStreamStore
     // deserializes the response). The live path through the bus also receives the
     // persisted envelope from the server, so Data is always JsonElement.
     private static object? ExtractDataField(EventEnvelope? envelope, string? fieldName)

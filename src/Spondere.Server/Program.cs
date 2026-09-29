@@ -7,10 +7,10 @@ using Spondere.Server.Inference;
 using Spondere.Server.Stores;
 
 // Boot: derive seq floor as max of persistent cursor and stream tips, create
-// the shared sequencer, compose the store registries, wire inference dispatch,
-// and start the HTTP host. The server owns seq assignment and durability -
-// the client never assigns seq. User scoping: all storage paths are
-// {dataRoot}/{userId}/... via User-Id header (default: "default").
+// the shared sequencer, compose the store registries and event stream service,
+// wire inference dispatch, and start the HTTP host. The server owns seq
+// assignment and durability - the client never assigns seq. User scoping: all
+// storage paths are {dataRoot}/{userId}/... via User-Id header (default: "default").
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.AddSimpleConsole(options => options.SingleLine = true);
@@ -31,16 +31,20 @@ Directory.CreateDirectory(root);
 
 long floor = Math.Max(
     EventSequencer.LoadCursor(root),
-    FileEventStore.RecoverMaxSeq(root));
+    FileEventStreamStore.RecoverMaxSeq(root));
 
 EventSequencer sequencer = new(root, floor);
-EventStoreRegistry eventStoreRegistry = new(root, sequencer);
-ContentStoreRegistry contentStoreRegistry = new(root);
 StoreRegistry storeRegistry = new(root);
+ContentStoreRegistry contentStoreRegistry = new(root);
 
-builder.Services.AddSingleton(eventStoreRegistry);
+builder.Services.AddSingleton(sequencer);
 builder.Services.AddSingleton(contentStoreRegistry);
 builder.Services.AddSingleton(storeRegistry);
+builder.Services.AddSingleton(sp => new EventStreamService(
+    root,
+    sp.GetRequiredService<EventSequencer>(),
+    sp.GetRequiredService<StoreRegistry>(),
+    sp.GetRequiredService<ILogger<EventStreamService>>()));
 
 // Inference dispatch hosting.
 string inferenceEndpoint = builder.Configuration["Inference:Endpoint"]
@@ -62,7 +66,7 @@ builder.Services.AddSingleton<InferenceDispatcher>(sp =>
 
 WebApplication app = builder.Build();
 
-app.MapEventStoreEndpoints();
+app.MapEventStreamEndpoints(app.Services.GetRequiredService<EventStreamService>());
 app.MapContentStoreEndpoints();
 app.MapInferenceEndpoints();
 app.MapStoreEndpoints(storeRegistry);

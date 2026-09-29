@@ -20,9 +20,10 @@ internal sealed record ProjectionDefinition
     // (D-ES-018): mismatch = full rebuild. Alpha: constant per projection.
     public string ConfigHash { get; }
 
-    // Which streams to subscribe to. Alpha: one stream id. Future: multiple
-    // stream ids, or instance id with live-join (D-ES-025 SubscribeInstance).
-    public IReadOnlyList<string> StreamIds { get; }
+    // Which event streams to subscribe to. Alpha: one event stream id. Future:
+    // multiple event stream ids, or instance id with live-join (D-ES-025
+    // SubscribeInstance).
+    public IReadOnlyList<string> EventStreamIds { get; }
 
     public StateShape StateShape { get; }
 
@@ -35,14 +36,14 @@ internal sealed record ProjectionDefinition
     public ProjectionDefinition(
         string name,
         string configHash,
-        IReadOnlyList<string> streamIds,
+        IReadOnlyList<string> eventStreamIds,
         StateShape stateShape,
         IReadOnlyList<ReducerRule> rules,
         IReadOnlyList<StreamBinding> streamBindings)
     {
         Name = name;
         ConfigHash = configHash;
-        StreamIds = streamIds;
+        EventStreamIds = eventStreamIds;
         StateShape = stateShape;
         Rules = rules;
         StreamBindings = streamBindings;

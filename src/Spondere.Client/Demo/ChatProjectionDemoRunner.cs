@@ -69,7 +69,8 @@ public static class ChatProjectionDemoRunner
             userId);
 
         RemoteContentStore contentStore = new(transport);
-        RemoteEventStore eventStore = new(transport);
+        RemoteEventStreamStore eventStore = new(transport);
+        RemoteEventStreamService eventStreamService = new(transport);
 
         // --- Event bus registry (replaces ConsoleEventSink) ---
         EventBusRegistry busRegistry = new(eventStore);
@@ -163,8 +164,8 @@ public static class ChatProjectionDemoRunner
         }
 
         // --- Store<T>: persist archetype and instance ---
-        RemoteStore<Archetype> archetypeStore = new(transport, "archetypes", a => a.Id);
-        RemoteStore<Instance> instanceStore = new(transport, "instances", i => i.Id);
+        RemoteEntityStore<Archetype> archetypeEntityStore = new(transport, "archetypes", a => a.Id);
+        RemoteEntityStore<Instance> instanceEntityStore = new(transport, "instances", i => i.Id);
 
         List<LayoutSection> layoutSections = new();
         foreach (GraphNode node in validated.Nodes)
@@ -178,12 +179,12 @@ public static class ChatProjectionDemoRunner
         ConfigPageLayout layout = new(layoutSections);
 
         Archetype archetype = new(
-            id: string.Empty,
+            id: Guid.NewGuid().ToString("N"),
             graph: validated,
             layout: layout,
             validationHash: validated.GraphHash);
 
-        Archetype persistedArchetype = await archetypeStore.CreateAsync(archetype, CancellationToken.None);
+        Archetype persistedArchetype = await archetypeEntityStore.CreateAsync(archetype, CancellationToken.None);
 
         // --- Build profile ---
         Dictionary<string, ConfigEntry> profileValues = new()
@@ -199,7 +200,7 @@ public static class ChatProjectionDemoRunner
 
         // --- Build instance ---
         Instance instance = new(
-            id: string.Empty,
+            id: Guid.NewGuid().ToString("N"),
             archetypeRef: persistedArchetype.Id,
             profile: profile,
             isPublic: true,
@@ -207,7 +208,7 @@ public static class ChatProjectionDemoRunner
             category: "demo",
             tags: ["chat", "projection"]);
 
-        Instance persistedInstance = await instanceStore.CreateAsync(instance, CancellationToken.None);
+        Instance persistedInstance = await instanceEntityStore.CreateAsync(instance, CancellationToken.None);
 
         // --- Validate + resolve config ---
         ConfigValidationReport validationReport = ConfigValidator.Validate(extraction.Surface, persistedInstance.Profile);
@@ -240,9 +241,13 @@ public static class ChatProjectionDemoRunner
             return;
         }
 
-        // --- Event stream ---
-        EventStream stream = new(Guid.NewGuid(), name: "chat-projection");
-        Console.WriteLine($"stream: {stream.StreamId}");
+        // --- Event stream (server-side compound creation: entity + tape + StreamCreated) ---
+        EventStream eventStream = await eventStreamService.CreateAsync(
+            "Chat Projection Demo",
+            instanceRef: persistedInstance.Id,
+            CancellationToken.None);
+        string eventStreamId = eventStream.Id;
+        Console.WriteLine($"event stream: {eventStreamId}");
 
         // --- Projection setup ---
         StateCache stateCache = new(cacheDir, loggerFactory.CreateLogger<StateCache>());
@@ -251,7 +256,7 @@ public static class ChatProjectionDemoRunner
             Path.Combine(cacheDir, "content"),
             loggerFactory.CreateLogger<ContentCache>());
 
-        ProjectionDefinition projectionDef = ChatProjectionDefinition.Create(stream.StreamId);
+        ProjectionDefinition projectionDef = ChatProjectionDefinition.Create(eventStreamId);
         ProjectionEngine engine = new(projectionDef, eventStore, busRegistry, stateCache, contentCache);
 
         engine.StateChanged += state =>
@@ -264,7 +269,7 @@ public static class ChatProjectionDemoRunner
         Console.WriteLine("projection activated.");
 
         // --- Runtime ---
-        IEventBus bus = busRegistry.GetOrCreate(stream.StreamId);
+        IEventBus bus = busRegistry.GetOrCreate(eventStreamId);
 
         GraphRuntime runtime = new(
             bus,
@@ -303,7 +308,7 @@ public static class ChatProjectionDemoRunner
         Console.WriteLine("projection deactivated, cache saved.");
 
         // --- Verify cache file exists ---
-        string cacheFilePath = Path.Combine(cacheDir, $"{stream.StreamId}.chat.cache.json");
+        string cacheFilePath = Path.Combine(cacheDir, $"{eventStreamId}.chat.cache.json");
         if (File.Exists(cacheFilePath))
             Console.WriteLine($"cache file: {cacheFilePath}");
         else
