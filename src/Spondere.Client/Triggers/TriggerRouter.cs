@@ -13,9 +13,14 @@ internal sealed class TriggerRouter
         _triggerRegistry = triggerRegistry;
     }
 
+    // Register a trigger definition with the underlying registry.
+    public void Register(ITriggerDefinition trigger)
+    {
+        _triggerRegistry.Register(trigger);
+    }
+
     public void Bind(string triggerId, GraphRuntime runtime, string nodeId)
     {
-        EnsureRegistered(triggerId);
         _routes.Add(triggerId, (runtime, nodeId));
     }
 
@@ -27,17 +32,9 @@ internal sealed class TriggerRouter
 
     private (GraphRuntime, string) ResolveBinding(string triggerId)
     {
-        EnsureRegistered(triggerId);
-
         if (!_routes.TryGetValue(triggerId, out (GraphRuntime, string) route))
-            throw new InvalidOperationException($"Trigger '{triggerId}' is registered but has no binding.");
+            throw new InvalidOperationException($"Trigger '{triggerId}' has no binding.");
 
         return route;
-    }
-
-    private void EnsureRegistered(string triggerId)
-    {
-        if (_triggerRegistry.Find(triggerId) is null)
-            throw new InvalidOperationException($"Unknown trigger '{triggerId}'.");
     }
 }

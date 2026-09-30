@@ -152,9 +152,10 @@ public static class ChatProjectionDemoRunner
         }
 
         ValidatedGraph validated = outcome.Graph;
+        ArchetypeGraph archetypeGraph = validated.ArchetypeGraph;
 
         // --- Extract config surface ---
-        ExtractionOutcome extraction = ConfigSurfaceExtractor.Extract(validated, nodeRegistry, typeRegistry);
+        ExtractionOutcome extraction = ConfigSurfaceExtractor.Extract(archetypeGraph, nodeRegistry, typeRegistry);
         if (extraction.HasIssues)
         {
             Console.WriteLine("config surface extraction failed:");
@@ -180,7 +181,7 @@ public static class ChatProjectionDemoRunner
 
         Archetype archetype = new(
             id: Guid.NewGuid().ToString("N"),
-            graph: validated,
+            graph: archetypeGraph,
             layout: layout,
             validationHash: validated.GraphHash);
 
@@ -259,7 +260,7 @@ public static class ChatProjectionDemoRunner
         ProjectionDefinition projectionDef = ChatProjectionDefinition.Create(eventStreamId);
         ProjectionEngine engine = new(projectionDef, eventStore, busRegistry, stateCache, contentCache);
 
-        engine.StateChanged += state =>
+        engine.StateChanged += (state, _) =>
         {
             PrintProjectionState(state);
         };

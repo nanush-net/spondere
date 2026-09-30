@@ -14,54 +14,80 @@ internal sealed class ProjectionReducer
         _definition = definition;
     }
 
-    // Process an event: evaluate each rule, execute matching actions.
-    // Returns true if any rule matched (caller may use this for logging).
-    internal void ReduceEvent(ProjectionState state, string eventStreamId, EventEnvelope envelope)
+    // Process an event: evaluate each rule, execute matching actions, and
+    // return the accumulated change (which slots were touched). Returns an
+    // empty change when no rule matched.
+    internal ProjectionChange ReduceEvent(ProjectionState state, string eventStreamId, EventEnvelope envelope)
     {
+        List<string> changedValueSlots = [];
+        List<ProjectionChange.CollectionChange> collectionChanges = [];
+
         foreach (ReducerRule rule in _definition.Rules)
         {
             if (!FieldValueExtractor.MatchesFilters(rule.Filters, envelope))
                 continue;
 
-            ExecuteAction(state, rule.Action, eventStreamId, envelope);
+            ExecuteAction(state, rule.Action, eventStreamId, envelope, changedValueSlots, collectionChanges);
         }
 
         if (envelope.Seq is not null && envelope.Seq.Value > state.LastSeq)
             state.LastSeq = envelope.Seq.Value;
+
+        return new ProjectionChange(changedValueSlots, collectionChanges);
     }
 
-    private static void ExecuteAction(ProjectionState state, RuleAction action, string eventStreamId, EventEnvelope envelope)
+    private static void ExecuteAction(
+        ProjectionState state,
+        RuleAction action,
+        string eventStreamId,
+        EventEnvelope envelope,
+        List<string> changedValueSlots,
+        List<ProjectionChange.CollectionChange> collectionChanges)
     {
         switch (action.ActionType)
         {
             case RuleActionType.Set:
-                ExecuteSet(state, action, eventStreamId, envelope);
+                string? setSlot = ExecuteSet(state, action, eventStreamId, envelope);
+                if (setSlot is not null)
+                    changedValueSlots.Add(setSlot);
                 break;
 
             case RuleActionType.Append:
-                ExecuteAppend(state, action, eventStreamId, envelope);
+                (string SlotName, CollectionItem AddedItem)? appended = ExecuteAppend(state, action, eventStreamId, envelope);
+                if (appended is not null)
+                    collectionChanges.Add(new ProjectionChange.CollectionChange(appended.Value.SlotName, [appended.Value.AddedItem], []));
                 break;
 
             case RuleActionType.Update:
-                ExecuteUpdate(state, action, eventStreamId, envelope);
+                (string SlotName, List<CollectionItem> UpdatedItems)? updated = ExecuteUpdate(state, action, eventStreamId, envelope);
+                if (updated is not null)
+                    collectionChanges.Add(new ProjectionChange.CollectionChange(updated.Value.SlotName, [], updated.Value.UpdatedItems));
                 break;
         }
     }
 
-    private static void ExecuteSet(ProjectionState state, RuleAction action, string eventStreamId, EventEnvelope envelope)
+    // Returns the value slot name that was set, or null if the slot does not exist.
+    private static string? ExecuteSet(ProjectionState state, RuleAction action, string eventStreamId, EventEnvelope envelope)
     {
         if (!state.ValueSlots.ContainsKey(action.TargetSlot))
-            return;
+            return null;
 
         FieldMapping mapping = action.SetFields[0];
         object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null);
         state.ValueSlots[action.TargetSlot] = value;
+
+        return action.TargetSlot;
     }
 
-    private static void ExecuteAppend(ProjectionState state, RuleAction action, string eventStreamId, EventEnvelope envelope)
+    // Returns the target slot name + the appended item, or null if the slot does not exist.
+    private static (string SlotName, CollectionItem AddedItem)? ExecuteAppend(
+        ProjectionState state,
+        RuleAction action,
+        string eventStreamId,
+        EventEnvelope envelope)
     {
         if (!state.CollectionSlots.TryGetValue(action.TargetSlot, out List<CollectionItem>? collection))
-            return;
+            return null;
 
         CollectionItem item = new();
         foreach (FieldMapping mapping in action.SetFields)
@@ -71,15 +97,25 @@ internal sealed class ProjectionReducer
         }
 
         collection.Add(item);
+
+        return (action.TargetSlot, item);
     }
 
-    private static void ExecuteUpdate(ProjectionState state, RuleAction action, string eventStreamId, EventEnvelope envelope)
+    // Returns the target slot name + the items updated, or null if the slot
+    // does not exist or the action carries no match conditions.
+    private static (string SlotName, List<CollectionItem> UpdatedItems)? ExecuteUpdate(
+        ProjectionState state,
+        RuleAction action,
+        string eventStreamId,
+        EventEnvelope envelope)
     {
         if (!state.CollectionSlots.TryGetValue(action.TargetSlot, out List<CollectionItem>? collection))
-            return;
+            return null;
 
         if (action.MatchConditions is null)
-            return;
+            return null;
+
+        List<CollectionItem> updatedItems = [];
 
         foreach (CollectionItem item in collection)
         {
@@ -91,6 +127,10 @@ internal sealed class ProjectionReducer
                 object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null);
                 item.SetField(mapping.TargetItemFieldName, value);
             }
+
+            updatedItems.Add(item);
         }
+
+        return (action.TargetSlot, updatedItems);
     }
 }

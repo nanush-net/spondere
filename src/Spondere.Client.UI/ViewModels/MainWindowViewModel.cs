@@ -16,9 +16,15 @@ namespace Spondere.Client.UI.ViewModels;
 // Viewports are created dynamically: the roster requests stream opens or
 // stream creation, and this view model builds the viewport with real
 // identity from the server-backed entities. No demo data.
+//
+// The shell creates viewports and passes ProjectionService through, but does
+// not own projection lifecycle - the viewport does.
 public partial class MainWindowViewModel : ObservableObject
 {
-    private readonly EntityCreationService _creationService;
+    private readonly EntityService _creationService;
+    private readonly ProjectionService _projectionService;
+    private readonly RunService _runService;
+    private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<MainWindowViewModel> _logger;
 
     public ObservableCollection<ViewportViewModel> Viewports { get; } = [];
@@ -37,24 +43,34 @@ public partial class MainWindowViewModel : ObservableObject
     public MainWindowViewModel(
         RosterViewModel rosterViewModel,
         StatusBarViewModel statusBarViewModel,
-        EntityCreationService creationService,
+        EntityService creationService,
+        ProjectionService projectionService,
+        RunService runService,
+        ILoggerFactory loggerFactory,
         ILogger<MainWindowViewModel> logger)
     {
         _rosterViewModel = rosterViewModel;
         _statusBarViewModel = statusBarViewModel;
         _creationService = creationService;
+        _projectionService = projectionService;
+        _runService = runService;
+        _loggerFactory = loggerFactory;
         _logger = logger;
-        CloseViewportCommand = new RelayCommand<ViewportViewModel>(CloseViewport);
+        CloseViewportCommand = new AsyncRelayCommand<ViewportViewModel>(CloseViewportAsync);
 
         // Wire roster callbacks - the shell owns viewport lifecycle.
         rosterViewModel.OpenStreamRequested = OpenStream;
         rosterViewModel.CreateStreamRequested = CreateStream;
     }
 
-    private void CloseViewport(ViewportViewModel? viewport)
+    // Fire-and-forget for alpha, same pattern as RosterViewModel.LoadAsync in
+    // App.axaml.cs. Deactivates the projection before the viewport is dropped.
+    private async Task CloseViewportAsync(ViewportViewModel? viewport)
     {
         if (viewport is null)
             return;
+
+        await viewport.DeactivateAsync(CancellationToken.None);
 
         int index = Viewports.IndexOf(viewport);
         Viewports.Remove(viewport);
@@ -69,7 +85,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     // Open a viewport for an existing stream. If a viewport for this stream
     // already exists, focus it instead of creating a duplicate.
-    private void OpenStream(StreamViewModel stream)
+    private async void OpenStream(StreamViewModel stream)
     {
         ViewportViewModel? existing = Viewports.FirstOrDefault(v => v.EventStreamId == stream.Id);
         if (existing is not null)
@@ -87,9 +103,18 @@ public partial class MainWindowViewModel : ObservableObject
                 instanceName = instance.Name;
         }
 
-        ViewportViewModel viewport = CreateStreamViewport(stream.Id, stream.Name, instanceName);
+        ViewportViewModel viewport = CreateStreamViewport(stream.Id, stream.Name, instanceName, stream.InstanceRef);
         Viewports.Add(viewport);
         ActiveViewport = viewport;
+
+        try
+        {
+            await viewport.InitializeAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to initialize projection for stream {EventStreamId}.", stream.Id);
+        }
     }
 
     // Create a new stream on the server, add it to the roster, and open a viewport.
@@ -122,14 +147,15 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    private static ViewportViewModel CreateStreamViewport(string eventStreamId, string streamName, string instanceName)
+    private ViewportViewModel CreateStreamViewport(string eventStreamId, string streamName, string instanceName, string instanceId)
     {
-        ViewportViewModel viewport = new()
+        ViewportViewModel viewport = new(_projectionService, _runService, _loggerFactory)
         {
             Id = $"viewport-{eventStreamId}",
             Title = streamName,
             Context = ViewportContext.Stream,
             InstanceName = instanceName,
+            InstanceId = instanceId,
             StreamName = streamName,
             EventStreamId = eventStreamId,
             StreamStatus = StreamStatus.Idle

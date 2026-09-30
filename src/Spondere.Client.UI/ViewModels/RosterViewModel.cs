@@ -10,14 +10,14 @@ using Spondere.Core.Events;
 namespace Spondere.Client.UI.ViewModels;
 
 // Roster view model - the sidebar's data source. Lists promoted instances
-// and their streams from the server via EntityCreationService. No demo data.
+// and their streams from the server via EntityService. No demo data.
 //
 // Commands are exposed as RelayCommands; MainWindowViewModel wires the
 // OpenStreamRequested / CreateStreamRequested callbacks at construction
 // time so the shell owns viewport lifecycle.
 public partial class RosterViewModel : ObservableObject
 {
-    private readonly EntityCreationService _creationService;
+    private readonly EntityService _creationService;
     private readonly ILogger<RosterViewModel> _logger;
 
     public ObservableCollection<InstanceViewModel> Instances { get; } = [];
@@ -26,7 +26,7 @@ public partial class RosterViewModel : ObservableObject
     public Action<StreamViewModel>? OpenStreamRequested;
     public Action<InstanceViewModel>? CreateStreamRequested;
 
-    public RosterViewModel(EntityCreationService creationService, ILogger<RosterViewModel> logger)
+    public RosterViewModel(EntityService creationService, ILogger<RosterViewModel> logger)
     {
         _creationService = creationService;
         _logger = logger;

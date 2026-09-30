@@ -17,7 +17,7 @@ public sealed record Archetype
 {
     public string Id { get; }                        // store-assigned entity ID
 
-    public ValidatedGraph Graph { get; }             // node topology + edges + graph hash
+    public ArchetypeGraph Graph { get; }             // node topology + edges + graph hash
 
     public ConfigPageLayout Layout { get; }          // authored config page organization
 
@@ -25,7 +25,7 @@ public sealed record Archetype
 
     public Archetype(
         string id,
-        ValidatedGraph graph,
+        ArchetypeGraph graph,
         ConfigPageLayout layout,
         string validationHash)
     {

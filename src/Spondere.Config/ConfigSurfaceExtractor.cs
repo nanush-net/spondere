@@ -7,7 +7,7 @@ using Spondere.Core.Graphs;
 
 namespace Spondere.Config;
 
-// Walks a ValidatedGraph and produces an ExtractionOutcome (D-GE-009):
+// Walks an ArchetypeGraph and produces an ExtractionOutcome (D-GE-009):
 // the ConfigSurface for resolved inputs, keyed issues (D-CS-030) for states
 // the walk could not classify. Port wins over config (D-GE-010); unconnected
 // resource types are auto-surfaced (L3, D-GE-015); unconnected payload types
@@ -15,13 +15,13 @@ namespace Spondere.Config;
 // A port whose type has no TypeDefinition is emitted as an issue
 // ("port-type-not-registered") and skipped as an input - the user must
 // install the type provider; it is never silently dropped.
-// An unregistered node type cannot occur in the pipeline (only
-// GraphValidator produces a ValidatedGraph); it is likewise surfaced,
-// so contract misuse reports instead of crashing.
+// An unregistered node type is surfaced as an issue so contract misuse
+// reports instead of crashing. Extraction is not gated by graph validation
+// (D-CS-043). (D-GE-059: takes ArchetypeGraph, not ValidatedGraph)
 internal static class ConfigSurfaceExtractor
 {
     public static ExtractionOutcome Extract(
-        ValidatedGraph graph,
+        ArchetypeGraph graph,
         INodeDescriptorLookup nodeDescriptorLookup,
         TypeRegistry typeRegistry)
     {

@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -22,6 +23,10 @@ public static class ServiceCollectionExtensions
             ?? new ClientSettings();
 
         services.AddSpondereClient(clientSettings);
+        // Post has an optional DispatcherPriority parameter, so it needs an
+        // explicit wrapper to match Action<Action>.
+        services.AddProjectionService(action => Dispatcher.UIThread.Post(action));
+        services.AddRunService();
 
         services.AddSingleton<RosterViewModel>();
         services.AddSingleton<MainWindowViewModel>();

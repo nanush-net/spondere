@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Spondere.Client.UI.Layout;
 using System.Globalization;
@@ -95,6 +96,47 @@ public class StreamStatusToStringConverter : IValueConverter
             StreamStatus.Done => "Done",
             _ => null
         };
+    }
+
+    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        throw new NotSupportedException();
+    }
+}
+
+// Aligns a chat message bubble: user messages to the right, everything else
+// to the left.
+public class MessageRoleToAlignmentConverter : IValueConverter
+{
+    public static readonly MessageRoleToAlignmentConverter Instance = new();
+
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        return value is string role && role == "user"
+            ? HorizontalAlignment.Right
+            : HorizontalAlignment.Left;
+    }
+
+    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        throw new NotSupportedException();
+    }
+}
+
+// Bubble background by role: user messages carry the primary accent wash,
+// everything else sits on Bg1.
+public class MessageRoleToBrushConverter : IValueConverter
+{
+    public static readonly MessageRoleToBrushConverter Instance = new();
+
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        string key = value is string role && role == "user" ? "PrimaryWashBrush" : "Bg1Brush";
+
+        if (Application.Current?.TryFindResource(key, out var resource) == true)
+            return resource as IBrush;
+
+        return null;
     }
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)

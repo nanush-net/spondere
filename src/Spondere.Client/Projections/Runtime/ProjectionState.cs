@@ -9,7 +9,7 @@ namespace Spondere.Client.Projections;
 //
 // Value slots hold single typed values.
 // Collection slots hold ordered lists of CollectionItem.
-internal sealed class ProjectionState
+public sealed class ProjectionState
 {
     public Dictionary<string, object?> ValueSlots { get; } = [];
 

@@ -1,17 +1,23 @@
 namespace Spondere.Core.Graphs;
 
+// The engine's gate type. Wraps ArchetypeGraph - only GraphValidator can
+// construct one (internal ctor, InternalsVisibleTo from Core to Engine).
+// GraphRuntime accepts only ValidatedGraph; no code path constructs a
+// runtime from raw ArchetypeGraph. (D-GE-047, D-GE-059)
 public sealed record ValidatedGraph
 {
-    public IReadOnlyList<GraphNode> Nodes { get; }
+    public ArchetypeGraph ArchetypeGraph { get; }
 
-    public IReadOnlyList<GraphEdge> Edges { get; }
+    // Delegating properties - callers that read Nodes/Edges/GraphHash
+    // don't change.
+    public IReadOnlyList<GraphNode> Nodes => ArchetypeGraph.Nodes;
 
-    public string GraphHash { get; }
+    public IReadOnlyList<GraphEdge> Edges => ArchetypeGraph.Edges;
 
-    public ValidatedGraph(IReadOnlyList<GraphNode> nodes, IReadOnlyList<GraphEdge> edges, string graphHash)
+    public string GraphHash => ArchetypeGraph.GraphHash;
+
+    internal ValidatedGraph(ArchetypeGraph archetypeGraph)
     {
-        Nodes = nodes;
-        Edges = edges;
-        GraphHash = graphHash;
+        ArchetypeGraph = archetypeGraph;
     }
 }

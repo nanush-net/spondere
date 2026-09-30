@@ -11,4 +11,10 @@ public sealed class ClientSettings
     public string ServerUrl { get; set; } = "http://localhost:9192";
 
     public string UserId { get; set; } = "default";
+
+    public string CacheDir { get; set; } = Path.Combine(Path.GetTempPath(), "spondere-projection-cache");
+
+    // Inference provider endpoint. Local provider for alpha (no auth).
+    // API key handling deferred - local providers don't need it.
+    public string ProviderEndpoint { get; set; } = "http://localhost:11434";
 }

@@ -91,20 +91,11 @@
             </ctrl:TabStrip.ItemTemplate>
         </ctrl:TabStrip>
 
-        <!-- Body: the active tab's content -->
+        <!-- Body: the active tab's content. Content is the pane's content VM
+             (object?); the ProjectionViewModel template lives in App.axaml.
+             When Content is null (Config/Graph panes) nothing renders. -->
         <ContentControl Grid.Row="1"
                         x:CompileBindings="False"
-                        Content="{Binding ActivePane}">
-            <ContentControl.ContentTemplate>
-                <DataTemplate x:DataType="vm:PaneViewModel">
-                    <TextBlock Text="{Binding Title}"
-                               FontFamily="{StaticResource MonoFont}"
-                               FontSize="{StaticResource FontXXS}"
-                               Foreground="{StaticResource TextSubtleBrush}"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center" />
-                </DataTemplate>
-            </ContentControl.ContentTemplate>
-        </ContentControl>
+                        Content="{Binding ActivePane.Content}" />
     </Grid>
 </UserControl>

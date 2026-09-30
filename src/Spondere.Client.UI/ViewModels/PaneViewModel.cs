@@ -20,4 +20,11 @@ public partial class PaneViewModel : ObservableObject
 
     [ObservableProperty]
     private LucideIconKind _icon;
+
+    // The content view model assigned by the shell. object? so the pane has no
+    // type dependency on projection (or any other content) VMs. Shell/content
+    // separation (D-UI-041): the pane is a shell vehicle; the content VM is
+    // platform-agnostic.
+    [ObservableProperty]
+    private object? _content;
 }

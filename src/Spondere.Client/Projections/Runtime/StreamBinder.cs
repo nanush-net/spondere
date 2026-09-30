@@ -15,10 +15,10 @@ internal sealed class StreamBinder
 {
     private readonly ProjectionDefinition _definition;
     private readonly ProjectionState _state;
-    private readonly Action _onStateChanged;
+    private readonly Action<ProjectionChange> _onStateChanged;
     private readonly List<(IContentChannel Channel, Action<string> TokenHandler)> _channelBindings = [];
 
-    internal StreamBinder(ProjectionDefinition definition, ProjectionState state, Action onStateChanged)
+    internal StreamBinder(ProjectionDefinition definition, ProjectionState state, Action<ProjectionChange> onStateChanged)
     {
         _definition = definition;
         _state = state;
@@ -77,7 +77,9 @@ internal sealed class StreamBinder
             {
                 string currentContent = matchingItem.GetField(binding.ContentItemField) as string ?? string.Empty;
                 matchingItem.SetField(binding.ContentItemField, currentContent + token);
-                _onStateChanged();
+                _onStateChanged(new ProjectionChange(
+                    [],
+                    [new ProjectionChange.CollectionChange(binding.TargetSlot, [], [matchingItem])]));
             }
 
             return;
@@ -94,6 +96,8 @@ internal sealed class StreamBinder
         string initialContent = newItem.GetField(binding.ContentItemField) as string ?? string.Empty;
         newItem.SetField(binding.ContentItemField, initialContent + token);
         collection.Add(newItem);
-        _onStateChanged();
+        _onStateChanged(new ProjectionChange(
+            [],
+            [new ProjectionChange.CollectionChange(binding.TargetSlot, [newItem], [])]));
     }
 }

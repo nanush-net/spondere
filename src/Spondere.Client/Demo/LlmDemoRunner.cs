@@ -177,10 +177,11 @@ public static class LlmDemoRunner
         }
 
         ValidatedGraph validated = outcome.Graph;
+        ArchetypeGraph archetypeGraph = validated.ArchetypeGraph;
         Console.WriteLine($"graph hash: {validated.GraphHash}");
 
         // --- Extract config surface ---
-        ExtractionOutcome extraction = ConfigSurfaceExtractor.Extract(validated, nodeRegistry, typeRegistry);
+        ExtractionOutcome extraction = ConfigSurfaceExtractor.Extract(archetypeGraph, nodeRegistry, typeRegistry);
         if (extraction.HasIssues)
         {
             Console.WriteLine("config surface extraction failed:");
@@ -218,7 +219,7 @@ public static class LlmDemoRunner
         // registry on load.
         Archetype archetype = new(
             id: Guid.NewGuid().ToString("N"),
-            graph: validated,
+            graph: archetypeGraph,
             layout: layout,
             validationHash: validated.GraphHash);
 

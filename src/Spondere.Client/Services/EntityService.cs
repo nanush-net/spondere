@@ -6,9 +6,9 @@ using Spondere.Core.Persistence;
 
 namespace Spondere.Client.Services;
 
-// The creation service the UI uses to bring real entities into existence:
-// archetypes, instances, promoted entries, and event streams. One service,
-// one job - orchestrate creation and listing through the server-backed
+// The entity service the UI uses to access real entities: archetypes,
+// instances, promoted entries, and event streams. One service, one job -
+// orchestrate creation, listing, and reads through the server-backed
 // stores. The UI binds to the results; the orchestration (build the entity,
 // call the store, list) lives here, not in the view models.
 //
@@ -21,7 +21,7 @@ namespace Spondere.Client.Services;
 // Event streams: creation is a compound act on the server (entity + tape +
 // StreamCreated), so it goes through RemoteEventStreamService which calls
 // POST /streams. The server mints the event stream ID.
-public sealed class EntityCreationService
+public sealed class EntityService
 {
     private readonly IEntityStore<Archetype> _archetypes;
     private readonly IEntityStore<Instance> _instances;
@@ -29,7 +29,7 @@ public sealed class EntityCreationService
     private readonly RemoteEventStreamService _eventStreamService;
     private readonly string _userId;
 
-    internal EntityCreationService(
+    internal EntityService(
         IEntityStore<Archetype> archetypes,
         IEntityStore<Instance> instances,
         IEntityStore<Promoted> promoted,
@@ -47,7 +47,7 @@ public sealed class EntityCreationService
         _archetypes.ListAsync(null, cancellationToken).AsTask();
 
     public Task<Archetype> CreateArchetypeAsync(
-        ValidatedGraph graph,
+        ArchetypeGraph graph,
         ConfigPageLayout layout,
         CancellationToken cancellationToken)
     {
@@ -64,6 +64,13 @@ public sealed class EntityCreationService
 
     public Task<IReadOnlyList<Instance>> ListInstancesAsync(CancellationToken cancellationToken) =>
         _instances.ListAsync(null, cancellationToken).AsTask();
+
+    // Read entities by ID. Null return = not found (expected failure is data).
+    public Task<Archetype?> GetArchetypeAsync(string id, CancellationToken cancellationToken) =>
+        _archetypes.ReadAsync(id, cancellationToken).AsTask();
+
+    public Task<Instance?> ReadInstanceAsync(string id, CancellationToken cancellationToken) =>
+        _instances.ReadAsync(id, cancellationToken).AsTask();
 
     public Task<Instance> CreateInstanceAsync(
         string archetypeRef,

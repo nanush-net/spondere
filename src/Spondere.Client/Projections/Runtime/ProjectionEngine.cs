@@ -38,7 +38,7 @@ internal sealed class ProjectionEngine
     private ProjectionState _state;
     private readonly List<IDisposable> _busSubscriptions = [];
 
-    internal event Action<ProjectionState>? StateChanged;
+    internal event Action<ProjectionState, ProjectionChange>? StateChanged;
 
     internal ProjectionState CurrentState => _state;
 
@@ -82,7 +82,7 @@ internal sealed class ProjectionEngine
         }
 
         PinStateContentRefs();
-        NotifyStateChanged();
+        NotifyStateChanged(ProjectionChange.Full);
     }
 
     // Deactivate: unsubscribe, unbind streams, unpin content, write cache.
@@ -115,9 +115,9 @@ internal sealed class ProjectionEngine
     // Live event handler - wired to the event bus subscriber.
     private void OnLiveEvent(string eventStreamId, EventEnvelope envelope)
     {
-        _reducer.ReduceEvent(_state, eventStreamId, envelope);
+        ProjectionChange change = _reducer.ReduceEvent(_state, eventStreamId, envelope);
         PinStateContentRefs();
-        NotifyStateChanged();
+        NotifyStateChanged(change);
     }
 
     // Catch-up path: load cache, ReadAfter(last_seq), feed events to reducer.
@@ -171,8 +171,8 @@ internal sealed class ProjectionEngine
         }
     }
 
-    private void NotifyStateChanged()
+    private void NotifyStateChanged(ProjectionChange change)
     {
-        StateChanged?.Invoke(_state);
+        StateChanged?.Invoke(_state, change);
     }
 }

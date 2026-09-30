@@ -50,7 +50,28 @@ internal static class GraphValidator
         if (issues.Count > 0)
             return ValidationOutcome.Failed(new ValidationReport(issues));
 
-        return ValidationOutcome.Passed(new ValidatedGraph(nodes, edges, ComputeGraphHash(nodes, edges, nodeDescriptorsByNodeId)));
+        ArchetypeGraph archetypeGraph = new(nodes, edges, ComputeGraphHash(nodes, edges, nodeDescriptorsByNodeId));
+        return ValidationOutcome.Passed(new ValidatedGraph(archetypeGraph));
+    }
+
+    // Load-time hash check (D-GE-030, D-GE-060). Recomputes the hash from
+    // the graph data + resolved node descriptors. Match: fast-wrap in
+    // ValidatedGraph. Mismatch: full revalidation - structural checks may
+    // also fail. Failure: return report.
+    internal static ValidationOutcome VerifyGraphHash(ArchetypeGraph graph, NodeRegistry nodeRegistry)
+    {
+        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId = [];
+        foreach (GraphNode node in graph.Nodes)
+            nodeDescriptorsByNodeId[node.NodeId] = ResolveNodeDescriptor(node, nodeRegistry);
+
+        string computedHash = ComputeGraphHash(graph.Nodes, graph.Edges, nodeDescriptorsByNodeId);
+
+        if (computedHash == graph.GraphHash)
+            return ValidationOutcome.Passed(new ValidatedGraph(graph));
+
+        // Hash mismatch: the graph was modified after validation. Route to
+        // full validation - structural checks may also fail.
+        return Validate(graph.Nodes, graph.Edges, nodeRegistry);
     }
 
     internal static ValidationIssue? CheckNodeTypeRegistered(GraphNode node, NodeDescriptor? descriptor)

@@ -1,0 +1,110 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Spondere.Client.UI.ViewModels"
+             xmlns:views="using:Spondere.Client.UI.Views"
+             x:Class="Spondere.Client.UI.Views.ChatView"
+             x:Name="Root"
+             x:DataType="vm:ProjectionViewModel">
+    <UserControl.Styles>
+        <!-- Message bubble: role-based alignment and accent. -->
+        <Style Selector="Border.message-bubble">
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusM}" />
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="MaxWidth" Value="560" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="TextBlock.message-role">
+            <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+            <Setter Property="FontSize" Value="{StaticResource FontXXS}" />
+            <Setter Property="Foreground" Value="{StaticResource TextSubtleBrush}" />
+            <Setter Property="LetterSpacing" Value="{StaticResource LetterSpacingS}" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+        <Style Selector="TextBlock.message-content">
+            <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
+            <Setter Property="FontSize" Value="{StaticResource FontM}" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <!-- Streaming indicator dot -->
+        <Style Selector="Border.stream-dot">
+            <Setter Property="Width" Value="6" />
+            <Setter Property="Height" Value="6" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusDot}" />
+            <Setter Property="Background" Value="{StaticResource PrimaryBrightBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="6,0,0,0" />
+        </Style>
+        <!-- Input area -->
+        <Style Selector="Border.input-area">
+            <Setter Property="Background" Value="{StaticResource Bg1Brush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}" />
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
+            <Setter Property="Padding" Value="8" />
+        </Style>
+        <Style Selector="TextBox.chat-input">
+            <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
+            <Setter Property="FontSize" Value="{StaticResource FontM}" />
+            <Setter Property="Background" Value="{StaticResource Bg0Brush}" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusS}" />
+            <Setter Property="Padding" Value="8,6" />
+        </Style>
+        <Style Selector="TextBlock.run-status">
+            <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+            <Setter Property="FontSize" Value="{StaticResource FontXXS}" />
+            <Setter Property="Foreground" Value="{StaticResource TextSubtleBrush}" />
+            <Setter Property="LetterSpacing" Value="{StaticResource LetterSpacingL}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="*,Auto">
+        <!-- Message list -->
+        <ScrollViewer Grid.Row="0" x:Name="MessageScroller" Padding="12">
+            <ItemsControl ItemsSource="{Binding Messages}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ChatMessageViewModel">
+                        <Border Classes="message-bubble"
+                                HorizontalAlignment="{Binding Role, Converter={x:Static views:MessageRoleToAlignmentConverter.Instance}}"
+                                Background="{Binding Role, Converter={x:Static views:MessageRoleToBrushConverter.Instance}}">
+                            <StackPanel Orientation="Vertical">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Classes="message-role"
+                                               Text="{Binding Role, Converter={x:Static views:StringToUpperConverter.Instance}}" />
+                                    <Border Classes="stream-dot" IsVisible="{Binding IsStreaming}" />
+                                </StackPanel>
+                                <TextBlock Classes="message-content" Text="{Binding Content}" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- Input area -->
+        <Border Grid.Row="1" Classes="input-area">
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                <TextBlock Grid.Row="0" Grid.ColumnSpan="2"
+                           Classes="run-status"
+                           Margin="2,0,0,6"
+                           Text="{Binding RunStatus, TargetNullValue='IDLE'}" />
+                <TextBox Grid.Row="1" Grid.Column="0"
+                         Classes="chat-input"
+                         PlaceholderText="Type a message..."
+                         Text="{Binding InputText}" />
+                <StackPanel Grid.Row="1" Grid.Column="1"
+                            Orientation="Horizontal"
+                            Margin="8,0,0,0">
+                    <Button Content="Send"
+                            Command="{Binding SendCommand}" />
+                    <Button Content="Stop"
+                            Command="{Binding StopCommand}"
+                            Margin="4,0,0,0"
+                            IsVisible="{Binding IsRunning}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
