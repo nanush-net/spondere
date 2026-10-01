@@ -21,6 +21,11 @@ internal enum FieldType
 //   Set    - set a value slot
 //   Append - add an item to a collection slot with field values from the event
 //   Update - find items in a collection slot matching conditions, set fields
+//   Upsert - find items matching conditions, set fields; if none match, create
+//            the item from the match conditions plus the set fields. The event
+//            side of the stream binding's GetOrCreate semantics - lets a rule
+//            (e.g. ThinkingCompleted) create the item it finalizes when no live
+//            stream created one (rebuild, or reasoning that never streamed).
 //
 // Future action types (not implemented in alpha):
 //   Increment       - increment a value slot by a value from the event
@@ -29,7 +34,8 @@ internal enum RuleActionType
 {
     Set,
     Append,
-    Update
+    Update,
+    Upsert
 }
 
 // Where a field value comes from when populating state from an event or stream.

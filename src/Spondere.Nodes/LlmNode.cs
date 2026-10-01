@@ -75,16 +75,41 @@ public sealed class LlmNode : INode
         }
         catch (OperationCanceledException)
         {
+            // Run aborted mid-inference: no completion event will carry the
+            // partial content. Persist what streamed so it survives a restart.
+            await EmitPartialContentAsync(context, contentStream);
             throw;
         }
         catch (Exception ex)
         {
+            // Inference failed mid-stream: same - persist the partial content.
+            await EmitPartialContentAsync(context, contentStream);
             return NodeResult.Failed($"Inference failed: {ex.Message}");
         }
 
         string responseText = result.Content.Count > 0 ? result.Content[0].Text ?? string.Empty : string.Empty;
         byte[] responseBytes = Encoding.UTF8.GetBytes(responseText);
         string contentRef = ContentHasher.ComputeHash(responseBytes);
+
+        // Thinking traces arrive live via the "thinking" content channel. Emit the
+        // final reasoning content as a semantic event so the projection can
+        // finalize the trace (status Streaming -> Final, content_ref set).
+        if (result.Reasoning is { Count: > 0 })
+        {
+            string reasoningText = result.Reasoning[0].Text ?? string.Empty;
+            if (reasoningText.Length > 0)
+            {
+                byte[] reasoningBytes = Encoding.UTF8.GetBytes(reasoningText);
+                string reasoningRef = ContentHasher.ComputeHash(reasoningBytes);
+
+                await context.EventEmitter.EmitAsync(
+                    "Spondere.ThinkingCompleted",
+                    new { model = modelRef.ToString(), content_ref = reasoningRef },
+                    reasoningRef,
+                    reasoningBytes,
+                    cancellationToken);
+            }
+        }
 
         await context.EventEmitter.EmitAsync(
             "Spondere.InferenceCompleted",
@@ -97,5 +122,38 @@ public sealed class LlmNode : INode
         {
             ["response"] = responseText
         });
+    }
+
+    // Persist whatever streamed to the response and thinking channels before an
+    // abort or failure. The completion events never fire on these paths, so
+    // without this the partial content has no content_ref and is lost on the
+    // next projection rebuild. CancellationToken.None: a cancelled run token
+    // must not block the events reporting the abort (mirrors the engine's
+    // terminal-event emission, NodeExecutionWrapper).
+    private static async Task EmitPartialContentAsync(INodeContext context, IContentStream? contentStream)
+    {
+        if (contentStream is null)
+            return;
+
+        string response = contentStream.GetChannel("response").Content;
+        if (response.Length > 0)
+            await EmitPartialAsync(context, "Spondere.InferencePartial", response);
+
+        string thinking = contentStream.GetChannel("thinking").Content;
+        if (thinking.Length > 0)
+            await EmitPartialAsync(context, "Spondere.ThinkingPartial", thinking);
+    }
+
+    private static async Task EmitPartialAsync(INodeContext context, string eventType, string text)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(text);
+        string contentRef = ContentHasher.ComputeHash(bytes);
+
+        await context.EventEmitter.EmitAsync(
+            eventType,
+            new { content_ref = contentRef },
+            contentRef,
+            bytes,
+            CancellationToken.None);
     }
 }

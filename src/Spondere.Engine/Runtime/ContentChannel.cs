@@ -17,6 +17,8 @@ internal sealed class ContentChannel : IContentChannel
 
     public string Kind { get; }
 
+    public string Content => _content.ToString();
+
     public void WriteToken(string token)
     {
         _content.Append(token);

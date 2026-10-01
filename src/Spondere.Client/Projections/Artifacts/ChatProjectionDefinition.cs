@@ -19,6 +19,22 @@ namespace Spondere.Client.Projections;
 //   4. UserInputReceived -> Append user_messages
 //   5. InferenceStarted (LLM) -> Append assistant_messages (Streaming)
 //   6. InferenceCompleted (LLM) -> Update assistant_messages where node_id+run_id+Streaming -> Final, content_ref
+//   7. RunAborted -> Update streaming assistant_messages/thinking_traces -> Aborted
+//   8. NodeCompleted (LLM, failed) -> Update streaming assistant_messages/thinking_traces -> Failed
+//   9. ThinkingCompleted (LLM) -> Upsert thinking_traces where node_id+run_id -> Final, content_ref
+//  10. InferencePartial (LLM) -> Update assistant_messages where node_id+run_id+Streaming -> content_ref
+//  11. ThinkingPartial (LLM) -> Upsert thinking_traces where node_id+run_id -> Streaming, content_ref
+//
+// Rules 7 and 8 close out messages left Streaming when no InferenceCompleted
+// arrives: a user STOP aborts the run, and a failed inference returns without
+// completing. Without them the message status sticks at Streaming and the UI
+// streaming dot never clears.
+//
+// Rules 9 and 11 are Upsert (match-or-create): a thinking trace item is created
+// live by the stream binder, but a rebuild has no live stream - Upsert lets the
+// rule create the item from the durable event. Rules 10 and 11 attach the
+// partial content persisted when a run aborts or fails mid-inference, so the
+// text survives a restart.
 //
 // Stream bindings (GetOrCreate):
 //   response channel -> assistant_messages.live_content (match: node_id, run_id, Streaming)
@@ -137,6 +153,153 @@ internal static class ChatProjectionDefinition
                         new FieldMapping("status", literalValue: "Final"),
                         new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: "content_ref"),
                         new FieldMapping("live_content", literalValue: ""),
+                    ])),
+
+            // RunAborted -> close streaming assistant messages
+            new ReducerRule(
+                filters: [new FilterCondition(FilterType.EventType, StructuralEventTypes.RunAborted)],
+                action: new RuleAction(
+                    RuleActionType.Update,
+                    targetSlot: "assistant_messages",
+                    matchConditions:
+                    [
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("status", literalValue: "Streaming"),
+                    ],
+                    setFields:
+                    [
+                        new FieldMapping("status", literalValue: "Aborted"),
+                    ])),
+
+            // RunAborted -> close streaming thinking traces
+            new ReducerRule(
+                filters: [new FilterCondition(FilterType.EventType, StructuralEventTypes.RunAborted)],
+                action: new RuleAction(
+                    RuleActionType.Update,
+                    targetSlot: "thinking_traces",
+                    matchConditions:
+                    [
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("status", literalValue: "Streaming"),
+                    ],
+                    setFields:
+                    [
+                        new FieldMapping("status", literalValue: "Aborted"),
+                    ])),
+
+            // NodeCompleted (LLM, failed) -> close streaming assistant messages
+            new ReducerRule(
+                filters:
+                [
+                    new FilterCondition(FilterType.EventType, StructuralEventTypes.NodeCompleted),
+                    new FilterCondition(FilterType.NodeType, "Spondere.LLM"),
+                    new FilterCondition(FilterType.EventDataField, "failed", eventDataFieldName: "status"),
+                ],
+                action: new RuleAction(
+                    RuleActionType.Update,
+                    targetSlot: "assistant_messages",
+                    matchConditions:
+                    [
+                        new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("status", literalValue: "Streaming"),
+                    ],
+                    setFields:
+                    [
+                        new FieldMapping("status", literalValue: "Failed"),
+                    ])),
+
+            // NodeCompleted (LLM, failed) -> close streaming thinking traces
+            new ReducerRule(
+                filters:
+                [
+                    new FilterCondition(FilterType.EventType, StructuralEventTypes.NodeCompleted),
+                    new FilterCondition(FilterType.NodeType, "Spondere.LLM"),
+                    new FilterCondition(FilterType.EventDataField, "failed", eventDataFieldName: "status"),
+                ],
+                action: new RuleAction(
+                    RuleActionType.Update,
+                    targetSlot: "thinking_traces",
+                    matchConditions:
+                    [
+                        new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("status", literalValue: "Streaming"),
+                    ],
+                    setFields:
+                    [
+                        new FieldMapping("status", literalValue: "Failed"),
+                    ])),
+
+            // ThinkingCompleted (LLM) -> finalize the thinking trace. Upsert:
+            // the trace item is created by the live stream binder (GetOrCreate),
+            // which does not run on rebuild - so on a rebuild this rule must
+            // create the item it finalizes (match on node_id+run_id only).
+            new ReducerRule(
+                filters:
+                [
+                    new FilterCondition(FilterType.EventType, "Spondere.ThinkingCompleted"),
+                    new FilterCondition(FilterType.NodeType, "Spondere.LLM"),
+                ],
+                action: new RuleAction(
+                    RuleActionType.Upsert,
+                    targetSlot: "thinking_traces",
+                    matchConditions:
+                    [
+                        new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                    ],
+                    setFields:
+                    [
+                        new FieldMapping("status", literalValue: "Final"),
+                        new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: "content_ref"),
+                    ])),
+
+            // InferencePartial (LLM) -> attach partial response content. Emitted
+            // when a run aborts or fails mid-inference; the message item already
+            // exists (InferenceStarted), so the content_ref lands on it before the
+            // abort/failed status rules run.
+            new ReducerRule(
+                filters:
+                [
+                    new FilterCondition(FilterType.EventType, "Spondere.InferencePartial"),
+                    new FilterCondition(FilterType.NodeType, "Spondere.LLM"),
+                ],
+                action: new RuleAction(
+                    RuleActionType.Update,
+                    targetSlot: "assistant_messages",
+                    matchConditions:
+                    [
+                        new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("status", literalValue: "Streaming"),
+                    ],
+                    setFields:
+                    [
+                        new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: "content_ref"),
+                    ])),
+
+            // ThinkingPartial (LLM) -> attach partial thinking content. Upsert:
+            // on rebuild no stream created the item, so this creates it (Streaming)
+            // with the content_ref; the abort/failed status rules then finalize it.
+            new ReducerRule(
+                filters:
+                [
+                    new FilterCondition(FilterType.EventType, "Spondere.ThinkingPartial"),
+                    new FilterCondition(FilterType.NodeType, "Spondere.LLM"),
+                ],
+                action: new RuleAction(
+                    RuleActionType.Upsert,
+                    targetSlot: "thinking_traces",
+                    matchConditions:
+                    [
+                        new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                    ],
+                    setFields:
+                    [
+                        new FieldMapping("status", literalValue: "Streaming"),
+                        new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: "content_ref"),
                     ])),
         ];
 

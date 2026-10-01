@@ -112,13 +112,16 @@ public sealed class OpenAIAdapter : IInferenceAdapter
 
     // Parses SSE lines from /v1/chat/completions stream. Extracts
     // choices[0].delta.content, writes tokens to contentStream's "response"
-    // channel, accumulates full text. Returns InferenceResult on [DONE].
+    // channel, accumulates full text. Extracts choices[0].delta.reasoning_content
+    // (falling back to delta.reasoning), writes tokens to the "thinking" channel.
+    // Returns InferenceResult on [DONE].
     public async Task<InferenceResult> ParseStreamingResponseAsync(
         StreamReader reader,
         IContentStream? contentStream,
         CancellationToken cancellationToken)
     {
         StringBuilder content = new();
+        StringBuilder reasoning = new();
         string? finishReason = null;
 
         while (true)
@@ -141,13 +144,22 @@ public sealed class OpenAIAdapter : IInferenceAdapter
 
             JsonElement choice = choices[0];
 
-            if (choice.TryGetProperty("delta", out JsonElement delta) &&
-                delta.TryGetProperty("content", out JsonElement contentElement) &&
-                contentElement.ValueKind == JsonValueKind.String)
+            if (choice.TryGetProperty("delta", out JsonElement delta))
             {
-                string token = contentElement.GetString()!;
-                content.Append(token);
-                contentStream?.GetChannel("response").WriteToken(token);
+                if (TryReadDeltaText(delta, "content", out string contentToken))
+                {
+                    content.Append(contentToken);
+                    contentStream?.GetChannel("response").WriteToken(contentToken);
+                }
+
+                // Reasoning models stream thinking tokens before content:
+                // reasoning_content (DeepSeek/Ollama), falling back to reasoning.
+                if (TryReadDeltaText(delta, "reasoning_content", out string reasoningToken) ||
+                    TryReadDeltaText(delta, "reasoning", out reasoningToken))
+                {
+                    reasoning.Append(reasoningToken);
+                    contentStream?.GetChannel("thinking").WriteToken(reasoningToken);
+                }
             }
 
             if (choice.TryGetProperty("finish_reason", out JsonElement finishElement) &&
@@ -160,7 +172,23 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         return new InferenceResult
         {
             Content = [ContentPart.FromText(content.ToString())],
+            Reasoning = reasoning.Length > 0 ? [ContentPart.FromText(reasoning.ToString())] : null,
             FinishReason = finishReason
         };
+    }
+
+    // Reads a string-valued property from a delta object. Returns false when the
+    // property is absent or not a string.
+    private static bool TryReadDeltaText(JsonElement delta, string propertyName, out string value)
+    {
+        if (delta.TryGetProperty(propertyName, out JsonElement element) &&
+            element.ValueKind == JsonValueKind.String)
+        {
+            value = element.GetString() ?? string.Empty;
+            return true;
+        }
+
+        value = string.Empty;
+        return false;
     }
 }

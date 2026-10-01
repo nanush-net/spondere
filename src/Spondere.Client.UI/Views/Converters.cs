@@ -1,12 +1,36 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Data.Converters;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Spondere.Client.UI.Layout;
+using Spondere.Client.UI.ViewModels;
 using System.Globalization;
 
 namespace Spondere.Client.UI.Views;
+
+// Picks a template for a chat item by kind: thinking traces render in their own
+// block, everything else as a message bubble. Both kinds share the
+// ChatMessageViewModel type, so DataType-based template matching cannot
+// distinguish them - this selector decides per item.
+public class ChatItemTemplateSelector : IDataTemplate
+{
+    public IDataTemplate? MessageTemplate { get; set; }
+
+    public IDataTemplate? ThinkingTemplate { get; set; }
+
+    public bool Match(object? data) => data is ChatMessageViewModel;
+
+    public Control? Build(object? param)
+    {
+        IDataTemplate? template = param is ChatMessageViewModel { IsThinking: true }
+            ? ThinkingTemplate
+            : MessageTemplate;
+
+        return template?.Build(param);
+    }
+}
 
 // Converts IsExpanded bool to caret character
 public class ExpandCollapseConverter : IValueConverter
@@ -131,7 +155,7 @@ public class MessageRoleToBrushConverter : IValueConverter
 
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        string key = value is string role && role == "user" ? "PrimaryWashBrush" : "Bg1Brush";
+        string key = value is string role && role == "user" ? "Bg1Brush" : "TransparentBrush";
 
         if (Application.Current?.TryFindResource(key, out var resource) == true)
             return resource as IBrush;

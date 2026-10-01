@@ -61,24 +61,33 @@
     </UserControl.Styles>
 
     <Grid RowDefinitions="*,Auto">
-        <!-- Message list -->
+        <!-- Message list: messages and thinking traces, ordered by run. -->
         <ScrollViewer Grid.Row="0" x:Name="MessageScroller" Padding="12">
             <ItemsControl ItemsSource="{Binding Messages}">
                 <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:ChatMessageViewModel">
-                        <Border Classes="message-bubble"
-                                HorizontalAlignment="{Binding Role, Converter={x:Static views:MessageRoleToAlignmentConverter.Instance}}"
-                                Background="{Binding Role, Converter={x:Static views:MessageRoleToBrushConverter.Instance}}">
-                            <StackPanel Orientation="Vertical">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Classes="message-role"
-                                               Text="{Binding Role, Converter={x:Static views:StringToUpperConverter.Instance}}" />
-                                    <Border Classes="stream-dot" IsVisible="{Binding IsStreaming}" />
-                                </StackPanel>
-                                <TextBlock Classes="message-content" Text="{Binding Content}" />
-                            </StackPanel>
-                        </Border>
-                    </DataTemplate>
+                    <views:ChatItemTemplateSelector>
+                        <views:ChatItemTemplateSelector.MessageTemplate>
+                            <DataTemplate x:DataType="vm:ChatMessageViewModel">
+                                <Border Classes="message-bubble"
+                                        HorizontalAlignment="{Binding Role, Converter={x:Static views:MessageRoleToAlignmentConverter.Instance}}"
+                                        Background="{Binding Role, Converter={x:Static views:MessageRoleToBrushConverter.Instance}}">
+                                    <StackPanel Orientation="Vertical">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Classes="message-role"
+                                                       Text="{Binding Role, Converter={x:Static views:StringToUpperConverter.Instance}}" />
+                                            <Border Classes="stream-dot" IsVisible="{Binding IsStreaming}" />
+                                        </StackPanel>
+                                        <TextBlock Classes="message-content" Text="{Binding Content}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </views:ChatItemTemplateSelector.MessageTemplate>
+                        <views:ChatItemTemplateSelector.ThinkingTemplate>
+                            <DataTemplate x:DataType="vm:ChatMessageViewModel">
+                                <views:ThinkingTraceView />
+                            </DataTemplate>
+                        </views:ChatItemTemplateSelector.ThinkingTemplate>
+                    </views:ChatItemTemplateSelector>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </ScrollViewer>

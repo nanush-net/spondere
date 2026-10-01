@@ -6,6 +6,11 @@ public interface IContentChannel
 {
     string Kind { get; }
 
+    // All tokens written to this channel, concatenated in order. Lets a node
+    // read the partial content it streamed when a run aborts or fails before
+    // the inference completes (no completion event will carry it).
+    string Content { get; }
+
     void WriteToken(string token);
 
     void Close();

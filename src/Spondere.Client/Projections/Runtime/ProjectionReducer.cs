@@ -63,6 +63,14 @@ internal sealed class ProjectionReducer
                 if (updated is not null)
                     collectionChanges.Add(new ProjectionChange.CollectionChange(updated.Value.SlotName, [], updated.Value.UpdatedItems));
                 break;
+
+            case RuleActionType.Upsert:
+                (string SlotName, List<CollectionItem> AddedItems, List<CollectionItem> UpdatedItems)? upserted =
+                    ExecuteUpsert(state, action, eventStreamId, envelope);
+                if (upserted is not null)
+                    collectionChanges.Add(new ProjectionChange.CollectionChange(
+                        upserted.Value.SlotName, upserted.Value.AddedItems, upserted.Value.UpdatedItems));
+                break;
         }
     }
 
@@ -132,5 +140,60 @@ internal sealed class ProjectionReducer
         }
 
         return (action.TargetSlot, updatedItems);
+    }
+
+    // Match-or-create. Updates matching items; if none match, creates one from
+    // MatchConditions (the identifying fields) plus SetFields (the values). This
+    // is the event-side equivalent of the stream binding's GetOrCreate - it lets
+    // a finalizing rule create the item it targets when no live stream did.
+    private static (string SlotName, List<CollectionItem> AddedItems, List<CollectionItem> UpdatedItems)? ExecuteUpsert(
+        ProjectionState state,
+        RuleAction action,
+        string eventStreamId,
+        EventEnvelope envelope)
+    {
+        if (!state.CollectionSlots.TryGetValue(action.TargetSlot, out List<CollectionItem>? collection))
+            return null;
+
+        if (action.MatchConditions is null)
+            return null;
+
+        List<CollectionItem> updatedItems = [];
+
+        foreach (CollectionItem item in collection)
+        {
+            if (!FieldValueExtractor.MatchesItem(action.MatchConditions, item, eventStreamId, envelope, streamNodeId: null, streamRunId: null))
+                continue;
+
+            foreach (FieldMapping mapping in action.SetFields)
+            {
+                object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null);
+                item.SetField(mapping.TargetItemFieldName, value);
+            }
+
+            updatedItems.Add(item);
+        }
+
+        if (updatedItems.Count > 0)
+            return (action.TargetSlot, [], updatedItems);
+
+        // No match: create the item. Match conditions carry the identifying
+        // fields (node_id, run_id); set fields carry the values.
+        CollectionItem created = new();
+        foreach (FieldMapping mapping in action.MatchConditions)
+        {
+            object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null);
+            created.SetField(mapping.TargetItemFieldName, value);
+        }
+
+        foreach (FieldMapping mapping in action.SetFields)
+        {
+            object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null);
+            created.SetField(mapping.TargetItemFieldName, value);
+        }
+
+        collection.Add(created);
+
+        return (action.TargetSlot, [created], []);
     }
 }

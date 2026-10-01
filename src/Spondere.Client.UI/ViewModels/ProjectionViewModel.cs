@@ -26,9 +26,10 @@ public partial class ProjectionViewModel : ObservableObject
     private readonly string _instanceId;
     private readonly ILogger<ProjectionViewModel> _logger;
 
-    // these will eventually move to generic primitive, once the projections move to user authored projections.
+    // The single display list: user messages, thinking traces, and assistant
+    // messages merged and ordered by run (see OrderItems). Will move to a
+    // generic primitive once projections are user-authored.
     public ObservableCollection<ChatMessageViewModel> Messages { get; } = [];
-    public ObservableCollection<ChatMessageViewModel> ThinkingTraces { get; } = [];
 
     [ObservableProperty]
     private string? _runStatus;
@@ -93,26 +94,7 @@ public partial class ProjectionViewModel : ObservableObject
         RunStatus = state.ValueSlots.TryGetValue("run_status", out object? rs) ? rs as string : null;
         IsRunning = RunStatus == "Running";
 
-        Messages.Clear();
-        ThinkingTraces.Clear();
-
-        // Alpha ordering: user_messages and assistant_messages are separate
-        // slots. Interleave by index to match the event flow (user sends, then
-        // assistant responds). Chat-specific, not a general ordering.
-        List<CollectionItem> userMessages = state.CollectionSlots.GetValueOrDefault("user_messages") ?? [];
-        List<CollectionItem> assistantMessages = state.CollectionSlots.GetValueOrDefault("assistant_messages") ?? [];
-
-        int max = Math.Max(userMessages.Count, assistantMessages.Count);
-        for (int i = 0; i < max; i++)
-        {
-            if (i < userMessages.Count)
-                Messages.Add(new ChatMessageViewModel(userMessages[i], _projectionService) { Role = "user" });
-            if (i < assistantMessages.Count)
-                Messages.Add(new ChatMessageViewModel(assistantMessages[i], _projectionService) { Role = "assistant" });
-        }
-
-        foreach (CollectionItem item in state.CollectionSlots.GetValueOrDefault("thinking_traces") ?? [])
-            ThinkingTraces.Add(new ChatMessageViewModel(item, _projectionService) { Role = "thinking" });
+        RebuildOrderedList(state);
     }
 
     private void ApplyIncrementalChange(ProjectionState state, ProjectionChange change)
@@ -126,25 +108,18 @@ public partial class ProjectionViewModel : ObservableObject
             }
         }
 
+        bool hasAddedItems = false;
+
         foreach (ProjectionChange.CollectionChange collectionChange in change.ChangedCollectionSlots)
         {
-            ObservableCollection<ChatMessageViewModel>? target = collectionChange.SlotName switch
-            {
-                "user_messages" or "assistant_messages" => Messages,
-                "thinking_traces" => ThinkingTraces,
-                _ => null
-            };
+            if (collectionChange.AddedItems.Count > 0)
+                hasAddedItems = true;
 
-            if (target is null)
-                continue;
-
-            foreach (CollectionItem item in collectionChange.AddedItems)
-                target.Add(new ChatMessageViewModel(item, _projectionService) { Role = RoleForSlot(collectionChange.SlotName) });
-
-            // Updated items: find the wrapper by reference, refresh it. O(1) per token.
+            // Updated items (live tokens, status transitions): refresh in place
+            // by reference. O(n), no reordering.
             foreach (CollectionItem updatedItem in collectionChange.UpdatedItems)
             {
-                foreach (ChatMessageViewModel vm in target)
+                foreach (ChatMessageViewModel vm in Messages)
                 {
                     if (ReferenceEquals(vm.Item, updatedItem))
                     {
@@ -154,15 +129,81 @@ public partial class ProjectionViewModel : ObservableObject
                 }
             }
         }
+
+        // An assistant item is created at InferenceStarted - before the thinking
+        // trace streams - so arrival order is not display order. Rebuild the
+        // ordered list only when items are added, not on every token.
+        if (hasAddedItems)
+            RebuildOrderedList(state);
     }
 
-    private static string RoleForSlot(string slotName) => slotName switch
+    // Reorder Messages to match the merged run-grouped sequence. Existing
+    // wrappers are reused so per-item UI state (e.g. a thinking trace the user
+    // expanded) survives the reorder; only new items get a fresh wrapper.
+    private void RebuildOrderedList(ProjectionState state)
     {
-        "user_messages" => "user",
-        "assistant_messages" => "assistant",
-        "thinking_traces" => "thinking",
-        _ => "unknown"
-    };
+        Dictionary<CollectionItem, ChatMessageViewModel> existing = [];
+        foreach (ChatMessageViewModel vm in Messages)
+            existing[vm.Item] = vm;
+
+        List<ChatMessageViewModel> ordered = [];
+        foreach ((CollectionItem item, string role) in OrderItems(state))
+        {
+            if (!existing.TryGetValue(item, out ChatMessageViewModel? vm))
+                vm = new ChatMessageViewModel(item, _projectionService) { Role = role };
+
+            ordered.Add(vm);
+        }
+
+        Messages.Clear();
+        foreach (ChatMessageViewModel vm in ordered)
+            Messages.Add(vm);
+    }
+
+    // Merge the three item kinds into one ordered sequence. Items are grouped by
+    // run (first-arrival order of run_id) and, within a run, ordered as:
+    // user message, thinking traces, assistant message. Reasoning models emit
+    // thinking before content, so this matches the real flow. Alpha heuristic:
+    // run grouping is sufficient until loop grouping lands.
+    private static List<(CollectionItem Item, string Role)> OrderItems(ProjectionState state)
+    {
+        List<CollectionItem> userMessages = state.CollectionSlots.GetValueOrDefault("user_messages") ?? [];
+        List<CollectionItem> assistantMessages = state.CollectionSlots.GetValueOrDefault("assistant_messages") ?? [];
+        List<CollectionItem> thinkingTraces = state.CollectionSlots.GetValueOrDefault("thinking_traces") ?? [];
+
+        List<string?> runOrder = [];
+        foreach (CollectionItem item in userMessages)
+            TrackRun(runOrder, item.GetField("run_id") as string);
+        foreach (CollectionItem item in thinkingTraces)
+            TrackRun(runOrder, item.GetField("run_id") as string);
+        foreach (CollectionItem item in assistantMessages)
+            TrackRun(runOrder, item.GetField("run_id") as string);
+
+        List<(CollectionItem, string)> ordered = [];
+
+        foreach (string? runId in runOrder)
+        {
+            foreach (CollectionItem item in userMessages)
+                if ((item.GetField("run_id") as string) == runId)
+                    ordered.Add((item, "user"));
+
+            foreach (CollectionItem item in thinkingTraces)
+                if ((item.GetField("run_id") as string) == runId)
+                    ordered.Add((item, "thinking"));
+
+            foreach (CollectionItem item in assistantMessages)
+                if ((item.GetField("run_id") as string) == runId)
+                    ordered.Add((item, "assistant"));
+        }
+
+        return ordered;
+    }
+
+    private static void TrackRun(List<string?> runOrder, string? runId)
+    {
+        if (!runOrder.Contains(runId))
+            runOrder.Add(runId);
+    }
 
     // Send: start the runtime if not already running, then invoke the
     // trigger with the user's text as payload. The trigger fires the

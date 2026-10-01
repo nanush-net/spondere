@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using Spondere.Abstractions.Content;
 
@@ -9,6 +10,7 @@ internal sealed class ServerContentChannel : IContentChannel
 {
     private readonly string _kind;
     private readonly ServerContentStream _stream;
+    private readonly StringBuilder _content = new();
 
     internal ServerContentChannel(string kind, ServerContentStream stream)
     {
@@ -18,8 +20,11 @@ internal sealed class ServerContentChannel : IContentChannel
 
     public string Kind => _kind;
 
+    public string Content => _content.ToString();
+
     public void WriteToken(string token)
     {
+        _content.Append(token);
         string line = JsonSerializer.Serialize(new { token, channel = _kind });
         _stream.AppendLine(line);
     }

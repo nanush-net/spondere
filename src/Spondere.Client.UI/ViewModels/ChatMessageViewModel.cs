@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Spondere.Client.Projections;
 using Spondere.Client.Services;
@@ -25,11 +26,16 @@ public partial class ChatMessageViewModel : ObservableObject
         _item = item;
         _projectionService = projectionService;
         _logger = logger;
+        ToggleExpandedCommand = new RelayCommand(() => IsExpanded = !IsExpanded);
         Refresh();
     }
 
     [ObservableProperty]
     private string _role = "";
+
+    // Role is assigned by the ProjectionViewModel after construction (object
+    // initializer), so IsThinking is derived here rather than in the constructor.
+    partial void OnRoleChanged(string value) => IsThinking = value == "thinking";
 
     [ObservableProperty]
     private string _content = "";
@@ -39,6 +45,25 @@ public partial class ChatMessageViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isStreaming;
+
+    // Thinking-trace header label: "thinking" while tokens stream, "thought"
+    // once the trace is done. Derived from IsStreaming.
+    [ObservableProperty]
+    private string _traceLabel = "thought";
+
+    partial void OnIsStreamingChanged(bool value) => TraceLabel = value ? "thinking" : "thought";
+
+    // True for thinking-trace items. Drives template selection in the chat view.
+    [ObservableProperty]
+    private bool _isThinking;
+
+    // Thinking traces start collapsed. The user toggle owns this after that -
+    // Refresh never overrides it, so the trace stays where the user left it.
+    [ObservableProperty]
+    private bool _isExpanded;
+
+    // Flips the thinking-trace block between collapsed and expanded.
+    public IRelayCommand ToggleExpandedCommand { get; }
 
     // Re-reads all fields from the underlying CollectionItem and raises
     // PropertyChanged for the typed properties.
