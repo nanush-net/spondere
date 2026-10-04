@@ -3,7 +3,7 @@
 :root {
   /* Splitter defaults: 8px gap for outer (between wells) splitters.
      Inner splitters are overridden to 1px in .viewport-flexlayout. */
-  --flexlayout-splitter-size: 8px;
+  --flexlayout-splitter-size: 4px;
   --flexlayout-splitter-active-size: 24px;
   --flexlayout-splitter-handle-visibility: hidden;
 

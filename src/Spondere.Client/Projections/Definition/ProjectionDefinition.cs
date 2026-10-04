@@ -11,7 +11,7 @@ namespace Spondere.Client.Projections;
 // written by hand; future projections are authored in the UI. (D-ES-021)
 //
 // Layers 3-5 (components, controls, layout) are not in this definition -
-// they are UI rendering concerns, code-defined in Avalonia for alpha.
+// they are UI rendering concerns, code-defined as React components for alpha.
 internal sealed record ProjectionDefinition
 {
     public string Name { get; }

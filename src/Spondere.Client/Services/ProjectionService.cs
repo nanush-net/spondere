@@ -32,9 +32,10 @@ public sealed class ProjectionService
     // filter - multiple projections can run simultaneously (future).
     public event Action<string, ProjectionState, ProjectionChange>? StateChanged;
 
-    // dispatch: injected from the UI composition root as Dispatcher.UIThread.Post.
-    // Spondere.Client has no Avalonia reference - the callback bridges the gap
-    // without pulling UI dependencies into the client library.
+    // dispatch: injected from the host composition root. In the web UI this is
+    // the SignalR hub push (D-UI-045); Spondere.Client holds no UI framework
+    // reference - the callback bridges the gap without pulling UI dependencies
+    // into the client library.
     internal ProjectionService(
         EventBusRegistry busRegistry,
         IEventStreamStore eventStreamStore,

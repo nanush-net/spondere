@@ -104,7 +104,7 @@ export const mockAvatar = {
   initials: 'MT',
 };
 
-// Stream status to color mapping (matches Avalonia converters)
+// Stream status to color mapping
 export const streamStatusColors: Record<StreamStatus, string> = {
   idle: 'var(--color-hairline-strong)',
   running: 'var(--color-primary)',

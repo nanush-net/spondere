@@ -11,10 +11,8 @@
 | `Spondere.Server` (exe) | Core, Abstractions, Inference | Server process: `FileEventStore`, `EventSequencer`, `EventStoreRegistry`, `FileContentStore`, inference dispatch hosting, HTTP endpoints. Never loads node code, never references Engine. |
 | `Spondere.Inference` | Abstractions | Shared inference adapter stack: `InferenceDispatcher`, `OpenAIAdapter`. Used by both client (local pool) and server (server pool). |
 | `Spondere.Nodes` | Abstractions | Built-in node implementations. Dogfoods the plugin API - references Abstractions only. |
-| `Spondere.Client` | Core, Abstractions, Config, Engine, Inference, Nodes | Client composition point: engine, gate, `ServerTransport` + `RemoteEventStore` (seam interfaces over HTTP, D-DE-009). |
-| `Spondere.Client.UI` | Client | Avalonia view layer: app shell, layout tree (D-UI-042), canvas, inspector, projections rendering. |
-| `Spondere.Client.Desktop` (exe) | Client.UI, Client | Desktop host process (Avalonia bootstrap). |
+| `Spondere.Client` (exe) | Core, Abstractions, Config, Engine, Inference, Nodes | Client composition point: engine, gate, `ServerTransport` + `RemoteEventStore` (seam interfaces over HTTP, D-DE-009). ASP.NET Core host (`Microsoft.NET.Sdk.Web`) serving the web UI assets + SignalR hub (D-UI-044). |
 
 ## Process shape
 
-Two processes: Client (harness: engine, gate, tools, Avalonia UI) and Server (Store&lt;T&gt;, event streams, content store, inference dispatch) over localhost HTTP. Bundled install = client launches server as child process.
+Two processes: Client (harness: engine, gate, tools, ASP.NET Core web host serving the browser UI) and Server (Store&lt;T&gt;, event streams, content store, inference dispatch) over localhost HTTP. Bundled install = client launches server as child process.

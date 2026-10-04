@@ -105,7 +105,34 @@
   border-radius: 0;
 }
 
+/* Drag highlight: thin green line during resize.
+   FlexLayout positions the drag element at the splitter's full rect (8px)
+   with inline width/height and no orientation class. Can't shrink the
+   element or target width vs height. Use a centered 1px background line
+   via gradient - works for both horizontal and vertical splitters. */
 .flexlayout__splitter_drag {
-  background: var(--color-primary);
+  background: transparent;
   border-radius: 0;
+}
+
+.flexlayout__splitter_drag::after {
+  content: "";
+  position: absolute;
+  background: var(--color-primary);
+}
+
+.flexlayout__splitter_drag[style*="flex-direction: row"]::after {
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  transform: translateX(-0.5px);
+}
+
+.flexlayout__splitter_drag[style*="flex-direction: column"]::after {
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  transform: translateY(-0.5px);
 }

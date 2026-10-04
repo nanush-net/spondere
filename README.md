@@ -12,9 +12,7 @@ Status: alpha in development
 | `Spondere.Core` | Shared domain model: entities, events, protocol types. |
 | `Spondere.Engine` | Graph walker. Executes nodes per the execution model. |
 | `Spondere.Server` | Server process: Store&lt;T&gt;, event streams, content store, inference dispatch. |
-| `Spondere.Client` | Client composition point: engine, gate, and stores behind the protocol. |
-| `Spondere.Client.UI` | Avalonia view layer: app shell, canvas, inspector, projections rendering. |
-| `Spondere.Client.Desktop` | Desktop host process. |
+| `Spondere.Client` | Client composition point: engine, gate, and stores behind the protocol. ASP.NET Core host serving the web UI. |
 
 ## Licensing
 - Engine and application: AGPL-3.0 - see [LICENSE](LICENSE)
