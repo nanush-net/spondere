@@ -1,0 +1,165 @@
+/* =========================================================================
+   Spondere UI Token System
+   Single source of truth for all visual properties.
+   Translated 1:1 from SpondereColorTokens.axaml + SpondereSpacingTokens.axaml.
+   ========================================================================= */
+
+:root {
+  /* -----------------------------------------------------------------------
+     Fonts
+     ----------------------------------------------------------------------- */
+  --font-display: 'Marcellus', Georgia, serif;
+  --font-body: 'Open Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Mono', monospace;
+
+  /* -----------------------------------------------------------------------
+     Color - Backgrounds (warm brown-black ladder, higher = more raised)
+     ----------------------------------------------------------------------- */
+  --color-bg-0: #14100B;
+  --color-bg-1: #1D1812;
+  --color-bg-2: #282119;
+  --color-bg-3: #352B20;
+
+  --color-elevated: rgba(255, 255, 255, 0.125); /* #20FFFFFF */
+  --color-scrim: rgba(0, 0, 0, 0.5);            /* #80000000 */
+  --color-transparent: transparent;
+
+  /* -----------------------------------------------------------------------
+     Color - Hairlines (borders define surfaces, not shadows)
+     ----------------------------------------------------------------------- */
+  --color-hairline: rgba(255, 255, 255, 0.10);       /* #1AFFFFFF */
+  --color-hairline-strong: rgba(255, 255, 255, 0.24); /* #3DFFFFFF */
+
+  /* -----------------------------------------------------------------------
+     Color - Primary (green, the land)
+     ----------------------------------------------------------------------- */
+  --color-primary: #9DBD4A;
+  --color-primary-bright: #A8D93C;
+  --color-primary-deep: #7FA82C;
+  --color-primary-wash: rgba(157, 189, 74, 0.18);  /* #2E9DBD4A */
+  --color-on-primary: #14100B;                     /* alias: bg-0 */
+
+  /* -----------------------------------------------------------------------
+     Color - Info (steel blue, the water)
+     ----------------------------------------------------------------------- */
+  --color-info: #6D96AF;
+  --color-info-bright: #81b8da;
+  --color-info-deep: #436880;
+  --color-info-wash: rgba(109, 150, 175, 0.14);    /* #246D96AF */
+
+  /* -----------------------------------------------------------------------
+     Color - Neutral
+     ----------------------------------------------------------------------- */
+  --color-neutral: #4C4C4C;
+
+  /* -----------------------------------------------------------------------
+     Color - Detail (orchid, the mineral)
+     ----------------------------------------------------------------------- */
+  --color-detail: #CCADD0;
+
+  /* -----------------------------------------------------------------------
+     Color - Semantic states
+     ----------------------------------------------------------------------- */
+  --color-success: var(--color-primary);           /* alias: primary */
+  --color-warning: #C78021;
+  --color-danger: #E5534B;
+  --color-danger-wash: rgba(229, 83, 75, 0.14);    /* #24E5534B */
+
+  /* -----------------------------------------------------------------------
+     Color - Text
+     ----------------------------------------------------------------------- */
+  --color-text: #FFFFFF;
+  --color-text-muted: rgba(255, 255, 255, 0.72);   /* #B8FFFFFF */
+  --color-text-subtle: rgba(255, 255, 255, 0.55);  /* #8CFFFFFF */
+  --color-selection: rgba(157, 189, 74, 0.24);     /* #3D9DBD4A */
+
+  /* -----------------------------------------------------------------------
+     Color - Code editor
+     ----------------------------------------------------------------------- */
+  --color-editor-bg: var(--color-bg-0);            /* alias: bg-0 */
+  --color-editor-text: #E8E6DF;
+  --color-code-keyword: var(--color-primary-bright); /* alias */
+  --color-code-type: var(--color-info);              /* alias */
+  --color-code-string: var(--color-detail);          /* alias */
+  --color-code-mute: rgba(255, 255, 255, 0.45);      /* #73FFFFFF */
+
+  /* -----------------------------------------------------------------------
+     Spacing scale (2px steps)
+     ----------------------------------------------------------------------- */
+  --space-xxs: 2px;
+  --space-xs: 4px;
+  --space-s: 6px;
+  --space-m: 8px;
+  --space-l: 10px;
+  --space-xl: 12px;
+  --space-xxl: 14px;
+  --space-xxxl: 16px;
+  --space-4xl: 20px;
+  --space-5xl: 28px;
+  --space-10xl: 56px;
+
+  /* -----------------------------------------------------------------------
+     Font sizes (free-stepped)
+     ----------------------------------------------------------------------- */
+  --font-size-xxs: 10px;
+  --font-size-xs: 11px;
+  --font-size-s: 12px;
+  --font-size-m: 13px;
+  --font-size-l: 14px;
+  --font-size-xl: 16px;
+  --font-size-xxl: 18px;
+
+  /* -----------------------------------------------------------------------
+     Letter spacing
+     ----------------------------------------------------------------------- */
+  --letter-spacing-s: 0.25px;
+  --letter-spacing-m: 0.5px;
+  --letter-spacing-l: 1.0px;
+
+  /* -----------------------------------------------------------------------
+     Radii (free-stepped)
+     ----------------------------------------------------------------------- */
+  --radius-dot: 3px;
+  --radius-s: 4px;
+  --radius-m: 6px;
+  --radius-l: 10px;
+  --radius-xl: 12px;
+  --radius-xxl: 14px;
+  --radius-pill: 999px;
+
+  /* -----------------------------------------------------------------------
+     Structural sizes
+     ----------------------------------------------------------------------- */
+  --size-chrome: 44px;
+  --size-status-bar: 26px;
+  --size-sidebar: 298px;
+  --size-avatar: 28px;
+  --size-icon-button: 32px;
+  --size-splitter-handle: 14px;
+
+  /* -----------------------------------------------------------------------
+     Composed padding/margin tokens
+     ----------------------------------------------------------------------- */
+  --pad-row-instance: 8px 6px;
+  --pad-row-stream: 8px 4px;
+  --pad-panel-header: 12px 8px 12px 6px;
+  --pad-panel-body: 6px 4px 6px 10px;
+  --pad-icon-button: 6px;
+  --pad-icon-button-sm: 4px;
+  --pad-viewport-header: 14px 8px 4px 8px;
+  --pad-pane-tab-stripe: 8px 4px;
+  --pad-pane-tab: 10px 2px;
+  --pill-border: 1px;
+
+  --margin-row-gap: 0 0 0 2px;
+  --margin-stream-indent: 28px 2px 0 6px;
+  --margin-roster-panel: 6px 0 8px 0;
+  --margin-center-area: 0 0 8px 0;
+  --margin-dot-gap: 0 6px 0 0;
+  --margin-tab-gap: 0 6px 0 0;
+  --margin-tab-pane-gap: 0 4px 0 0;
+  --margin-avatar-bottom: 0 0 0 10px;
+  --margin-icon-top: 0 10px 0 0;
+  --margin-top-bar-left: 14px 0 0 0;
+  --margin-stream-blocks: 28px 0 0 0;
+}

@@ -1,0 +1,111 @@
+/* Spondere UI - Outer Layout Overrides */
+
+/* -----------------------------------------------------------------------
+   Outer FlexLayout: chrome background (bg2) with wells carved into it
+   ----------------------------------------------------------------------- */
+
+.flexlayout__layout {
+  background: var(--color-bg-2);
+  overflow: visible;
+}
+
+/* Border (roster well): rounded canvas floor carved into chrome.
+   The border_inner (vertical tab button column) is hidden - the icon bar
+   handles navigation, not FlexLayout's border tabs. */
+.flexlayout__border_left {
+  background: var(--color-bg-2);
+  border-radius: var(--radius-l);
+  overflow: hidden;
+  margin: 4px 0 4px 6px;
+  border-right: none;
+}
+
+/* Hide the border tab button column entirely */
+.flexlayout__border_inner {
+  display: none;
+}
+
+/* Border content area: fills the border */
+.flexlayout__border_content {
+  background: transparent;
+  overflow: auto;
+}
+
+/* Border tab contents: the actual content container for roster.
+   This is a sibling of .flexlayout__border_left in the DOM, not a child,
+   so border_left's border-radius + overflow:hidden does NOT clip it.
+   Round all four corners to match the well shape. */
+.flexlayout__border_tab_contents {
+  border-radius: var(--radius-l);
+  background: var(--color-bg-2);
+}
+
+/* -----------------------------------------------------------------------
+   Tabset (viewport well): rounded canvas floor carved into chrome
+   ----------------------------------------------------------------------- */
+
+/* Tabset: the well - rounded canvas floor carved into chrome.
+   Applied to ALL tabsets; inner ones (inside .viewport-flexlayout) are
+   overridden back to 0 radius below. */
+.flexlayout__tabset {
+  background: var(--color-bg-0);
+  border-radius: var(--radius-l);
+  overflow: hidden;
+}
+
+/* Row must not clip tabset rounded corners - let them show through */
+.flexlayout__row {
+  overflow: visible;
+}
+
+/* Container inside tabset: transparent, inherits clipping from tabset */
+.flexlayout__tabset_container {
+  background: transparent;
+}
+
+/* Tab content panel: positioned absolutely outside the tabset DOM,
+   so the tabset's overflow:hidden + border-radius does NOT clip it.
+   Round the bottom to match the tabset well. The tab's bg (bg-2 chrome)
+   shows through the rounded corners. */
+.flexlayout__tab {
+  border-bottom-left-radius: var(--radius-l);
+  border-bottom-right-radius: var(--radius-l);
+}
+
+
+/* Tab moveable: no per-element radius needed - tab's overflow clips it. */
+.flexlayout__tab_moveable {
+  overflow: auto;
+}
+
+/* Tab strip: sits on the well floor, hairline below */
+.flexlayout__tabset_tabbar_outer {
+  background: var(--color-bg-0);
+  border-bottom: 1px solid var(--color-hairline);
+  padding: 0.4rem;
+}
+
+/* Tabset content: transparent - let the container show through */
+.flexlayout__tabset_content {
+  background: transparent;
+}
+
+/* -----------------------------------------------------------------------
+   Outer splitters (between wells): handled by global defaults above.
+   8px wide, transparent (bg2 chrome shows through), no hairline.
+   Drag highlight via --flexlayout-color-splitter-drag.
+   ----------------------------------------------------------------------- */
+
+.flexlayout__splitter {
+  background: transparent;
+}
+
+.flexlayout__splitter:hover {
+  background: transparent;
+  border-radius: 0;
+}
+
+.flexlayout__splitter_drag {
+  background: var(--color-primary);
+  border-radius: 0;
+}

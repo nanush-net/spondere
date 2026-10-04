@@ -1,0 +1,90 @@
+/* Spondere UI - Inner Layout Overrides */
+
+/* -----------------------------------------------------------------------
+   Viewport inner FlexLayout container
+   ----------------------------------------------------------------------- */
+
+.viewport-flexlayout {
+    flex: 1;
+    overflow: hidden;
+    background: var(--color-bg-0);
+    min-height: 0;
+}
+
+/* -----------------------------------------------------------------------
+   Inner splitters (between surface panes): 1px hairline, 16px hit area.
+   Override the 8px outer default back to 1px with visible hairline.
+   ----------------------------------------------------------------------- */
+
+.viewport-flexlayout .flexlayout__splitter {
+  background: var(--color-hairline);
+}
+
+.viewport-flexlayout .flexlayout__splitter_horz {
+  width: 1px;
+  min-width: 1px;
+}
+
+.viewport-flexlayout .flexlayout__splitter_vert {
+  height: 1px;
+  min-height: 1px;
+}
+
+/* Hit area: 16px centered on the 1px splitter */
+.viewport-flexlayout .flexlayout__splitter_horz::before {
+  width: 16px;
+  background: transparent;
+}
+
+.viewport-flexlayout .flexlayout__splitter_vert::before {
+  height: 16px;
+  background: transparent;
+}
+
+.viewport-flexlayout .flexlayout__splitter:hover {
+  background: var(--color-hairline-strong);
+  border-radius: 0;
+}
+
+.viewport-flexlayout .flexlayout__splitter_drag {
+  background: var(--color-primary);
+  border-radius: 0;
+}
+
+/* -----------------------------------------------------------------------
+   Inner FlexLayout (viewport panes) - canvas floor, no chrome
+   ----------------------------------------------------------------------- */
+
+.viewport-flexlayout .flexlayout__layout {
+  background: var(--color-bg-0);
+}
+
+/* Inner tabset: no rounded corners, no margin - fills viewport */
+.viewport-flexlayout .flexlayout__tabset {
+  background: var(--color-bg-0);
+  border-radius: 0;
+}
+
+/* Inner tab content: square corners - panes split against each other */
+.viewport-flexlayout .flexlayout__tab {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* Inner tabset container: transparent */
+.viewport-flexlayout .flexlayout__tabset_container {
+  background: transparent;
+}
+
+/* Inner tabset content: transparent */
+.viewport-flexlayout .flexlayout__tabset_content {
+  background: transparent;
+}
+
+/* Inner pane tab strip: different bg level (bg1) so it reads as a level up
+   from the pane content (bg0) */
+.viewport-flexlayout .flexlayout__tabset_tabbar_outer {
+  background: var(--color-bg-1);
+  border-bottom: 1px solid var(--color-hairline);
+  padding: 0.35rem 0.5rem;
+}

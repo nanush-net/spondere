@@ -1,0 +1,57 @@
+/* Spondere UI - Tab Button Styles */
+
+/* -----------------------------------------------------------------------
+   Tab buttons: bare text capsules
+   Base styles apply to both outer (viewport) and inner (pane) tabs.
+   Inner tabs get size overrides below.
+   ----------------------------------------------------------------------- */
+
+.flexlayout__tab_button {
+  border-radius: var(--radius-m);
+  padding: 0.15rem 0.75rem;
+  letter-spacing: 0.04em;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  border: 1px solid transparent;
+  margin-right: 0.45rem;
+  margin-bottom: 0.1rem;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.flexlayout__tab_button--selected {
+  background: var(--color-info-wash);
+  border-color: var(--color-info-wash);
+  color: var(--color-info);
+}
+
+.flexlayout__tab_button--unselected {
+  color: var(--color-text-muted);
+  background: transparent;
+}
+
+.flexlayout__tab_button:hover {
+  background: var(--color-bg-1);
+  border-color: var(--color-hairline);
+  color: var(--color-text);
+}
+
+/* Tab close button */
+.flexlayout__tab_button_trailing {
+  margin-left: 0.2rem;
+  opacity: 0.6;
+}
+
+.flexlayout__tab_button_trailing:hover {
+  opacity: 1;
+}
+
+/* -----------------------------------------------------------------------
+   Inner pane tabs: smaller than viewport tabs
+   ----------------------------------------------------------------------- */
+
+.viewport-flexlayout .flexlayout__tab_button {
+  font-size: 0.62rem;
+  padding: 0.1rem 0.5rem;
+  margin-right: 0.25rem;
+  border-radius: var(--radius-s);
+}

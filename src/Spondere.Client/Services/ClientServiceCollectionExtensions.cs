@@ -144,11 +144,9 @@ public static class ClientServiceCollectionExtensions
         return services;
     }
 
-    // Registers ProjectionService with the UI-provided dispatch callback. The
-    // dispatch callback (Dispatcher.UIThread.Post) is an Avalonia concept -
-    // Spondere.Client has no Avalonia reference, so the UI composition root
-    // passes it in. The service constructor stays internal; only this assembly
-    // can construct it.
+    // Registers ProjectionService. The dispatch callback will be replaced by
+    // SignalR hub push when the web UI migration lands (D-UI-044, D-UI-045).
+    // The service constructor stays internal; only this assembly can construct it.
     public static IServiceCollection AddProjectionService(
         this IServiceCollection services,
         Action<Action> dispatch)

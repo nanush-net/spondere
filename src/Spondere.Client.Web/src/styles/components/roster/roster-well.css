@@ -1,0 +1,37 @@
+/* Spondere UI - Roster Well */
+
+/* -----------------------------------------------------------------------
+   Roster panel - a well (canvas floor, rounded corners)
+   ----------------------------------------------------------------------- */
+
+.roster-panel {
+  background: var(--color-bg-0);
+  border-radius: var(--radius-l);
+  overflow: hidden;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.roster-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.55rem 0.8rem 0.45rem;
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.roster-panel-title {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.roster-panel-body {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0.2rem 0.4rem 0.6rem;
+}

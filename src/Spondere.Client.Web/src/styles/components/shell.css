@@ -1,0 +1,227 @@
+/* Spondere UI - Shell Styles */
+
+/* -----------------------------------------------------------------------
+   App shell grid: top bar (44px) / middle (1fr) / status bar (26px)
+   Chrome = bg2 (raised surface). Wells = bg0 (canvas) carved into chrome.
+   ----------------------------------------------------------------------- */
+
+.app-shell {
+  display: grid;
+  grid-template-rows: var(--size-chrome) minmax(0, 1fr) var(--size-status-bar);
+  height: 100vh;
+  width: 100vw;
+  background: var(--color-bg-2);
+  overflow: hidden;
+}
+
+/* -----------------------------------------------------------------------
+   Middle row: icon bar + FlexLayout area
+   ----------------------------------------------------------------------- */
+
+.app-shell-middle {
+  display: grid;
+  grid-template-columns: var(--size-chrome) minmax(0, 1fr);
+  overflow: hidden;
+  min-height: 0;
+  border-right: 8px solid var(--color-bg-2);
+}
+
+/* -----------------------------------------------------------------------
+   FlexLayout container: chrome (bg2) with wells carved into it
+   ----------------------------------------------------------------------- */
+
+.app-shell-flexlayout {
+  overflow: hidden;
+  background: var(--color-bg-2);
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+}
+
+/* FlexLayout root: position absolute fills this container.
+   Top/bottom inset for well breathing room. */
+.app-shell-flexlayout > .flexlayout__layout {
+  top: 4px;
+  bottom: 4px;
+}
+
+/* -----------------------------------------------------------------------
+   Top bar
+   ----------------------------------------------------------------------- */
+
+.top-bar {
+  height: var(--size-chrome);
+  background: var(--color-bg-2);
+  display: flex;
+  align-items: center;
+  padding: 0 0.9rem;
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.top-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.top-bar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.top-bar-logo {
+  width: 22px;
+  height: 22px;
+  display: block;
+  flex: none;
+}
+
+.top-bar-brand-name {
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--color-text);
+  letter-spacing: 6px;
+  text-transform: uppercase;
+}
+
+.top-bar-menu {
+  display: flex;
+  gap: 0.1rem;
+  margin-left: 0.9rem;
+}
+
+.top-bar-menu-item {
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-s);
+  padding: 0.3rem 0.65rem;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.top-bar-menu-item:hover {
+  background: var(--color-info-wash);
+  color: var(--color-text);
+}
+
+/* -----------------------------------------------------------------------
+   Icon bar
+   ----------------------------------------------------------------------- */
+
+.icon-bar {
+  width: var(--size-chrome);
+  background: var(--color-bg-2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.6rem 0;
+  gap: 0.25rem;
+  flex-shrink: 0;
+  z-index: 5;
+}
+
+.icon-bar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  align-items: center;
+  flex: 1;
+}
+
+.icon-bar-button {
+  position: relative;
+  width: var(--size-icon-button);
+  height: var(--size-icon-button);
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-m);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.icon-bar-button:hover {
+  background: var(--color-info-wash);
+  color: var(--color-text);
+}
+
+.icon-bar-button-active {
+  background: var(--color-info-wash);
+  color: var(--color-text);
+  box-shadow: inset 2px 0 0 var(--color-info);
+}
+
+.icon-bar-avatar {
+  width: var(--size-avatar);
+  height: var(--size-avatar);
+  border-radius: 50%;
+  background: var(--color-primary-wash);
+  border: 1px solid var(--color-primary);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+.icon-bar-avatar-text {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  color: var(--color-primary);
+}
+
+/* -----------------------------------------------------------------------
+   Status bar
+   ----------------------------------------------------------------------- */
+
+.status-bar {
+  height: var(--size-status-bar);
+  background: var(--color-bg-2);
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  padding: 0 0.9rem;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  color: var(--color-text-subtle);
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.status-bar-left,
+.status-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+}
+
+.status-bar-left {
+  margin-right: auto;
+}
+
+.status-bar-group {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.status-bar-text {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  color: var(--color-text-subtle);
+}
+
+.status-bar-accent {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  color: var(--color-info);
+}

@@ -1,0 +1,45 @@
+/* Spondere UI - FlexLayout Token Mappings */
+
+:root {
+  /* Splitter defaults: 8px gap for outer (between wells) splitters.
+     Inner splitters are overridden to 1px in .viewport-flexlayout. */
+  --flexlayout-splitter-size: 8px;
+  --flexlayout-splitter-active-size: 24px;
+  --flexlayout-splitter-handle-visibility: hidden;
+
+  /* Colors - backgrounds */
+  --flexlayout-color-background: var(--color-bg-2);
+  --flexlayout-color-tabset-background: var(--color-bg-0);
+  --flexlayout-color-tabset-header-background: var(--color-bg-1);
+  --flexlayout-color-border-tab-content: var(--color-bg-0);
+  --flexlayout-color-tab-content: var(--color-bg-2);
+
+  /* Colors - tabs */
+  --flexlayout-color-tab-selected-background: var(--color-primary-wash);
+  --flexlayout-color-tab-selected-text: var(--color-primary);
+  --flexlayout-color-tab-unselected-background: transparent;
+  --flexlayout-color-tab-unselected-text: var(--color-text-muted);
+  --flexlayout-color-tab-text: var(--color-text);
+
+  /* Colors - borders */
+  --flexlayout-color-border: var(--color-hairline);
+
+  /* Colors - splitter: transparent by default (outer = chrome gap).
+     Inner splitters override to hairline in .viewport-flexlayout. */
+  --flexlayout-color-splitter: transparent;
+  --flexlayout-color-splitter-hover: transparent;
+  --flexlayout-color-splitter-drag: var(--color-primary);
+  --flexlayout-color-splitter-handle: transparent;
+
+  /* Colors - icons */
+  --flexlayout-color-tab-icon: var(--color-text-muted);
+  --flexlayout-color-tab-icon-hover: var(--color-text);
+  --flexlayout-color-tab-icon-selected: var(--color-primary);
+
+  /* Font */
+  --flexlayout-font-family: var(--font-mono);
+  --flexlayout-font-size: var(--font-size-xs);
+
+  /* Tab button radius */
+  --flexlayout-tab-button-radius: var(--radius-m);
+}

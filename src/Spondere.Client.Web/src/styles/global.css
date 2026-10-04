@@ -1,0 +1,167 @@
+/* =========================================================================
+   Spondere UI - Global Styles
+   Reset, base element styles, shared UI patterns (scrollbar, tooltip).
+   ========================================================================= */
+
+@import './tokens.css';
+@import 'flexlayout-react/style/dark.css';
+@import './layout/flexlayout-tokens.css';
+@import './layout/outer-layout.css';
+@import './layout/inner-layout.css';
+@import './layout/tab-buttons.css';
+@import './components/ui/status-dot.css';
+@import './components/ui/status-pill.css';
+@import './components/shell.css';
+@import './components/roster/roster-well.css';
+@import './components/roster/instance-row.css';
+@import './components/roster/stream-row.css';
+@import './components/viewport.css';
+
+/* -----------------------------------------------------------------------
+   Font face declarations
+   ----------------------------------------------------------------------- */
+
+@font-face {
+  font-family: 'Marcellus';
+  font-weight: 400;
+  font-style: normal;
+  src: url('/fonts/Marcellus-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Open Sans';
+  font-weight: 400;
+  font-style: normal;
+  src: url('/fonts/OpenSans-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Open Sans';
+  font-weight: 500;
+  font-style: normal;
+  src: url('/fonts/OpenSans-Medium.ttf') format('truetype');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Open Sans';
+  font-weight: 300;
+  font-style: normal;
+  src: url('/fonts/OpenSans-Light.ttf') format('truetype');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 400;
+  font-style: normal;
+  src: url('/fonts/JetBrainsMono-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 700;
+  font-style: normal;
+  src: url('/fonts/JetBrainsMono-Bold.ttf') format('truetype');
+  font-display: swap;
+}
+
+/* -----------------------------------------------------------------------
+   Reset
+   ----------------------------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* -----------------------------------------------------------------------
+   Base body
+   ----------------------------------------------------------------------- */
+
+body {
+  background: var(--color-bg-0);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--font-size-m);
+  font-weight: 400;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+/* -----------------------------------------------------------------------
+   Scrollbar - thin, dark, minimal
+   ----------------------------------------------------------------------- */
+
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-hairline);
+  border-radius: var(--radius-s);
+  min-height: 20px;
+  min-width: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-hairline-strong);
+}
+
+/* -----------------------------------------------------------------------
+   Tooltip (Radix UI styled wrapper)
+   ----------------------------------------------------------------------- */
+
+.spondere-tooltip-content {
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text);
+  padding: 6px 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  z-index: 10000;
+}
+
+.spondere-tooltip-arrow {
+  fill: var(--color-bg-2);
+}
+
+/* -----------------------------------------------------------------------
+   Selection
+   ----------------------------------------------------------------------- */
+
+::selection {
+  background: var(--color-selection);
+  color: var(--color-text);
+}

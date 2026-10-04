@@ -1,0 +1,83 @@
+/* Spondere UI - Stream Row */
+
+/* -----------------------------------------------------------------------
+   Stream row
+   ----------------------------------------------------------------------- */
+
+.stream-row-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 5px;
+  padding: 0.3rem 0.5rem;
+  background: transparent;
+  cursor: default;
+  transition: background 0.12s;
+}
+
+.stream-row-card:hover {
+  background: var(--color-info-wash);
+}
+
+.stream-row-card-active {
+  background: var(--color-info-wash);
+  box-shadow: inset 2px 0 0 var(--color-info);
+}
+
+.stream-row-main {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.stream-row-name {
+  background: transparent;
+  border: none;
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stream-row-card:hover .stream-row-name,
+.stream-row-card-active .stream-row-name {
+  color: var(--color-text);
+}
+
+.stream-row-actions {
+  display: flex;
+  opacity: 0;
+  transition: opacity 0.1s ease;
+  flex-shrink: 0;
+}
+
+.stream-row-card:hover .stream-row-actions {
+  opacity: 1;
+}
+
+.stream-row-action-btn {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-s);
+  color: var(--color-text-subtle);
+  cursor: pointer;
+  padding: 0;
+}
+
+.stream-row-action-btn:hover {
+  background: var(--color-info-wash);
+  color: var(--color-text);
+}

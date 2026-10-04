@@ -1,0 +1,99 @@
+/* Spondere UI - Instance Row */
+
+/* -----------------------------------------------------------------------
+   Instance row
+   ----------------------------------------------------------------------- */
+
+.instance-row {
+  margin-bottom: 0.1rem;
+}
+
+.instance-row-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 5px;
+  padding: 0.4rem 0.5rem;
+  background: transparent;
+  transition: background 0.12s;
+  cursor: default;
+}
+
+.instance-row-card:hover {
+  background: var(--color-info-wash);
+}
+
+.instance-row-main {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.instance-row-caret {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 0.8rem;
+  background: transparent;
+  border: none;
+  color: var(--color-text-subtle);
+  cursor: pointer;
+  padding: 0;
+  flex: none;
+  font-size: 0.6rem;
+}
+
+.instance-row-name {
+  background: transparent;
+  border: none;
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.instance-row-actions {
+  display: flex;
+  gap: 0.15rem;
+  opacity: 0;
+  transition: opacity 0.1s ease;
+  flex-shrink: 0;
+}
+
+.instance-row-card:hover .instance-row-actions {
+  opacity: 1;
+}
+
+.instance-row-action-btn {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-s);
+  color: var(--color-text-subtle);
+  cursor: pointer;
+  padding: 0;
+}
+
+.instance-row-action-btn:hover {
+  background: var(--color-info-wash);
+  color: var(--color-text);
+}
+
+.instance-row-streams {
+  margin: 0.1rem 0 0.35rem 1.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}

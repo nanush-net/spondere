@@ -1,0 +1,16 @@
+/* Spondere UI - Status Pill */
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-wash);
+  color: var(--color-primary);
+  border: 1px solid;
+}

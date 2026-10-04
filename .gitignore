@@ -27,3 +27,10 @@
 **/bin/
 **/obj/
 **/appsettings.local.json
+
+# Web project (Vite/Node)
+**/node_modules/
+**/dist/
+**/dist-ssr/
+*.local
+*.log

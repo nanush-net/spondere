@@ -14,6 +14,6 @@ class Program
             .UsePlatformDetect()
             .With(new X11PlatformOptions
             {
-                EnableDrawnDecorations = true
+                EnableDrawnDecorations = true,
             });
 }
