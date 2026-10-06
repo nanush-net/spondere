@@ -1,0 +1,118 @@
+/* Spondere UI - Chat Message */
+
+/* -----------------------------------------------------------------------
+   Message - title over a fixed-width region
+   ----------------------------------------------------------------------- */
+
+.chat-message {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.chat-message--user {
+  align-items: flex-end;
+}
+
+.chat-message--assistant {
+  align-items: flex-start;
+}
+
+/* -----------------------------------------------------------------------
+   Message title - sender name + time
+   ----------------------------------------------------------------------- */
+
+.chat-message-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+  padding: 0 0.15rem;
+}
+
+.chat-message-name {
+  font-family: var(--font-body);
+  font-size: var(--font-size-l);
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.chat-message-time {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  letter-spacing: var(--letter-spacing-s);
+  color: var(--color-text-subtle);
+}
+
+/* -----------------------------------------------------------------------
+   Message region - fixed max-width, independent of the pane.
+   Holds the content bubble and any thinking traces.
+   ----------------------------------------------------------------------- */
+
+.chat-message-region {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  width: 100%;
+  max-width: 1000px;
+}
+
+/* -----------------------------------------------------------------------
+   Content bubble
+   ----------------------------------------------------------------------- */
+
+.chat-message-bubble {
+  padding: 0.4rem 0.6rem;
+  border-radius: var(--radius-m);
+  font-family: var(--font-body);
+  font-size: var(--font-size-l);
+  font-weight: 350;
+  line-height: 1.5;
+  color: var(--color-text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.chat-message--user .chat-message-bubble {
+  background: var(--color-info-wash);
+  align-self: flex-end;
+}
+
+.chat-message--assistant .chat-message-bubble {
+  background: var(--color-transparent);
+}
+
+.chat-message-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  letter-spacing: var(--letter-spacing-m);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+  margin-bottom: 2px;
+}
+
+/* -----------------------------------------------------------------------
+   Streaming indicator - pulsing dot at the end of a growing message
+   ----------------------------------------------------------------------- */
+
+.chat-streaming-cursor {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  vertical-align: middle;
+  animation: chat-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes chat-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}

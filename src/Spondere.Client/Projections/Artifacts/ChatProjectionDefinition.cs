@@ -8,9 +8,9 @@ namespace Spondere.Client.Projections;
 //
 // Slots:
 //   run_status: ValueSlot (string)
-//   user_messages: CollectionSlot (content_ref, node_id, run_id)
-//   assistant_messages: CollectionSlot (content_ref, node_id, run_id, status, live_content)
-//   thinking_traces: CollectionSlot (content_ref, node_id, run_id, status, live_content)
+//   user_messages: CollectionSlot (seq, timestamp, content_ref, node_id, run_id)
+//   assistant_messages: CollectionSlot (seq, timestamp, content_ref, node_id, run_id, status, live_content)
+//   thinking_traces: CollectionSlot (seq, timestamp, content_ref, node_id, run_id, status, live_content)
 //
 // Rules:
 //   1. RunStarted -> Set run_status = "Running"
@@ -18,12 +18,13 @@ namespace Spondere.Client.Projections;
 //   3. RunAborted -> Set run_status = "Aborted"
 //   4. UserInputReceived -> Append user_messages
 //   5. InferenceStarted (LLM) -> Append assistant_messages (Streaming)
-//   6. InferenceCompleted (LLM) -> Update assistant_messages where node_id+run_id+Streaming -> Final, content_ref
-//   7. RunAborted -> Update streaming assistant_messages/thinking_traces -> Aborted
-//   8. NodeCompleted (LLM, failed) -> Update streaming assistant_messages/thinking_traces -> Failed
-//   9. ThinkingCompleted (LLM) -> Upsert thinking_traces where node_id+run_id -> Final, content_ref
-//  10. InferencePartial (LLM) -> Update assistant_messages where node_id+run_id+Streaming -> content_ref
-//  11. ThinkingPartial (LLM) -> Upsert thinking_traces where node_id+run_id -> Streaming, content_ref
+//   6. ThinkingStarted (LLM) -> Append thinking_traces (Streaming)
+//   7. InferenceCompleted (LLM) -> Update assistant_messages where node_id+run_id+Streaming -> Final, content_ref
+//   8. RunAborted -> Update streaming assistant_messages/thinking_traces -> Aborted
+//   9. NodeCompleted (LLM, failed) -> Update streaming assistant_messages/thinking_traces -> Failed
+//  10. ThinkingCompleted (LLM) -> Upsert thinking_traces where node_id+run_id -> Final, content_ref
+//  11. InferencePartial (LLM) -> Update assistant_messages where node_id+run_id+Streaming -> content_ref
+//  12. ThinkingPartial (LLM) -> Upsert thinking_traces where node_id+run_id -> Streaming, content_ref
 //
 // Rules 7 and 8 close out messages left Streaming when no InferenceCompleted
 // arrives: a user STOP aborts the run, and a failed inference returns without
@@ -52,12 +53,16 @@ internal static class ChatProjectionDefinition
             [
                 new CollectionSlot("user_messages",
                 [
+                    new FieldDef("seq", FieldType.Integer),
+                    new FieldDef("timestamp", FieldType.String),
                     new FieldDef("content_ref", FieldType.ContentRef),
                     new FieldDef("node_id", FieldType.String),
                     new FieldDef("run_id", FieldType.String),
                 ]),
                 new CollectionSlot("assistant_messages",
                 [
+                    new FieldDef("seq", FieldType.Integer),
+                    new FieldDef("timestamp", FieldType.String),
                     new FieldDef("content_ref", FieldType.ContentRef),
                     new FieldDef("node_id", FieldType.String),
                     new FieldDef("run_id", FieldType.String),
@@ -66,6 +71,8 @@ internal static class ChatProjectionDefinition
                 ]),
                 new CollectionSlot("thinking_traces",
                 [
+                    new FieldDef("seq", FieldType.Integer),
+                    new FieldDef("timestamp", FieldType.String),
                     new FieldDef("content_ref", FieldType.ContentRef),
                     new FieldDef("node_id", FieldType.String),
                     new FieldDef("run_id", FieldType.String),
@@ -108,6 +115,8 @@ internal static class ChatProjectionDefinition
                     targetSlot: "user_messages",
                     setFields:
                     [
+                        new FieldMapping("seq", ValueSource.EventEnvelopeField, sourceFieldName: "seq"),
+                        new FieldMapping("timestamp", ValueSource.EventEnvelopeField, sourceFieldName: "timestamp"),
                         new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: "content_ref"),
                         new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
                         new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
@@ -125,6 +134,29 @@ internal static class ChatProjectionDefinition
                     targetSlot: "assistant_messages",
                     setFields:
                     [
+                        new FieldMapping("seq", ValueSource.EventEnvelopeField, sourceFieldName: "seq"),
+                        new FieldMapping("timestamp", ValueSource.EventEnvelopeField, sourceFieldName: "timestamp"),
+                        new FieldMapping("content_ref", literalValue: null),
+                        new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("status", literalValue: "Streaming"),
+                        new FieldMapping("live_content", literalValue: ""),
+                    ])),
+
+            // ThinkingStarted (LLM) -> append thinking trace (Streaming)
+            new ReducerRule(
+                filters:
+                [
+                    new FilterCondition(FilterType.EventType, "Spondere.ThinkingStarted"),
+                    new FilterCondition(FilterType.NodeType, "Spondere.LLM"),
+                ],
+                action: new RuleAction(
+                    RuleActionType.Append,
+                    targetSlot: "thinking_traces",
+                    setFields:
+                    [
+                        new FieldMapping("seq", ValueSource.EventEnvelopeField, sourceFieldName: "seq"),
+                        new FieldMapping("timestamp", ValueSource.EventEnvelopeField, sourceFieldName: "timestamp"),
                         new FieldMapping("content_ref", literalValue: null),
                         new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
                         new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),

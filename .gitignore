@@ -32,5 +32,8 @@
 **/node_modules/
 **/dist/
 **/dist-ssr/
+# Vite build output goes to artifacts/wwwroot (already ignored). This guards
+# against a stray wwwroot reappearing under src/ and being tracked again.
+**/wwwroot/
 *.local
 *.log

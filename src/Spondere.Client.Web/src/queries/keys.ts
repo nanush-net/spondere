@@ -6,4 +6,6 @@ export const queryKeys = {
   projection: (streamId: string) =>
     ["stream", streamId, "projection"] as const,
   runState: (streamId: string) => ["stream", streamId, "run"] as const,
+  timeline: (streamId: string) => ["stream", streamId, "timeline"] as const,
+  content: (ref: string) => ["content", ref] as const,
 };

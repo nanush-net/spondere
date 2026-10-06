@@ -22,11 +22,12 @@ internal sealed class ServerContentChannel : IContentChannel
 
     public string Content => _content.ToString();
 
-    public void WriteToken(string token)
+    public Task WriteTokenAsync(string token)
     {
         _content.Append(token);
         string line = JsonSerializer.Serialize(new { token, channel = _kind });
         _stream.AppendLine(line);
+        return Task.CompletedTask;
     }
 
     public void Close()

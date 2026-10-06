@@ -5,7 +5,14 @@ using Spondere.Client.Configuration;
 using Spondere.Client.Hubs;
 using Spondere.Client.Services;
 
-WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+// The web root lives in the repo-level artifacts/ tree (git-ignored build
+// output), not in src/. Path is relative to the content root, which is
+// src/Spondere.Client when running via `dotnet run`.
+WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    WebRootPath = "../../artifacts/wwwroot",
+});
 
 // Read Client settings from configuration.
 ClientSettings settings = builder.Configuration
@@ -35,7 +42,7 @@ builder.Services.AddSingleton<RosterNotifier>();
 
 WebApplication app = builder.Build();
 
-// Static files (production: Vite build output in wwwroot).
+// Static files (production: Vite build output in artifacts/wwwroot).
 app.UseStaticFiles();
 
 // SPA fallback for deep links.

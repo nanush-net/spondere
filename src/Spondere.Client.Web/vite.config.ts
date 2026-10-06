@@ -5,10 +5,11 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   build: {
-    // Output directly into the ASP.NET Core host's wwwroot.
-    // wwwroot has no hand-placed files - everything comes from Vite -
+    // Output into the repo-level artifacts/ tree (git-ignored build output),
+    // not into src/. The ASP.NET Core host points its web root here.
+    // Nothing hand-placed lives here - everything comes from Vite -
     // so emptyOutDir is safe.
-    outDir: '../Spondere.Client/wwwroot',
+    outDir: '../../artifacts/wwwroot',
     emptyOutDir: true,
   },
   server: {

@@ -58,13 +58,17 @@ public sealed class ProjectionService
     // projection type arrives, add a projectionName parameter (YAGNI).
     public async Task ActivateAsync(string eventStreamId, CancellationToken cancellationToken)
     {
-        if (_engines.ContainsKey(eventStreamId))
+        if (_engines.TryGetValue(eventStreamId, out ProjectionEngine? existing))
         {
             // Already active: a second activation would orphan the first engine
             // (its bus subscription never disposed). Refuse rather than overwrite.
+            // Re-emit the current state as a full change so the (re)subscriber
+            // gets an initial snapshot - on refresh the engine is already active
+            // and the engine's own activate push will not fire again.
             _logger.LogWarning(
-                "Projection for stream {EventStreamId} is already active, activation ignored",
+                "Projection for stream {EventStreamId} is already active, re-emitting state",
                 eventStreamId);
+            _dispatch(() => StateChanged?.Invoke(eventStreamId, existing.CurrentState, ProjectionChange.Full));
             return;
         }
 

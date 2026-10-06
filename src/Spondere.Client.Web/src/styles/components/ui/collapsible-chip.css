@@ -1,0 +1,43 @@
+/* Spondere UI - Collapsible Chip (shared primitive) */
+
+.collapsible-chip {
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-m);
+  background: var(--color-bg-1);
+  overflow: hidden;
+}
+
+.collapsible-chip-header {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0.3rem 0.6rem;
+  color: var(--color-text-subtle);
+}
+
+.collapsible-chip-header:hover {
+  color: var(--color-text);
+}
+
+.collapsible-chip-caret {
+  flex: none;
+  transition: transform 0.15s ease;
+}
+
+.collapsible-chip-header[data-state="open"] .collapsible-chip-caret {
+  transform: rotate(90deg);
+}
+
+.collapsible-chip-header-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.collapsible-chip-content {
+  padding: 0.4rem 0.6rem 0.6rem 1.2rem;
+  border-top: 1px solid var(--color-hairline);
+}

@@ -11,11 +11,16 @@
 @import './layout/tab-buttons.css';
 @import './components/ui/status-dot.css';
 @import './components/ui/status-pill.css';
+@import './components/ui/collapsible-chip.css';
 @import './components/shell.css';
 @import './components/roster/roster-well.css';
 @import './components/roster/instance-row.css';
 @import './components/roster/stream-row.css';
 @import './components/viewport.css';
+@import './components/chat/chat-view.css';
+@import './components/chat/chat-message.css';
+@import './components/chat/thinking-traces.css';
+@import './components/chat/chat-input.css';
 
 /* -----------------------------------------------------------------------
    Font face declarations

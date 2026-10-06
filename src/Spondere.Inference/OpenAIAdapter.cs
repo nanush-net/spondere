@@ -149,7 +149,9 @@ public sealed class OpenAIAdapter : IInferenceAdapter
                 if (TryReadDeltaText(delta, "content", out string contentToken))
                 {
                     content.Append(contentToken);
-                    contentStream?.GetChannel("response").WriteToken(contentToken);
+
+                    if (contentStream is not null)
+                        await contentStream.GetChannel("response").WriteTokenAsync(contentToken);
                 }
 
                 // Reasoning models stream thinking tokens before content:
@@ -158,7 +160,9 @@ public sealed class OpenAIAdapter : IInferenceAdapter
                     TryReadDeltaText(delta, "reasoning", out reasoningToken))
                 {
                     reasoning.Append(reasoningToken);
-                    contentStream?.GetChannel("thinking").WriteToken(reasoningToken);
+
+                    if (contentStream is not null)
+                        await contentStream.GetChannel("thinking").WriteTokenAsync(reasoningToken);
                 }
             }
 

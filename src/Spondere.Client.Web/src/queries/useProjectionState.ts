@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useHubs } from "../connection/HubContext";
 import { queryKeys } from "./keys";
@@ -11,6 +12,13 @@ import type { ProjectionState } from "../types/wire";
 export function useProjectionState(streamId: string | null) {
   const { stream } = useHubs();
 
+  useEffect(() => {
+    if (!streamId) return;
+    return () => {
+      void stream.invoke("UnsubscribeProjection", streamId);
+    };
+  }, [stream, streamId]);
+
   return useQuery<ProjectionState | null>({
     queryKey: streamId ? queryKeys.projection(streamId) : ["stream", "none"],
     queryFn: async () => {
@@ -18,7 +26,7 @@ export function useProjectionState(streamId: string | null) {
       return await stream.invoke("SubscribeProjection", streamId);
     },
     enabled: streamId !== null,
-    staleTime: Infinity,
+    staleTime: 0,
     refetchOnWindowFocus: false,
   });
 }

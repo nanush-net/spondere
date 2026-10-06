@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { createViewportModel } from '../../layout/viewportModel';
 import type { EventStream, Promoted } from '../../types/wire';
 import { ViewportHeader } from './ViewportHeader';
+import { ChatView } from '../chat/ChatView';
 
 interface ViewportContentProps {
   stream: EventStream;
@@ -28,7 +29,15 @@ export function ViewportContent({ stream, promoted }: ViewportContentProps) {
           model={model}
           factory={(node) => {
             const component = node.getComponent();
-            if (component === 'chat') return <PanePlaceholder label="chat" />;
+            if (component === 'chat') {
+              return (
+                <ChatView
+                  streamId={stream.id}
+                  instanceRef={stream.instanceRef}
+                  assistantName={promoted.display.name}
+                />
+              );
+            }
             if (component === 'live-canvas') return <PanePlaceholder label="graph" />;
             return <div>Unknown component: {component}</div>;
           }}

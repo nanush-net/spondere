@@ -1,0 +1,23 @@
+/* Spondere UI - Thinking Traces */
+/* Built on the shared CollapsibleChip primitive. Lives inside the assistant
+   message region, so it is bounded by the same fixed max-width. This file only
+   carries the trace-specific look (muted, smaller, italic body text). */
+
+.thinking-trace {
+  width: 100%;
+}
+
+.thinking-trace-title {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  letter-spacing: var(--letter-spacing-l);
+  text-transform: uppercase;
+}
+
+.thinking-trace .chat-message-bubble {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--color-text-subtle);
+    font-size: var(--font-size-m);
+}

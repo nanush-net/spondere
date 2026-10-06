@@ -11,7 +11,7 @@ public interface IContentChannel
     // the inference completes (no completion event will carry it).
     string Content { get; }
 
-    void WriteToken(string token);
+    Task WriteTokenAsync(string token);
 
     void Close();
 

@@ -41,17 +41,6 @@ public sealed class StreamHub : Hub
     public Task<string?> ResolveContent(string contentRef)
         => _projectionService.ResolveContentAsync(contentRef, Context.ConnectionAborted);
 
-    // --- Token streaming ---
-
-    // SignalR streaming. Returns IAsyncEnumerable<string>.
-    // Step 3: placeholder - empty stream that completes immediately.
-    // Step 5: wired to IContentStream token feed.
-    public IAsyncEnumerable<string> StreamTokens(string streamId)
-    {
-        // placeholder - step 5 wires IContentStream token feed
-        return AsyncEnumerable.Empty<string>();
-    }
-
     // --- Run lifecycle ---
 
     public Task<RunStartResult> StartRun(string streamId, string instanceId)

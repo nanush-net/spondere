@@ -130,7 +130,7 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
 
             state.Cursor++;
 
-            InferenceResult? result = TryParseLine(line, contentStream);
+            InferenceResult? result = await TryParseLineAsync(line, contentStream);
             if (result is not null)
                 return (StreamReadOutcome.Result, result);
         }
@@ -196,7 +196,7 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
 
     // Parse one wire-format line. Token lines route to IContentStream channels.
     // Result lines return the InferenceResult. Error lines throw.
-    private static InferenceResult? TryParseLine(string line, IContentStream? contentStream)
+    private static async Task<InferenceResult?> TryParseLineAsync(string line, IContentStream? contentStream)
     {
         using JsonDocument doc = JsonDocument.Parse(line);
         JsonElement root = doc.RootElement;
@@ -210,7 +210,9 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
             string token = tokenElement.GetString()!;
             string channel = channelElement.GetString()!;
 
-            contentStream?.GetChannel(channel).WriteToken(token);
+            if (contentStream is not null)
+                await contentStream.GetChannel(channel).WriteTokenAsync(token);
+
             return null;
         }
 
