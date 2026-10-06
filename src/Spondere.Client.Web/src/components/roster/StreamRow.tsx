@@ -1,34 +1,39 @@
 import { X } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipPortal, TooltipContent, TooltipArrow } from '@radix-ui/react-tooltip';
-import type { MockStream } from '../../mock/data';
-import { streamStatusColors } from '../../mock/data';
+import type { EventStream } from '../../types/wire';
+import { useHubs } from '../../connection/HubContext';
 
 interface StreamRowProps {
-  stream: MockStream;
+  stream: EventStream;
+  onOpen: () => void;
 }
 
-export function StreamRow({ stream }: StreamRowProps) {
+export function StreamRow({ stream, onOpen }: StreamRowProps) {
+  const { roster } = useHubs();
+
+  const handleDelete = async () => {
+    if (!window.confirm(`Archive "${stream.name}"? The event tape is preserved on disk.`)) return;
+    await roster.invoke('DeleteStream', stream.id);
+  };
+
   return (
-    <div className={`stream-row-card ${stream.isActive ? 'stream-row-card-active' : ''}`}>
+    <div className="stream-row-card">
       <div className="stream-row-main">
-        <div
-          className="status-dot"
-          style={{ background: streamStatusColors[stream.status] }}
-        />
-        <button className="stream-row-name">
+        <div className="status-dot" />
+        <button className="stream-row-name" onClick={onOpen}>
           {stream.name}
         </button>
       </div>
       <div className="stream-row-actions">
         <Tooltip>
           <TooltipTrigger asChild>
-            <button className="stream-row-action-btn">
+            <button className="stream-row-action-btn" onClick={handleDelete}>
               <X size={12} />
             </button>
           </TooltipTrigger>
           <TooltipPortal>
             <TooltipContent className="spondere-tooltip-content" side="top" sideOffset={4}>
-              Close stream
+              Archive stream
               <TooltipArrow className="spondere-tooltip-arrow" />
             </TooltipContent>
           </TooltipPortal>

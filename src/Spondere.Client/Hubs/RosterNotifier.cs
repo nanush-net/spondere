@@ -1,0 +1,59 @@
+using Microsoft.AspNetCore.SignalR;
+using Spondere.Client.Services;
+using Spondere.Core.Config;
+
+namespace Spondere.Client.Hubs;
+
+// Singleton bridge: subscribes to EntityService.OnEntityCreated once,
+// broadcasts RosterUpdated to all RosterHub clients. Keeps EntityService
+// free of SignalR dependencies. Same pattern as StreamNotifier.
+// (D-UI-045: global scope - roster updates, instance changes.)
+internal sealed class RosterNotifier
+{
+    private readonly IHubContext<RosterHub> _hubContext;
+    private readonly EntityService _entityService;
+    private readonly ILogger<RosterNotifier> _logger;
+
+    public RosterNotifier(
+        IHubContext<RosterHub> hubContext,
+        EntityService entityService,
+        ILogger<RosterNotifier> logger)
+    {
+        _hubContext = hubContext;
+        _entityService = entityService;
+        _logger = logger;
+    }
+
+    // Called once on app startup. Wires both event subscriptions.
+    internal void Start()
+    {
+        _entityService.OnEntityCreated += OnEntityCreated;
+        _entityService.OnEventStreamDeleted += OnEventStreamDeleted;
+        _logger.LogInformation("Roster notifier started");
+    }
+
+    // Broadcasts to all connected browsers. Sends the entity type name
+    // alongside the entity so the browser can merge into the correct
+    // roster array. The browser does a targeted setQueryData append - no full roster refetch.
+    private void OnEntityCreated(ISpondereEntity entity)
+    {
+        string entityTypeName = entity.GetType().Name;
+
+        _ = _hubContext.Clients
+            .All
+            .SendAsync("RosterUpdated", entityTypeName, entity, CancellationToken.None);
+
+        _logger.LogDebug("Pushed roster update for {EntityType}", entityTypeName);
+    }
+
+    // Broadcasts stream deletion to all connected browsers. Sends the stream
+    // ID so the browser can remove it from the roster cache.
+    private void OnEventStreamDeleted(string streamId)
+    {
+        _ = _hubContext.Clients
+            .All
+            .SendAsync("StreamDeleted", streamId, CancellationToken.None);
+
+        _logger.LogDebug("Pushed stream deletion for {StreamId}", streamId);
+    }
+}

@@ -29,6 +29,9 @@ public sealed class EntityService
     private readonly RemoteEventStreamService _eventStreamService;
     private readonly string _userId;
 
+    public event Action<ISpondereEntity>? OnEntityCreated;
+    public event Action<string>? OnEventStreamDeleted;
+
     internal EntityService(
         IEntityStore<Archetype> archetypes,
         IEntityStore<Instance> instances,
@@ -46,7 +49,7 @@ public sealed class EntityService
     public Task<IReadOnlyList<Archetype>> ListArchetypesAsync(CancellationToken cancellationToken) =>
         _archetypes.ListAsync(null, cancellationToken).AsTask();
 
-    public Task<Archetype> CreateArchetypeAsync(
+    public async Task<Archetype> CreateArchetypeAsync(
         ArchetypeGraph graph,
         ConfigPageLayout layout,
         CancellationToken cancellationToken)
@@ -59,7 +62,9 @@ public sealed class EntityService
             layout,
             validationHash: graph.GraphHash);
 
-        return _archetypes.CreateAsync(archetype, cancellationToken).AsTask();
+        archetype = await _archetypes.CreateAsync(archetype, cancellationToken).AsTask();
+        OnEntityCreated?.Invoke(archetype);
+        return archetype;
     }
 
     public Task<IReadOnlyList<Instance>> ListInstancesAsync(CancellationToken cancellationToken) =>
@@ -72,7 +77,7 @@ public sealed class EntityService
     public Task<Instance?> ReadInstanceAsync(string id, CancellationToken cancellationToken) =>
         _instances.ReadAsync(id, cancellationToken).AsTask();
 
-    public Task<Instance> CreateInstanceAsync(
+    public async Task<Instance> CreateInstanceAsync(
         string archetypeRef,
         Profile profile,
         string? description,
@@ -90,7 +95,9 @@ public sealed class EntityService
             category: null,
             tags: []);
 
-        return _instances.CreateAsync(instance, cancellationToken).AsTask();
+        instance = await _instances.CreateAsync(instance, cancellationToken).AsTask();
+        OnEntityCreated?.Invoke(instance);
+        return instance;
     }
 
     // --- Promoted (per-user roster entries, D-CS-012/D-CS-022) ---
@@ -98,7 +105,7 @@ public sealed class EntityService
     public Task<IReadOnlyList<Promoted>> ListPromotedAsync(CancellationToken cancellationToken) =>
         _promoted.ListAsync(null, cancellationToken).AsTask();
 
-    public Task<Promoted> CreatePromotedAsync(
+    public async Task<Promoted> CreatePromotedAsync(
         string instanceRef,
         string displayName,
         string? icon,
@@ -112,7 +119,9 @@ public sealed class EntityService
             instanceRef,
             display: new PromotedDisplay(displayName, icon));
 
-        return _promoted.CreateAsync(promoted, cancellationToken).AsTask();
+        promoted = await _promoted.CreateAsync(promoted, cancellationToken).AsTask();
+        OnEntityCreated?.Invoke(promoted);
+        return promoted;
     }
 
     // --- Event streams (server-side compound creation) ---
@@ -120,13 +129,26 @@ public sealed class EntityService
     public Task<IReadOnlyList<EventStream>> ListEventStreamsAsync(string? instanceRef, CancellationToken cancellationToken) =>
         _eventStreamService.ListAsync(instanceRef, cancellationToken);
 
-    public Task<EventStream> CreateEventStreamAsync(
+    public async Task<EventStream> CreateEventStreamAsync(
         string name,
         string? instanceRef,
         CancellationToken cancellationToken)
     {
         // Server mints the ID and performs the compound creation (entity +
         // tape + StreamCreated). The client receives the created EventStream.
-        return _eventStreamService.CreateAsync(name, instanceRef, cancellationToken);
+        EventStream stream = await _eventStreamService.CreateAsync(name, instanceRef, cancellationToken);
+        OnEntityCreated?.Invoke(stream);
+        return stream;
+    }
+
+    // Archive: removes the stream metadata entity from the server. The tape
+    // file remains on disk (audit trail is immutable). Fires OnEventStreamDeleted
+    // with the stream ID so the roster can remove it from the UI.
+    public async Task<bool> DeleteEventStreamAsync(string eventStreamId, CancellationToken cancellationToken)
+    {
+        bool deleted = await _eventStreamService.DeleteAsync(eventStreamId, cancellationToken);
+        if (deleted)
+            OnEventStreamDeleted?.Invoke(eventStreamId);
+        return deleted;
     }
 }

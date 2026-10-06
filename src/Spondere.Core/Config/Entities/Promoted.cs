@@ -5,7 +5,7 @@ namespace Spondere.Core.Config;
 // whether to promote it. The sidebar is client-side, per-user,
 // per-device (D-CS-025). Promotion is a separate per-user layer, not
 // part of duplication.
-public sealed record Promoted
+public sealed record Promoted : ISpondereEntity
 {
     public string Id { get; }                        // store-assigned entity ID
 

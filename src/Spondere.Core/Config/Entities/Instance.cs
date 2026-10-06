@@ -4,7 +4,7 @@ namespace Spondere.Core.Config;
 // Can be public or private (D-CS-009). Author metadata (description,
 // category, tags) is queryable. An instance can exist without promotion
 // metadata - usable via File/Open, just doesn't appear in any catalog.
-public sealed record Instance
+public sealed record Instance : ISpondereEntity
 {
     public string Id { get; }                        // store-assigned entity ID
 

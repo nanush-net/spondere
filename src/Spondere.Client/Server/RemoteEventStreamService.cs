@@ -47,4 +47,9 @@ internal sealed class RemoteEventStreamService
 
         return JsonSerializer.Deserialize<EventStream>(response, SpondereJson.Options);
     }
+
+    // Delete: DELETE /streams/{eventStreamId}. Server removes the metadata
+    // entity; the tape file remains on disk (audit trail is immutable).
+    internal Task<bool> DeleteAsync(string eventStreamId, CancellationToken cancellationToken)
+        => _transport.DeleteAsync($"/streams/{eventStreamId}", cancellationToken);
 }

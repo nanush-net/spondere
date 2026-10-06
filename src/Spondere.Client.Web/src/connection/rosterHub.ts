@@ -1,0 +1,67 @@
+import {
+  HubConnectionBuilder,
+  type HubConnection,
+} from "@microsoft/signalr";
+import type { QueryClient } from "@tanstack/react-query";
+import { queryKeys } from "../queries/keys";
+import type { RosterDto, Promoted, Instance, EventStream } from "../types/wire";
+
+// Creates the RosterHub connection. Sets up push event handlers
+// that merge into TanStack Query cache. Returns the started connection.
+//
+// Push wiring (set up once, not per-component):
+//   "RosterUpdated" (entityType, entity) ->
+//     queryClient.setQueryData(['roster'], append to correct array)
+//   "StreamDeleted" (streamId) ->
+//     queryClient.setQueryData(['roster'], remove stream from array)
+//
+// Reconnect:
+//   onreconnected -> queryClient.invalidateQueries() (refetch all active)
+//   onreconnecting -> connection status (StatusBar reads connection state)
+export function createRosterConnection(
+  queryClient: QueryClient,
+): HubConnection {
+  const connection = new HubConnectionBuilder()
+    .withUrl("/hubs/roster")
+    .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
+    .build();
+
+  connection.on(
+    "RosterUpdated",
+    (entityType: string, entity: Promoted | Instance | EventStream) => {
+      queryClient.setQueryData<RosterDto>(queryKeys.roster(), (old) => {
+        if (!old) return old;
+        switch (entityType) {
+          case "Promoted":
+            return { ...old, promoted: [...old.promoted, entity as Promoted] };
+          case "Instance":
+            return { ...old, instances: [...old.instances, entity as Instance] };
+          case "EventStream":
+            return { ...old, streams: [...old.streams, entity as EventStream] };
+          default:
+            return old;
+        }
+      });
+    },
+  );
+
+  connection.on("StreamDeleted", (streamId: string) => {
+    queryClient.setQueryData<RosterDto>(queryKeys.roster(), (old) => {
+      if (!old) return old;
+      return {
+        ...old,
+        streams: old.streams.filter((s) => s.id !== streamId),
+      };
+    });
+  });
+
+  connection.onreconnecting(() => {
+    // placeholder - update connection status
+  });
+
+  connection.onreconnected(() => {
+    queryClient.invalidateQueries();
+  });
+
+  return connection;
+}

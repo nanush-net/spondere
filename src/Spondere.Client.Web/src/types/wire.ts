@@ -1,0 +1,88 @@
+// Wire types matching C# DTOs. These are the browser's contract with
+// the client process - every type the hub sends or receives.
+// Server-to-browser: System.Text.Json serializes object? by runtime type,
+// producing clean plain JSON. Browser receives native JS values.
+// (Resolved design point 1: no DTO needed for push direction.)
+
+export interface Promoted {
+  id: string;
+  userId: string;
+  instanceRef: string;
+  display: { name: string; icon: string | null };
+}
+
+export interface Instance {
+  id: string;
+  archetypeRef: string;
+  profile: Profile;
+  isPublic: boolean;
+  description: string | null;
+  category: string | null;
+  tags: string[];
+}
+
+export interface EventStream {
+  id: string;
+  name: string;
+  instanceRef: string | null;
+}
+
+export interface Archetype {
+  id: string;
+  // graph and layout are complex nested types not needed in the browser yet.
+  // Archetype arrives via GetArchetype for run setup (step 6+); the roster
+  // never inspects graph internals.
+  graph: unknown;
+  layout: unknown;
+  validationHash: string;
+}
+
+export interface Profile {
+  values: Record<string, ConfigEntry>;
+}
+
+export interface ConfigEntry {
+  value: unknown;
+  source: string;
+}
+
+export interface RosterDto {
+  promoted: Promoted[];
+  instances: Instance[];
+  streams: EventStream[];
+}
+
+export interface ProjectionState {
+  valueSlots: Record<string, unknown>;
+  collectionSlots: Record<string, CollectionItem[]>;
+  lastSeq: number;
+}
+
+export interface CollectionItem {
+  fields: Record<string, unknown>;
+}
+
+export interface ProjectionChange {
+  changedValueSlots: string[];
+  changedCollectionSlots: CollectionChange[];
+  isFull: boolean;
+}
+
+export interface CollectionChange {
+  slotName: string;
+  addedItems: CollectionItem[];
+  updatedItems: CollectionItem[];
+}
+
+export type RunStartStatus = "Started" | "AlreadyRunning" | "Failed";
+
+export interface RunStartResult {
+  status: RunStartStatus;
+  error: string | null;
+}
+
+export type RunInvokeStatus = "Invoked" | "NotRunning";
+
+export interface RunInvokeResult {
+  status: RunInvokeStatus;
+}

@@ -1,11 +1,12 @@
 import { Layout } from 'flexlayout-react';
 import { useMemo } from 'react';
 import { createViewportModel } from '../../layout/viewportModel';
-import type { MockViewport } from '../../mock/data';
+import type { EventStream, Promoted } from '../../types/wire';
 import { ViewportHeader } from './ViewportHeader';
 
 interface ViewportContentProps {
-  viewport: MockViewport;
+  stream: EventStream;
+  promoted: Promoted;
 }
 
 function PanePlaceholder({ label }: { label: string }) {
@@ -16,12 +17,12 @@ function PanePlaceholder({ label }: { label: string }) {
   );
 }
 
-export function ViewportContent({ viewport }: ViewportContentProps) {
+export function ViewportContent({ stream, promoted }: ViewportContentProps) {
   const model = useMemo(() => createViewportModel(), []);
 
   return (
     <div className="viewport-content">
-      <ViewportHeader viewport={viewport} />
+      <ViewportHeader stream={stream} promoted={promoted} />
       <div className="viewport-flexlayout">
         <Layout
           model={model}

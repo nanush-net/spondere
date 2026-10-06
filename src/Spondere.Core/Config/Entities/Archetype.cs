@@ -13,7 +13,7 @@ namespace Spondere.Core.Config;
 // handles (ClrType). The receiving machine must have the required node
 // and type DLLs installed; missing types are surfaced as issues, not
 // silently pruned.
-public sealed record Archetype
+public sealed record Archetype : ISpondereEntity
 {
     public string Id { get; }                        // store-assigned entity ID
 

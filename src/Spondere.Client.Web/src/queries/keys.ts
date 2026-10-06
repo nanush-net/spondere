@@ -1,0 +1,9 @@
+// Hierarchical query keys. Structure enables scoped invalidation:
+// invalidateQueries(['stream', streamId]) hits all sub-queries for that stream.
+export const queryKeys = {
+  roster: () => ["roster"] as const,
+  stream: (streamId: string) => ["stream", streamId] as const,
+  projection: (streamId: string) =>
+    ["stream", streamId, "projection"] as const,
+  runState: (streamId: string) => ["stream", streamId, "run"] as const,
+};

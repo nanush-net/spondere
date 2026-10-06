@@ -2,6 +2,7 @@ import { Model, type IJsonModel } from 'flexlayout-react';
 
 // =========================================================================
 // Outer FlexLayout model: roster (left border) + viewport tabsets (center)
+// Starts empty - viewports are added dynamically when a stream is opened.
 // =========================================================================
 
 export function createOuterModel(): Model {
@@ -39,20 +40,7 @@ export function createOuterModel(): Model {
         {
           type: 'tabset',
           weight: 100,
-          children: [
-            {
-              type: 'tab',
-              name: 'Draft chapter 4',
-              component: 'viewport',
-              id: 'vp-1',
-            },
-            {
-              type: 'tab',
-              name: 'PR #142 review',
-              component: 'viewport',
-              id: 'vp-2',
-            },
-          ],
+          children: [],
         },
       ],
     },
