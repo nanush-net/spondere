@@ -19,6 +19,7 @@
 @import './components/viewport.css';
 @import './components/chat/chat-view.css';
 @import './components/chat/chat-message.css';
+@import './components/chat/markdown.css';
 @import './components/chat/thinking-traces.css';
 @import './components/chat/chat-input.css';
 

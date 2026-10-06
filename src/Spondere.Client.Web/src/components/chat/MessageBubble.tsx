@@ -1,4 +1,5 @@
 import { useResolveContent } from "../../queries/useResolveContent";
+import { MarkdownContent } from "./MarkdownContent";
 import type { CollectionItem } from "../../types/wire";
 
 interface MessageBubbleProps {
@@ -33,7 +34,7 @@ export function MessageBubble({ item, kind }: MessageBubbleProps) {
   return (
     <div className="chat-message-bubble">
       {label && <span className="chat-message-label">{label}</span>}
-      {text}
+      <MarkdownContent text={text} />
       {isStreaming && <span className="chat-streaming-cursor" />}
     </div>
   );
