@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { useChatTimeline } from "../../queries/useChatTimeline";
 import { useRunStatus } from "../../queries/useRunStatus";
 import { MessageBubble } from "./MessageBubble";
@@ -27,39 +28,44 @@ export function ChatView({ streamId, instanceRef, assistantName }: ChatViewProps
   return (
     <div className="chat-view">
       <div className="chat-messages">
-        {timeline.map((run) => (
-          <div className="chat-run" key={run.runId}>
-            {run.userMessages.map((item, index) => (
-              <div className="chat-message chat-message--user" key={`user-${index}`}>
-                <MessageTitle name="You" timestamp={timestampOf(item)} />
-                <MessageRegion>
-                  <MessageBubble item={item} kind="user" />
-                </MessageRegion>
-              </div>
-            ))}
+        {timeline.map((run, runIndex) => (
+          <Fragment key={run.runId}>
+            <div className="chat-run">
+              {run.userMessages.map((item, index) => (
+                <div className="chat-message chat-message--user" key={`user-${index}`}>
+                  <MessageTitle name="You" timestamp={timestampOf(item)} />
+                  <MessageRegion>
+                    <MessageBubble item={item} kind="user" />
+                  </MessageRegion>
+                </div>
+              ))}
 
-            {run.assistant.steps.length > 0 && (
-              <div className="chat-message chat-message--assistant">
-                <MessageTitle
-                  name={assistantName}
-                  timestamp={timestampOf(run.assistant.steps[0].item)}
-                />
-                <MessageRegion>
-                  {run.assistant.steps.map((step, index) =>
-                    step.kind === "thinking" ? (
-                      <ThinkingTrace key={`thinking-${index}`} item={step.item} />
-                    ) : (
-                      <MessageBubble
-                        key={`content-${index}`}
-                        item={step.item}
-                        kind="assistant"
-                      />
-                    ),
-                  )}
-                </MessageRegion>
-              </div>
+              {run.assistant.steps.length > 0 && (
+                <div className="chat-message chat-message--assistant">
+                  <MessageTitle
+                    name={assistantName}
+                    timestamp={timestampOf(run.assistant.steps[0].item)}
+                  />
+                  <MessageRegion>
+                    {run.assistant.steps.map((step, index) =>
+                      step.kind === "thinking" ? (
+                        <ThinkingTrace key={`thinking-${index}`} item={step.item} />
+                      ) : (
+                        <MessageBubble
+                          key={`content-${index}`}
+                          item={step.item}
+                          kind="assistant"
+                        />
+                      ),
+                    )}
+                  </MessageRegion>
+                </div>
+              )}
+            </div>
+            {runIndex < timeline.length - 1 && (
+              <hr className="horizontal-chat-line" />
             )}
-          </div>
+          </Fragment>
         ))}
       </div>
       <ChatInput
