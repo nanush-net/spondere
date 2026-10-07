@@ -67,12 +67,27 @@ export function createRosterConnection(
     });
   });
 
+  // Run lifecycle: merge the stream's status into the global status map. Global
+  // scope (D-UI-045) - the roster and status bar show status for streams whose
+  // viewport is not open, so it rides the roster hub, not the per-stream hub.
+  connection.on("StreamStatusChanged", (streamId: string, status: string) => {
+    queryClient.setQueryData<Record<string, string>>(
+      queryKeys.streamStatuses(),
+      (old) => ({ ...(old ?? {}), [streamId]: status }),
+    );
+  });
+
   connection.onreconnecting(() => {
-    // placeholder - update connection status
+    queryClient.setQueryData(queryKeys.connection(), "Reconnecting");
   });
 
   connection.onreconnected(() => {
+    queryClient.setQueryData(queryKeys.connection(), "Connected");
     queryClient.invalidateQueries();
+  });
+
+  connection.onclose(() => {
+    queryClient.setQueryData(queryKeys.connection(), "Disconnected");
   });
 
   return connection;

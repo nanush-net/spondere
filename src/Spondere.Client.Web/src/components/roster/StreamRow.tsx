@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipPortal, TooltipContent, TooltipArrow } from '@radix-ui/react-tooltip';
 import type { EventStream } from '../../types/wire';
 import { useHubs } from '../../connection/HubContext';
+import { useStreamStatus, isActiveStatus } from '../../queries/useStreamStatus';
 import { EditableStreamName } from '../ui/EditableStreamName';
 
 interface StreamRowProps {
@@ -11,6 +12,7 @@ interface StreamRowProps {
 
 export function StreamRow({ stream, onOpen }: StreamRowProps) {
   const { roster } = useHubs();
+  const status = useStreamStatus(stream.id);
 
   const handleDelete = async () => {
     if (!window.confirm(`Archive "${stream.name}"? The event tape is preserved on disk.`)) return;
@@ -20,7 +22,11 @@ export function StreamRow({ stream, onOpen }: StreamRowProps) {
   return (
     <div className="stream-row-card">
       <div className="stream-row-main">
-        <div className="status-dot" />
+        <div
+          className={`status-dot ${
+            isActiveStatus(status) ? 'status-dot--running' : 'status-dot--idle'
+          }`}
+        />
         <EditableStreamName
           streamId={stream.id}
           name={stream.name}

@@ -11,6 +11,7 @@ import type { HubConnection } from "@microsoft/signalr";
 import type { QueryClient } from "@tanstack/react-query";
 import { createRosterConnection } from "./rosterHub";
 import { createStreamConnection } from "./streamHub";
+import { queryKeys } from "../queries/keys";
 
 export interface HubConnections {
   roster: HubConnection;
@@ -39,6 +40,9 @@ export function HubProvider({
     ref.current = { roster, stream };
 
     void Promise.all([roster.start(), stream.start()]).then(() => {
+      // Seed the initial connection state. onreconnected/onclose only fire on
+      // a change, so the first successful start must set Connected explicitly.
+      queryClient.setQueryData(queryKeys.connection(), "Connected");
       setHubs({ roster, stream });
     });
 

@@ -2,6 +2,8 @@
 // invalidateQueries(['stream', streamId]) hits all sub-queries for that stream.
 export const queryKeys = {
   roster: () => ["roster"] as const,
+  streamStatuses: () => ["streamStatuses"] as const,
+  connection: () => ["connection"] as const,
   stream: (streamId: string) => ["stream", streamId] as const,
   projection: (streamId: string) =>
     ["stream", streamId, "projection"] as const,

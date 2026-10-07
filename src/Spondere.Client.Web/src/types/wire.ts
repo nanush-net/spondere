@@ -74,6 +74,14 @@ export interface CollectionChange {
   updatedItems: CollectionItem[];
 }
 
+// Browser-to-client hub link state, tracked on the roster (global) connection.
+// "Server connection" in the UI - the browser never reaches the server directly.
+export type ConnectionState =
+  | "Connecting"
+  | "Connected"
+  | "Reconnecting"
+  | "Disconnected";
+
 export type RunStartStatus = "Started" | "AlreadyRunning" | "Failed";
 
 export interface RunStartResult {

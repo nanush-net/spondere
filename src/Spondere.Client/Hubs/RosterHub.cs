@@ -11,13 +11,21 @@ namespace Spondere.Client.Hubs;
 public sealed class RosterHub : Hub
 {
     private readonly EntityService _entityService;
+    private readonly RunService _runService;
     private readonly ILogger<RosterHub> _logger;
 
-    public RosterHub(EntityService entityService, ILogger<RosterHub> logger)
+    public RosterHub(EntityService entityService, RunService runService, ILogger<RosterHub> logger)
     {
         _entityService = entityService;
+        _runService = runService;
         _logger = logger;
     }
+
+    // Latest run status per stream. The browser seeds its status map from this
+    // on connect so a refresh reflects runs already in flight. Global scope
+    // (D-UI-045) - same hub as the roster, not the per-stream hub.
+    public Task<IReadOnlyDictionary<string, string>> GetStreamStatuses()
+        => Task.FromResult(_runService.GetStreamStatuses());
 
     // Fetch all roster data in one call. Browser caches under ['roster'].
     // CancellationToken comes from Context.ConnectionAborted - SignalR does

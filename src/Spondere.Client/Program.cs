@@ -39,6 +39,7 @@ builder.Services.AddRunService();
 // Stream notifier - bridges ProjectionService events to hub push.
 builder.Services.AddSingleton<StreamNotifier>();
 builder.Services.AddSingleton<RosterNotifier>();
+builder.Services.AddSingleton<RunNotifier>();
 
 WebApplication app = builder.Build();
 
@@ -55,5 +56,6 @@ app.MapHub<StreamHub>("/hubs/stream");
 // Start the projection push bridge.
 app.Services.GetRequiredService<StreamNotifier>().Start();
 app.Services.GetRequiredService<RosterNotifier>().Start();
+app.Services.GetRequiredService<RunNotifier>().Start();
 
 app.Run();

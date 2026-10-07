@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Inference;
@@ -45,6 +46,17 @@ public sealed class RunService
 
     // Per-stream runtime state. Keyed by EventStreamId.
     private readonly Dictionary<string, GraphRuntime> _runtimes = [];
+
+    // Latest run-lifecycle status per stream, keyed by EventStreamId. The
+    // authoritative snapshot the browser seeds from on connect (GetStreamStatuses).
+    // Concurrent: written from bus notification threads, read from hub threads.
+    private readonly ConcurrentDictionary<string, string> _streamStatuses = [];
+
+    // Fires on every run-lifecycle transition for a stream (streamId, status).
+    // Consumed by RunNotifier -> global scope push (D-UI-045). The status
+    // vocabulary matches the projection's run_status slot (Running/Completed/
+    // Aborted) so roster and viewport agree on names.
+    public event Action<string, string>? RunStateChanged;
 
     internal RunService(
         EntityService entityService,
@@ -150,6 +162,12 @@ public sealed class RunService
 
         _runtimes[eventStreamId] = runtime;
 
+        // Observe run lifecycle on the stream's bus and forward transitions to
+        // the UI. The bus is authoritative - the runtime writes its own
+        // RunStarted/RunCompleted/RunAborted through it (D-ES-025). The
+        // subscription lives for the runtime's lifetime; the bus owns it.
+        bus.Subscribe(RaiseRunStateChanged);
+
         _logger.LogInformation("Runtime started for stream {EventStreamId}", eventStreamId);
 
         return RunStartResult.Started;
@@ -175,19 +193,35 @@ public sealed class RunService
         runtime.RequestStopRun(reason);
     }
 
-    // Remove runtime tracking for a stream (called on viewport close).
-    // The runtime is NOT stopped - a run may continue in the background
-    // and the user can come back to it later. The runtime stays alive;
-    // only the tracking is dropped so a new viewport can re-attach.
-    // TODO: implement background run tracking + re-attach (D-UI-011, D-UI-012).
-    public void RemoveRuntime(string eventStreamId)
-    {
-        _runtimes.Remove(eventStreamId);
-        _logger.LogInformation("Runtime tracking removed for stream {EventStreamId}", eventStreamId);
-    }
-
     public bool IsRunning(string eventStreamId)
         => _runtimes.ContainsKey(eventStreamId);
+
+    // Maps a bus event to a run-lifecycle status, or null for unrelated events.
+    // Vocabulary matches the projection's run_status slot (ChatProjectionDefinition).
+    private static string? RunStatusOf(string eventType) =>
+        eventType switch
+        {
+            StructuralEventTypes.RunStarted => "Running",
+            StructuralEventTypes.RunCompleted => "Completed",
+            StructuralEventTypes.RunAborted => "Aborted",
+            _ => null,
+        };
+
+    private void RaiseRunStateChanged(string eventStreamId, EventEnvelope envelope)
+    {
+        string? status = RunStatusOf(envelope.Type);
+        if (status is null)
+            return;
+
+        _streamStatuses[eventStreamId] = status;
+        RunStateChanged?.Invoke(eventStreamId, status);
+    }
+
+    // Snapshot of the latest run status per stream. The browser seeds its
+    // status map from this on connect (RosterHub.GetStreamStatuses) so a
+    // refresh or reconnect reflects runs already in flight.
+    public IReadOnlyDictionary<string, string> GetStreamStatuses()
+        => new Dictionary<string, string>(_streamStatuses);
 
     // Alpha: build PoolContext from the profile's model ref.
     // One model, local pool. No server pool API needed yet.
