@@ -32,6 +32,27 @@ internal sealed class ServerTransport
         return await response.Content.ReadAsStringAsync(cancellationToken);
     }
 
+    // POST that returns null on 404 instead of throwing. Used where a missing
+    // target is an expected outcome, not an error (section 3: expected failures
+    // are data) - e.g. renaming a stream that was concurrently deleted.
+    internal async Task<string?> TryPostAsync(string path, string jsonBody, CancellationToken cancellationToken)
+    {
+        using StringContent content = new(jsonBody);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+
+        using HttpRequestMessage request = new(HttpMethod.Post, path) { Content = content };
+        request.Headers.Add("User-Id", _userId);
+
+        using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
+
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            return null;
+
+        response.EnsureSuccessStatusCode();
+
+        return await response.Content.ReadAsStringAsync(cancellationToken);
+    }
+
     internal async Task<string> GetAsync(string path, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = new(HttpMethod.Get, path);

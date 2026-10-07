@@ -9,6 +9,7 @@
     overflow: hidden;
     background: var(--color-bg-0);
     min-height: 0;
+    position: relative;
 }
 
 /* -----------------------------------------------------------------------
@@ -84,7 +85,7 @@
 /* Inner pane tab strip: different bg level (bg1) so it reads as a level up
    from the pane content (bg0) */
 .viewport-flexlayout .flexlayout__tabset_tabbar_outer {
-  background: var(--color-bg-1);
+  background: var(--color-bg-2);
   border-bottom: 1px solid var(--color-hairline);
   padding: 0.35rem 0.5rem;
 }

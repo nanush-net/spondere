@@ -12,7 +12,11 @@ export function ThinkingTrace({ item }: ThinkingTraceProps) {
   return (
     <CollapsibleChip
       className="thinking-trace"
-      header={<span className="thinking-trace-title">Thinking</span>}
+      header={
+        <div>
+            <span className="emoji">💭 </span>
+            <span className="thinking-trace-title">Thinking</span>
+        </div>}
     >
       <MessageBubble item={item} kind="assistant" />
     </CollapsibleChip>

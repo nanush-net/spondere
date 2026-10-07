@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipPortal, TooltipContent, TooltipArrow } from '@radix-ui/react-tooltip';
 import type { EventStream } from '../../types/wire';
 import { useHubs } from '../../connection/HubContext';
+import { EditableStreamName } from '../ui/EditableStreamName';
 
 interface StreamRowProps {
   stream: EventStream;
@@ -20,9 +21,12 @@ export function StreamRow({ stream, onOpen }: StreamRowProps) {
     <div className="stream-row-card">
       <div className="stream-row-main">
         <div className="status-dot" />
-        <button className="stream-row-name" onClick={onOpen}>
-          {stream.name}
-        </button>
+        <EditableStreamName
+          streamId={stream.id}
+          name={stream.name}
+          className="stream-row-name"
+          onActivate={onOpen}
+        />
       </div>
       <div className="stream-row-actions">
         <Tooltip>

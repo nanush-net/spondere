@@ -31,6 +31,7 @@ public sealed class EntityService
 
     public event Action<ISpondereEntity>? OnEntityCreated;
     public event Action<string>? OnEventStreamDeleted;
+    public event Action<EventStream>? OnEventStreamRenamed;
 
     internal EntityService(
         IEntityStore<Archetype> archetypes,
@@ -139,6 +140,19 @@ public sealed class EntityService
         EventStream stream = await _eventStreamService.CreateAsync(name, instanceRef, cancellationToken);
         OnEntityCreated?.Invoke(stream);
         return stream;
+    }
+
+    // Rename: mutates the stream's name on the server, preserving instanceRef.
+    // Null when the stream no longer exists (expected - a concurrent delete).
+    public async Task<EventStream?> RenameEventStreamAsync(
+        string eventStreamId,
+        string name,
+        CancellationToken cancellationToken)
+    {
+        EventStream? renamed = await _eventStreamService.RenameAsync(eventStreamId, name, cancellationToken);
+        if (renamed is not null)
+            OnEventStreamRenamed?.Invoke(renamed);
+        return renamed;
     }
 
     // Archive: removes the stream metadata entity from the server. The tape

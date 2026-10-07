@@ -16,9 +16,10 @@
      Color - Backgrounds (warm brown-black ladder, higher = more raised)
      ----------------------------------------------------------------------- */
   --color-bg-0: #14100B;
-  --color-bg-1: #1D1812;
-  --color-bg-2: #282119;
-  --color-bg-3: #352B20;
+  --color-bg-1: #17130f;
+  --color-bg-2: #1c1711;
+  --color-bg-3: #211b14;
+  --color-bg-4: #261f17;
 
   --color-elevated: rgba(255, 255, 255, 0.125); /* #20FFFFFF */
   --color-scrim: rgba(0, 0, 0, 0.5);            /* #80000000 */
@@ -76,7 +77,7 @@
   /* -----------------------------------------------------------------------
      Color - Code editor
      ----------------------------------------------------------------------- */
-  --color-editor-bg: var(--color-bg-1);            /* alias: bg-0 */
+  --color-editor-bg: var(--color-bg-2);            /* alias: bg-0 */
   --color-editor-text: #E8E6DF;
   --color-code-keyword: var(--color-primary-bright); /* alias */
   --color-code-type: var(--color-info);              /* alias */
@@ -101,6 +102,7 @@
   /* -----------------------------------------------------------------------
      Font sizes (free-stepped)
      ----------------------------------------------------------------------- */
+  --font-size-xxxs: 8px;
   --font-size-xxs: 10px;
   --font-size-xs: 11px;
   --font-size-s: 12px;

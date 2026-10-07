@@ -10,7 +10,7 @@
   grid-template-rows: var(--size-chrome) minmax(0, 1fr) var(--size-status-bar);
   height: 100vh;
   width: 100vw;
-  background: var(--color-bg-2);
+  background: var(--color-bg-4);
   overflow: hidden;
 }
 
@@ -23,7 +23,7 @@
   grid-template-columns: var(--size-chrome) minmax(0, 1fr);
   overflow: hidden;
   min-height: 0;
-  border-right: 8px solid var(--color-bg-2);
+  border-right: 8px solid var(--color-bg-4);
 }
 
 /* -----------------------------------------------------------------------
@@ -32,7 +32,7 @@
 
 .app-shell-flexlayout {
   overflow: hidden;
-  background: var(--color-bg-2);
+  background: var(--color-bg-4);
   min-height: 0;
   min-width: 0;
   position: relative;
@@ -51,7 +51,7 @@
 
 .top-bar {
   height: var(--size-chrome);
-  background: var(--color-bg-2);
+  background: var(--color-bg-4);
   display: flex;
   align-items: center;
   padding: 0 0.9rem;
@@ -116,7 +116,7 @@
 
 .icon-bar {
   width: var(--size-chrome);
-  background: var(--color-bg-2);
+  background: var(--color-bg-4);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -182,7 +182,7 @@
 
 .status-bar {
   height: var(--size-status-bar);
-  background: var(--color-bg-2);
+  background: var(--color-bg-4);
   display: flex;
   align-items: center;
   gap: 1.2rem;

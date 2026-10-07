@@ -61,6 +61,9 @@ public sealed class RosterHub : Hub
     public Task<Promoted> CreatePromoted(string instanceRef, string displayName)
         => _entityService.CreatePromotedAsync(instanceRef, displayName, null, Context.ConnectionAborted);
 
+    public Task<EventStream?> RenameStream(string streamId, string name)
+        => _entityService.RenameEventStreamAsync(streamId, name, Context.ConnectionAborted);
+
     public Task<bool> DeleteStream(string streamId)
         => _entityService.DeleteEventStreamAsync(streamId, Context.ConnectionAborted);
 }

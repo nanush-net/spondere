@@ -81,6 +81,24 @@ internal sealed class EventStreamService
         return _storeRegistry.GetEventStreamStore(userId).ReadAsync(eventStreamId, cancellationToken);
     }
 
+    // Rename: read-modify-write of the metadata entity, preserving instanceRef.
+    // Null when the stream does not exist (expected - a concurrent delete).
+    internal async ValueTask<EventStream?> RenameAsync(
+        string userId,
+        string eventStreamId,
+        string name,
+        CancellationToken cancellationToken)
+    {
+        IEntityStore<EventStream> entityStore = _storeRegistry.GetEventStreamStore(userId);
+        EventStream? existing = await entityStore.ReadAsync(eventStreamId, cancellationToken);
+
+        if (existing is null)
+            return null;
+
+        EventStream renamed = new(existing.Id, name, existing.InstanceRef);
+        return await entityStore.UpdateAsync(renamed, cancellationToken);
+    }
+
     // Note: ListAsync deserializes every JSON file in the entity directory.
     // Fine for alpha scale. When entity counts grow, consider a directory-level
     // index or caching with invalidation on create/update/delete.

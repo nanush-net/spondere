@@ -7,10 +7,13 @@
   padding: 0.6rem 0.75rem;
   border-top: 1px solid var(--color-hairline);
   flex-shrink: 0;
+    background: var(--color-bg-2);
 }
 
 .chat-input-field {
   flex: 1;
+  field-sizing: content;
+  max-height: 10rem;
   resize: none;
   background: var(--color-bg-1);
   border: 1px solid var(--color-hairline);
@@ -24,7 +27,7 @@
 }
 
 .chat-input-field:focus {
-  border-color: var(--color-hairline-strong);
+  border-color: var(--color-info);
 }
 
 .chat-input-field:disabled {

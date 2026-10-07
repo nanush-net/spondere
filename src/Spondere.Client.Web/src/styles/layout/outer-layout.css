@@ -5,7 +5,7 @@
    ----------------------------------------------------------------------- */
 
 .flexlayout__layout {
-  background: var(--color-bg-2);
+  background: var(--color-bg-4);
   overflow: visible;
 }
 
@@ -13,7 +13,7 @@
    The border_inner (vertical tab button column) is hidden - the icon bar
    handles navigation, not FlexLayout's border tabs. */
 .flexlayout__border_left {
-  background: var(--color-bg-2);
+  background: var(--color-bg-4);
   border-radius: var(--radius-l);
   overflow: hidden;
   margin: 4px 0 4px 6px;
@@ -37,7 +37,7 @@
    Round all four corners to match the well shape. */
 .flexlayout__border_tab_contents {
   border-radius: var(--radius-l);
-  background: var(--color-bg-2);
+  background: var(--color-bg-4);
 }
 
 /* -----------------------------------------------------------------------

@@ -8,11 +8,11 @@
   --flexlayout-splitter-handle-visibility: hidden;
 
   /* Colors - backgrounds */
-  --flexlayout-color-background: var(--color-bg-2);
+  --flexlayout-color-background: var(--color-bg-4);
   --flexlayout-color-tabset-background: var(--color-bg-0);
   --flexlayout-color-tabset-header-background: var(--color-bg-1);
   --flexlayout-color-border-tab-content: var(--color-bg-0);
-  --flexlayout-color-tab-content: var(--color-bg-2);
+  --flexlayout-color-tab-content: var(--color-bg-4);
 
   /* Colors - tabs */
   --flexlayout-color-tab-selected-background: var(--color-primary-wash);

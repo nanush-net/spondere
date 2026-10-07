@@ -7,6 +7,7 @@ import { IconBar } from './IconBar';
 import { RosterPanel } from '../roster/RosterPanel';
 import { StatusBar } from './StatusBar';
 import { ViewportContent } from '../viewport/ViewportContent';
+import { ViewportTabSync } from '../viewport/ViewportTabSync';
 import { createOuterModel } from '../../layout/outerModel';
 import { HubProvider } from '../../connection/HubContext';
 import { useUIStore } from '../../store/uiStore';
@@ -115,6 +116,7 @@ export function App() {
                 />
               </div>
             </div>
+            <ViewportTabSync model={model} />
             <StatusBar />
           </div>
         </TooltipProvider>

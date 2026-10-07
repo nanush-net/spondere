@@ -2,7 +2,7 @@
 
 .collapsible-chip {
   border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-m);
+  border-radius: var(--radius-s);
   background: var(--color-bg-1);
   overflow: hidden;
 }

@@ -16,6 +16,7 @@ internal static class EventStreamEndpoints
         app.MapPost("/streams", CreateAsync);
         app.MapGet("/streams", ListAsync);
         app.MapGet("/streams/{eventStreamId}", ReadAsync);
+        app.MapPost("/streams/{eventStreamId}/rename", RenameAsync);
         app.MapPost("/streams/{eventStreamId}/append", AppendAsync);
         app.MapGet("/streams/{eventStreamId}/read-after/{seq}", ReadAfterAsync);
         app.MapGet("/streams/{eventStreamId}/read-all", ReadAllAsync);
@@ -57,6 +58,19 @@ internal static class EventStreamEndpoints
         string userId = ContentStoreEndpoints.GetUserId(context);
         EventStream? eventStream = await service.ReadAsync(userId, eventStreamId, cancellationToken);
         return eventStream is not null ? Results.Json(eventStream) : Results.NotFound();
+    }
+
+    // Rename: mutates the metadata entity's name. Body: { "name": "..." }
+    private static async Task<IResult> RenameAsync(
+        string eventStreamId,
+        RenameStreamRequest request,
+        EventStreamService service,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        string userId = ContentStoreEndpoints.GetUserId(context);
+        EventStream? renamed = await service.RenameAsync(userId, eventStreamId, request.Name, cancellationToken);
+        return renamed is not null ? Results.Json(renamed) : Results.NotFound();
     }
 
     // Append an event to the stream's tape.
@@ -134,5 +148,12 @@ internal static class EventStreamEndpoints
         public string Name { get; set; } = string.Empty;
 
         public string? InstanceRef { get; set; }
+    }
+
+    // Request body for stream rename. Only the new name is caller-supplied;
+    // the entity's other fields are preserved by the service.
+    private sealed class RenameStreamRequest
+    {
+        public string Name { get; set; } = string.Empty;
     }
 }

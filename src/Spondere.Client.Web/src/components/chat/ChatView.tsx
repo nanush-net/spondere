@@ -1,5 +1,5 @@
-import { useProjectionState } from "../../queries/useProjectionState";
 import { useChatTimeline } from "../../queries/useChatTimeline";
+import { useRunStatus } from "../../queries/useRunStatus";
 import { MessageBubble } from "./MessageBubble";
 import { MessageTitle } from "./MessageTitle";
 import { MessageRegion } from "./MessageRegion";
@@ -14,37 +14,18 @@ interface ChatViewProps {
 }
 
 // Chat view: renders the woven run timeline (thinking + content interleaved in
-// event order, per run). Reads projection state for run status and the derived
-// timeline for messages. TanStack Query is the single source of truth for token
-// data - D-UI-049.
+// event order, per run). Reads the derived timeline and run status from the
+// TanStack cache - ViewportContent owns the projection subscription (D-UI-045).
+// TanStack Query is the single source of truth for token data - D-UI-049.
 //
 // Each message is a title (name + time) over a fixed-width message region.
 // The assistant's thinking traces live inside its region, above the content.
 export function ChatView({ streamId, instanceRef, assistantName }: ChatViewProps) {
-  const { data: state } = useProjectionState(streamId);
   const timeline = useChatTimeline(streamId);
-
-  if (!state) {
-    return (
-      <div className="chat-view chat-view--loading">
-        <span className="chat-loading">Loading projection...</span>
-      </div>
-    );
-  }
-
-  const runStatus = (state.valueSlots["run_status"] as string | null) ?? null;
+  const runStatus = useRunStatus(streamId);
 
   return (
     <div className="chat-view">
-      <div className="chat-status-row">
-        <span
-          className={`chat-status-badge chat-status-badge--${(
-            runStatus ?? "idle"
-          ).toLowerCase()}`}
-        >
-          {runStatus ?? "Idle"}
-        </span>
-      </div>
       <div className="chat-messages">
         {timeline.map((run) => (
           <div className="chat-run" key={run.runId}>

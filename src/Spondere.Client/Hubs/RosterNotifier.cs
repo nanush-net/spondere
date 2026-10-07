@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
 using Spondere.Client.Services;
 using Spondere.Core.Config;
+using Spondere.Core.Events;
 
 namespace Spondere.Client.Hubs;
 
@@ -24,11 +25,12 @@ internal sealed class RosterNotifier
         _logger = logger;
     }
 
-    // Called once on app startup. Wires both event subscriptions.
+    // Called once on app startup. Wires the entity event subscriptions.
     internal void Start()
     {
         _entityService.OnEntityCreated += OnEntityCreated;
         _entityService.OnEventStreamDeleted += OnEventStreamDeleted;
+        _entityService.OnEventStreamRenamed += OnEventStreamRenamed;
         _logger.LogInformation("Roster notifier started");
     }
 
@@ -55,5 +57,16 @@ internal sealed class RosterNotifier
             .SendAsync("StreamDeleted", streamId, CancellationToken.None);
 
         _logger.LogDebug("Pushed stream deletion for {StreamId}", streamId);
+    }
+
+    // Broadcasts a stream rename to all connected browsers. Sends the renamed
+    // entity so the browser replaces that single roster entry by id.
+    private void OnEventStreamRenamed(EventStream eventStream)
+    {
+        _ = _hubContext.Clients
+            .All
+            .SendAsync("StreamRenamed", eventStream, CancellationToken.None);
+
+        _logger.LogDebug("Pushed stream rename for {StreamId}", eventStream.Id);
     }
 }

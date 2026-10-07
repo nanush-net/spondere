@@ -55,6 +55,18 @@ export function createRosterConnection(
     });
   });
 
+  // Rename: replace the single stream entry by id. Delta update, not a
+  // refetch - same pattern as create (RosterUpdated) and delete (StreamDeleted).
+  connection.on("StreamRenamed", (renamed: EventStream) => {
+    queryClient.setQueryData<RosterDto>(queryKeys.roster(), (old) => {
+      if (!old) return old;
+      return {
+        ...old,
+        streams: old.streams.map((s) => (s.id === renamed.id ? renamed : s)),
+      };
+    });
+  });
+
   connection.onreconnecting(() => {
     // placeholder - update connection status
   });

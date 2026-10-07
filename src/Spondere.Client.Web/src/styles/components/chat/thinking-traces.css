@@ -5,6 +5,7 @@
 
 .thinking-trace {
   width: 100%;
+    background: var(--color-bg-1);
 }
 
 .thinking-trace-title {
@@ -12,6 +13,7 @@
   font-size: var(--font-size-xxs);
   letter-spacing: var(--letter-spacing-l);
   text-transform: uppercase;
+  background: transparent;
 }
 
 .thinking-trace .chat-message-bubble {
@@ -19,5 +21,5 @@
   border: none;
   padding: 0;
   color: var(--color-text-subtle);
-    font-size: var(--font-size-m);
+  font-size: var(--font-size-m);
 }

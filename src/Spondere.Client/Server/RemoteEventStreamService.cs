@@ -37,6 +37,19 @@ internal sealed class RemoteEventStreamService
         return JsonSerializer.Deserialize<List<EventStream>>(response, SpondereJson.Options)!;
     }
 
+    // Rename: POST /streams/{eventStreamId}/rename with the new name.
+    // Server mutates the metadata entity, preserving instance_ref.
+    internal async Task<EventStream?> RenameAsync(string eventStreamId, string name, CancellationToken cancellationToken)
+    {
+        string body = JsonSerializer.Serialize(new { name }, SpondereJson.Options);
+        string? response = await _transport.TryPostAsync($"/streams/{eventStreamId}/rename", body, cancellationToken);
+
+        if (response is null)
+            return null;
+
+        return JsonSerializer.Deserialize<EventStream>(response, SpondereJson.Options);
+    }
+
     // Read metadata: GET /streams/{eventStreamId}.
     internal async Task<EventStream?> ReadAsync(string eventStreamId, CancellationToken cancellationToken)
     {
