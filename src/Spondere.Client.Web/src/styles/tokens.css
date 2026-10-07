@@ -76,7 +76,7 @@
   /* -----------------------------------------------------------------------
      Color - Code editor
      ----------------------------------------------------------------------- */
-  --color-editor-bg: var(--color-bg-0);            /* alias: bg-0 */
+  --color-editor-bg: var(--color-bg-1);            /* alias: bg-0 */
   --color-editor-text: #E8E6DF;
   --color-code-keyword: var(--color-primary-bright); /* alias */
   --color-code-type: var(--color-info);              /* alias */
