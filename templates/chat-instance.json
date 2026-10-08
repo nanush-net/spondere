@@ -1,0 +1,11 @@
+{
+  "name": "Chat Agent",
+  "profile": {
+    "values": {
+      "llm.system_prompt": {
+        "source": "FreeForm",
+        "value": "You are a helpful assistant. Keep responses concise."
+      }
+    }
+  }
+}

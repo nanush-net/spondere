@@ -33,6 +33,8 @@ public sealed class EntityService
     public event Action<Instance>? OnInstanceUpdated;
     public event Action<string>? OnEventStreamDeleted;
     public event Action<EventStream>? OnEventStreamRenamed;
+    public event Action<string>? OnPromotedDeleted;
+    public event Action<string>? OnInstanceDeleted;
 
     internal EntityService(
         IEntityStore<Archetype> archetypes,
@@ -52,6 +54,7 @@ public sealed class EntityService
         _archetypes.ListAsync(null, cancellationToken).AsTask();
 
     public async Task<Archetype> CreateArchetypeAsync(
+        string? name,
         ArchetypeGraph graph,
         ConfigPageLayout layout,
         CancellationToken cancellationToken)
@@ -60,6 +63,7 @@ public sealed class EntityService
         string id = Guid.NewGuid().ToString("N");
         Archetype archetype = new(
             id,
+            name,
             graph,
             layout,
             validationHash: graph.GraphHash);
@@ -80,6 +84,7 @@ public sealed class EntityService
         _instances.ReadAsync(id, cancellationToken).AsTask();
 
     public async Task<Instance> CreateInstanceAsync(
+        string? name,
         string archetypeRef,
         Profile profile,
         string? description,
@@ -90,6 +95,7 @@ public sealed class EntityService
         string id = Guid.NewGuid().ToString("N");
         Instance instance = new(
             id,
+            name,
             archetypeRef,
             profile,
             isPublic: false,
@@ -136,6 +142,18 @@ public sealed class EntityService
         return promoted;
     }
 
+    // Un-promote: removes the per-user promoted entry. The Instance and its
+    // streams are untouched - promotion is a separate per-user layer
+    // (D-CS-012/D-CS-022). Fires OnPromotedDeleted with the promoted ID so the
+    // roster drops the entry.
+    public async Task<bool> DeletePromotedAsync(string promotedId, CancellationToken cancellationToken)
+    {
+        bool deleted = await _promoted.DeleteAsync(promotedId, cancellationToken).AsTask();
+        if (deleted)
+            OnPromotedDeleted?.Invoke(promotedId);
+        return deleted;
+    }
+
     // --- Event streams (server-side compound creation) ---
 
     public Task<IReadOnlyList<EventStream>> ListEventStreamsAsync(string? instanceRef, CancellationToken cancellationToken) =>
@@ -179,6 +197,30 @@ public sealed class EntityService
         bool deleted = await _eventStreamService.DeleteAsync(eventStreamId, cancellationToken);
         if (deleted)
             OnEventStreamDeleted?.Invoke(eventStreamId);
+        return deleted;
+    }
+
+    // --- Instance teardown ---
+
+    // Archive an instance and everything that references it: its streams
+    // (metadata removed, tapes preserved on disk - same path as the per-stream
+    // archive) and its promoted entries (per-user roster rows, D-CS-012/D-CS-022).
+    // Each sub-delete rides its existing push event, so the roster and catalog
+    // update without a full refetch. The instance entity is removed last and
+    // fires OnInstanceDeleted with its ID.
+    public async Task<bool> DeleteInstanceAsync(string instanceId, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<EventStream> streams = await _eventStreamService.ListAsync(instanceId, cancellationToken);
+        foreach (EventStream stream in streams)
+            await DeleteEventStreamAsync(stream.Id, cancellationToken);
+
+        IReadOnlyList<Promoted> promoted = await _promoted.ListAsync(null, cancellationToken).AsTask();
+        foreach (Promoted entry in promoted.Where(p => p.InstanceRef == instanceId))
+            await DeletePromotedAsync(entry.Id, cancellationToken);
+
+        bool deleted = await _instances.DeleteAsync(instanceId, cancellationToken).AsTask();
+        if (deleted)
+            OnInstanceDeleted?.Invoke(instanceId);
         return deleted;
     }
 }

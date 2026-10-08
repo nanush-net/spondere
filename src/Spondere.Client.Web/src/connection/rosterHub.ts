@@ -29,21 +29,42 @@ export function createRosterConnection(
   connection.on(
     "RosterUpdated",
     (entityType: string, entity: Promoted | Instance | EventStream) => {
-      queryClient.setQueryData<RosterDto>(queryKeys.roster(), (old) => {
-        if (!old) return old;
-        switch (entityType) {
-          case "Promoted":
+      switch (entityType) {
+        case "Promoted":
+          queryClient.setQueryData<RosterDto>(queryKeys.roster(), (old) => {
+            if (!old) return old;
             return { ...old, promoted: [...old.promoted, entity as Promoted] };
-          case "Instance":
-            return { ...old, instances: [...old.instances, entity as Instance] };
-          case "EventStream":
+          });
+          break;
+        case "EventStream":
+          queryClient.setQueryData<RosterDto>(queryKeys.roster(), (old) => {
+            if (!old) return old;
             return { ...old, streams: [...old.streams, entity as EventStream] };
-          default:
-            return old;
-        }
-      });
+          });
+          break;
+        case "Instance":
+          // Catalog-owned: a new instance appeared. Invalidate the catalog
+          // instances query - the roster does not carry instances.
+          queryClient.invalidateQueries({ queryKey: queryKeys.instances() });
+          break;
+        case "Archetype":
+          queryClient.invalidateQueries({ queryKey: queryKeys.archetypes() });
+          break;
+      }
     },
   );
+
+  // Un-promote: remove the promoted entry from the roster cache by id. The
+  // instance and its streams are untouched.
+  connection.on("PromotedDeleted", (promotedId: string) => {
+    queryClient.setQueryData<RosterDto>(queryKeys.roster(), (old) => {
+      if (!old) return old;
+      return {
+        ...old,
+        promoted: old.promoted.filter((p) => p.id !== promotedId),
+      };
+    });
+  });
 
   connection.on("StreamDeleted", (streamId: string) => {
     queryClient.setQueryData<RosterDto>(queryKeys.roster(), (old) => {
@@ -53,6 +74,14 @@ export function createRosterConnection(
         streams: old.streams.filter((s) => s.id !== streamId),
       };
     });
+  });
+
+  // Instance archive: drop it from the catalog cache. Its streams and promoted
+  // entries arrive separately via StreamDeleted / PromotedDeleted.
+  connection.on("InstanceDeleted", (instanceId: string) => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.instances() });
+    queryClient.removeQueries({ queryKey: queryKeys.instance(instanceId) });
+    queryClient.removeQueries({ queryKey: queryKeys.instanceProfileIssues(instanceId) });
   });
 
   // Rename: replace the single stream entry by id. Delta update, not a

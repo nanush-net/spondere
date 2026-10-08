@@ -1,0 +1,25 @@
+{
+  "name": "Chat Template",
+  "graph": {
+    "nodes": [
+      { "node_id": "entry", "node_type": "Spondere.Demo.ChatEntry", "config": null },
+      { "node_id": "llm", "node_type": "Spondere.LLM", "config": null }
+    ],
+    "edges": [
+      { "source_node_id": "entry", "source_port": "user_message", "target_node_id": "llm", "target_port": "user_message" }
+    ]
+  },
+  "layout": {
+    "sections": [
+      {
+        "id": "llm",
+        "label_override": null,
+        "collapsible": true,
+        "items": [
+          { "key": "llm.system_prompt", "label_override": null },
+          { "key": "llm.model", "label_override": null }
+        ]
+      }
+    ]
+  }
+}

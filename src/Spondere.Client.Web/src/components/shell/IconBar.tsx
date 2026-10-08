@@ -5,6 +5,7 @@ import type { ComponentType } from 'react';
 interface IconBarProps {
   activePanel: string;
   onPanelChange: (panel: string) => void;
+  onOpenCatalog: () => void;
   onOpenAdmin: () => void;
   avatarInitials: string;
 }
@@ -16,7 +17,7 @@ interface NavItem {
   active: boolean;
 }
 
-export function IconBar({ activePanel, onPanelChange, onOpenAdmin, avatarInitials }: IconBarProps) {
+export function IconBar({ activePanel, onPanelChange, onOpenCatalog, onOpenAdmin, avatarInitials }: IconBarProps) {
   const navItems: NavItem[] = [
     { id: 'roster', icon: Users, label: 'Roster', active: activePanel === 'roster' },
     { id: 'workspaces', icon: FolderTree, label: 'Workspaces', active: activePanel === 'workspaces' },
@@ -36,6 +37,7 @@ export function IconBar({ activePanel, onPanelChange, onOpenAdmin, avatarInitial
                   className={`icon-bar-button ${item.active ? 'icon-bar-button-active' : ''}`}
                   onClick={() => {
                     onPanelChange(item.id);
+                    if (item.id === 'catalog') onOpenCatalog();
                     if (item.id === 'admin') onOpenAdmin();
                   }}
                 >

@@ -5,6 +5,8 @@ using System.Text.Json.Serialization;
 using Spondere.Client.Configuration;
 using Spondere.Client.Hubs;
 using Spondere.Client.Services;
+using Spondere.Config;
+using Spondere.Engine.Registries;
 
 // The web root lives in the repo-level artifacts/ tree (git-ignored build
 // output), not in src/. Path is relative to the content root, which is
@@ -62,5 +64,18 @@ app.MapHub<StreamHub>("/hubs/stream");
 app.Services.GetRequiredService<StreamNotifier>().Start();
 app.Services.GetRequiredService<RosterNotifier>().Start();
 app.Services.GetRequiredService<RunNotifier>().Start();
+
+// First-run bootstrap: load the shipped templates from disk and create the
+// archetype + instance + promoted entry through the regular create paths, if
+// none exist. Runs before the host accepts traffic so the first roster fetch
+// already sees the templates.
+string templatesRoot = Path.GetFullPath("../../templates", builder.Environment.ContentRootPath);
+await TemplateBootLoader.EnsureTemplatesAsync(
+    app.Services.GetRequiredService<EntityService>(),
+    app.Services.GetRequiredService<NodeRegistry>(),
+    app.Services.GetRequiredService<TypeRegistry>(),
+    templatesRoot,
+    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("TemplateBootLoader"),
+    app.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping);
 
 app.Run();

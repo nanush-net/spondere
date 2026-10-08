@@ -1,0 +1,61 @@
+/* Spondere UI - Modal template (native <dialog>) */
+
+.modal {
+  margin: auto;
+  max-width: 420px;
+  padding: var(--space-4xl);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-m);
+  background: var(--color-bg-2);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.modal::backdrop {
+  background: var(--color-scrim);
+}
+
+.modal-title {
+  margin-bottom: var(--space-l);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-m);
+  letter-spacing: var(--letter-spacing-m);
+  text-transform: uppercase;
+  color: var(--color-text);
+}
+
+.modal-message {
+  margin-bottom: var(--space-4xl);
+  font-size: var(--font-size-m);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-l);
+}
+
+.modal-btn {
+  padding: var(--space-xs) var(--space-xl);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  background: var(--color-bg-3);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  letter-spacing: var(--letter-spacing-m);
+  text-transform: uppercase;
+}
+
+.modal-btn:hover {
+  color: var(--color-text);
+}
+
+.modal-btn--confirm {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: var(--color-on-primary);
+}

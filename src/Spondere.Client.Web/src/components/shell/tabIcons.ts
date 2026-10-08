@@ -6,6 +6,8 @@ import {
   ShieldUser,
   Users,
   CassetteTape,
+  Layers,
+  Workflow,
 } from "lucide-react";
 import type { ComponentType } from "react";
 
@@ -18,9 +20,12 @@ export const TAB_ICONS: Record<string, ComponentType<{ size?: number }>> = {
   viewport: CassetteTape,
   config: SlidersHorizontal,
   admin: ShieldUser,
+  catalog: LayoutGrid,
   roster: Users,
   // Inner pane tabs.
   chat: MessageSquare,
   "live-canvas": LayoutGrid,
   "admin-models": Boxes,
+  "catalog-instances": Layers,
+  "catalog-archetypes": Workflow,
 };

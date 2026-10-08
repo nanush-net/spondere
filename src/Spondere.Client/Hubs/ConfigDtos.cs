@@ -41,8 +41,15 @@ public sealed record UpdateProfileResult(
     Instance? Instance,
     IReadOnlyList<ConfigIssueDto> Issues)
 {
+    // Valid profile: saved, no issues.
     public static UpdateProfileResult Updated(Instance instance) => new(true, instance, []);
 
+    // Invalid profile: saved anyway (D-CS-053). The issues surface in the form.
+    public static UpdateProfileResult Invalid(Instance instance, IReadOnlyList<ConfigIssueDto> issues) =>
+        new(false, instance, issues);
+
+    // Not saved: the instance or archetype could not be resolved, so there is
+    // nothing to persist. Distinct from Invalid - Instance stays null.
     public static UpdateProfileResult WithIssues(IReadOnlyList<ConfigIssueDto> issues) => new(false, null, issues);
 }
 

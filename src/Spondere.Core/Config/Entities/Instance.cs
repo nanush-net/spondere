@@ -8,6 +8,8 @@ public sealed record Instance : ISpondereEntity
 {
     public string Id { get; }                        // store-assigned entity ID
 
+    public string? Name { get; }                     // UX/organizational name (D-CS-051)
+
     public string ArchetypeRef { get; }              // store-assigned archetype entity ID
 
     public Profile Profile { get; }                  // value map for config-surfaced inputs
@@ -22,6 +24,7 @@ public sealed record Instance : ISpondereEntity
 
     public Instance(
         string id,
+        string? name,
         string archetypeRef,
         Profile profile,
         bool isPublic,
@@ -30,6 +33,7 @@ public sealed record Instance : ISpondereEntity
         IReadOnlyList<string> tags)
     {
         Id = id;
+        Name = name;
         ArchetypeRef = archetypeRef;
         Profile = profile;
         IsPublic = isPublic;

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { useHubs } from "../../connection/HubContext";
 
 interface ChatInputProps {
@@ -29,6 +29,14 @@ export function ChatInput({ streamId, instanceRef, runStatus }: ChatInputProps) 
     await stream.invoke("StopRun", streamId);
   };
 
+  // Enter sends; Shift+Enter inserts a newline.
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      void handleSend();
+    }
+  };
+
   return (
     <div className="chat-input">
       <textarea
@@ -37,6 +45,7 @@ export function ChatInput({ streamId, instanceRef, runStatus }: ChatInputProps) 
         placeholder={instanceRef === null ? "No instance bound" : "Message"}
         disabled={instanceRef === null}
         onChange={(e) => setText(e.target.value)}
+        onKeyDown={handleKeyDown}
         rows={1}
       />
       {isRunning ? (

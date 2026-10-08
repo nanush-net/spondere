@@ -145,17 +145,27 @@
   gap: var(--space-xs);
 }
 
-/* Overridden field: left accent stripe in the info color. Absolutely positioned
-   in the section body's left gutter so it adds no layout shift. */
-.config-field--overridden::before {
+/* Left accent stripe, absolutely positioned in the section body's left gutter
+   so it adds no layout shift. Info color when the field is overridden by a
+   stream; danger color when the field has a validation error (error wins when
+   both apply - the error rule follows the override rule). */
+.config-field--overridden::before,
+.config-field--error::before {
   content: "";
   position: absolute;
   left: calc(-1 * var(--space-m));
   top: 0;
   bottom: 0;
   width: 2px;
-  background: var(--color-info);
   border-radius: var(--radius-s);
+}
+
+.config-field--overridden::before {
+  background: var(--color-info);
+}
+
+.config-field--error::before {
+  background: var(--color-danger);
 }
 
 .config-field-label-row {
@@ -220,10 +230,26 @@
   color: var(--color-text-subtle);
 }
 
-.config-field-error {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xxs);
+/* Error marker: a danger warning icon in the label row. The message(s) show on
+   hover. */
+.config-field-error-icon {
+  display: inline-flex;
+  align-items: center;
   color: var(--color-danger);
+  flex: none;
+}
+
+.config-field-error-tooltip {
+  max-width: 320px;
+  line-height: 1.5;
+}
+
+.config-field-error-list {
+  margin: 0;
+  padding-left: var(--space-l);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
 }
 
 /* -----------------------------------------------------------------------

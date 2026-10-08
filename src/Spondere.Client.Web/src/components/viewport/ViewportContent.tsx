@@ -4,10 +4,12 @@ import { createViewportModel } from '../../layout/viewportModel';
 import { TAB_ICONS } from '../shell/tabIcons';
 import { useProjectionState } from '../../queries/useProjectionState';
 import { useRoster } from '../../queries/useRoster';
+import { useInstance } from '../../queries/useInstance';
 import type { EventStream, Promoted } from '../../types/wire';
 import { ViewportHeader } from './ViewportHeader';
 import { ChatView } from '../chat/ChatView';
 import { ConfigPage } from '../config/ConfigPage';
+import { UnsavedDot } from '../ui/UnsavedDot';
 
 interface ViewportContentProps {
   stream: EventStream;
@@ -41,6 +43,13 @@ export function ViewportContent({ stream, promoted }: ViewportContentProps) {
           onRenderTab={(node: TabNode, renderValues: ITabRenderValues) => {
             const Icon = TAB_ICONS[node.getComponent() ?? ''];
             if (Icon) renderValues.leading = <Icon size={12} />;
+
+            // Unsaved-changes indicator on the stream config pane tab (D-CS-053).
+            if (node.getComponent() === 'config') {
+              renderValues.buttons.push(
+                <UnsavedDot key="unsaved" scopeKey={`stream:${stream.id}`} />,
+              );
+            }
           }}
           factory={(node) => {
             const component = node.getComponent();
@@ -68,7 +77,7 @@ export function ViewportContent({ stream, promoted }: ViewportContentProps) {
 function ConfigStreamPane({ streamId }: { streamId: string }) {
   const { data: roster } = useRoster();
   const stream = roster?.streams.find((s) => s.id === streamId);
-  const instance = roster?.instances.find((i) => i.id === stream?.instanceRef);
+  const { data: instance } = useInstance(stream?.instanceRef ?? "");
 
   if (!stream || !instance) return <div className="pane-placeholder">Loading…</div>;
 

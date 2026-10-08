@@ -31,6 +31,8 @@ internal sealed class RosterNotifier
         _entityService.OnEntityCreated += OnEntityCreated;
         _entityService.OnEventStreamDeleted += OnEventStreamDeleted;
         _entityService.OnEventStreamRenamed += OnEventStreamRenamed;
+        _entityService.OnPromotedDeleted += OnPromotedDeleted;
+        _entityService.OnInstanceDeleted += OnInstanceDeleted;
         _logger.LogInformation("Roster notifier started");
     }
 
@@ -68,5 +70,28 @@ internal sealed class RosterNotifier
             .SendAsync("StreamRenamed", eventStream, CancellationToken.None);
 
         _logger.LogDebug("Pushed stream rename for {StreamId}", eventStream.Id);
+    }
+
+    // Broadcasts an un-promote to all connected browsers. Sends the promoted ID
+    // so the browser removes that roster entry.
+    private void OnPromotedDeleted(string promotedId)
+    {
+        _ = _hubContext.Clients
+            .All
+            .SendAsync("PromotedDeleted", promotedId, CancellationToken.None);
+
+        _logger.LogDebug("Pushed un-promote for {PromotedId}", promotedId);
+    }
+
+    // Broadcasts an instance archive to all connected browsers. Sends the
+    // instance ID so the browser drops it from the catalog cache. Its streams
+    // and promoted entries are pushed separately by their own deletes.
+    private void OnInstanceDeleted(string instanceId)
+    {
+        _ = _hubContext.Clients
+            .All
+            .SendAsync("InstanceDeleted", instanceId, CancellationToken.None);
+
+        _logger.LogDebug("Pushed instance deletion for {InstanceId}", instanceId);
     }
 }

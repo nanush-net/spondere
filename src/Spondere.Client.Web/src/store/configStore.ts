@@ -2,21 +2,27 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { Profile } from "../types/wire";
 
-// Config draft state. FlexLayout destroys and recreates tab content on switch,
-// so drafts live here, not in component state. Two namespaces: instance drafts
-// keyed by instanceId (instance config path) and stream drafts keyed by
-// streamId (stream config path). Persisted to sessionStorage so a draft
-// survives a tab switch or refresh. (D-UI-049: UI-only state is Zustand +
-// sessionStorage; invariant 5 of step 7.)
+// Config edit buffer. FlexLayout destroys and recreates tab content on switch,
+// so unsaved edits live here, not in component state. Two namespaces: instance
+// buffers keyed by instanceId (instance config path) and stream buffers keyed by
+// streamId (stream config path). Persisted to sessionStorage so edits survive a
+// tab switch or refresh. The buffer holds only unsaved edits - Save persists the
+// profile on the server (D-CS-053) and the buffer is cleared. Whether the buffer
+// is dirty (differs from the stored profile) is derived by the caller, not
+// stored here. (D-UI-049: UI-only state is Zustand + sessionStorage.)
 export interface ConfigDraft {
   values: Record<string, unknown>;
   source: Record<string, string>; // "FreeForm" | "Pool" per key
-  dirty: boolean;
 }
 
 interface ConfigStore {
   instanceDrafts: Record<string, ConfigDraft>;
   streamDrafts: Record<string, ConfigDraft>;
+  // Derived unsaved signal, published by ConfigPage for the viewport tab
+  // indicator (keyed "instance:<id>" / "stream:<id>"). Not a source of truth -
+  // dirty is recomputed from the buffer against the stored profile.
+  unsaved: Record<string, boolean>;
+  setUnsaved: (key: string, dirty: boolean) => void;
   initInstanceDraft: (instanceId: string, profile: Profile) => void;
   initStreamDraft: (streamId: string, profile: Profile) => void;
   updateValue: (
@@ -26,7 +32,6 @@ interface ConfigStore {
     value: unknown,
     source: string,
   ) => void;
-  markSaved: (scope: "instance" | "stream", scopeId: string) => void;
   clearInstanceDraft: (instanceId: string) => void;
   clearStreamDraft: (streamId: string) => void;
 }
@@ -40,7 +45,7 @@ function draftFromProfile(profile: Profile): ConfigDraft {
     source[key] = entry.source;
   }
 
-  return { values, source, dirty: false };
+  return { values, source };
 }
 
 function applyValue(
@@ -52,7 +57,6 @@ function applyValue(
   return {
     values: { ...draft.values, [key]: value },
     source: { ...draft.source, [key]: source },
-    dirty: true,
   };
 }
 
@@ -61,9 +65,18 @@ export const useConfigStore = create<ConfigStore>()(
     (set, get) => ({
       instanceDrafts: {},
       streamDrafts: {},
+      unsaved: {},
 
-      // Do not overwrite an in-progress draft: a re-init after a push update
-      // must not clobber the user's unsaved edits.
+      // Publish the derived unsaved flag. Guarded so an unchanged value does not
+      // churn the store (and re-render the tab indicator).
+      setUnsaved: (key, dirty) =>
+        set((s) =>
+          (s.unsaved[key] ?? false) === dirty ? s : { unsaved: { ...s.unsaved, [key]: dirty } },
+        ),
+
+      // Seed the buffer from the source profile once it is available. A no-op
+      // when a buffer already exists, so a re-init after a push update never
+      // clobbers the user's unsaved edits.
       initInstanceDraft: (instanceId, profile) => {
         if (get().instanceDrafts[instanceId]) return;
         set((s) => ({
@@ -101,25 +114,6 @@ export const useConfigStore = create<ConfigStore>()(
           };
         });
       },
-
-      // Clear the dirty flag after a successful save, so the Save button
-      // grays out again once the draft matches what is persisted.
-      markSaved: (scope, scopeId) =>
-        set((s) => {
-          if (scope === "instance") {
-            const draft = s.instanceDrafts[scopeId];
-            if (!draft) return s;
-            return {
-              instanceDrafts: { ...s.instanceDrafts, [scopeId]: { ...draft, dirty: false } },
-            };
-          }
-
-          const draft = s.streamDrafts[scopeId];
-          if (!draft) return s;
-          return {
-            streamDrafts: { ...s.streamDrafts, [scopeId]: { ...draft, dirty: false } },
-          };
-        }),
 
       clearInstanceDraft: (instanceId) =>
         set((s) => {

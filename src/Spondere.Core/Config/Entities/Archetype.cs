@@ -17,6 +17,8 @@ public sealed record Archetype : ISpondereEntity
 {
     public string Id { get; }                        // store-assigned entity ID
 
+    public string? Name { get; }                     // UX/organizational name (D-CS-051)
+
     public ArchetypeGraph Graph { get; }             // node topology + edges + graph hash
 
     public ConfigPageLayout Layout { get; }          // authored config page organization
@@ -25,11 +27,13 @@ public sealed record Archetype : ISpondereEntity
 
     public Archetype(
         string id,
+        string? name,
         ArchetypeGraph graph,
         ConfigPageLayout layout,
         string validationHash)
     {
         Id = id;
+        Name = name;
         Graph = graph;
         Layout = layout;
         ValidationHash = validationHash;

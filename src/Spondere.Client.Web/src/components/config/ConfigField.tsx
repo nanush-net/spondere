@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Undo2, Pencil } from "lucide-react";
+import { Undo2, Pencil, TriangleAlert } from "lucide-react";
 import {
   Tooltip,
   TooltipTrigger,
@@ -47,14 +47,43 @@ export function ConfigField({
   };
 
   const hint = defaultHint(input);
+  const hasError = issues.length > 0;
 
   return (
-    <div className={`config-field${overridden ? " config-field--overridden" : ""}`}>
+    <div
+      className={`config-field${overridden ? " config-field--overridden" : ""}${
+        hasError ? " config-field--error" : ""
+      }`}
+    >
       <div className="config-field-label-row">
         <label className="config-field-label">
           {displayLabel}
           {input.required && <span className="config-field-required"> *</span>}
         </label>
+
+        {hasError && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="config-field-error-icon" aria-label="Validation error">
+                <TriangleAlert size={12} />
+              </span>
+            </TooltipTrigger>
+            <TooltipPortal>
+              <TooltipContent
+                className="spondere-tooltip-content config-field-error-tooltip"
+                side="top"
+                sideOffset={4}
+              >
+                <ul className="config-field-error-list">
+                  {issues.map((issue, i) => (
+                    <li key={`${issue.issueType}-${i}`}>{issue.message}</li>
+                  ))}
+                </ul>
+                <TooltipArrow className="spondere-tooltip-arrow" />
+              </TooltipContent>
+            </TooltipPortal>
+          </Tooltip>
+        )}
 
         {!isPoolOnly && (
           <button
@@ -99,12 +128,6 @@ export function ConfigField({
       )}
 
       {hint && <span className="config-field-default">{hint}</span>}
-
-      {issues.map((issue, i) => (
-        <span key={`${issue.issueType}-${i}`} className="config-field-error">
-          {issue.message}
-        </span>
-      ))}
     </div>
   );
 }

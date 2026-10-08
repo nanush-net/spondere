@@ -7,5 +7,4 @@ namespace Spondere.Client.Hubs;
 // Browser caches this under the ['roster'] query key.
 public sealed record RosterDto(
     IReadOnlyList<Promoted> Promoted,
-    IReadOnlyList<Instance> Instances,
     IReadOnlyList<EventStream> Streams);

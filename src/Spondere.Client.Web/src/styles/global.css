@@ -10,9 +10,11 @@
 @import './layout/inner-layout.css';
 @import './layout/tab-buttons.css';
 @import './components/ui/status-dot.css';
+@import './components/ui/modal.css';
 @import './components/ui/status-pill.css';
 @import './components/ui/collapsible-chip.css';
 @import './components/ui/editable-name.css';
+@import './components/ui/promoted-badge.css';
 @import './components/shell.css';
 @import './components/roster/roster-well.css';
 @import './components/roster/instance-row.css';
@@ -25,6 +27,7 @@
 @import './components/chat/chat-input.css';
 @import './components/config.css';
 @import './components/admin.css';
+@import './components/catalog.css';
 
 /* -----------------------------------------------------------------------
    Font face declarations

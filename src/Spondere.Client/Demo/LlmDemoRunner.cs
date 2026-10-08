@@ -219,6 +219,7 @@ public static class LlmDemoRunner
         // registry on load.
         Archetype archetype = new(
             id: Guid.NewGuid().ToString("N"),
+            name: null,
             graph: archetypeGraph,
             layout: layout,
             validationHash: validated.GraphHash);
@@ -253,6 +254,7 @@ public static class LlmDemoRunner
         // ArchetypeRef is now the store-assigned archetype entity ID (CP3).
         Instance instance = new(
             id: Guid.NewGuid().ToString("N"),
+            name: null,
             archetypeRef: persistedArchetype.Id,
             profile: profile,
             isPublic: true,

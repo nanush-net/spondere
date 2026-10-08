@@ -1,0 +1,47 @@
+import { Model, type IJsonModel } from 'flexlayout-react';
+
+// =========================================================================
+// Catalog FlexLayout model: one per catalog viewport, mirroring the admin
+// viewport's inner model. Two tabs - Instances (all instances, promoted or
+// not) and Archetypes (all archetypes). Tabs are dockable/reorganizable.
+// =========================================================================
+
+export function createCatalogModel(): Model {
+  const json: IJsonModel = {
+    global: {
+      tabEnableClose: false,
+      tabEnableDrag: true,
+      tabSetEnableDrop: true,
+      tabSetEnableDivide: true,
+      tabSetEnableDeleteWhenEmpty: true,
+      tabSetEnableMaximize: false,
+    },
+    borders: [],
+    layout: {
+      type: 'row',
+      weight: 100,
+      children: [
+        {
+          type: 'tabset',
+          weight: 100,
+          children: [
+            {
+              type: 'tab',
+              name: 'Instances',
+              component: 'catalog-instances',
+              id: 'catalog-instances',
+            },
+            {
+              type: 'tab',
+              name: 'Archetypes',
+              component: 'catalog-archetypes',
+              id: 'catalog-archetypes',
+            },
+          ],
+        },
+      ],
+    },
+  };
+
+  return Model.fromJson(json);
+}

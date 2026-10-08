@@ -47,14 +47,12 @@ public sealed class RosterHub : Hub
             CancellationToken ct = Context.ConnectionAborted;
 
             Task<IReadOnlyList<Promoted>> promotedTask = _entityService.ListPromotedAsync(ct);
-            Task<IReadOnlyList<Instance>> instancesTask = _entityService.ListInstancesAsync(ct);
             Task<IReadOnlyList<EventStream>> streamsTask = _entityService.ListEventStreamsAsync(null, ct);
 
-            await Task.WhenAll(promotedTask, instancesTask, streamsTask);
+            await Task.WhenAll(promotedTask, streamsTask);
 
             return new RosterDto(
                 await promotedTask,
-                await instancesTask,
                 await streamsTask);
         }
         catch (Exception ex)
@@ -70,14 +68,31 @@ public sealed class RosterHub : Hub
     public Task<Instance?> GetInstance(string id)
         => _entityService.GetInstanceAsync(id, Context.ConnectionAborted);
 
+    // --- Catalog (global scope) - independent of the roster fetch ---
+
+    public Task<IReadOnlyList<Instance>> ListInstances()
+        => _entityService.ListInstancesAsync(Context.ConnectionAborted);
+
+    public Task<IReadOnlyList<Archetype>> ListArchetypes()
+        => _entityService.ListArchetypesAsync(Context.ConnectionAborted);
+
     public Task<EventStream> CreateStream(string name, string? instanceRef)
         => _entityService.CreateEventStreamAsync(name, instanceRef, Context.ConnectionAborted);
 
-    public Task<Instance> CreateInstance(string archetypeRef, Profile profile)
-        => _entityService.CreateInstanceAsync(archetypeRef, profile, null, Context.ConnectionAborted);
+    public Task<Instance> CreateInstance(string archetypeRef, Profile profile, string? name)
+        => _entityService.CreateInstanceAsync(name, archetypeRef, profile, null, Context.ConnectionAborted);
 
     public Task<Promoted> CreatePromoted(string instanceRef, string displayName)
         => _entityService.CreatePromotedAsync(instanceRef, displayName, null, Context.ConnectionAborted);
+
+    public Task<bool> DeletePromoted(string promotedId)
+        => _entityService.DeletePromotedAsync(promotedId, Context.ConnectionAborted);
+
+    // Archive an instance: its streams (tapes preserved) and promoted entries
+    // are removed too, then the instance itself. Each delete pushes its own
+    // event, so the roster and catalog update without a full refetch.
+    public Task<bool> DeleteInstance(string instanceId)
+        => _entityService.DeleteInstanceAsync(instanceId, Context.ConnectionAborted);
 
     public Task<EventStream?> RenameStream(string streamId, string name)
         => _entityService.RenameEventStreamAsync(streamId, name, Context.ConnectionAborted);
@@ -92,6 +107,12 @@ public sealed class RosterHub : Hub
 
     public Task<UpdateProfileResult> UpdateInstanceProfile(string instanceId, Profile profile)
         => _configService.UpdateInstanceProfileAsync(instanceId, profile, Context.ConnectionAborted);
+
+    // Read-only structural validation of an instance's stored profile. Used by
+    // the catalog to flag profile issues (e.g. an unconfigured model) without
+    // saving. No write path.
+    public Task<IReadOnlyList<ConfigIssueDto>> ValidateInstanceProfile(string instanceId)
+        => _configService.ValidateInstanceProfileAsync(instanceId, Context.ConnectionAborted);
 
     // --- Local pool management (global scope) ---
 

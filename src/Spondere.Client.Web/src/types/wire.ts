@@ -13,6 +13,7 @@ export interface Promoted {
 
 export interface Instance {
   id: string;
+  name: string | null; // D-CS-051
   archetypeRef: string;
   profile: Profile;
   isPublic: boolean;
@@ -29,6 +30,7 @@ export interface EventStream {
 
 export interface Archetype {
   id: string;
+  name: string | null; // D-CS-051
   // graph is not needed in the browser; layout is the config page layout.
   // Archetype arrives via GetArchetype for run setup; the roster never
   // inspects graph internals.
@@ -48,8 +50,8 @@ export interface ConfigEntry {
 
 export interface RosterDto {
   promoted: Promoted[];
-  instances: Instance[];
   streams: EventStream[];
+  // instances removed - the catalog has its own fetch (ListInstances).
 }
 
 export interface ProjectionState {

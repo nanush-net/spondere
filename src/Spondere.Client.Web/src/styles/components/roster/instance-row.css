@@ -54,7 +54,9 @@
   text-align: left;
   cursor: pointer;
   padding: 0;
-  flex: 1;
+  /* Size to content (not fill) so the following chips sit right against the
+     name, left-aligned, instead of being pushed to the row's right edge. */
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -96,4 +98,84 @@
   display: flex;
   flex-direction: column;
   gap: 0.1rem;
+}
+
+/* -----------------------------------------------------------------------
+   Catalog variant: the same element, framed, with a promoted badge.
+   ----------------------------------------------------------------------- */
+
+.instance-row--catalog {
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  margin-bottom: 0;
+  overflow: hidden;
+}
+
+.instance-row--catalog .instance-row-card {
+  padding: 0.5rem 0.6rem;
+}
+
+/* Keep the actions visible in the catalog (a browse surface, not a hover
+   list) so the promote / new-stream / settings buttons are discoverable. */
+.instance-row--catalog .instance-row-actions {
+  opacity: 1;
+}
+
+/* Navigation highlight: a quick blink that fades out (cleared by the timer in
+   CatalogViewport). Two thin pulses over ~0.7s, then the ring is gone. */
+.instance-row--highlighted {
+  animation: nav-highlight 0.35s ease-in-out 2;
+}
+
+@keyframes nav-highlight {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px var(--color-info);
+  }
+  50% {
+    box-shadow: 0 0 0 2px var(--color-info-wash);
+  }
+}
+
+/* Catalog: the archetype-name chip, right of and adjacent to the instance name. */
+.instance-row-archetype {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  letter-spacing: var(--letter-spacing-s);
+  color: var(--color-info);
+  background: var(--color-info-wash);
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  padding: 1px var(--space-s);
+  flex: none;
+  max-width: 8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.12s;
+}
+
+.instance-row-archetype:hover {
+  border-color: var(--color-info);
+}
+
+.instance-row-warning {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-warning);
+  flex: none;
+}
+
+.instance-row-warning-tooltip {
+  max-width: 320px;
+  line-height: 1.5;
+}
+
+.instance-row-warning-list {
+  margin: 0;
+  padding-left: var(--space-l);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
 }

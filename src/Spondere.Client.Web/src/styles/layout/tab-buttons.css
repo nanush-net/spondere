@@ -55,3 +55,15 @@
   margin-right: 0.25rem;
   border-radius: var(--radius-s);
 }
+
+/* -----------------------------------------------------------------------
+   Unsaved-changes dot: shown on a tab whose config buffer has edits (D-CS-053)
+   ----------------------------------------------------------------------- */
+
+.viewport-tab-unsaved {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-warning);
+  flex: none;
+}

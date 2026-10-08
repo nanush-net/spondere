@@ -43,34 +43,31 @@ public sealed class ConfigService
     }
 
     // Validate the profile against the archetype's config surface (structural,
-    // D-CS-026), then persist it on the instance. Returns the updated instance
-    // on success, or the issues on failure. Pool validation is not here - it
-    // needs runtime pool contexts and lives in ConfigResolver (D-CS-045).
+    // D-CS-026), then persist it on the instance - whether or not validation
+    // passes (D-CS-053). Validation is not a save-time gate; the recorded
+    // timing points are load, projection open, and pre-execution. Returns the
+    // updated instance plus any issues (valid -> Updated, invalid -> Invalid).
+    // Only an unresolvable instance or archetype blocks the write. Pool
+    // validation is not here - it needs runtime pool contexts and lives in
+    // ConfigResolver (D-CS-045).
     public async Task<UpdateProfileResult> UpdateInstanceProfileAsync(
         string instanceId,
         Profile profile,
         CancellationToken cancellationToken)
     {
-        Instance? instance = await _entityService.GetInstanceAsync(instanceId, cancellationToken);
-        if (instance is null)
-            return UpdateProfileResult.WithIssues([InstanceNotFoundIssue(instanceId)]);
+        ProfileContext context = await ResolveProfileContextAsync(instanceId, cancellationToken);
+        if (!context.IsResolved)
+            return UpdateProfileResult.WithIssues(context.Issues);
 
-        Archetype? archetype = await _entityService.GetArchetypeAsync(instance.ArchetypeRef, cancellationToken);
-        if (archetype is null)
-            return UpdateProfileResult.WithIssues([ArchetypeNotFoundIssue(instance.ArchetypeRef)]);
-
-        ExtractionOutcome extraction = ConfigSurfaceExtractor.Extract(archetype.Graph, _nodeRegistry, _typeRegistry);
-        if (extraction.HasIssues)
-            return UpdateProfileResult.WithIssues(ToIssueDtos(extraction.Issues));
-
-        ConfigValidationReport report = ConfigValidator.Validate(extraction.Surface, profile);
-        if (report.HasIssues)
-            return UpdateProfileResult.WithIssues(ToIssueDtos(report.Issues));
+        ConfigValidationReport report = ConfigValidator.Validate(context.Extraction!.Surface, profile);
 
         // Same instance fields, new Profile. The instance is never mutated in
-        // place - the store persists the new value (D-CS-017).
+        // place - the store persists the new value (D-CS-017). The profile is
+        // saved even when invalid; the issues ride back in the result.
+        Instance instance = context.Instance!;
         Instance updatedInstance = new(
             instance.Id,
+            instance.Name,
             instance.ArchetypeRef,
             profile,
             instance.IsPublic,
@@ -81,7 +78,64 @@ public sealed class ConfigService
         Instance updated = await _entityService.UpdateInstanceAsync(updatedInstance, cancellationToken);
         _logger.LogInformation("Updated profile for instance {InstanceId}", updated.Id);
 
-        return UpdateProfileResult.Updated(updated);
+        return report.HasIssues
+            ? UpdateProfileResult.Invalid(updated, ToIssueDtos(report.Issues))
+            : UpdateProfileResult.Updated(updated);
+    }
+
+    // Read-only structural validation of an instance's stored profile against
+    // its archetype's config surface. Does not persist - the catalog surfaces
+    // profile issues (e.g. an unconfigured model) without saving. Same validate
+    // step as UpdateInstanceProfileAsync, without the write.
+    public async Task<IReadOnlyList<ConfigIssueDto>> ValidateInstanceProfileAsync(
+        string instanceId,
+        CancellationToken cancellationToken)
+    {
+        ProfileContext context = await ResolveProfileContextAsync(instanceId, cancellationToken);
+        if (!context.IsResolved)
+            return context.Issues;
+
+        ConfigValidationReport report = ConfigValidator.Validate(context.Extraction!.Surface, context.Instance!.Profile);
+        return ToIssueDtos(report.Issues);
+    }
+
+    // Shared preamble for the two profile operations: resolve the instance and
+    // its archetype, then extract the config surface. Returns the instance +
+    // extraction on success, or the keyed issues on any failure (instance not
+    // found, archetype not found, extraction issues).
+    private async Task<ProfileContext> ResolveProfileContextAsync(
+        string instanceId,
+        CancellationToken cancellationToken)
+    {
+        Instance? instance = await _entityService.GetInstanceAsync(instanceId, cancellationToken);
+        if (instance is null)
+            return ProfileContext.Failed([InstanceNotFoundIssue(instanceId)]);
+
+        Archetype? archetype = await _entityService.GetArchetypeAsync(instance.ArchetypeRef, cancellationToken);
+        if (archetype is null)
+            return ProfileContext.Failed([ArchetypeNotFoundIssue(instance.ArchetypeRef)]);
+
+        ExtractionOutcome extraction = ConfigSurfaceExtractor.Extract(archetype.Graph, _nodeRegistry, _typeRegistry);
+        if (extraction.HasIssues)
+            return ProfileContext.Failed(ToIssueDtos(extraction.Issues));
+
+        return ProfileContext.Resolved(instance, extraction);
+    }
+
+    // Either the resolved instance + extraction, or the keyed issues that
+    // stopped resolution.
+    private sealed record ProfileContext(
+        Instance? Instance,
+        ExtractionOutcome? Extraction,
+        IReadOnlyList<ConfigIssueDto> Issues)
+    {
+        public bool IsResolved => Instance is not null;
+
+        public static ProfileContext Resolved(Instance instance, ExtractionOutcome extraction) =>
+            new(instance, extraction, []);
+
+        public static ProfileContext Failed(IReadOnlyList<ConfigIssueDto> issues) =>
+            new(null, null, issues);
     }
 
     private static ConfigSurfaceDto ToSurfaceDto(ExtractionOutcome outcome)
