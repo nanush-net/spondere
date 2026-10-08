@@ -10,18 +10,11 @@ import { ViewportHeader } from './ViewportHeader';
 import { ChatView } from '../chat/ChatView';
 import { ConfigPage } from '../config/ConfigPage';
 import { UnsavedDot } from '../ui/UnsavedDot';
+import { LiveCanvasPane } from '../canvas/LiveCanvasPane';
 
 interface ViewportContentProps {
   stream: EventStream;
   promoted: Promoted;
-}
-
-function PanePlaceholder({ label }: { label: string }) {
-  return (
-    <div className="pane-placeholder">
-      <span className="pane-placeholder-label">{label}</span>
-    </div>
-  );
 }
 
 // Viewport content: the viewport-scoped owner of the projection subscription
@@ -62,7 +55,9 @@ export function ViewportContent({ stream, promoted }: ViewportContentProps) {
                 />
               );
             }
-            if (component === 'live-canvas') return <PanePlaceholder label="graph" />;
+            if (component === 'live-canvas') {
+              return <LiveCanvasPane instanceRef={stream.instanceRef} />;
+            }
             if (component === 'config') return <ConfigStreamPane streamId={stream.id} />;
             return <div>Unknown component: {component}</div>;
           }}

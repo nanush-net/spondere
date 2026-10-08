@@ -1,4 +1,4 @@
-import { ChevronRight, ChevronDown, Plus } from 'lucide-react';
+import { ChevronRight, ChevronDown, Plus, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { Tooltip, TooltipTrigger, TooltipPortal, TooltipContent, TooltipArrow } from '@radix-ui/react-tooltip';
 import { useHubs } from '../../connection/HubContext';
@@ -13,6 +13,9 @@ interface CatalogArchetypesProps {
   // Instances pane and highlight it.
   onOpenInstance: (instanceId: string) => void;
   highlightedArchetypeId: string | null;
+  // Open the graph editor for an archetype (existing), or for a new one when
+  // isNew is true (the id is generated here).
+  onOpenArchetypeEditor: (archetypeId: string, name: string, isNew?: boolean) => void;
 }
 
 // Catalog archetypes tab: every archetype, from the catalog query. Mirrors the
@@ -23,16 +26,13 @@ export function CatalogArchetypes({
   onInstanceCreated,
   onOpenInstance,
   highlightedArchetypeId,
+  onOpenArchetypeEditor,
 }: CatalogArchetypesProps) {
   const { data: archetypes, isLoading } = useArchetypes();
   const { data: instances } = useInstances();
 
   if (isLoading) {
     return <span className="catalog-empty">Loading…</span>;
-  }
-
-  if (!archetypes || archetypes.length === 0) {
-    return <span className="catalog-empty">No archetypes.</span>;
   }
 
   const instancesByArchetypeRef = new Map<string, Instance[]>();
@@ -44,13 +44,26 @@ export function CatalogArchetypes({
 
   return (
     <div className="catalog-list">
-      {archetypes.map((archetype) => (
+      <button
+        className="catalog-new-archetype"
+        onClick={() => onOpenArchetypeEditor(crypto.randomUUID(), 'New Archetype', true)}
+      >
+        <Plus size={14} />
+        New Archetype
+      </button>
+
+      {(!archetypes || archetypes.length === 0) && (
+        <span className="catalog-empty">No archetypes.</span>
+      )}
+
+      {(archetypes ?? []).map((archetype) => (
         <CatalogArchetypeRow
           key={archetype.id}
           archetype={archetype}
           instances={instancesByArchetypeRef.get(archetype.id) ?? []}
           onInstanceCreated={onInstanceCreated}
           onOpenInstance={onOpenInstance}
+          onOpenArchetypeEditor={onOpenArchetypeEditor}
           highlighted={highlightedArchetypeId === archetype.id}
         />
       ))}
@@ -63,6 +76,7 @@ interface CatalogArchetypeRowProps {
   instances: Instance[];
   onInstanceCreated: () => void;
   onOpenInstance: (instanceId: string) => void;
+  onOpenArchetypeEditor: (archetypeId: string, name: string, isNew?: boolean) => void;
   highlighted: boolean;
 }
 
@@ -71,6 +85,7 @@ function CatalogArchetypeRow({
   instances,
   onInstanceCreated,
   onOpenInstance,
+  onOpenArchetypeEditor,
   highlighted,
 }: CatalogArchetypeRowProps) {
   const { roster } = useHubs();
@@ -102,6 +117,23 @@ function CatalogArchetypeRow({
             {instances.length} {instances.length === 1 ? 'instance' : 'instances'}
           </span>
         </div>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              className="catalog-archetype-action-btn"
+              onClick={() => onOpenArchetypeEditor(archetype.id, displayName)}
+              aria-label={`Edit ${displayName}`}
+            >
+              <Pencil size={14} />
+            </button>
+          </TooltipTrigger>
+          <TooltipPortal>
+            <TooltipContent className="spondere-tooltip-content" side="top" sideOffset={4}>
+              Edit graph
+              <TooltipArrow className="spondere-tooltip-arrow" />
+            </TooltipContent>
+          </TooltipPortal>
+        </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
             <button

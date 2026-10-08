@@ -78,6 +78,15 @@
   overflow: auto;
 }
 
+/* The tab container is programmatically focusable (tabindex=-1). Clicking empty
+   canvas focuses it, which trips Chrome's default :focus-visible ring - a pale
+   frame around the whole pane. The container is not a keyboard-interactive
+   control (its tab buttons are), so suppress the ring. */
+.flexlayout__tab:focus,
+.flexlayout__tab:focus-visible {
+  outline: none;
+}
+
 /* Tab strip: sits on the well floor, hairline below */
 .flexlayout__tabset_tabbar_outer {
   background: var(--color-bg-0);

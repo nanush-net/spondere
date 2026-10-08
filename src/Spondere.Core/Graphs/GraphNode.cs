@@ -6,12 +6,18 @@ public sealed record GraphNode
 
     public string NodeType { get; }
 
+    public double X { get; }
+
+    public double Y { get; }
+
     public NodeConfig? Config { get; }
 
-    public GraphNode(string nodeId, string nodeType, NodeConfig? config = null)
+    public GraphNode(string nodeId, string nodeType, double x, double y, NodeConfig? config = null)
     {
         NodeId = nodeId;
         NodeType = nodeType;
+        X = x;
+        Y = y;
         Config = config;
     }
 }

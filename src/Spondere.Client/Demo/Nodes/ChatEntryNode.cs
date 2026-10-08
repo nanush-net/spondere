@@ -25,6 +25,8 @@ public sealed class ChatEntryNode : INode
 
     public NodeDescriptor Descriptor { get; } = new(
         NodeType,
+        Category: "Spondere.Demo",
+        Description: "Entry point that emits the user's message to start a run.",
         InputPorts: [],
         OutputPorts:
         [

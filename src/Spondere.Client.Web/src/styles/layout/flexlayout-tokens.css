@@ -36,6 +36,12 @@
   --flexlayout-color-tab-icon-hover: var(--color-text);
   --flexlayout-color-tab-icon-selected: var(--color-primary);
 
+  /* Focus ring. FlexLayout defaults this to #93c5fd (a pale whitish blue) and
+     applies it on :focus-visible to tab buttons, splitters, and the like. Held
+     keys that FlexLayout/React Flow listen for (e.g. space for pan activation)
+     trip :focus-visible, so that pale ring flashes. Use the info tone instead. */
+  --flexlayout-color-focus: var(--color-info);
+
   /* Font */
   --flexlayout-font-family: var(--font-mono);
   --flexlayout-font-size: var(--font-size-xs);

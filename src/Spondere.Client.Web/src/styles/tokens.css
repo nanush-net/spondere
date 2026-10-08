@@ -122,6 +122,7 @@
      Radii (free-stepped)
      ----------------------------------------------------------------------- */
   --radius-dot: 3px;
+  --radius-xs: 2px;
   --radius-s: 4px;
   --radius-m: 6px;
   --radius-l: 10px;

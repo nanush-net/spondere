@@ -22,6 +22,7 @@ export const TAB_ICONS: Record<string, ComponentType<{ size?: number }>> = {
   admin: ShieldUser,
   catalog: LayoutGrid,
   roster: Users,
+  "archetype-editor": Workflow,
   // Inner pane tabs.
   chat: MessageSquare,
   "live-canvas": LayoutGrid,

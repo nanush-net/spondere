@@ -1,0 +1,63 @@
+/* Spondere UI - Graph Canvas Styles */
+
+/* -----------------------------------------------------------------------
+   Canvas surface
+   ----------------------------------------------------------------------- */
+
+.graph-canvas {
+  height: 100%;
+  width: 100%;
+  background: var(--color-bg-0);
+}
+
+/* React Flow theme overrides - Moss & Stone. */
+.graph-canvas .react-flow__background {
+  background: var(--color-bg-0);
+}
+
+.graph-canvas .react-flow__controls {
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+}
+
+.graph-canvas .react-flow__controls-button {
+  background: var(--color-bg-2);
+  border-bottom: 1px solid var(--color-hairline);
+  color: var(--color-text-muted);
+}
+
+.graph-canvas .react-flow__controls-button:hover {
+  background: var(--color-bg-3);
+  color: var(--color-text);
+}
+
+.graph-canvas .react-flow__controls-button svg {
+  fill: currentColor;
+}
+
+.graph-canvas .react-flow__minimap {
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+}
+
+/* Marquee: the drag rectangle and the persistent node-selection rect. Uses the
+   secondary (info) color, matching the selected-node border. */
+.graph-canvas .react-flow__selection,
+.graph-canvas .react-flow__nodesselection-rect {
+  background: var(--color-info-wash);
+  border: 1px solid var(--color-info);
+}
+
+/* Grid hover: a regular pointer. React Flow sets the pane to `pointer` in
+   selection mode (the default for this canvas). */
+.graph-canvas .react-flow__pane,
+.graph-canvas .react-flow__pane.selection {
+  cursor: default;
+}
+
+/* Selected edge: same info color as the selected-node border. */
+.graph-canvas .react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--color-info);
+}

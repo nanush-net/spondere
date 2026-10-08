@@ -28,6 +28,9 @@
 @import './components/config.css';
 @import './components/admin.css';
 @import './components/catalog.css';
+@import './components/canvas/canvas.css';
+@import './components/canvas/node.css';
+@import './components/canvas/archetype-editor.css';
 
 /* -----------------------------------------------------------------------
    Font face declarations

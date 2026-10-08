@@ -1,0 +1,104 @@
+/* Spondere UI - Canvas Node Styles */
+
+/* -----------------------------------------------------------------------
+   Node
+   ----------------------------------------------------------------------- */
+
+.spondere-node {
+  min-width: 140px;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  /* Not hidden: edge handles straddle the node border and would be clipped. */
+  overflow: visible;
+}
+
+/* Rounded to match the node's border radius now that the node no longer clips. */
+.spondere-node__header {
+  padding: var(--space-xs) var(--space-m);
+  background: var(--color-bg-3);
+  border-bottom: 1px solid var(--color-hairline);
+  border-radius: calc(var(--radius-m) - 1px) calc(var(--radius-m) - 1px) 0 0;
+}
+
+.spondere-node__label {
+  font-size: var(--font-size-xxs);
+  letter-spacing: var(--letter-spacing-s);
+  color: var(--color-text);
+}
+
+/* Two columns: inputs left, outputs right, each starting at the top. */
+.spondere-node__ports {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--space-m);
+  padding: var(--space-xs) 0;
+}
+
+.spondere-node__column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  flex: 1;
+  min-width: 0;
+}
+
+/* Positioned so each port's absolutely-positioned Handle anchors to its own
+   row, not the node. The row spans the node's full width (no horizontal
+   padding), so a handle at left:0 / right:0 sits on the node's edge. */
+.spondere-node__port {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 18px;
+}
+
+.spondere-node__port--input {
+  justify-content: flex-start;
+}
+
+.spondere-node__port--output {
+  justify-content: flex-end;
+}
+
+.spondere-node__port-name {
+  padding: 0 var(--space-m);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-text-subtle);
+}
+
+/* Handles are neutral at rest - type is carried by the port label, not a hue
+   (D-UI-017). React Flow's default left:0 / right:0 centres each on its port
+   row's edge, which is the node's edge. */
+.spondere-node__handle {
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--color-bg-0);
+  background: var(--color-neutral);
+}
+
+/* Drag-time highlight (D-UI-017): the ports that can receive the dragged
+   connection, and the drag origin, light in the primary accent. */
+.spondere-node__handle--compatible,
+.spondere-node__handle.connectingfrom {
+  background: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary-wash);
+}
+
+/* Selected node: the border takes the info color. React Flow's built-in
+   selected styling targets its default node types only, so a custom node type
+   needs its own rule. */
+.graph-canvas .react-flow__node.selected .spondere-node {
+  border-color: var(--color-info);
+}
+
+/* Node hover: a single-finger hand. React Flow's default is grab; only the
+   non-dragging states are overridden so a node still shows grabbing mid-drag. */
+.graph-canvas .react-flow__node,
+.graph-canvas .react-flow__node.selectable,
+.graph-canvas .react-flow__node.draggable {
+  cursor: pointer;
+}

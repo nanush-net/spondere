@@ -19,6 +19,7 @@ import { ConfigPage } from '../config/ConfigPage';
 import { UnsavedDot } from '../ui/UnsavedDot';
 import { AdminViewport } from '../admin/AdminViewport';
 import { CatalogViewport } from '../catalog/CatalogViewport';
+import { ArchetypeEditorViewport } from '../canvas/ArchetypeEditorViewport';
 import { TAB_ICONS } from './tabIcons';
 import { createOuterModel } from '../../layout/outerModel';
 import { HubProvider, useHubs } from '../../connection/HubContext';
@@ -174,6 +175,41 @@ export function App() {
     );
   }, []);
 
+  // Open the archetype editor (outer tab). One tab per archetype; a new
+  // archetype gets a generated id (isNew) and no saved entity.
+  const openArchetypeEditor = useCallback(
+    (archetypeId: string, name: string, isNew?: boolean) => {
+      const tabId = `editor-${archetypeId}`;
+      const existing = modelRef.current.getNodeById(tabId);
+
+      if (existing) {
+        modelRef.current.doAction(Actions.selectTab(tabId));
+        return;
+      }
+
+      const activeTabset = modelRef.current.getActiveTabset();
+      const tabsetId =
+        activeTabset?.getId() ?? modelRef.current.getRootRow()?.getChildren()[0]?.getId();
+      if (!tabsetId) return;
+
+      modelRef.current.doAction(
+        Actions.addTab(
+          {
+            type: 'tab',
+            name: name || 'New Archetype',
+            component: 'archetype-editor',
+            id: tabId,
+            config: { archetypeId, isNew: isNew ?? false },
+          },
+          tabsetId,
+          DockLocation.CENTER,
+          -1,
+        ),
+      );
+    },
+    [],
+  );
+
   return (
     <QueryClientProvider client={queryClient}>
       <HubProvider queryClient={queryClient}>
@@ -263,8 +299,21 @@ export function App() {
                         <CatalogViewport
                           onOpenStream={openViewport}
                           onOpenConfig={openConfigViewport}
+                          onOpenArchetypeEditor={openArchetypeEditor}
                         />
                       );
+                    }
+
+                    if (component === 'archetype-editor') {
+                      const config = node.getConfig();
+                      if (config?.archetypeId) {
+                        return (
+                          <ArchetypeEditorViewport
+                            archetypeId={config.archetypeId}
+                            isNew={config.isNew}
+                          />
+                        );
+                      }
                     }
 
                     return <div>Unknown component: {component}</div>;

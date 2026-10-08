@@ -4,7 +4,7 @@ using Spondere.Abstractions.Ports;
 
 namespace Spondere.Engine.Registries;
 
-internal sealed class NodeRegistry : INodeDescriptorLookup
+public sealed class NodeRegistry : INodeDescriptorLookup
 {
     private readonly Dictionary<string, INode> _nodesByType = [];
     private readonly Dictionary<string, NodeDescriptor> _descriptorsByType = [];
@@ -36,6 +36,9 @@ internal sealed class NodeRegistry : INodeDescriptorLookup
 
     public NodeDescriptor? ResolveDescriptor(string nodeType) =>
         _descriptorsByType.GetValueOrDefault(nodeType);
+
+    public IReadOnlyList<NodeDescriptor> GetAllDescriptors() =>
+        _descriptorsByType.Values.ToList();
 
     public NodeDefaults? ResolveDefaults(string nodeType) =>
         _defaultsByType.GetValueOrDefault(nodeType);

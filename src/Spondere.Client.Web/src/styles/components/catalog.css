@@ -16,6 +16,29 @@
   max-width: 560px;
 }
 
+/* New-archetype action at the top of the list. Framed, dashed to read as an
+   add affordance rather than an existing row. */
+.catalog-new-archetype {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  padding: 0.5rem 0.6rem;
+  background: transparent;
+  border: 1px dashed var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.catalog-new-archetype:hover {
+  background: var(--color-primary-wash);
+  color: var(--color-text);
+  border-color: var(--color-primary-deep);
+}
+
 /* -----------------------------------------------------------------------
    Archetype row (mirrors the framed instance row)
    ----------------------------------------------------------------------- */

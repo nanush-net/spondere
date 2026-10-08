@@ -19,6 +19,8 @@ public sealed class LlmNode : INode
 
     public NodeDescriptor Descriptor { get; } = new(
         NodeType,
+        Category: "Spondere",
+        Description: "Sends a system prompt and user message to a model and streams the response.",
         InputPorts:
         [
             new PortDescriptor("system_prompt", "Spondere.SystemPrompt", PortDirection.Input),

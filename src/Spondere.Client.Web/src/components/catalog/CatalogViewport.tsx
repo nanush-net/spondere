@@ -9,6 +9,7 @@ import type { EventStream, Promoted } from '../../types/wire';
 interface CatalogViewportProps {
   onOpenStream: (stream: EventStream, promoted: Promoted) => void;
   onOpenConfig: (instanceId: string, archetypeId: string, title: string) => void;
+  onOpenArchetypeEditor: (archetypeId: string, name: string, isNew?: boolean) => void;
 }
 
 // Catalog viewport content (outer tab). No viewport-level header - the surface
@@ -24,7 +25,11 @@ interface CatalogViewportProps {
 // How long a navigation highlight blinks before it clears.
 const HIGHLIGHT_MS = 2000;
 
-export function CatalogViewport({ onOpenStream, onOpenConfig }: CatalogViewportProps) {
+export function CatalogViewport({
+  onOpenStream,
+  onOpenConfig,
+  onOpenArchetypeEditor,
+}: CatalogViewportProps) {
   const model = useMemo(() => createCatalogModel(), []);
   const [highlightedArchetypeId, setHighlightedArchetypeId] = useState<string | null>(null);
   const [highlightedInstanceId, setHighlightedInstanceId] = useState<string | null>(null);
@@ -87,6 +92,7 @@ export function CatalogViewport({ onOpenStream, onOpenConfig }: CatalogViewportP
                     onInstanceCreated={showInstances}
                     onOpenInstance={showInstance}
                     highlightedArchetypeId={highlightedArchetypeId}
+                    onOpenArchetypeEditor={onOpenArchetypeEditor}
                   />
                 </div>
               );

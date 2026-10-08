@@ -31,12 +31,59 @@ export interface EventStream {
 export interface Archetype {
   id: string;
   name: string | null; // D-CS-051
-  // graph is not needed in the browser; layout is the config page layout.
-  // Archetype arrives via GetArchetype for run setup; the roster never
-  // inspects graph internals.
-  graph: unknown;
+  graph: ArchetypeGraph;
   layout: ConfigPageLayout;
   validationHash: string;
+}
+
+// --- Graph model (Archetype.graph) ---
+
+export interface ArchetypeGraph {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  graphHash: string;
+}
+
+export interface GraphNode {
+  nodeId: string;
+  nodeType: string;
+  x: number;
+  y: number;
+  config: NodeConfig | null;
+}
+
+export interface NodeConfig {
+  surfacedInputs: string[];
+  values: Record<string, unknown>;
+}
+
+export interface GraphEdge {
+  sourceNodeId: string;
+  sourcePort: string;
+  targetNodeId: string;
+  targetPort: string;
+}
+
+// --- Node descriptors (RosterHub.GetNodeDescriptors) ---
+
+export interface NodeDescriptorDto {
+  nodeType: string;
+  category: string;
+  description: string;
+  inputPorts: PortDescriptorDto[];
+  outputPorts: PortDescriptorDto[];
+}
+
+export interface PortDescriptorDto {
+  name: string;
+  typeName: string;
+  direction: "Input" | "Output";
+  convergence: "And" | "Or";
+  required: boolean;
+}
+
+export interface NodeDescriptorListDto {
+  descriptors: NodeDescriptorDto[];
 }
 
 export interface Profile {

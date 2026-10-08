@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.SignalR;
+using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types;
 using Spondere.Client.Services;
 using Spondere.Core.Config;
 using Spondere.Core.Events;
+using Spondere.Engine.Registries;
 
 namespace Spondere.Client.Hubs;
 
@@ -15,6 +17,7 @@ public sealed class RosterHub : Hub
     private readonly RunService _runService;
     private readonly ConfigService _configService;
     private readonly PoolService _poolService;
+    private readonly NodeRegistry _nodeRegistry;
     private readonly ILogger<RosterHub> _logger;
 
     public RosterHub(
@@ -22,12 +25,14 @@ public sealed class RosterHub : Hub
         RunService runService,
         ConfigService configService,
         PoolService poolService,
+        NodeRegistry nodeRegistry,
         ILogger<RosterHub> logger)
     {
         _entityService = entityService;
         _runService = runService;
         _configService = configService;
         _poolService = poolService;
+        _nodeRegistry = nodeRegistry;
         _logger = logger;
     }
 
@@ -64,6 +69,33 @@ public sealed class RosterHub : Hub
 
     public Task<Archetype?> GetArchetype(string id)
         => _entityService.GetArchetypeAsync(id, Context.ConnectionAborted);
+
+    // All registered node descriptors, for the canvas palette and drag-time
+    // connection validation. NodeRegistry is internal to Engine; Client has
+    // InternalsVisibleTo. The registry is already in DI as a singleton.
+    public Task<NodeDescriptorListDto> GetNodeDescriptors()
+    {
+        IReadOnlyList<NodeDescriptorDto> descriptors = _nodeRegistry
+            .GetAllDescriptors()
+            .Select(d => new NodeDescriptorDto(
+                d.NodeType,
+                d.Category,
+                d.Description,
+                d.InputPorts.Select(ToPortDto).ToList(),
+                d.OutputPorts.Select(ToPortDto).ToList()))
+            .ToList();
+
+        return Task.FromResult(new NodeDescriptorListDto(descriptors));
+    }
+
+    // Maps PortDescriptor -> PortDescriptorDto. Enum values become strings so
+    // the browser sees "Input"/"Output" and "And"/"Or" directly.
+    private static PortDescriptorDto ToPortDto(PortDescriptor p) => new(
+        p.Name,
+        p.TypeName,
+        p.Direction.ToString(),
+        p.Convergence.ToString(),
+        p.Required);
 
     public Task<Instance?> GetInstance(string id)
         => _entityService.GetInstanceAsync(id, Context.ConnectionAborted);
