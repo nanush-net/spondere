@@ -54,6 +54,24 @@ public static class ClientServiceCollectionExtensions
             return new EntityService(archetypes, instances, promoted, eventStreamService, settings.UserId);
         });
 
+        // Local pool store (D-CS-040). Per-device JSON files under ~/.spondere/pools.
+        services.AddSingleton(sp => new PoolService(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".spondere", "pools"),
+            sp.GetRequiredService<ILogger<PoolService>>()));
+
+        // Config services: instance profile edits (ConfigService) and stream
+        // config overrides + effective-profile reconstruction (StreamConfigService).
+        services.AddSingleton(sp => new ConfigService(
+            sp.GetRequiredService<EntityService>(),
+            sp.GetRequiredService<NodeRegistry>(),
+            sp.GetRequiredService<TypeRegistry>(),
+            sp.GetRequiredService<ILogger<ConfigService>>()));
+
+        services.AddSingleton(sp => new StreamConfigService(
+            sp.GetRequiredService<IEventStreamStore>(),
+            sp.GetRequiredService<EntityService>(),
+            sp.GetRequiredService<ILogger<StreamConfigService>>()));
+
         // Projection infrastructure (server-backed stores + caches + bus).
         services.AddSingleton(sp => new RemoteContentStore(sp.GetRequiredService<ServerTransport>()));
         services.AddSingleton(sp => new RemoteEventStreamStore(sp.GetRequiredService<ServerTransport>()));
@@ -176,6 +194,8 @@ public static class ClientServiceCollectionExtensions
             sp.GetRequiredService<CapabilityRegistry>(),
             sp.GetRequiredService<TypeRegistry>(),
             sp.GetRequiredService<TriggerRouter>(),
+            sp.GetRequiredService<PoolService>(),
+            sp.GetRequiredService<StreamConfigService>(),
             sp.GetRequiredService<ILoggerFactory>(),
             sp.GetRequiredService<ILogger<RunService>>()));
 

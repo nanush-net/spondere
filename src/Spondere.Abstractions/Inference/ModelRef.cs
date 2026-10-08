@@ -10,6 +10,11 @@ public sealed record ModelRef
 
     public required string ModelId { get; init; }
 
+    // Resolution-populated provider binding. The profile carries intent only
+    // (Pool + ModelId); the pool validator fills this from the matched entry.
+    // Null in the profile.
+    public string ProviderModelId { get; init; } = "";
+
     public override string ToString() => $"{Pool}/{ModelId}";
 
     public static ModelRef Parse(string value)

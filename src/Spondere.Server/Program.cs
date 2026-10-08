@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Inference;
 using Spondere.Inference;
@@ -21,6 +22,7 @@ builder.Logging.AddSimpleConsole(options => options.SingleLine = true);
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower;
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
 });
 
 string dataRoot = builder.Configuration["DataRoot"]

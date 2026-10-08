@@ -1,0 +1,207 @@
+/* Spondere UI - Admin pane styles (inner FlexLayout tab content) */
+
+.admin-pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+  padding: var(--space-4xl);
+  background: var(--color-bg-0);
+}
+
+/* -----------------------------------------------------------------------
+   Pool manager
+   ----------------------------------------------------------------------- */
+
+.pool-manager {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4xl);
+  max-width: 480px;
+}
+
+.pool-manager-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+.pool-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.pool-field-label-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.pool-field-label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  letter-spacing: var(--letter-spacing-s);
+  color: var(--color-text-muted);
+}
+
+.pool-field-info {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-text-subtle);
+}
+
+.pool-field-info:hover {
+  color: var(--color-text);
+}
+
+/* Info tooltips carry a sentence of explanation - wider than a plain label. */
+.pool-field-tooltip {
+  max-width: 300px;
+  line-height: 1.5;
+}
+
+.pool-manager-input {
+  width: 100%;
+  padding: var(--space-s) var(--space-m);
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+}
+
+.pool-manager-input:focus {
+  outline: none;
+  border-color: var(--color-hairline-strong);
+}
+
+.pool-manager-add-btn {
+  align-self: flex-start;
+  padding: var(--space-s) var(--space-xl);
+  background: var(--color-bg-3);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  color: var(--color-text-muted);
+}
+
+.pool-manager-add-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.pool-manager-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+}
+
+.pool-manager-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-m);
+  padding: var(--space-s) var(--space-m);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.pool-manager-entry:last-child {
+  border-bottom: none;
+}
+
+.pool-manager-entry-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.pool-manager-entry-caret {
+  color: var(--color-text-subtle);
+  flex-shrink: 0;
+  transition: transform 120ms ease;
+}
+
+.pool-manager-entry-header[data-state="open"] .pool-manager-entry-caret {
+  transform: rotate(90deg);
+}
+
+.pool-manager-entry-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.pool-manager-entry-body {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+  padding: var(--space-m) 0 var(--space-s) var(--space-4xl);
+}
+
+.pool-manager-entry-actions {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.pool-manager-save-btn {
+  padding: var(--space-xs) var(--space-xl);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+}
+
+.pool-manager-save-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.pool-manager-cancel-btn {
+  padding: var(--space-xs) var(--space-xl);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.pool-manager-entry-name {
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+}
+
+.pool-manager-entry-ids {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pool-manager-remove {
+  color: var(--color-text-subtle);
+  flex-shrink: 0;
+}
+
+.pool-manager-remove:hover {
+  color: var(--color-danger);
+}
+
+.pool-manager-empty {
+  padding: var(--space-m);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  color: var(--color-text-subtle);
+}

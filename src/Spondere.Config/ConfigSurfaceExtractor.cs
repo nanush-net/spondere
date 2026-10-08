@@ -66,7 +66,7 @@ internal static class ConfigSurfaceExtractor
                 if (typeDefinition.Category == TypeCategory.Resource
                     || node.Config?.SurfacedInputs.Contains(port.Name) == true)
                 {
-                    inputs.Add(CreateConfigInput(node, port, typeDefinition, nodeDefaults));
+                    inputs.Add(CreateConfigInput(node, port, typeDefinition, nodeDefaults, node.NodeType));
                 }
             }
         }
@@ -74,11 +74,12 @@ internal static class ConfigSurfaceExtractor
         return new ExtractionOutcome(new ConfigSurface(inputs), issues);
     }
 
-    private static ConfigInput CreateConfigInput(GraphNode node, PortDescriptor port, TypeDefinition typeDefinition, NodeDefaults? nodeDefaults)
+    private static ConfigInput CreateConfigInput(GraphNode node, PortDescriptor port, TypeDefinition typeDefinition, NodeDefaults? nodeDefaults, string nodeDisplayName)
     {
         return new ConfigInput(
             $"{node.NodeId}.{port.Name}",
             node.NodeId,
+            nodeDisplayName,
             port.Name,
             port.TypeName,
             typeDefinition,

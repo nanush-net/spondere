@@ -11,11 +11,13 @@ public sealed class StreamHub : Hub
 {
     private readonly ProjectionService _projectionService;
     private readonly RunService _runService;
+    private readonly StreamConfigService _streamConfigService;
 
-    public StreamHub(ProjectionService projectionService, RunService runService)
+    public StreamHub(ProjectionService projectionService, RunService runService, StreamConfigService streamConfigService)
     {
         _projectionService = projectionService;
         _runService = runService;
+        _streamConfigService = streamConfigService;
     }
 
     // --- Projection ---
@@ -54,4 +56,15 @@ public sealed class StreamHub : Hub
         _runService.StopRun(streamId);
         return Task.CompletedTask;
     }
+
+    // --- Stream config (per-stream scope) ---
+
+    // Current stream config: base profile + overrides + effective profile.
+    public Task<StreamConfigDto> GetStreamConfig(string streamId)
+        => _streamConfigService.GetStreamConfigAsync(streamId, Context.ConnectionAborted);
+
+    // Write a ConfigChanged override to the stream tape. Per-stream, run-independent.
+    public Task ApplyConfigOverride(string streamId, string configKey, object? oldValue, object? newValue)
+        => _streamConfigService.ApplyConfigOverrideAsync(
+            streamId, configKey, oldValue, newValue, Context.ConnectionAborted);
 }

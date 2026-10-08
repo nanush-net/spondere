@@ -1,0 +1,332 @@
+/* Spondere UI - Config page styles (shared by instance config + stream config) */
+
+.config-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  overflow-y: auto;
+  background: var(--color-bg-0);
+}
+
+.config-page-loading {
+  padding: var(--space-xxxl);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  color: var(--color-text-subtle);
+}
+
+/* -----------------------------------------------------------------------
+   Header (same structure as viewport-header)
+   ----------------------------------------------------------------------- */
+
+.config-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1.5rem;
+  padding: var(--pad-viewport-header);
+  background: var(--color-bg-1);
+  border-bottom: 1px solid var(--color-hairline);
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.config-header-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.config-header-divider {
+  width: 0px;
+  height: 24px;
+  background: var(--color-hairline-strong);
+  flex: none;
+}
+
+.config-header-eyebrow {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  letter-spacing: var(--letter-spacing-l);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.config-header-name {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  color: var(--color-text);
+}
+
+.config-header-save {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-m);
+  text-transform: uppercase;
+  padding: var(--space-xs) var(--space-xl);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  color: var(--color-text-muted);
+  background: var(--color-bg-3);
+}
+
+.config-header-save:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.config-header-save--dirty {
+  color: var(--color-on-primary);
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+/* -----------------------------------------------------------------------
+   Form + sections
+   ----------------------------------------------------------------------- */
+
+.config-form {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-m) var(--space-4xl) var(--space-5xl);
+  gap: var(--space-l);
+}
+
+.config-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  padding: var(--space-m) 0;
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.config-section-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.config-section-caret {
+  color: var(--color-text-subtle);
+  transition: transform 120ms ease;
+}
+
+.config-section-trigger[data-state="open"] .config-section-caret {
+  transform: rotate(90deg);
+}
+
+.config-section-label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  letter-spacing: var(--letter-spacing-l);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.config-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxl);
+  padding-left: var(--space-m);
+}
+
+/* -----------------------------------------------------------------------
+   Field
+   ----------------------------------------------------------------------- */
+
+.config-field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+/* Overridden field: left accent stripe in the info color. Absolutely positioned
+   in the section body's left gutter so it adds no layout shift. */
+.config-field--overridden::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--space-m));
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--color-info);
+  border-radius: var(--radius-s);
+}
+
+.config-field-label-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.config-field-label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  color: var(--color-text-muted);
+}
+
+/* Edit/Done toggle in the label row - a small framed control. */
+.config-field-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xxs) var(--space-s);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  letter-spacing: var(--letter-spacing-m);
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  background: var(--color-bg-3);
+}
+
+.config-field-edit:hover {
+  color: var(--color-text);
+}
+
+/* Revert override - framed icon button, same look as the other framed
+   controls (Edit, stream name): hairline-strong border on bg-3. */
+.config-field-revert {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--color-bg-3);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.config-field-revert:hover {
+  color: var(--color-text);
+  border-color: var(--color-info);
+}
+
+.config-field-required {
+  color: var(--color-danger);
+}
+
+.config-field-default {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+}
+
+.config-field-error {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-danger);
+}
+
+/* -----------------------------------------------------------------------
+   ModelRef picker (Radix Select)
+   ----------------------------------------------------------------------- */
+
+.modelref-picker-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+  width: 100%;
+  max-width: 320px;
+  padding: var(--space-s) var(--space-m);
+  background: var(--color-bg-3);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+}
+
+.modelref-picker-trigger[data-placeholder] {
+  color: var(--color-text-subtle);
+}
+
+.modelref-picker-icon {
+  color: var(--color-text-subtle);
+}
+
+.modelref-picker-content {
+  min-width: 220px;
+  background: var(--color-bg-4);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  z-index: 10000;
+}
+
+.modelref-picker-viewport {
+  padding: var(--space-xs);
+}
+
+.modelref-picker-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-xs) var(--space-m);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+  cursor: pointer;
+  outline: none;
+}
+
+.modelref-picker-item[data-highlighted] {
+  background: var(--color-primary-wash);
+}
+
+.modelref-picker-indicator {
+  color: var(--color-primary);
+}
+
+/* -----------------------------------------------------------------------
+   Free-form text input (system prompt) - rendered markdown / edit toggle
+   ----------------------------------------------------------------------- */
+
+/* Fixed height (like a rows=6 textarea): content scrolls rather than growing
+   the box. Resizable from the corner. */
+.system-prompt-rendered {
+  width: 100%;
+  height: 150px;
+  overflow: auto;
+  resize: vertical;
+  padding: var(--space-m);
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  color: var(--color-text);
+  font-size: var(--font-size-s);
+  line-height: 1.6;
+}
+
+.system-prompt-empty {
+  color: var(--color-text-subtle);
+  font-style: italic;
+}
+
+.system-prompt-input {
+  width: 100%;
+  padding: var(--space-m);
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+  min-height: 96px;
+  resize: vertical;
+}
+
+.system-prompt-input:focus {
+  outline: none;
+  border-color: var(--color-hairline-strong);
+}

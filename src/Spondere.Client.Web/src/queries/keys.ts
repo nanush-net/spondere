@@ -10,4 +10,9 @@ export const queryKeys = {
   runState: (streamId: string) => ["stream", streamId, "run"] as const,
   timeline: (streamId: string) => ["stream", streamId, "timeline"] as const,
   content: (ref: string) => ["content", ref] as const,
+  configSurface: (archetypeId: string) =>
+    ["configSurface", archetypeId] as const,
+  poolEntries: (poolName: string) => ["poolEntries", poolName] as const,
+  archetype: (archetypeId: string) => ["archetype", archetypeId] as const,
+  streamConfig: (streamId: string) => ["stream", streamId, "config"] as const,
 };

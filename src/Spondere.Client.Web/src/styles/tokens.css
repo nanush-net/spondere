@@ -69,7 +69,7 @@
   /* -----------------------------------------------------------------------
      Color - Text
      ----------------------------------------------------------------------- */
-  --color-text: #FFFFFF;
+  --color-text: rgb(255 255 255 / 0.85);
   --color-text-muted: rgba(255, 255, 255, 0.72);   /* #B8FFFFFF */
   --color-text-subtle: rgba(255, 255, 255, 0.55);  /* #8CFFFFFF */
   --color-selection: rgba(157, 189, 74, 0.24);     /* #3D9DBD4A */
@@ -106,10 +106,10 @@
   --font-size-xxs: 10px;
   --font-size-xs: 11px;
   --font-size-s: 12px;
-  --font-size-m: 13px;
-  --font-size-l: 14px;
-  --font-size-xl: 16px;
-  --font-size-xxl: 18px;
+  --font-size-m: 14px;
+  --font-size-l: 16px;
+  --font-size-xl: 18px;
+  --font-size-xxl: 20px;
 
   /* -----------------------------------------------------------------------
      Letter spacing
@@ -148,7 +148,7 @@
   --pad-panel-body: 6px 4px 6px 10px;
   --pad-icon-button: 6px;
   --pad-icon-button-sm: 4px;
-  --pad-viewport-header: 14px 8px 4px 8px;
+  --pad-viewport-header: 0.35rem 0.9rem;
   --pad-pane-tab-stripe: 8px 4px;
   --pad-pane-tab: 10px 2px;
   --pill-border: 1px;

@@ -34,7 +34,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
     {
         JsonObject root = new()
         {
-            ["model"] = request.Model.ModelId,
+            ["model"] = request.Model.ProviderModelId,
             ["stream"] = true
         };
 

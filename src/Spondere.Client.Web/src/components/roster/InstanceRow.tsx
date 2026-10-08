@@ -4,16 +4,27 @@ import { useState } from 'react';
 import { StreamRow } from './StreamRow';
 import type { Promoted, EventStream } from '../../types/wire';
 import { useHubs } from '../../connection/HubContext';
+import { useRoster } from '../../queries/useRoster';
 
 interface InstanceRowProps {
   promoted: Promoted;
   streams: EventStream[];
   onOpenStream: (stream: EventStream, promoted: Promoted) => void;
+  onOpenConfig: (instanceId: string, archetypeId: string, title: string) => void;
 }
 
-export function InstanceRow({ promoted, streams, onOpenStream }: InstanceRowProps) {
+export function InstanceRow({ promoted, streams, onOpenStream, onOpenConfig }: InstanceRowProps) {
   const { roster } = useHubs();
+  const { data: rosterData } = useRoster();
   const [expanded, setExpanded] = useState(false);
+
+  const instance = rosterData?.instances.find((i) => i.id === promoted.instanceRef);
+
+  const handleOpenConfig = () => {
+    if (instance) {
+      onOpenConfig(instance.id, instance.archetypeRef, promoted.display.name);
+    }
+  };
 
   const handleCreateStream = async () => {
     const name = window.prompt('Stream name');
@@ -58,7 +69,7 @@ export function InstanceRow({ promoted, streams, onOpenStream }: InstanceRowProp
           </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
-              <button className="instance-row-action-btn">
+              <button className="instance-row-action-btn" onClick={handleOpenConfig}>
                 <Settings size={13} />
               </button>
             </TooltipTrigger>

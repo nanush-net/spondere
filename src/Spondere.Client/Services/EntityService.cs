@@ -30,6 +30,7 @@ public sealed class EntityService
     private readonly string _userId;
 
     public event Action<ISpondereEntity>? OnEntityCreated;
+    public event Action<Instance>? OnInstanceUpdated;
     public event Action<string>? OnEventStreamDeleted;
     public event Action<EventStream>? OnEventStreamRenamed;
 
@@ -75,7 +76,7 @@ public sealed class EntityService
     public Task<Archetype?> GetArchetypeAsync(string id, CancellationToken cancellationToken) =>
         _archetypes.ReadAsync(id, cancellationToken).AsTask();
 
-    public Task<Instance?> ReadInstanceAsync(string id, CancellationToken cancellationToken) =>
+    public Task<Instance?> GetInstanceAsync(string id, CancellationToken cancellationToken) =>
         _instances.ReadAsync(id, cancellationToken).AsTask();
 
     public async Task<Instance> CreateInstanceAsync(
@@ -99,6 +100,16 @@ public sealed class EntityService
         instance = await _instances.CreateAsync(instance, cancellationToken).AsTask();
         OnEntityCreated?.Invoke(instance);
         return instance;
+    }
+
+    // Update an existing instance in place (same fields, new Profile). The
+    // single instance-mutation path - config edits route here. Fires
+    // OnInstanceUpdated so the roster cache reflects the change.
+    public async Task<Instance> UpdateInstanceAsync(Instance instance, CancellationToken cancellationToken)
+    {
+        Instance updated = await _instances.UpdateAsync(instance, cancellationToken).AsTask();
+        OnInstanceUpdated?.Invoke(updated);
+        return updated;
     }
 
     // --- Promoted (per-user roster entries, D-CS-012/D-CS-022) ---
@@ -129,6 +140,11 @@ public sealed class EntityService
 
     public Task<IReadOnlyList<EventStream>> ListEventStreamsAsync(string? instanceRef, CancellationToken cancellationToken) =>
         _eventStreamService.ListAsync(instanceRef, cancellationToken);
+
+    // Read a single event stream by ID. Null when not found (expected - a
+    // concurrent archive). GET /streams/{id} on the server.
+    public Task<EventStream?> GetEventStreamAsync(string id, CancellationToken cancellationToken) =>
+        _eventStreamService.ReadAsync(id, cancellationToken);
 
     public async Task<EventStream> CreateEventStreamAsync(
         string name,

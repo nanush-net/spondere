@@ -31,7 +31,7 @@ public sealed class InferenceDispatcher : IInferenceDispatcher
         string json = _adapter.SerializeRequest(request);
         string url = $"{_endpoint}{_adapter.RequestPath}";
 
-        _logger.LogInformation("Dispatching inference to {Url} for model {Model}", url, request.Model.ModelId);
+        _logger.LogInformation("Dispatching inference to {Url} for model {Model}", url, request.Model.ProviderModelId);
 
         using StringContent body = new(json, Encoding.UTF8, "application/json");
         using HttpRequestMessage httpRequest = new(HttpMethod.Post, url) { Content = body };

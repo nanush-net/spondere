@@ -29,11 +29,11 @@ export interface EventStream {
 
 export interface Archetype {
   id: string;
-  // graph and layout are complex nested types not needed in the browser yet.
-  // Archetype arrives via GetArchetype for run setup (step 6+); the roster
-  // never inspects graph internals.
+  // graph is not needed in the browser; layout is the config page layout.
+  // Archetype arrives via GetArchetype for run setup; the roster never
+  // inspects graph internals.
   graph: unknown;
-  layout: unknown;
+  layout: ConfigPageLayout;
   validationHash: string;
 }
 
@@ -93,4 +93,84 @@ export type RunInvokeStatus = "Invoked" | "NotRunning";
 
 export interface RunInvokeResult {
   status: RunInvokeStatus;
+}
+
+// --- Config surface (RosterHub.GetConfigSurface) ---
+
+export interface ConfigSurface {
+  inputs: ConfigInputDto[];
+  issues: ConfigIssueDto[];
+}
+
+export interface ConfigInputDto {
+  key: string;
+  nodeId: string;
+  nodeDisplayName: string;
+  inputName: string;
+  typeName: string;
+  typeDefinition: TypeDefinitionDto;
+  required: boolean;
+  nodeDefaultValue: unknown;
+  graphDefaultValue: unknown;
+}
+
+export interface TypeDefinitionDto {
+  category: string; // "Resource" | "Payload"
+  supportsPool: boolean;
+  supportsFreeForm: boolean;
+  poolName: string | null;
+}
+
+export interface ConfigIssueDto {
+  key: string;
+  issueType: string;
+  message: string;
+}
+
+// --- Local pool (RosterHub.GetPoolEntries) ---
+
+export interface PoolEntryDto {
+  id: string;
+  properties: Record<string, string> | null;
+}
+
+// --- Instance profile update (RosterHub.UpdateInstanceProfile) ---
+
+export interface UpdateProfileResult {
+  success: boolean;
+  instance: Instance | null;
+  issues: ConfigIssueDto[];
+}
+
+// --- Config page layout (Archetype.layout, D-UI-033/D-UI-034) ---
+
+export interface ConfigPageLayout {
+  sections: LayoutSection[];
+}
+
+export interface LayoutSection {
+  id: string;
+  labelOverride: string | null;
+  collapsible: boolean;
+  items: LayoutItem[];
+}
+
+export interface LayoutItem {
+  key: string;
+  labelOverride: string | null;
+}
+
+// --- Stream config (StreamHub.GetStreamConfig) ---
+
+export interface ConfigOverrideDto {
+  seq: number;
+  key: string;
+  oldValue: unknown;
+  newValue: unknown;
+}
+
+export interface StreamConfigDto {
+  baseProfile: Profile;
+  overrides: ConfigOverrideDto[];
+  effectiveProfile: Profile;
 }

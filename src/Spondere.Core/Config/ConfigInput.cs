@@ -12,6 +12,8 @@ public sealed record ConfigInput
 
     public string NodeId { get; }
 
+    public string NodeDisplayName { get; }       // section label for the UI; node type until NodeDescriptor carries one
+
     public string InputName { get; }
 
     public string TypeName { get; }               // port type name
@@ -27,6 +29,7 @@ public sealed record ConfigInput
     public ConfigInput(
         string key,
         string nodeId,
+        string nodeDisplayName,
         string inputName,
         string typeName,
         TypeDefinition typeDefinition,
@@ -36,6 +39,7 @@ public sealed record ConfigInput
     {
         Key = key;
         NodeId = nodeId;
+        NodeDisplayName = nodeDisplayName;
         InputName = inputName;
         TypeName = typeName;
         TypeDefinition = typeDefinition;

@@ -23,8 +23,12 @@ public abstract class PoolValidator : ITypeValidator
         if (entry is null)
             return Task.FromResult(PoolValidationResult.Invalid($"'{referenceId}' not found in pool '{PoolName}'"));
 
-        return Task.FromResult(PoolValidationResult.Valid(reference));
+        return Task.FromResult(PoolValidationResult.Valid(ResolveValue(reference, entry)));
     }
+
+    // Enriches the matched entry into the resolved value. Default returns the
+    // reference unchanged; pool types override to attach provider bindings.
+    protected virtual object ResolveValue(object reference, PoolEntry entry) => reference;
 
     // Default functional identity is the reference ID; override for
     // type-specific properties (model_id, pool, capabilities).

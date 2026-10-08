@@ -1,6 +1,7 @@
 // Spondere client process - ASP.NET Core host. Serves the web UI assets and
 // hosts the SignalR hubs that bridge the browser to the client-side engine,
 // gate, tools, and projections. (D-UI-044, D-UI-045)
+using System.Text.Json.Serialization;
 using Spondere.Client.Configuration;
 using Spondere.Client.Hubs;
 using Spondere.Client.Services;
@@ -19,11 +20,15 @@ ClientSettings settings = builder.Configuration
     .GetSection("Client")
     .Get<ClientSettings>()!;
 
-// SignalR.
+// SignalR. The hub protocol keeps its own JsonSerializerOptions (camelCase for
+// the JS boundary, distinct from SpondereJson's snake_case storage format);
+// string enums are added on top so the browser sees "FreeForm"/"Pool", not 0/1.
 builder.Services.AddSignalR(options =>
 {
     options.EnableDetailedErrors = true;
-});
+})
+.AddJsonProtocol(options =>
+    options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 
 

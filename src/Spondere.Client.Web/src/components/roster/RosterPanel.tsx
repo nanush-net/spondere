@@ -4,9 +4,10 @@ import type { EventStream, Promoted } from '../../types/wire';
 
 interface RosterPanelProps {
   onOpenStream: (stream: EventStream, promoted: Promoted) => void;
+  onOpenConfig: (instanceId: string, archetypeId: string, title: string) => void;
 }
 
-export function RosterPanel({ onOpenStream }: RosterPanelProps) {
+export function RosterPanel({ onOpenStream, onOpenConfig }: RosterPanelProps) {
     const { data, isLoading, isError } = useRoster();
 
     if (isLoading || isError || !data) {
@@ -48,6 +49,7 @@ export function RosterPanel({ onOpenStream }: RosterPanelProps) {
                         promoted={promoted}
                         streams={streamsByInstanceRef.get(promoted.instanceRef) ?? []}
                         onOpenStream={onOpenStream}
+                        onOpenConfig={onOpenConfig}
                     />
                 ))}
             </div>

@@ -1,7 +1,5 @@
 using System.Collections.Concurrent;
-using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types;
 using Spondere.Client.Configuration;
@@ -12,7 +10,6 @@ using Spondere.Core.Config;
 using Spondere.Core.Content;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
-using Spondere.Core.Persistence;
 using Spondere.Engine.Registries;
 using Spondere.Engine.Runtime;
 using Spondere.Engine.Validation;
@@ -41,6 +38,8 @@ public sealed class RunService
     private readonly CapabilityRegistry _capabilityRegistry;
     private readonly TypeRegistry _typeRegistry;
     private readonly TriggerRouter _triggerRouter;
+    private readonly PoolService _poolService;
+    private readonly StreamConfigService _streamConfigService;
     private readonly ILogger<RunService> _logger;
     private readonly ILoggerFactory _loggerFactory;
 
@@ -67,6 +66,8 @@ public sealed class RunService
         CapabilityRegistry capabilityRegistry,
         TypeRegistry typeRegistry,
         TriggerRouter triggerRouter,
+        PoolService poolService,
+        StreamConfigService streamConfigService,
         ILoggerFactory loggerFactory,
         ILogger<RunService> logger)
     {
@@ -78,6 +79,8 @@ public sealed class RunService
         _capabilityRegistry = capabilityRegistry;
         _typeRegistry = typeRegistry;
         _triggerRouter = triggerRouter;
+        _poolService = poolService;
+        _streamConfigService = streamConfigService;
         _loggerFactory = loggerFactory;
         _logger = logger;
     }
@@ -94,7 +97,7 @@ public sealed class RunService
             return RunStartResult.AlreadyRunning;
 
         // Fetch instance + archetype from server.
-        Instance? instance = await _entityService.ReadInstanceAsync(instanceId, cancellationToken);
+        Instance? instance = await _entityService.GetInstanceAsync(instanceId, cancellationToken);
         if (instance is null)
             return RunStartResult.Failed($"Instance {instanceId} not found");
 
@@ -120,19 +123,30 @@ public sealed class RunService
             return RunStartResult.Failed("Config surface extraction failed");
         }
 
-        ConfigValidationReport configReport = ConfigValidator.Validate(extraction.Surface, instance.Profile);
+        // Reconstruct the effective profile: instance profile + stream ConfigChanged
+        // overrides (D-CS-024). Per-stream config never mutates the Instance Profile.
+        Profile effectiveProfile = await _streamConfigService.ReconstructEffectiveProfileAsync(
+            eventStreamId, instance.Profile, cancellationToken);
+
+        ConfigValidationReport configReport = ConfigValidator.Validate(extraction.Surface, effectiveProfile);
         if (configReport.HasIssues)
         {
             _logger.LogError("Config validation failed for instance {InstanceId}", instance.Id);
             return RunStartResult.Failed("Config validation failed");
         }
 
-        // Build pool context from profile model ref (alpha: one model, local pool).
-        PoolContext poolContext = BuildPoolContext(instance.Profile, extraction.Surface);
+        // Pool context from the local pool store (D-CS-040). The store is the
+        // source of truth; the profile's model ref validates against it.
+        IReadOnlyList<PoolEntry> modelEntries = await _poolService.GetPoolEntriesAsync("spondere.models", cancellationToken);
+        PoolContext poolContext = new()
+        {
+            PoolType = PoolType.Local,
+            Entries = modelEntries
+        };
 
         ConfigResolver resolver = new(_typeRegistry);
         ResolutionResult resolution = await resolver.ResolveAsync(
-            extraction.Surface, instance.Profile, poolContext, cancellationToken);
+            extraction.Surface, effectiveProfile, poolContext, cancellationToken);
         if (resolution.HasIssues)
         {
             _logger.LogError("Config resolution failed for instance {InstanceId}", instance.Id);
@@ -223,11 +237,6 @@ public sealed class RunService
     public IReadOnlyDictionary<string, string> GetStreamStatuses()
         => new Dictionary<string, string>(_streamStatuses);
 
-    // Alpha: build PoolContext from the profile's model ref.
-    // One model, local pool. No server pool API needed yet.
-    // Uses the config surface to find the ModelRef-typed input, then
-    // materializes the profile value (JsonElement from server round-trip)
-    // to ModelRef the same way ConfigResolver does.
     // Find the trigger node in the graph: the node whose descriptor declares
     // zero input ports (D-GE-044: trigger nodes are output-only shells).
     // Alpha: one trigger node per graph. Multiple trigger nodes is future.
@@ -243,38 +252,5 @@ public sealed class RunService
         throw new InvalidOperationException(
             "Graph has no trigger node (no node with zero input ports). " +
             "Every graph must have at least one trigger node for external invocation (D-GE-053).");
-    }
-
-    private static PoolContext BuildPoolContext(Profile profile, ConfigSurface surface)
-    {
-        string modelId = "default";
-
-        // Find the config input whose CLR type is ModelRef.
-        foreach (ConfigInput input in surface.Inputs)
-        {
-            if (input.TypeDefinition.ClrType != typeof(ModelRef))
-                continue;
-
-            if (!profile.Values.TryGetValue(input.Key, out ConfigEntry? entry))
-                continue;
-
-            object value = entry.Value;
-
-            // Materialize JsonElement (from server JSON round-trip) to ModelRef.
-            if (value is JsonElement element)
-                value = JsonSerializer.Deserialize(element.GetRawText(), typeof(ModelRef), SpondereJson.Options)!;
-
-            if (value is ModelRef modelRef)
-            {
-                modelId = modelRef.ModelId;
-                break;
-            }
-        }
-
-        return new PoolContext
-        {
-            PoolType = PoolType.Local,
-            Entries = [new PoolEntry { Id = modelId }]
-        };
     }
 }

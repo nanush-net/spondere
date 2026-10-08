@@ -15,4 +15,6 @@ public static class StructuralEventTypes
     public const string RunAborted = "Spondere.RunAborted";
 
     public const string RunCompleted = "Spondere.RunCompleted";
+
+    public const string ConfigChanged = "Spondere.ConfigChanged";
 }

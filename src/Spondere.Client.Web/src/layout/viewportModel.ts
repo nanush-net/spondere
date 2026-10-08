@@ -34,6 +34,11 @@ export function createViewportModel(): Model {
               name: 'Live Canvas',
               component: 'live-canvas',
             },
+            {
+              type: 'tab',
+              name: 'Config',
+              component: 'config',
+            },
           ],
         },
       ],

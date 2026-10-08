@@ -1,10 +1,11 @@
-import { Users, FolderTree, LayoutGrid, Settings } from 'lucide-react';
+import { Users, FolderTree, LayoutGrid, ShieldUser } from 'lucide-react';
 import { Tooltip, TooltipTrigger, TooltipPortal, TooltipContent, TooltipArrow } from '@radix-ui/react-tooltip';
 import type { ComponentType } from 'react';
 
 interface IconBarProps {
   activePanel: string;
   onPanelChange: (panel: string) => void;
+  onOpenAdmin: () => void;
   avatarInitials: string;
 }
 
@@ -15,12 +16,12 @@ interface NavItem {
   active: boolean;
 }
 
-export function IconBar({ activePanel, onPanelChange, avatarInitials }: IconBarProps) {
+export function IconBar({ activePanel, onPanelChange, onOpenAdmin, avatarInitials }: IconBarProps) {
   const navItems: NavItem[] = [
     { id: 'roster', icon: Users, label: 'Roster', active: activePanel === 'roster' },
     { id: 'workspaces', icon: FolderTree, label: 'Workspaces', active: activePanel === 'workspaces' },
     { id: 'catalog', icon: LayoutGrid, label: 'Catalog', active: activePanel === 'catalog' },
-    { id: 'admin', icon: Settings, label: 'Admin', active: activePanel === 'admin' },
+    { id: 'admin', icon: ShieldUser, label: 'Admin', active: activePanel === 'admin' },
   ];
 
   return (
@@ -33,7 +34,10 @@ export function IconBar({ activePanel, onPanelChange, avatarInitials }: IconBarP
               <TooltipTrigger asChild>
                 <button
                   className={`icon-bar-button ${item.active ? 'icon-bar-button-active' : ''}`}
-                  onClick={() => onPanelChange(item.id)}
+                  onClick={() => {
+                    onPanelChange(item.id);
+                    if (item.id === 'admin') onOpenAdmin();
+                  }}
                 >
                   <Icon size={16} />
                 </button>

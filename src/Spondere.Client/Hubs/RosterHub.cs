@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.SignalR;
+using Spondere.Abstractions.Types;
 using Spondere.Client.Services;
 using Spondere.Core.Config;
 using Spondere.Core.Events;
@@ -12,12 +13,21 @@ public sealed class RosterHub : Hub
 {
     private readonly EntityService _entityService;
     private readonly RunService _runService;
+    private readonly ConfigService _configService;
+    private readonly PoolService _poolService;
     private readonly ILogger<RosterHub> _logger;
 
-    public RosterHub(EntityService entityService, RunService runService, ILogger<RosterHub> logger)
+    public RosterHub(
+        EntityService entityService,
+        RunService runService,
+        ConfigService configService,
+        PoolService poolService,
+        ILogger<RosterHub> logger)
     {
         _entityService = entityService;
         _runService = runService;
+        _configService = configService;
+        _poolService = poolService;
         _logger = logger;
     }
 
@@ -58,7 +68,7 @@ public sealed class RosterHub : Hub
         => _entityService.GetArchetypeAsync(id, Context.ConnectionAborted);
 
     public Task<Instance?> GetInstance(string id)
-        => _entityService.ReadInstanceAsync(id, Context.ConnectionAborted);
+        => _entityService.GetInstanceAsync(id, Context.ConnectionAborted);
 
     public Task<EventStream> CreateStream(string name, string? instanceRef)
         => _entityService.CreateEventStreamAsync(name, instanceRef, Context.ConnectionAborted);
@@ -74,4 +84,42 @@ public sealed class RosterHub : Hub
 
     public Task<bool> DeleteStream(string streamId)
         => _entityService.DeleteEventStreamAsync(streamId, Context.ConnectionAborted);
+
+    // --- Config surface + instance profile (global scope) ---
+
+    public Task<ConfigSurfaceDto> GetConfigSurface(string archetypeId)
+        => _configService.GetConfigSurfaceAsync(archetypeId, Context.ConnectionAborted);
+
+    public Task<UpdateProfileResult> UpdateInstanceProfile(string instanceId, Profile profile)
+        => _configService.UpdateInstanceProfileAsync(instanceId, profile, Context.ConnectionAborted);
+
+    // --- Local pool management (global scope) ---
+
+    public async Task<IReadOnlyList<PoolEntryDto>> GetPoolEntries(string poolName)
+    {
+        IReadOnlyList<PoolEntry> entries = await _poolService.GetPoolEntriesAsync(poolName, Context.ConnectionAborted);
+        return entries.Select(ToPoolEntryDto).ToList();
+    }
+
+    public async Task<IReadOnlyList<PoolEntryDto>> AddPoolEntry(string poolName, PoolEntryDto entry)
+    {
+        PoolEntry poolEntry = new() { Id = entry.Id, Properties = entry.Properties };
+        IReadOnlyList<PoolEntry> entries = await _poolService.AddPoolEntryAsync(poolName, poolEntry, Context.ConnectionAborted);
+        return entries.Select(ToPoolEntryDto).ToList();
+    }
+
+    public async Task<IReadOnlyList<PoolEntryDto>> UpdatePoolEntry(string poolName, string originalId, PoolEntryDto entry)
+    {
+        PoolEntry poolEntry = new() { Id = entry.Id, Properties = entry.Properties };
+        IReadOnlyList<PoolEntry> entries = await _poolService.UpdatePoolEntryAsync(poolName, originalId, poolEntry, Context.ConnectionAborted);
+        return entries.Select(ToPoolEntryDto).ToList();
+    }
+
+    public async Task<IReadOnlyList<PoolEntryDto>> RemovePoolEntry(string poolName, string entryId)
+    {
+        IReadOnlyList<PoolEntry> entries = await _poolService.RemovePoolEntryAsync(poolName, entryId, Context.ConnectionAborted);
+        return entries.Select(ToPoolEntryDto).ToList();
+    }
+
+    private static PoolEntryDto ToPoolEntryDto(PoolEntry entry) => new(entry.Id, entry.Properties);
 }
