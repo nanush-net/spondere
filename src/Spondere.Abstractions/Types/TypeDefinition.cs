@@ -11,11 +11,14 @@ public sealed record TypeDefinition
 
     public required Type ClrType { get; init; }
 
-    public required TypeCategory Category { get; init; }
+    public required Surfacing Surfacing { get; init; }
 
     public bool SupportsPool { get; init; }
 
     public bool SupportsFreeForm { get; init; }
 
     public string? PoolName { get; init; }
+
+    // D-UI-019: the type's default widget. Null means the CLR-default widget.
+    public Widget? Widget { get; init; }
 }

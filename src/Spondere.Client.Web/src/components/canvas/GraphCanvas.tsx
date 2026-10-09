@@ -32,6 +32,9 @@ const EMPTY_EDGES: GraphEdge[] = [];
 export interface GraphCanvasEditProps {
   editorKey: string;
   draggedNodeType?: string | null;
+  selectedNodeId?: string | null;
+  onNodeSelect?: (nodeId: string | null) => void;
+  onNodeContextMenu?: (nodeId: string, x: number, y: number) => void;
   readOnly?: false;
 }
 
@@ -63,6 +66,9 @@ function GraphCanvasInner(props: GraphCanvasProps) {
   const readOnly = props.readOnly === true;
   const editorKey = props.readOnly === true ? undefined : props.editorKey;
   const draggedNodeType = props.readOnly === true ? null : (props.draggedNodeType ?? null);
+  const selectedNodeId = props.readOnly === true ? null : (props.selectedNodeId ?? null);
+  const onNodeSelect = props.readOnly === true ? undefined : props.onNodeSelect;
+  const onNodeContextMenu = props.readOnly === true ? undefined : props.onNodeContextMenu;
 
   // React Flow derives its SVG defs ids (background pattern, edge markers) from
   // this id, defaulting to "1". Two canvases without distinct ids both emit
@@ -112,10 +118,11 @@ function GraphCanvasInner(props: GraphCanvasProps) {
       sourceNodes,
       sourceEdges,
       descriptorMap,
+      selectedNodeId,
     );
     setRfNodes(nextNodes);
     setRfEdges(nextEdges);
-  }, [sourceNodes, sourceEdges, descriptorMap, setRfNodes, setRfEdges]);
+  }, [sourceNodes, sourceEdges, descriptorMap, selectedNodeId, setRfNodes, setRfEdges]);
 
   const onNodeDragStart = useCallback(() => {
     draggingRef.current = true;
@@ -226,6 +233,16 @@ function GraphCanvasInner(props: GraphCanvasProps) {
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
+        onNodeClick={readOnly ? undefined : (_event, node) => onNodeSelect?.(node.id)}
+        onPaneClick={readOnly ? undefined : () => onNodeSelect?.(null)}
+        onNodeContextMenu={
+          readOnly
+            ? undefined
+            : (event, node) => {
+                event.preventDefault();
+                onNodeContextMenu?.(node.id, event.clientX, event.clientY);
+              }
+        }
         onNodeDragStart={onNodeDragStart}
         onNodeDragStop={onNodeDragStop}
         onNodesDelete={onNodesDelete}

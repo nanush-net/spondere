@@ -1,0 +1,38 @@
+/* Spondere UI - Node Context Menu Styles */
+
+/* Positioned at the cursor (fixed coords set inline), flipped near the viewport
+   edge by the component. Moss & Stone tokens, matching the other floating
+   surfaces (tooltips, model picker). */
+.node-context-menu {
+  min-width: 160px;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-xs);
+  background: var(--color-bg-4);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  z-index: 10000;
+}
+
+.node-context-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  padding: var(--space-xs) var(--space-m);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.node-context-menu__item:hover {
+  background: var(--color-primary-wash);
+}
+
+.node-context-menu__item--danger:hover {
+  background: var(--color-danger-wash);
+  color: var(--color-danger);
+}

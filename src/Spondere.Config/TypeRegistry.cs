@@ -2,10 +2,12 @@ using Spondere.Abstractions.Types;
 
 namespace Spondere.Config;
 
-// D-GE-057: parallel to NodeRegistry. Two internal dictionaries:
+// D-GE-057: parallel to NodeRegistry. Two dictionaries:
 // definitions by type name, validators by pool name.
 // Follows NodeRegistry's pattern: mutable Dictionary, throw on duplicate.
-internal sealed class TypeRegistry
+// Public so hubs (public ctors, activated by SignalR) can take it as a
+// constructor dependency without an accessibility-consistency error.
+public sealed class TypeRegistry
 {
     private readonly Dictionary<string, TypeDefinition> _definitions = [];
     private readonly Dictionary<string, ITypeValidator> _validators = [];

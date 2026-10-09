@@ -50,11 +50,21 @@
   border: 1px solid var(--color-info);
 }
 
-/* Grid hover: a regular pointer. React Flow sets the pane to `pointer` in
-   selection mode (the default for this canvas). */
+/* Grid hover: a regular pointer at rest. React Flow adds `draggable` to the
+   pane when pan is active (including while the pan-activation key, Space, is
+   held) and `dragging` while panning - those take the hand cursors. React
+   Flow's own pane rules lose on specificity to these. */
 .graph-canvas .react-flow__pane,
 .graph-canvas .react-flow__pane.selection {
   cursor: default;
+}
+
+.graph-canvas .react-flow__pane.draggable {
+  cursor: grab;
+}
+
+.graph-canvas .react-flow__pane.draggable.dragging {
+  cursor: grabbing;
 }
 
 /* Selected edge: same info color as the selected-node border. */

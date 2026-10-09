@@ -1,13 +1,7 @@
 import { useState } from "react";
 import { X, Info, ChevronRight } from "lucide-react";
 import * as Collapsible from "@radix-ui/react-collapsible";
-import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipPortal,
-  TooltipContent,
-  TooltipArrow,
-} from "@radix-ui/react-tooltip";
+import { Tooltip } from "../ui/Tooltip";
 import { usePoolEntries } from "../../queries/usePoolEntries";
 import {
   useAddPoolEntry,
@@ -151,22 +145,10 @@ function PoolField({ label, hint, value, placeholder, onChange }: PoolFieldProps
     <div className="pool-field">
       <div className="pool-field-label-row">
         <span className="pool-field-label">{label}</span>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button type="button" className="pool-field-info" aria-label={`About ${label}`}>
-              <Info size={12} />
-            </button>
-          </TooltipTrigger>
-          <TooltipPortal>
-            <TooltipContent
-              className="spondere-tooltip-content pool-field-tooltip"
-              side="right"
-              sideOffset={6}
-            >
-              {hint}
-              <TooltipArrow className="spondere-tooltip-arrow" />
-            </TooltipContent>
-          </TooltipPortal>
+        <Tooltip content={hint} side="right" sideOffset={6} contentClassName="pool-field-tooltip">
+          <button type="button" className="pool-field-info" aria-label={`About ${label}`}>
+            <Info size={12} />
+          </button>
         </Tooltip>
       </div>
       <input

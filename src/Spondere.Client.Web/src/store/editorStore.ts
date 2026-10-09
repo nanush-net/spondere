@@ -4,6 +4,7 @@ import type {
   ConfigPageLayout,
   GraphEdge,
   GraphNode,
+  NodeConfig,
 } from "../types/wire";
 import { edgeKey, generateNodeId } from "../lib/graphTranslate";
 
@@ -48,6 +49,17 @@ interface EditorState {
   moveNode: (editorKey: string, nodeId: string, x: number, y: number) => void;
   connectPorts: (editorKey: string, edge: GraphEdge, replaceEdgeKey?: string) => void;
   disconnectPorts: (editorKey: string, edgeKeyStr: string) => void;
+
+  // Rename a node's display name (step 10). Null reverts to the type name.
+  renameNode: (editorKey: string, nodeId: string, displayName: string | null) => void;
+
+  // Duplicate a node - new ID, offset position, same type, display name, and
+  // config. Returns the new ID, or null when the source or editor is missing.
+  duplicateNode: (editorKey: string, nodeId: string) => string | null;
+
+  // Update a node's config (L2 surfacing choices + fixed values). Null when the
+  // node has no graph-author choices, keeping the graph clean.
+  updateNodeConfig: (editorKey: string, nodeId: string, config: NodeConfig | null) => void;
 }
 
 // Replace one editor document, leaving the others untouched.
@@ -112,7 +124,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
     set((s) => {
       const doc = s.editors[editorKey];
       if (!doc) return s;
-      const node: GraphNode = { nodeId, nodeType, x, y, config: null };
+      const node: GraphNode = { nodeId, nodeType, displayName: null, x, y, config: null };
       return { editors: withDocument(s.editors, editorKey, { ...doc, nodes: [...doc.nodes, node] }) };
     });
     return nodeId;
@@ -170,6 +182,61 @@ export const useEditorStore = create<EditorState>()((set) => ({
         editors: withDocument(s.editors, editorKey, {
           ...doc,
           edges: doc.edges.filter((e) => edgeKey(e) !== edgeKeyStr),
+        }),
+      };
+    }),
+
+  renameNode: (editorKey, nodeId, displayName) =>
+    set((s) => {
+      const doc = s.editors[editorKey];
+      if (!doc) return s;
+      return {
+        editors: withDocument(s.editors, editorKey, {
+          ...doc,
+          nodes: doc.nodes.map((n) => (n.nodeId === nodeId ? { ...n, displayName } : n)),
+        }),
+      };
+    }),
+
+  duplicateNode: (editorKey, nodeId) => {
+    let newId: string | null = null;
+    set((s) => {
+      const doc = s.editors[editorKey];
+      if (!doc) return s;
+      const source = doc.nodes.find((n) => n.nodeId === nodeId);
+      if (!source) return s;
+      newId = generateNodeId();
+      const clone: GraphNode = {
+        nodeId: newId,
+        nodeType: source.nodeType,
+        displayName: source.displayName,
+        x: source.x + 40, // offset so the clone is visible
+        y: source.y + 40,
+        config: source.config
+          ? {
+              surfacedInputs: [...source.config.surfacedInputs],
+              values: { ...source.config.values },
+            }
+          : null,
+      };
+      return {
+        editors: withDocument(s.editors, editorKey, {
+          ...doc,
+          nodes: [...doc.nodes, clone],
+        }),
+      };
+    });
+    return newId;
+  },
+
+  updateNodeConfig: (editorKey, nodeId, config) =>
+    set((s) => {
+      const doc = s.editors[editorKey];
+      if (!doc) return s;
+      return {
+        editors: withDocument(s.editors, editorKey, {
+          ...doc,
+          nodes: doc.nodes.map((n) => (n.nodeId === nodeId ? { ...n, config } : n)),
         }),
       };
     }),

@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { Tooltip, TooltipTrigger, TooltipPortal, TooltipContent, TooltipArrow } from '@radix-ui/react-tooltip';
+import { Tooltip } from '../ui/Tooltip';
 import type { EventStream } from '../../types/wire';
 import { useHubs } from '../../connection/HubContext';
 import { useStreamStatus, isActiveStatus } from '../../queries/useStreamStatus';
@@ -35,18 +35,10 @@ export function StreamRow({ stream, onOpen }: StreamRowProps) {
         />
       </div>
       <div className="stream-row-actions">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button className="stream-row-action-btn" onClick={handleDelete}>
-              <X size={12} />
-            </button>
-          </TooltipTrigger>
-          <TooltipPortal>
-            <TooltipContent className="spondere-tooltip-content" side="top" sideOffset={4}>
-              Archive stream
-              <TooltipArrow className="spondere-tooltip-arrow" />
-            </TooltipContent>
-          </TooltipPortal>
+        <Tooltip content="Archive stream" side="top">
+          <button className="stream-row-action-btn" onClick={handleDelete}>
+            <X size={12} />
+          </button>
         </Tooltip>
       </div>
     </div>

@@ -11,10 +11,10 @@
 @import './layout/tab-buttons.css';
 @import './components/ui/status-dot.css';
 @import './components/ui/modal.css';
-@import './components/ui/status-pill.css';
 @import './components/ui/collapsible-chip.css';
 @import './components/ui/editable-name.css';
-@import './components/ui/promoted-badge.css';
+@import './components/ui/badge.css';
+@import './components/ui/inputs.css';
 @import './components/shell.css';
 @import './components/roster/roster-well.css';
 @import './components/roster/instance-row.css';
@@ -31,6 +31,9 @@
 @import './components/canvas/canvas.css';
 @import './components/canvas/node.css';
 @import './components/canvas/archetype-editor.css';
+@import './components/canvas/node-palette.css';
+@import './components/canvas/node-inspector.css';
+@import './components/canvas/node-context-menu.css';
 
 /* -----------------------------------------------------------------------
    Font face declarations

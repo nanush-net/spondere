@@ -1,5 +1,5 @@
 import { Users, FolderTree, LayoutGrid, ShieldUser } from 'lucide-react';
-import { Tooltip, TooltipTrigger, TooltipPortal, TooltipContent, TooltipArrow } from '@radix-ui/react-tooltip';
+import { Tooltip } from '../ui/Tooltip';
 import type { ComponentType } from 'react';
 
 interface IconBarProps {
@@ -31,25 +31,17 @@ export function IconBar({ activePanel, onPanelChange, onOpenCatalog, onOpenAdmin
         {navItems.map((item) => {
           const Icon = item.icon;
           return (
-            <Tooltip key={item.id}>
-              <TooltipTrigger asChild>
-                <button
-                  className={`icon-bar-button ${item.active ? 'icon-bar-button-active' : ''}`}
-                  onClick={() => {
-                    onPanelChange(item.id);
-                    if (item.id === 'catalog') onOpenCatalog();
-                    if (item.id === 'admin') onOpenAdmin();
-                  }}
-                >
-                  <Icon size={16} />
-                </button>
-              </TooltipTrigger>
-              <TooltipPortal>
-                <TooltipContent className="spondere-tooltip-content" side="right" sideOffset={4}>
-                  {item.label}
-                  <TooltipArrow className="spondere-tooltip-arrow" />
-                </TooltipContent>
-              </TooltipPortal>
+            <Tooltip key={item.id} content={item.label} side="right">
+              <button
+                className={`icon-bar-button ${item.active ? 'icon-bar-button-active' : ''}`}
+                onClick={() => {
+                  onPanelChange(item.id);
+                  if (item.id === 'catalog') onOpenCatalog();
+                  if (item.id === 'admin') onOpenAdmin();
+                }}
+              >
+                <Icon size={16} />
+              </button>
             </Tooltip>
           );
         })}

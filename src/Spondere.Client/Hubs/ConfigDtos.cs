@@ -18,10 +18,11 @@ public sealed record ConfigInputDto(
     JsonElement? GraphDefaultValue);
 
 public sealed record TypeDefinitionDto(
-    string Category,               // "Resource" | "Payload"
+    string Surfacing,              // "Auto" | "Authored"
     bool SupportsPool,
     bool SupportsFreeForm,
-    string? PoolName);
+    string? PoolName,
+    string? Widget);               // "TextBox" | "MdBox" | null
 
 public sealed record ConfigSurfaceDto(
     IReadOnlyList<ConfigInputDto> Inputs,

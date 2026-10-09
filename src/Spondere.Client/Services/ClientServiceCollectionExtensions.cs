@@ -111,7 +111,7 @@ public static class ClientServiceCollectionExtensions
             {
                 TypeName = "Spondere.ModelRef",
                 ClrType = typeof(ModelRef),
-                Category = TypeCategory.Resource,
+                Surfacing = Surfacing.Auto,
                 SupportsPool = true,
                 SupportsFreeForm = false,
                 PoolName = "spondere.models"
@@ -120,10 +120,11 @@ public static class ClientServiceCollectionExtensions
             {
                 TypeName = "Spondere.SystemPrompt",
                 ClrType = typeof(string),
-                Category = TypeCategory.Resource,
+                Surfacing = Surfacing.Auto,
                 SupportsPool = true,
                 SupportsFreeForm = true,
-                PoolName = "spondere.prompts"
+                PoolName = "spondere.prompts",
+                Widget = Widget.MdBox
             });
             typeRegistry.RegisterValidator(new ModelPoolValidator());
             return typeRegistry;

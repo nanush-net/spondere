@@ -17,7 +17,7 @@ export function SystemPromptInput({ value, editing, onChange }: SystemPromptInpu
   if (editing) {
     return (
       <textarea
-        className="system-prompt-input"
+        className="md-input"
         rows={6}
         autoFocus
         value={text}
@@ -27,11 +27,11 @@ export function SystemPromptInput({ value, editing, onChange }: SystemPromptInpu
   }
 
   return (
-    <div className="system-prompt-rendered">
+    <div className="md-input-rendered">
       {text.trim().length > 0 ? (
         <MarkdownContent text={text} />
       ) : (
-        <span className="system-prompt-empty">No system prompt.</span>
+        <span className="md-input-empty">No system prompt.</span>
       )}
     </div>
   );

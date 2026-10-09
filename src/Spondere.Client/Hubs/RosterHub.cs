@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.SignalR;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types;
 using Spondere.Client.Services;
+using Spondere.Config;
 using Spondere.Core.Config;
 using Spondere.Core.Events;
 using Spondere.Engine.Registries;
@@ -18,6 +19,7 @@ public sealed class RosterHub : Hub
     private readonly ConfigService _configService;
     private readonly PoolService _poolService;
     private readonly NodeRegistry _nodeRegistry;
+    private readonly TypeRegistry _typeRegistry;
     private readonly ILogger<RosterHub> _logger;
 
     public RosterHub(
@@ -26,6 +28,7 @@ public sealed class RosterHub : Hub
         ConfigService configService,
         PoolService poolService,
         NodeRegistry nodeRegistry,
+        TypeRegistry typeRegistry,
         ILogger<RosterHub> logger)
     {
         _entityService = entityService;
@@ -33,6 +36,7 @@ public sealed class RosterHub : Hub
         _configService = configService;
         _poolService = poolService;
         _nodeRegistry = nodeRegistry;
+        _typeRegistry = typeRegistry;
         _logger = logger;
     }
 
@@ -89,13 +93,30 @@ public sealed class RosterHub : Hub
     }
 
     // Maps PortDescriptor -> PortDescriptorDto. Enum values become strings so
-    // the browser sees "Input"/"Output" and "And"/"Or" directly.
-    private static PortDescriptorDto ToPortDto(PortDescriptor p) => new(
-        p.Name,
-        p.TypeName,
-        p.Direction.ToString(),
-        p.Convergence.ToString(),
-        p.Required);
+    // the browser sees "Input"/"Output" and "And"/"Or" directly. TypeDefinition
+    // is resolved from the registry; null when the port's type is not registered.
+    private PortDescriptorDto ToPortDto(PortDescriptor p)
+    {
+        TypeDefinitionDto? typeDefinition = null;
+        if (_typeRegistry.HasDefinition(p.TypeName))
+        {
+            TypeDefinition definition = _typeRegistry.ResolveDefinition(p.TypeName);
+            typeDefinition = new TypeDefinitionDto(
+                definition.Surfacing.ToString(),
+                definition.SupportsPool,
+                definition.SupportsFreeForm,
+                definition.PoolName,
+                definition.Widget?.ToString());
+        }
+
+        return new PortDescriptorDto(
+            p.Name,
+            p.TypeName,
+            p.Direction.ToString(),
+            p.Convergence.ToString(),
+            p.Required,
+            typeDefinition);
+    }
 
     public Task<Instance?> GetInstance(string id)
         => _entityService.GetInstanceAsync(id, Context.ConnectionAborted);

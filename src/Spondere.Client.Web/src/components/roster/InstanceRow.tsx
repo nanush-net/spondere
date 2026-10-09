@@ -1,5 +1,5 @@
 import { ChevronRight, ChevronDown, Plus, Settings, BookmarkPlus, BookmarkMinus, TriangleAlert, Trash2 } from 'lucide-react';
-import { Tooltip, TooltipTrigger, TooltipPortal, TooltipContent, TooltipArrow } from '@radix-ui/react-tooltip';
+import { Tooltip } from '../ui/Tooltip';
 import { useState } from 'react';
 import { StreamRow } from './StreamRow';
 import type { Promoted, EventStream, Instance, ConfigIssueDto } from '../../types/wire';
@@ -129,75 +129,43 @@ export function InstanceRow({
         </div>
         <div className="instance-row-actions">
           {isCatalog && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  className="instance-row-action-btn"
-                  onClick={promoted ? handleUnpromote : handlePromote}
-                  disabled={!instance}
-                >
-                  {promoted ? <BookmarkMinus size={13} /> : <BookmarkPlus size={13} />}
-                </button>
-              </TooltipTrigger>
-              <TooltipPortal>
-                <TooltipContent className="spondere-tooltip-content" side="top" sideOffset={4}>
-                  {promoted ? 'Un-promote' : 'Promote'}
-                  <TooltipArrow className="spondere-tooltip-arrow" />
-                </TooltipContent>
-              </TooltipPortal>
-            </Tooltip>
-          )}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                  className="instance-row-action-btn"
-                  onClick={handleNewStream}
-                  disabled={!instance}
-              >
-                <Plus size={13} />
-              </button>
-            </TooltipTrigger>
-            <TooltipPortal>
-              <TooltipContent className="spondere-tooltip-content" side="top" sideOffset={4}>
-                New stream
-                <TooltipArrow className="spondere-tooltip-arrow" />
-              </TooltipContent>
-            </TooltipPortal>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
+            <Tooltip content={promoted ? 'Un-promote' : 'Promote'} side="top">
               <button
                 className="instance-row-action-btn"
-                onClick={handleOpenConfig}
+                onClick={promoted ? handleUnpromote : handlePromote}
                 disabled={!instance}
               >
-                <Settings size={13} />
+                {promoted ? <BookmarkMinus size={13} /> : <BookmarkPlus size={13} />}
               </button>
-            </TooltipTrigger>
-            <TooltipPortal>
-              <TooltipContent className="spondere-tooltip-content" side="top" sideOffset={4}>
-                Instance settings
-                <TooltipArrow className="spondere-tooltip-arrow" />
-              </TooltipContent>
-            </TooltipPortal>
+            </Tooltip>
+          )}
+          <Tooltip content="New stream" side="top">
+            <button
+              className="instance-row-action-btn"
+              onClick={handleNewStream}
+              disabled={!instance}
+            >
+              <Plus size={13} />
+            </button>
+          </Tooltip>
+          <Tooltip content="Instance settings" side="top">
+            <button
+              className="instance-row-action-btn"
+              onClick={handleOpenConfig}
+              disabled={!instance}
+            >
+              <Settings size={13} />
+            </button>
           </Tooltip>
           {isCatalog && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  className="instance-row-action-btn"
-                  onClick={() => setConfirmDelete(true)}
-                  disabled={!instance}
-                >
-                  <Trash2 size={13} />
-                </button>
-              </TooltipTrigger>
-              <TooltipPortal>
-                <TooltipContent className="spondere-tooltip-content" side="top" sideOffset={4}>
-                  Archive instance
-                  <TooltipArrow className="spondere-tooltip-arrow" />
-                </TooltipContent>
-              </TooltipPortal>
+            <Tooltip content="Archive instance" side="top">
+              <button
+                className="instance-row-action-btn"
+                onClick={() => setConfirmDelete(true)}
+                disabled={!instance}
+              >
+                <Trash2 size={13} />
+              </button>
             </Tooltip>
           )}
         </div>
@@ -229,26 +197,20 @@ export function InstanceRow({
 // structural issues (e.g. an unconfigured model). The tooltip lists them.
 function ProfileIssueBadge({ issues }: { issues: ConfigIssueDto[] }) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className="instance-row-warning" aria-label={`${issues.length} profile issue(s)`}>
-          <TriangleAlert size={12} />
-        </span>
-      </TooltipTrigger>
-      <TooltipPortal>
-        <TooltipContent
-          className="spondere-tooltip-content instance-row-warning-tooltip"
-          side="top"
-          sideOffset={4}
-        >
-          <ul className="instance-row-warning-list">
-            {issues.map((issue) => (
-              <li key={issue.key}>{issue.message}</li>
-            ))}
-          </ul>
-          <TooltipArrow className="spondere-tooltip-arrow" />
-        </TooltipContent>
-      </TooltipPortal>
+    <Tooltip
+      content={
+        <ul className="instance-row-warning-list">
+          {issues.map((issue) => (
+            <li key={issue.key}>{issue.message}</li>
+          ))}
+        </ul>
+      }
+      side="top"
+      contentClassName="instance-row-warning-tooltip"
+    >
+      <span className="instance-row-warning" aria-label={`${issues.length} profile issue(s)`}>
+        <TriangleAlert size={12} />
+      </span>
     </Tooltip>
   );
 }

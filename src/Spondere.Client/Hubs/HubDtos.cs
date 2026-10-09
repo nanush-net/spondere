@@ -17,7 +17,8 @@ public sealed record PortDescriptorDto(
     string TypeName,
     string Direction,   // "Input" | "Output"
     string Convergence, // "And" | "Or"
-    bool Required);
+    bool Required,
+    TypeDefinitionDto? TypeDefinition);  // null when type not registered
 
 public sealed record NodeDescriptorDto(
     string NodeType,

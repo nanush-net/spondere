@@ -1,6 +1,7 @@
 import type { EventStream, Promoted } from '../../types/wire';
 import { useStreamName } from '../../queries/useStreamName';
 import { EditableStreamName } from '../ui/EditableStreamName';
+import { Badge, type BadgeTone } from '../ui/Badge';
 
 interface ViewportHeaderProps {
   stream: EventStream;
@@ -31,13 +32,23 @@ export function ViewportHeader({ stream, promoted, runStatus }: ViewportHeaderPr
         />
       </div>
       <span className="viewport-header-divider" />
-      <span
-        className={`status-pill status-pill--${(
-          runStatus ?? 'idle'
-        ).toLowerCase()}`}
-      >
+      <Badge tone={statusTone(runStatus)} shape="pill">
         {runStatus ?? 'Idle'}
-      </span>
+      </Badge>
     </div>
   );
+}
+
+// Run status -> badge tone. Running takes the primary accent; a completed run
+// is neutral; aborted/failed take danger.
+function statusTone(runStatus: string | null): BadgeTone {
+  switch ((runStatus ?? 'idle').toLowerCase()) {
+    case 'running':
+      return 'primary';
+    case 'aborted':
+    case 'failed':
+      return 'danger';
+    default:
+      return 'neutral';
+  }
 }

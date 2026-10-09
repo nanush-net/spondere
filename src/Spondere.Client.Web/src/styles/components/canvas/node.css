@@ -6,7 +6,7 @@
 
 .spondere-node {
   min-width: 140px;
-  background: var(--color-bg-2);
+  background: var(--color-bg-0);
   border: 1px solid var(--color-hairline-strong);
   border-radius: var(--radius-s);
   font-family: var(--font-mono);
@@ -14,12 +14,17 @@
   overflow: visible;
 }
 
-/* Rounded to match the node's border radius now that the node no longer clips. */
+/* Rounded to match the node's border radius now that the node no longer clips.
+   Flex so the header is sized by the label, not by the inherited body line
+   box: as a block, the header's line-height (body 14px x 1.6 = 22.4px) sized a
+   strut taller than the 10px label, padding the header with phantom height. */
 .spondere-node__header {
+  display: flex;
+  align-items: center;
   padding: var(--space-xs) var(--space-m);
   background: var(--color-bg-3);
   border-bottom: 1px solid var(--color-hairline);
-  border-radius: calc(var(--radius-m) - 1px) calc(var(--radius-m) - 1px) 0 0;
+  border-radius: calc(var(--radius-s) - 1px) calc(var(--radius-s) - 1px) 0 0;
 }
 
 .spondere-node__label {
@@ -68,6 +73,8 @@
   padding: 0 var(--space-m);
   font-size: var(--font-size-xxxs);
   color: var(--color-text-subtle);
+  /* One line per label - the node grows to fit rather than wrapping the name. */
+  white-space: nowrap;
 }
 
 /* Handles are neutral at rest - type is carried by the port label, not a hue
@@ -76,8 +83,8 @@
 .spondere-node__handle {
   width: 8px;
   height: 8px;
-  border: 1px solid var(--color-bg-0);
-  background: var(--color-neutral);
+  border: 1px solid var(--color-hairline-strong);
+  background: var(--color-bg-1);
 }
 
 /* Drag-time highlight (D-UI-017): the ports that can receive the dragged
@@ -86,6 +93,17 @@
 .spondere-node__handle.connectingfrom {
   background: var(--color-primary);
   box-shadow: 0 0 0 2px var(--color-primary-wash);
+}
+
+/* Node hover: lift the surface and take a dim accent border, so it reads as
+   interactive. Placed before the selected rule - both match at the same
+   specificity, so the selected state (later) wins when both apply. */
+.graph-canvas .react-flow__node:hover .spondere-node {
+  border-color: var(--color-info-deep);
+}
+
+.graph-canvas .spondere-node {
+  transition: background 0.12s, border-color 0.12s;
 }
 
 /* Selected node: the border takes the info color. React Flow's built-in

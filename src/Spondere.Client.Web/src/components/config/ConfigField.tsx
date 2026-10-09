@@ -1,14 +1,7 @@
 import { useState } from "react";
 import { Undo2, Pencil, TriangleAlert } from "lucide-react";
-import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipPortal,
-  TooltipContent,
-  TooltipArrow,
-} from "@radix-ui/react-tooltip";
-import { ModelRefPicker } from "./ModelRefPicker";
-import { SystemPromptInput } from "./SystemPromptInput";
+import { Tooltip } from "../ui/Tooltip";
+import { FieldWidget } from "./FieldWidget";
 import { humanizeName } from "./fieldLabels";
 import type { ConfigInputDto, ConfigIssueDto } from "../../types/wire";
 
@@ -62,26 +55,20 @@ export function ConfigField({
         </label>
 
         {hasError && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="config-field-error-icon" aria-label="Validation error">
-                <TriangleAlert size={12} />
-              </span>
-            </TooltipTrigger>
-            <TooltipPortal>
-              <TooltipContent
-                className="spondere-tooltip-content config-field-error-tooltip"
-                side="top"
-                sideOffset={4}
-              >
-                <ul className="config-field-error-list">
-                  {issues.map((issue, i) => (
-                    <li key={`${issue.issueType}-${i}`}>{issue.message}</li>
-                  ))}
-                </ul>
-                <TooltipArrow className="spondere-tooltip-arrow" />
-              </TooltipContent>
-            </TooltipPortal>
+          <Tooltip
+            content={
+              <ul className="config-field-error-list">
+                {issues.map((issue, i) => (
+                  <li key={`${issue.issueType}-${i}`}>{issue.message}</li>
+                ))}
+              </ul>
+            }
+            side="top"
+            contentClassName="config-field-error-tooltip"
+          >
+            <span className="config-field-error-icon" aria-label="Validation error">
+              <TriangleAlert size={12} />
+            </span>
           </Tooltip>
         )}
 
@@ -96,36 +83,25 @@ export function ConfigField({
         )}
 
         {overridden && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                className="config-field-revert"
-                onClick={onRevert}
-                aria-label="Revert override"
-              >
-                <Undo2 size={12} />
-              </button>
-            </TooltipTrigger>
-            <TooltipPortal>
-              <TooltipContent className="spondere-tooltip-content" side="top" sideOffset={4}>
-                Revert override
-                <TooltipArrow className="spondere-tooltip-arrow" />
-              </TooltipContent>
-            </TooltipPortal>
+          <Tooltip content="Revert override" side="top">
+            <button
+              type="button"
+              className="config-field-revert"
+              onClick={onRevert}
+              aria-label="Revert override"
+            >
+              <Undo2 size={12} />
+            </button>
           </Tooltip>
         )}
       </div>
 
-      {isPoolOnly ? (
-        <ModelRefPicker
-          poolName={typeDefinition.poolName ?? "spondere.models"}
-          value={value}
-          onChange={handleChange}
-        />
-      ) : (
-        <SystemPromptInput value={value} editing={editing} onChange={handleChange} />
-      )}
+      <FieldWidget
+        typeDefinition={typeDefinition}
+        value={value}
+        editing={editing}
+        onChange={handleChange}
+      />
 
       {hint && <span className="config-field-default">{hint}</span>}
     </div>

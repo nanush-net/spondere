@@ -1,11 +1,5 @@
 import { useMemo, useState } from "react";
-import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipPortal,
-  TooltipContent,
-  TooltipArrow,
-} from "@radix-ui/react-tooltip";
+import { Tooltip } from "../ui/Tooltip";
 import { useNodeDescriptors } from "../../queries/useNodeDescriptors";
 import type { NodeDescriptorDto } from "../../types/wire";
 
@@ -59,7 +53,7 @@ export function NodePalette({ visible, onDragStart }: NodePaletteProps) {
           <div className="node-palette__category" key={category}>
             <span className="node-palette__category-name">{category}</span>
             {descriptors.map((descriptor) => (
-              <NodePaletteCard
+              <NodePaletteEntry
                 key={descriptor.nodeType}
                 descriptor={descriptor}
                 onDragStart={onDragStart}
@@ -72,17 +66,18 @@ export function NodePalette({ visible, onDragStart }: NodePaletteProps) {
   );
 }
 
-// The card shows the bare name, not the namespaced type. `Spondere.Demo.ChatEntry`
+// The entry shows the bare name, not the namespaced type. `Spondere.Demo.ChatEntry`
 // reads as `ChatEntry`. The full type stays the drag payload.
 function shortName(nodeType: string): string {
   const dot = nodeType.lastIndexOf(".");
   return dot === -1 ? nodeType : nodeType.slice(dot + 1);
 }
 
-// One draggable node type. The drag payload is the node type name under the
-// canvas's own MIME type, so a drop from outside the palette is ignored. The
-// author-supplied description is the hover tooltip.
-function NodePaletteCard({
+// One draggable node type - a plain label, not a card (the list grows large;
+// chrome per entry would be noise). The drag payload is the node type name
+// under the canvas's own MIME type, so a drop from outside the palette is
+// ignored. The author-supplied description is the hover tooltip.
+function NodePaletteEntry({
   descriptor,
   onDragStart,
 }: {
@@ -90,26 +85,18 @@ function NodePaletteCard({
   onDragStart: (nodeType: string) => void;
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <div
-          className="node-palette__card"
-          draggable
-          onDragStart={(e) => {
-            e.dataTransfer.setData("application/spondere", descriptor.nodeType);
-            e.dataTransfer.effectAllowed = "move";
-            onDragStart(descriptor.nodeType);
-          }}
-        >
-          <span className="node-palette__card-name">{shortName(descriptor.nodeType)}</span>
-        </div>
-      </TooltipTrigger>
-      <TooltipPortal>
-        <TooltipContent className="spondere-tooltip-content" side="right" sideOffset={4}>
-          {descriptor.description}
-          <TooltipArrow className="spondere-tooltip-arrow" />
-        </TooltipContent>
-      </TooltipPortal>
+    <Tooltip content={descriptor.description} side="right">
+      <span
+        className="node-palette__entry"
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer.setData("application/spondere", descriptor.nodeType);
+          e.dataTransfer.effectAllowed = "move";
+          onDragStart(descriptor.nodeType);
+        }}
+      >
+        {shortName(descriptor.nodeType)}
+      </span>
     </Tooltip>
   );
 }

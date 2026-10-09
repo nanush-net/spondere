@@ -1,21 +1,26 @@
 import { useState } from "react";
-import { PanelLeft, Check, Save } from "lucide-react";
+import { PanelLeft, PanelRight, Check, Save } from "lucide-react";
 import { useEditorStore } from "../../store/editorStore";
 
 interface ArchetypeEditorHeaderProps {
   editorKey: string;
   paletteVisible: boolean;
+  inspectorVisible: boolean;
   onTogglePalette: () => void;
+  onToggleInspector: () => void;
 }
 
 // Archetype editor header: the editable name, live node count, trigger count,
-// the palette toggle, and the (disabled) validate/save actions. The name edits
-// the edit store directly - there is no save path in step 9, so no hub call.
-// Validate and save land in step 11; both render disabled with no tooltip.
+// the palette and inspector toggles, and the (disabled) validate/save actions.
+// The name edits the edit store directly - there is no save path in step 9, so
+// no hub call. Validate and save land in step 11; both render disabled with no
+// tooltip.
 export function ArchetypeEditorHeader({
   editorKey,
   paletteVisible,
+  inspectorVisible,
   onTogglePalette,
+  onToggleInspector,
 }: ArchetypeEditorHeaderProps) {
   const editorDoc = useEditorStore((s) => s.editors[editorKey]);
   const renameEditor = useEditorStore((s) => s.renameEditor);
@@ -81,6 +86,15 @@ export function ArchetypeEditorHeader({
           <Save size={14} />
         </button>
       </div>
+
+      <button
+        className="archetype-editor-header__inspector-toggle"
+        onClick={onToggleInspector}
+        aria-pressed={inspectorVisible}
+        aria-label="Toggle inspector"
+      >
+        <PanelRight size={14} />
+      </button>
     </div>
   );
 }

@@ -14,6 +14,7 @@ import type {
 // React Flow node data payload - what the custom node component receives.
 export interface SpondereNodeData {
   nodeType: string;
+  displayName: string | null; // null = use nodeType as label
   descriptor: NodeDescriptorDto | null; // null if the type is not registered
   config: NodeConfig | null;
   [key: string]: unknown; // RF requires an index signature
@@ -21,17 +22,22 @@ export interface SpondereNodeData {
 
 // Spondere graph -> React Flow. Nodes carry position from the graph; edges map
 // ports to RF handles so React Flow can route and validate connections.
+// selectedNodeId drives RF selection styling from the viewport, so programmatic
+// selection (context menu, inspector) stays consistent with canvas clicks.
 export function toReactFlow(
   nodes: GraphNode[],
   edges: GraphEdge[],
   descriptors: Map<string, NodeDescriptorDto>,
+  selectedNodeId?: string | null,
 ): { rfNodes: Node<SpondereNodeData>[]; rfEdges: Edge[] } {
   const rfNodes: Node<SpondereNodeData>[] = nodes.map((node) => ({
     id: node.nodeId,
     type: "spondere",
     position: { x: node.x, y: node.y },
+    selected: node.nodeId === selectedNodeId,
     data: {
       nodeType: node.nodeType,
+      displayName: node.displayName ?? null,
       descriptor: descriptors.get(node.nodeType) ?? null,
       config: node.config,
     },
@@ -55,6 +61,7 @@ export function toSpondereNodes(rfNodes: Node<SpondereNodeData>[]): GraphNode[] 
   return rfNodes.map((rfNode) => ({
     nodeId: rfNode.id,
     nodeType: rfNode.data.nodeType,
+    displayName: rfNode.data.displayName ?? null,
     x: rfNode.position.x,
     y: rfNode.position.y,
     config: rfNode.data.config,

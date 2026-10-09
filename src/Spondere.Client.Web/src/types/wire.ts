@@ -47,6 +47,7 @@ export interface ArchetypeGraph {
 export interface GraphNode {
   nodeId: string;
   nodeType: string;
+  displayName: string | null; // null = use nodeType as label
   x: number;
   y: number;
   config: NodeConfig | null;
@@ -80,6 +81,7 @@ export interface PortDescriptorDto {
   direction: "Input" | "Output";
   convergence: "And" | "Or";
   required: boolean;
+  typeDefinition: TypeDefinitionDto | null; // null when type not registered
 }
 
 export interface NodeDescriptorListDto {
@@ -164,10 +166,11 @@ export interface ConfigInputDto {
 }
 
 export interface TypeDefinitionDto {
-  category: string; // "Resource" | "Payload"
+  surfacing: string; // "Auto" | "Authored"
   supportsPool: boolean;
   supportsFreeForm: boolean;
   poolName: string | null;
+  widget: string | null; // "TextBox" | "MdBox" | null (CLR default)
 }
 
 export interface ConfigIssueDto {

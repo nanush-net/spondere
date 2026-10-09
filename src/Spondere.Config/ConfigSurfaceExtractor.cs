@@ -63,7 +63,7 @@ internal static class ConfigSurfaceExtractor
 
                 TypeDefinition typeDefinition = typeRegistry.ResolveDefinition(port.TypeName);
 
-                if (typeDefinition.Category == TypeCategory.Resource
+                if (typeDefinition.Surfacing == Surfacing.Auto
                     || node.Config?.SurfacedInputs.Contains(port.Name) == true)
                 {
                     inputs.Add(CreateConfigInput(node, port, typeDefinition, nodeDefaults, node.NodeType));

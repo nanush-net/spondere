@@ -8,6 +8,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import type { SpondereNodeData } from "../../lib/graphTranslate";
+import { humanizeName } from "../config/fieldLabels";
 
 // Ports carry no per-type color. Many types are planned, user-authored types
 // arrive with them, and the distinguishable-color space is small - a hue per
@@ -67,9 +68,10 @@ function handleClassName(compatible: boolean): string {
     : "spondere-node__handle";
 }
 
-// Custom React Flow node. Renders the node type name as the label and its
-// declared ports as handles - inputs on the left (target), outputs on the right
-// (source). An unregistered node type renders as a bare label with no ports.
+// Custom React Flow node. Renders the display name as the label, falling back
+// to the node type name when none is set, and its declared ports as handles -
+// inputs on the left (target), outputs on the right (source). An unregistered
+// node type renders as a bare label with no ports.
 export function SpondereNode({ data }: NodeProps<Node<SpondereNodeData>>) {
   const descriptor = data.descriptor;
   const inputPorts = descriptor?.inputPorts ?? [];
@@ -80,7 +82,7 @@ export function SpondereNode({ data }: NodeProps<Node<SpondereNodeData>>) {
   return (
     <div className="spondere-node">
       <div className="spondere-node__header">
-        <span className="spondere-node__label">{data.nodeType}</span>
+        <span className="spondere-node__label">{data.displayName ?? data.nodeType}</span>
       </div>
       {/* Two columns: inputs on the left, outputs on the right, both starting at
           the top of the ports section. */}
@@ -94,14 +96,14 @@ export function SpondereNode({ data }: NodeProps<Node<SpondereNodeData>>) {
                 position={Position.Left}
                 className={handleClassName(isCompatible(port.typeName, "target", highlight))}
               />
-              <span className="spondere-node__port-name">{port.name}</span>
+              <span className="spondere-node__port-name">{humanizeName(port.name)}</span>
             </div>
           ))}
         </div>
         <div className="spondere-node__column spondere-node__column--outputs">
           {outputPorts.map((port) => (
             <div className="spondere-node__port spondere-node__port--output" key={port.name}>
-              <span className="spondere-node__port-name">{port.name}</span>
+              <span className="spondere-node__port-name">{humanizeName(port.name)}</span>
               <Handle
                 id={port.name}
                 type="source"

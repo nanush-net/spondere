@@ -1,0 +1,56 @@
+/* Spondere UI - Badge (shared primitive) */
+
+.badge {
+  display: inline-block;
+  font-family: var(--font-mono);
+  letter-spacing: var(--letter-spacing-m);
+  text-transform: uppercase;
+  flex: none;
+  border: 1px solid var(--color-hairline-strong);
+  color: var(--color-text-subtle);
+}
+
+/* Shapes */
+.badge--tag {
+  font-size: var(--font-size-xxxs);
+  border-radius: var(--radius-s);
+  padding: 0 var(--space-xs);
+}
+
+.badge--pill {
+  font-size: var(--font-size-xxs);
+  border-radius: var(--radius-pill);
+  padding: 1px var(--space-s);
+}
+
+/* Tones */
+.badge--primary {
+  color: var(--color-primary);
+  border-color: var(--color-primary-deep);
+}
+
+.badge--info {
+  color: var(--color-info);
+  border-color: var(--color-info-deep);
+}
+
+.badge--detail {
+  color: var(--color-detail);
+  border-color: var(--color-detail);
+}
+
+.badge--danger {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.badge--warning {
+  color: var(--color-warning);
+  border-color: var(--color-warning);
+}
+
+/* Badge tooltips carry explanatory sentences - cap the width so they wrap. */
+.badge-tooltip {
+  max-width: 220px;
+  line-height: 1.5;
+}

@@ -151,10 +151,11 @@ public sealed class ConfigService
         input.InputName,
         input.TypeName,
         new TypeDefinitionDto(
-            input.TypeDefinition.Category.ToString(),
+            input.TypeDefinition.Surfacing.ToString(),
             input.TypeDefinition.SupportsPool,
             input.TypeDefinition.SupportsFreeForm,
-            input.TypeDefinition.PoolName),
+            input.TypeDefinition.PoolName,
+            input.TypeDefinition.Widget?.ToString()),
         input.Required,
         input.NodeDefaultValue,
         input.GraphDefaultValue);

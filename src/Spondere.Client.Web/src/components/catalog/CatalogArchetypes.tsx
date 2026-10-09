@@ -1,6 +1,6 @@
 import { ChevronRight, ChevronDown, Plus, Pencil } from 'lucide-react';
 import { useState } from 'react';
-import { Tooltip, TooltipTrigger, TooltipPortal, TooltipContent, TooltipArrow } from '@radix-ui/react-tooltip';
+import { Tooltip } from '../ui/Tooltip';
 import { useHubs } from '../../connection/HubContext';
 import { useArchetypes } from '../../queries/useArchetypes';
 import { useInstances } from '../../queries/useInstances';
@@ -117,39 +117,23 @@ function CatalogArchetypeRow({
             {instances.length} {instances.length === 1 ? 'instance' : 'instances'}
           </span>
         </div>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              className="catalog-archetype-action-btn"
-              onClick={() => onOpenArchetypeEditor(archetype.id, displayName)}
-              aria-label={`Edit ${displayName}`}
-            >
-              <Pencil size={14} />
-            </button>
-          </TooltipTrigger>
-          <TooltipPortal>
-            <TooltipContent className="spondere-tooltip-content" side="top" sideOffset={4}>
-              Edit graph
-              <TooltipArrow className="spondere-tooltip-arrow" />
-            </TooltipContent>
-          </TooltipPortal>
+        <Tooltip content="Edit graph" side="top">
+          <button
+            className="catalog-archetype-action-btn"
+            onClick={() => onOpenArchetypeEditor(archetype.id, displayName)}
+            aria-label={`Edit ${displayName}`}
+          >
+            <Pencil size={14} />
+          </button>
         </Tooltip>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              className="catalog-archetype-action-btn"
-              onClick={() => void handleCreateInstance()}
-              aria-label={`New instance from ${displayName}`}
-            >
-              <Plus size={14} />
-            </button>
-          </TooltipTrigger>
-          <TooltipPortal>
-            <TooltipContent className="spondere-tooltip-content" side="top" sideOffset={4}>
-              New instance
-              <TooltipArrow className="spondere-tooltip-arrow" />
-            </TooltipContent>
-          </TooltipPortal>
+        <Tooltip content="New instance" side="top">
+          <button
+            className="catalog-archetype-action-btn"
+            onClick={() => void handleCreateInstance()}
+            aria-label={`New instance from ${displayName}`}
+          >
+            <Plus size={14} />
+          </button>
         </Tooltip>
       </div>
       {expanded && (

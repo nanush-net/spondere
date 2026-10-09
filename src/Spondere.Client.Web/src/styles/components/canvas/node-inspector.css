@@ -1,0 +1,183 @@
+/* Spondere UI - Node Inspector Styles */
+
+/* Inspector pane (step 10) - docked right, 280px, same bg as the palette. */
+.node-inspector {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 280px;
+  flex: none;
+  background: var(--color-bg-1);
+  border-left: 1px solid var(--color-hairline);
+  overflow: hidden;
+}
+
+/* Resize handle straddles the left border so the pane's inner width is exact. */
+.node-inspector__resize {
+  position: absolute;
+  top: 0;
+  left: -3px;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 1;
+}
+
+.node-inspector__resize:hover {
+  background: var(--color-info-wash);
+}
+
+.node-inspector__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-m) var(--space-m) var(--space-s);
+  border-bottom: 1px solid var(--color-hairline);
+  flex: none;
+}
+
+.node-inspector__name {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+  cursor: text;
+  word-break: break-word;
+}
+
+.node-inspector__name-input {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  padding: 2px 4px;
+}
+
+.node-inspector__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.node-inspector__type {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+  word-break: break-all;
+}
+
+.node-inspector__category {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  letter-spacing: var(--letter-spacing-l);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  padding: 0 var(--space-xs);
+  flex: none;
+}
+
+.node-inspector__body {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-m);
+  display: flex;
+  flex-direction: column;
+}
+
+.node-inspector__empty {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-subtle);
+}
+
+/* One input port row - a foldout. The header (label + badges) is always
+   visible; the body holds the controls and value editor. */
+.node-inspector__port {
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.node-inspector__port-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  width: 100%;
+  padding: var(--space-xs) 0;
+  text-align: left;
+  background:  var(--color-bg-2);
+}
+
+.node-inspector__port-caret {
+  color: var(--color-text-subtle);
+  flex: none;
+  transition: transform 120ms ease;
+}
+
+.node-inspector__port-head[data-state="open"] .node-inspector__port-caret {
+  transform: rotate(90deg);
+}
+
+.node-inspector__port-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: 0 0 var(--space-m) var(--space-4xl);
+}
+
+.node-inspector__port-name {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  color: var(--color-text-muted);
+}
+
+.node-inspector__required {
+  color: var(--color-danger);
+}
+
+.node-inspector__badges {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex: none;
+  margin-left: auto;
+}
+
+.node-inspector__note {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+  font-style: italic;
+}
+
+.node-inspector__port-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.node-inspector__toggle,
+.node-inspector__remove,
+.node-inspector__edit {
+  padding: var(--space-xxs) var(--space-s);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  letter-spacing: var(--letter-spacing-m);
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+  background: var(--color-bg-3);
+}
+
+.node-inspector__toggle:hover,
+.node-inspector__edit:hover {
+  color: var(--color-text);
+  border-color: var(--color-info);
+}
+
+.node-inspector__remove:hover {
+  color: var(--color-text);
+  border-color: var(--color-danger);
+}
