@@ -133,19 +133,6 @@ export type ConnectionState =
   | "Reconnecting"
   | "Disconnected";
 
-export type RunStartStatus = "Started" | "AlreadyRunning" | "Failed";
-
-export interface RunStartResult {
-  status: RunStartStatus;
-  error: string | null;
-}
-
-export type RunInvokeStatus = "Invoked" | "NotRunning";
-
-export interface RunInvokeResult {
-  status: RunInvokeStatus;
-}
-
 // --- Config surface (RosterHub.GetConfigSurface) ---
 
 export interface ConfigSurface {

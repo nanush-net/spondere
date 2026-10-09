@@ -54,20 +54,6 @@ export function toReactFlow(
   return { rfNodes, rfEdges };
 }
 
-// React Flow nodes -> Spondere graph nodes. Used to sync the RF visual layer
-// back to the edit store (position on drag stop). Reads nodeType/config from
-// the data payload and position from the RF node.
-export function toSpondereNodes(rfNodes: Node<SpondereNodeData>[]): GraphNode[] {
-  return rfNodes.map((rfNode) => ({
-    nodeId: rfNode.id,
-    nodeType: rfNode.data.nodeType,
-    displayName: rfNode.data.displayName ?? null,
-    x: rfNode.position.x,
-    y: rfNode.position.y,
-    config: rfNode.data.config,
-  }));
-}
-
 // Stable edge identity: one string per connection, used as the RF edge id and
 // as the edit store's edge key.
 export function edgeKey(edge: GraphEdge): string {

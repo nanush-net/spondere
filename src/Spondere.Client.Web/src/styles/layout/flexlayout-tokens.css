@@ -5,13 +5,11 @@
      Inner splitters are overridden to 1px in .viewport-flexlayout. */
   --flexlayout-splitter-size: 4px;
   --flexlayout-splitter-active-size: 24px;
-  --flexlayout-splitter-handle-visibility: hidden;
 
   /* Colors - backgrounds */
   --flexlayout-color-background: var(--color-bg-4);
   --flexlayout-color-tabset-background: var(--color-bg-0);
   --flexlayout-color-tabset-header-background: var(--color-bg-1);
-  --flexlayout-color-border-tab-content: var(--color-bg-0);
   --flexlayout-color-tab-content: var(--color-bg-4);
 
   /* Colors - tabs */
@@ -30,11 +28,6 @@
   --flexlayout-color-splitter-hover: transparent;
   --flexlayout-color-splitter-drag: var(--color-primary);
   --flexlayout-color-splitter-handle: transparent;
-
-  /* Colors - icons */
-  --flexlayout-color-tab-icon: var(--color-text-muted);
-  --flexlayout-color-tab-icon-hover: var(--color-text);
-  --flexlayout-color-tab-icon-selected: var(--color-primary);
 
   /* Focus ring. FlexLayout defaults this to #93c5fd (a pale whitish blue) and
      applies it on :focus-visible to tab buttons, splitters, and the like. Held

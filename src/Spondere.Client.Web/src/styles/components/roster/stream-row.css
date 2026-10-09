@@ -19,11 +19,6 @@
   background: var(--color-info-wash);
 }
 
-.stream-row-card-active {
-  background: var(--color-info-wash);
-  box-shadow: inset 2px 0 0 var(--color-info);
-}
-
 .stream-row-main {
   display: flex;
   align-items: center;
@@ -48,8 +43,7 @@
   white-space: nowrap;
 }
 
-.stream-row-card:hover .stream-row-name,
-.stream-row-card-active .stream-row-name {
+.stream-row-card:hover .stream-row-name {
   color: var(--color-text);
 }
 

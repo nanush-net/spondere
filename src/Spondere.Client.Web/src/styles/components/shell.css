@@ -87,29 +87,6 @@
   text-transform: uppercase;
 }
 
-.top-bar-menu {
-  display: flex;
-  gap: 0.1rem;
-  margin-left: 0.9rem;
-}
-
-.top-bar-menu-item {
-  font-family: var(--font-body);
-  font-size: 0.78rem;
-  color: var(--color-text-muted);
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-s);
-  padding: 0.3rem 0.65rem;
-  cursor: pointer;
-  transition: background 0.12s, color 0.12s;
-}
-
-.top-bar-menu-item:hover {
-  background: var(--color-info-wash);
-  color: var(--color-text);
-}
-
 /* -----------------------------------------------------------------------
    Icon bar
    ----------------------------------------------------------------------- */

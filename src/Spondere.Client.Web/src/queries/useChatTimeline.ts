@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "./keys";
-import type { RunTimeline } from "../components/chat/weave";
+import type { RunTimeline } from "../domain/timelineModel";
 
 // Chat timeline, maintained in the TanStack cache by the ProjectionStateChanged
 // push handler (streamHub.ts): full rebuild on change.isFull, incremental patch

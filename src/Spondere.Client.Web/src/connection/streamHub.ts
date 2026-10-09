@@ -6,7 +6,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { ProjectionChange, ProjectionState } from "../types/wire";
 import { queryKeys } from "../queries/keys";
 import { buildTimeline, patchTimeline } from "../queries/chatTimeline";
-import type { RunTimeline } from "../components/chat/weave";
+import type { RunTimeline } from "../domain/timelineModel";
 
 // Creates the StreamHub connection. Sets up push event handlers
 // that merge projection state and run state into TanStack Query cache.
@@ -16,9 +16,7 @@ import type { RunTimeline } from "../components/chat/weave";
 //     full rebuild (change.isFull) replaces cached state;
 //     otherwise applies the change deltas to cached state.
 //
-//   "RunStateChanged" (streamId, status) ->
-//     queryClient.setQueryData(queryKeys.runState(streamId), status)
-//     (not wired in step 3 - no sender yet)
+//   RunStateChanged -> removed (run status flows via StreamStatusChanged on RosterHub)
 //
 // Reconnect:
 //   onreconnected -> queryClient.invalidateQueries() (refetch all active)
@@ -55,13 +53,8 @@ export function createStreamConnection(
     },
   );
 
-  connection.on("RunStateChanged", (streamId: string, status: string) => {
-    // placeholder - step 6 wires this after RunService fires events
-    queryClient.setQueryData(queryKeys.runState(streamId), status);
-  });
-
   connection.onreconnecting(() => {
-    // placeholder - update connection status
+    queryClient.setQueryData(queryKeys.connection(), "Reconnecting");
   });
 
   connection.onreconnected(() => {

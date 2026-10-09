@@ -9,7 +9,7 @@ import {
   runIdOf,
   weaveRunTimelines,
   type RunTimeline,
-} from "../components/chat/weave";
+} from "../domain/timelineModel";
 
 // Derived chat timeline. Built from projection state and patched from the same
 // ProjectionStateChanged push. This is not a second state path: it is derived

@@ -1,4 +1,4 @@
-import type { CollectionItem } from "../../types/wire";
+import type { CollectionItem } from "../types/wire";
 
 // Pure chat-timeline weave. Data in, data out - no React, no state, no I/O.
 //

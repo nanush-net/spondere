@@ -24,7 +24,6 @@ import { TAB_ICONS } from './tabIcons';
 import { createOuterModel } from '../../layout/outerModel';
 import { HubProvider, useHubs } from '../../connection/HubContext';
 import { useRoster } from '../../queries/useRoster';
-import { useUIStore } from '../../store/uiStore';
 import type { EventStream, Promoted } from '../../types/wire';
 import '../../styles/global.css';
 
@@ -44,8 +43,6 @@ export function App() {
         },
       }),
   );
-
-  const setActiveStream = useUIStore((s) => s.setActiveStream);
 
   const handlePanelChange = useCallback((panel: string) => {
     setActivePanel(panel);
@@ -87,9 +84,7 @@ export function App() {
         ),
       );
     }
-
-    setActiveStream(stream.id);
-  }, [setActiveStream]);
+  }, []);
 
   // Open an instance config viewport (outer tab). One tab per instance.
   const openConfigViewport = useCallback(
@@ -330,11 +325,12 @@ export function App() {
   );
 }
 
-// First-run auto-landing (D-UI-008, invariant 5). Runs once per session: if
-// there is no persisted UI state and promoted entries exist, create a stream
-// for the first promoted instance and open its viewport. Lives inside
-// HubProvider so it can read the roster and reach the hub. Interim - replaced
-// by layout save/load in a future step. Renders nothing.
+// First-run auto-landing (D-UI-008, invariant 5). If the roster has no streams
+// yet and promoted entries exist, create a stream for the first promoted
+// instance and open its viewport. Streams are the durable signal: once any
+// stream exists this is not a first run. Lives inside HubProvider so it can
+// read the roster and reach the hub. Interim - replaced by layout save/load in
+// a future step. Renders nothing.
 function AutoLanding({
   openViewport,
 }: {
@@ -347,11 +343,7 @@ function AutoLanding({
   useEffect(() => {
     if (landedRef.current) return;
     if (!rosterData || rosterData.promoted.length === 0) return;
-
-    // First-run check: no persisted UI state in sessionStorage. zustand's
-    // persist does not write the key until the first state change, so a fresh
-    // session (first run or cleared storage) has no "spondere-ui" entry.
-    if (sessionStorage.getItem("spondere-ui") !== null) {
+    if (rosterData.streams.length > 0) {
       landedRef.current = true;
       return;
     }

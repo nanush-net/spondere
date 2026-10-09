@@ -1,4 +1,4 @@
-import { Users, FolderTree, LayoutGrid, ShieldUser } from 'lucide-react';
+import { Users, LayoutGrid, ShieldUser } from 'lucide-react';
 import { Tooltip } from '../ui/Tooltip';
 import type { ComponentType } from 'react';
 
@@ -20,7 +20,6 @@ interface NavItem {
 export function IconBar({ activePanel, onPanelChange, onOpenCatalog, onOpenAdmin, avatarInitials }: IconBarProps) {
   const navItems: NavItem[] = [
     { id: 'roster', icon: Users, label: 'Roster', active: activePanel === 'roster' },
-    { id: 'workspaces', icon: FolderTree, label: 'Workspaces', active: activePanel === 'workspaces' },
     { id: 'catalog', icon: LayoutGrid, label: 'Catalog', active: activePanel === 'catalog' },
     { id: 'admin', icon: ShieldUser, label: 'Admin', active: activePanel === 'admin' },
   ];

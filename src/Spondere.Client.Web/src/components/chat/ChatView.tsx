@@ -6,7 +6,7 @@ import { MessageTitle } from "./MessageTitle";
 import { MessageRegion } from "./MessageRegion";
 import { ThinkingTrace } from "./ThinkingTrace";
 import { ChatInput } from "./ChatInput";
-import { timestampOf } from "./weave";
+import { timestampOf } from "../../domain/timelineModel";
 
 interface ChatViewProps {
   streamId: string;

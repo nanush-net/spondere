@@ -1,32 +1,23 @@
-# React + TypeScript + Vite
+# Spondere Client Web
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The web UI for Spondere. React + TypeScript, built with Vite, served as static files by the ASP.NET Core client process.
 
-Currently, two official plugins are available:
+## Architecture
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Framework:** React + TypeScript (D-UI-046)
+- **Build:** Vite (D-UI-051)
+- **Transport:** SignalR - two hubs, two scopes (D-UI-045)
+- **State:** TanStack Query (client data) + Zustand persist (UI-only state) (D-UI-049)
+- **Layout:** FlexLayout (D-UI-047)
+- **Canvas:** React Flow / xyflow (D-UI-048)
+- **Primitives:** Radix UI + custom CSS (Moss & Stone theme) (D-UI-050)
 
-## React Compiler
+## Development
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Build the client web assets:
 
-## Expanding the Oxlint configuration
+    npm run build
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+Output goes to `Spondere.Client/wwwroot/`. The client process serves these as static files.
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+See the project dev tooling (`Tooling/dev.sh`) for server and client process management.

@@ -13,19 +13,6 @@
   background: var(--color-bg-0);
 }
 
-.chat-view--loading {
-  display: grid;
-  place-items: center;
-}
-
-.chat-loading {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-  letter-spacing: var(--letter-spacing-m);
-  text-transform: uppercase;
-  color: var(--color-text-subtle);
-}
-
 /* -----------------------------------------------------------------------
    Message stream
    ----------------------------------------------------------------------- */

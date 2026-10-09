@@ -56,16 +56,6 @@
   animation: nav-highlight 0.35s ease-in-out 2;
 }
 
-@keyframes nav-highlight {
-  0%,
-  100% {
-    box-shadow: 0 0 0 1px var(--color-info);
-  }
-  50% {
-    box-shadow: 0 0 0 2px var(--color-info-wash);
-  }
-}
-
 .catalog-archetype-row {
   display: flex;
   align-items: center;
