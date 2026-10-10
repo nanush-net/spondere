@@ -13,7 +13,5 @@ export function useInstances() {
   return useQuery<Instance[]>({
     queryKey: queryKeys.instances(),
     queryFn: async () => await roster.invoke("ListInstances"),
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
   });
 }

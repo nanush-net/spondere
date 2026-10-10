@@ -16,6 +16,7 @@ import type {
   StreamConfigDto,
 } from "../../types/wire";
 import { valueEquals } from "../../lib/configUtils";
+import { scopeKey } from "../../lib/scopeKey";
 
 interface ConfigPageProps {
   mode: "instance" | "stream";
@@ -86,7 +87,7 @@ export function ConfigPage({ mode, instanceId, archetypeId, streamId, title }: C
   // Publish the derived flag for the viewport tab's unsaved indicator. Computed
   // before the loading return so the hook order stays stable.
   useEffect(() => {
-    setUnsaved(`${mode}:${scopeId}`, dirty);
+    setUnsaved(scopeKey(mode, scopeId), dirty);
   }, [mode, scopeId, dirty, setUnsaved]);
 
   if (surfaceLoading || !surface) {

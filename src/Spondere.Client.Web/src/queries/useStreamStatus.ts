@@ -12,8 +12,6 @@ export function useStreamStatuses(): Record<string, string> {
   const { data } = useQuery<Record<string, string>>({
     queryKey: queryKeys.streamStatuses(),
     queryFn: () => roster.invoke("GetStreamStatuses"),
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
   });
 
   return data ?? {};
@@ -25,7 +23,6 @@ export function useStreamStatus(streamId: string): string | null {
   const { data } = useQuery<Record<string, string>>({
     queryKey: queryKeys.streamStatuses(),
     enabled: false,
-    staleTime: Infinity,
   });
 
   return data?.[streamId] ?? null;

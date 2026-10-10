@@ -1,4 +1,5 @@
 import type { CollectionItem } from "../types/wire";
+import { groupBy } from "../lib/groupBy";
 
 // Pure chat-timeline weave. Data in, data out - no React, no state, no I/O.
 //
@@ -199,21 +200,6 @@ export function weaveRunTimelines(
 
   timelines.sort((a, b) => a.seq - b.seq);
   return timelines;
-}
-
-function groupBy(
-  items: CollectionItem[],
-  keyOf: (item: CollectionItem) => string | null,
-): Map<string, CollectionItem[]> {
-  const map = new Map<string, CollectionItem[]>();
-  for (const item of items) {
-    const key = keyOf(item);
-    if (key === null) continue;
-    const list = map.get(key);
-    if (list) list.push(item);
-    else map.set(key, [item]);
-  }
-  return map;
 }
 
 function minSeq(items: CollectionItem[]): number {

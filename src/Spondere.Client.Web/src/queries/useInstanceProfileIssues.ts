@@ -14,7 +14,5 @@ export function useInstanceProfileIssues(instanceId: string) {
     queryKey: queryKeys.instanceProfileIssues(instanceId),
     queryFn: async () => await roster.invoke("ValidateInstanceProfile", instanceId),
     enabled: instanceId.length > 0,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
   });
 }

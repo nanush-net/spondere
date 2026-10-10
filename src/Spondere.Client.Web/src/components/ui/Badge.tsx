@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Tooltip } from "./Tooltip";
+import { cx } from "../../lib/cx";
 
 // Badge tone - the semantic color. Maps to the Spondere palette tokens.
 export type BadgeTone = "neutral" | "primary" | "info" | "detail" | "danger" | "warning";
@@ -28,9 +29,7 @@ export function Badge({
   tooltipSide = "top",
   className,
 }: BadgeProps) {
-  const badgeClass = ["badge", `badge--${tone}`, `badge--${shape}`, className]
-    .filter(Boolean)
-    .join(" ");
+  const badgeClass = cx("badge", `badge--${tone}`, `badge--${shape}`, className);
 
   const node = <span className={badgeClass}>{children}</span>;
 

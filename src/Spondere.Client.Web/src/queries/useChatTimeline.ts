@@ -14,7 +14,6 @@ export function useChatTimeline(streamId: string | null): RunTimeline[] {
   const { data } = useQuery<RunTimeline[]>({
     queryKey: streamId ? queryKeys.timeline(streamId) : ["timeline", "none"],
     enabled: false,
-    staleTime: Infinity,
   });
 
   return data ?? [];

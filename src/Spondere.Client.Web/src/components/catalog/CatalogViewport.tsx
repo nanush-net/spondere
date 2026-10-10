@@ -1,7 +1,7 @@
 import { Layout, Actions, type ITabRenderValues, type TabNode } from 'flexlayout-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { createCatalogModel } from '../../layout/catalogModel';
-import { TAB_ICONS } from '../shell/tabIcons';
+import { renderTabIcon } from '../shell/tabIcons';
 import { CatalogInstances } from './CatalogInstances';
 import { CatalogArchetypes } from './CatalogArchetypes';
 import type { EventStream, Promoted } from '../../types/wire';
@@ -66,8 +66,7 @@ export function CatalogViewport({
         <Layout
           model={model}
           onRenderTab={(node: TabNode, renderValues: ITabRenderValues) => {
-            const Icon = TAB_ICONS[node.getComponent() ?? ''];
-            if (Icon) renderValues.leading = <Icon size={12} />;
+            renderTabIcon(node, renderValues);
           }}
           factory={(node) => {
             const component = node.getComponent();

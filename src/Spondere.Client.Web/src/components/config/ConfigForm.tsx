@@ -1,6 +1,7 @@
 import { ConfigField } from "./ConfigField";
 import { ConfigSection } from "./ConfigSection";
 import { humanizeName } from "./fieldLabels";
+import { groupBy } from "../../lib/groupBy";
 import type {
   ConfigInputDto,
   ConfigIssueDto,
@@ -74,13 +75,7 @@ export function ConfigForm({
 }
 
 function buildIssuesByKey(issues: ConfigIssueDto[]): Map<string, ConfigIssueDto[]> {
-  const byKey = new Map<string, ConfigIssueDto[]>();
-  for (const issue of issues) {
-    const list = byKey.get(issue.key) ?? [];
-    list.push(issue);
-    byKey.set(issue.key, list);
-  }
-  return byKey;
+  return groupBy(issues, (issue) => issue.key);
 }
 
 function buildSections(
@@ -129,12 +124,7 @@ function buildSections(
 // No authored layout: one section per node, in surface order, labelled by the
 // node display name.
 function generateDefaultSections(surface: ConfigSurface): RenderSection[] {
-  const byNode = new Map<string, ConfigInputDto[]>();
-  for (const input of surface.inputs) {
-    const list = byNode.get(input.nodeId) ?? [];
-    list.push(input);
-    byNode.set(input.nodeId, list);
-  }
+  const byNode = groupBy(surface.inputs, (input) => input.nodeId);
 
   return Array.from(byNode.entries()).map(([nodeId, inputs]) => ({
     id: nodeId,

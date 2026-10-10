@@ -13,7 +13,5 @@ export function useInstance(instanceId: string) {
     queryKey: queryKeys.instance(instanceId),
     queryFn: async () => await roster.invoke("GetInstance", instanceId),
     enabled: instanceId.length > 0,
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
   });
 }

@@ -1,5 +1,6 @@
 import { InstanceRow } from './InstanceRow';
 import { useRoster } from '../../queries/useRoster';
+import { groupBy } from '../../lib/groupBy';
 import type { EventStream, Promoted } from '../../types/wire';
 
 interface RosterPanelProps {
@@ -26,16 +27,10 @@ export function RosterPanel({ onOpenStream, onOpenConfig }: RosterPanelProps) {
     }
 
     // Group streams under their promoted entry by instanceRef.
-    const streamsByInstanceRef = new Map<string, EventStream[]>();
-    for (const stream of data.streams) {
-        if (stream.instanceRef === null) continue;
-        const existing = streamsByInstanceRef.get(stream.instanceRef);
-        if (existing) {
-            existing.push(stream);
-        } else {
-            streamsByInstanceRef.set(stream.instanceRef, [stream]);
-        }
-    }
+    const streamsByInstanceRef = groupBy(
+        data.streams.filter((stream) => stream.instanceRef !== null),
+        (stream) => stream.instanceRef as string,
+    );
 
     return (
         <div className="roster-panel">

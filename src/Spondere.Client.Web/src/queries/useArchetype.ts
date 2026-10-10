@@ -12,7 +12,5 @@ export function useArchetype(archetypeId: string) {
   return useQuery<Archetype | null>({
     queryKey: queryKeys.archetype(archetypeId),
     queryFn: async () => await roster.invoke("GetArchetype", archetypeId),
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
   });
 }

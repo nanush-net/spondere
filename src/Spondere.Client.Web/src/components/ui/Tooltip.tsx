@@ -6,6 +6,7 @@ import {
   TooltipArrow,
 } from "@radix-ui/react-tooltip";
 import type { ReactNode } from "react";
+import { cx } from "../../lib/cx";
 
 interface TooltipProps {
   children: ReactNode; // the trigger element (rendered via asChild)
@@ -26,9 +27,7 @@ export function Tooltip({
   sideOffset = 4,
   contentClassName,
 }: TooltipProps) {
-  const contentClass = contentClassName
-    ? `spondere-tooltip-content ${contentClassName}`
-    : "spondere-tooltip-content";
+  const contentClass = cx("spondere-tooltip-content", contentClassName);
 
   return (
     <RadixTooltip>

@@ -2,6 +2,7 @@ import { useRoster } from '../../queries/useRoster';
 import { useInstances } from '../../queries/useInstances';
 import { useArchetypes } from '../../queries/useArchetypes';
 import { InstanceRow } from '../roster/InstanceRow';
+import { groupBy } from '../../lib/groupBy';
 import type { EventStream, Promoted } from '../../types/wire';
 
 interface CatalogInstancesProps {
@@ -44,13 +45,10 @@ export function CatalogInstances({
     promotedByInstanceRef.set(promoted.instanceRef, promoted);
   }
 
-  const streamsByInstanceRef = new Map<string, EventStream[]>();
-  for (const stream of rosterData?.streams ?? []) {
-    if (stream.instanceRef === null) continue;
-    const existing = streamsByInstanceRef.get(stream.instanceRef);
-    if (existing) existing.push(stream);
-    else streamsByInstanceRef.set(stream.instanceRef, [stream]);
-  }
+  const streamsByInstanceRef = groupBy(
+    (rosterData?.streams ?? []).filter((stream) => stream.instanceRef !== null),
+    (stream) => stream.instanceRef as string,
+  );
 
   return (
     <div className="catalog-list">

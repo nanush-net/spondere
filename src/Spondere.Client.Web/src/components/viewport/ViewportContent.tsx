@@ -1,12 +1,13 @@
 import { Layout, type ITabRenderValues, type TabNode } from 'flexlayout-react';
 import { useMemo } from 'react';
 import { createViewportModel } from '../../layout/viewportModel';
-import { TAB_ICONS } from '../shell/tabIcons';
+import { renderTabIcon } from '../shell/tabIcons';
 import { useProjectionState } from '../../queries/useProjectionState';
 import { useRoster } from '../../queries/useRoster';
 import { useInstance } from '../../queries/useInstance';
 import type { EventStream, Promoted } from '../../types/wire';
 import { readValueSlot } from '../../types/fieldAccess';
+import { scopeKey } from '../../lib/scopeKey';
 import { ViewportHeader } from './ViewportHeader';
 import { ChatView } from '../chat/ChatView';
 import { ConfigPage } from '../config/ConfigPage';
@@ -35,13 +36,12 @@ export function ViewportContent({ stream, promoted }: ViewportContentProps) {
         <Layout
           model={model}
           onRenderTab={(node: TabNode, renderValues: ITabRenderValues) => {
-            const Icon = TAB_ICONS[node.getComponent() ?? ''];
-            if (Icon) renderValues.leading = <Icon size={12} />;
+            renderTabIcon(node, renderValues);
 
             // Unsaved-changes indicator on the stream config pane tab (D-CS-053).
             if (node.getComponent() === 'config') {
               renderValues.buttons.push(
-                <UnsavedDot key="unsaved" scopeKey={`stream:${stream.id}`} />,
+                <UnsavedDot key="unsaved" scopeKey={scopeKey('stream', stream.id)} />,
               );
             }
           }}

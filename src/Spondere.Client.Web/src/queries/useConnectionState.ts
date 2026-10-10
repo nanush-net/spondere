@@ -9,7 +9,6 @@ export function useConnectionState(): ConnectionState {
   const { data } = useQuery<ConnectionState>({
     queryKey: queryKeys.connection(),
     enabled: false,
-    staleTime: Infinity,
   });
 
   return data ?? "Connecting";

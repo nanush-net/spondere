@@ -71,6 +71,21 @@ function withDocument(
   return { ...editors, [editorKey]: next };
 }
 
+// Apply a mutation to one editor document. Looks up the doc, bails if missing,
+// and calls the mutator to produce the next doc. Returns unchanged state when
+// the editor is not open.
+function updateDoc(
+  set: (fn: (s: EditorState) => Partial<EditorState>) => void,
+  editorKey: string,
+  fn: (doc: EditorDocument) => EditorDocument,
+): void {
+  set((s) => {
+    const doc = s.editors[editorKey];
+    if (!doc) return s;
+    return { editors: withDocument(s.editors, editorKey, fn(doc)) };
+  });
+}
+
 export const useEditorStore = create<EditorState>()((set) => ({
   editors: {},
 
@@ -111,21 +126,15 @@ export const useEditorStore = create<EditorState>()((set) => ({
     }),
 
   renameEditor: (editorKey, name) =>
-    set((s) => {
-      const doc = s.editors[editorKey];
-      if (!doc) return s;
-      return { editors: withDocument(s.editors, editorKey, { ...doc, name }) };
-    }),
+    updateDoc(set, editorKey, (doc) => ({ ...doc, name })),
 
   // A new node gets its ID at creation and keeps it forever (D-GE-028). No
   // config yet - config authoring is step 10.
   addNode: (editorKey, nodeType, x, y) => {
     const nodeId = generateNodeId();
-    set((s) => {
-      const doc = s.editors[editorKey];
-      if (!doc) return s;
+    updateDoc(set, editorKey, (doc) => {
       const node: GraphNode = { nodeId, nodeType, displayName: null, x, y, config: null };
-      return { editors: withDocument(s.editors, editorKey, { ...doc, nodes: [...doc.nodes, node] }) };
+      return { ...doc, nodes: [...doc.nodes, node] };
     });
     return nodeId;
   },
@@ -133,78 +142,52 @@ export const useEditorStore = create<EditorState>()((set) => ({
   // Removing a node removes every edge that touches it - a dangling edge would
   // be invalid.
   removeNode: (editorKey, nodeId) =>
-    set((s) => {
-      const doc = s.editors[editorKey];
-      if (!doc) return s;
+    updateDoc(set, editorKey, (doc) => {
       const edges = doc.edges.filter(
         (e) => e.sourceNodeId !== nodeId && e.targetNodeId !== nodeId,
       );
       return {
-        editors: withDocument(s.editors, editorKey, {
-          ...doc,
-          nodes: doc.nodes.filter((n) => n.nodeId !== nodeId),
-          edges,
-        }),
+        ...doc,
+        nodes: doc.nodes.filter((n) => n.nodeId !== nodeId),
+        edges,
       };
     }),
 
   moveNode: (editorKey, nodeId, x, y) =>
-    set((s) => {
-      const doc = s.editors[editorKey];
-      if (!doc) return s;
-      return {
-        editors: withDocument(s.editors, editorKey, {
-          ...doc,
-          nodes: doc.nodes.map((n) => (n.nodeId === nodeId ? { ...n, x, y } : n)),
-        }),
-      };
-    }),
+    updateDoc(set, editorKey, (doc) => ({
+      ...doc,
+      nodes: doc.nodes.map((n) => (n.nodeId === nodeId ? { ...n, x, y } : n)),
+    })),
 
   // Add an edge. When replaceEdgeKey is given (a second edge into a
   // non-convergent input), the old edge is removed and the new one added in a
   // single set() - atomic replacement. Convergence is the view's call: it has
   // the descriptor data.
   connectPorts: (editorKey, edge, replaceEdgeKey) =>
-    set((s) => {
-      const doc = s.editors[editorKey];
-      if (!doc) return s;
+    updateDoc(set, editorKey, (doc) => {
       const edges = replaceEdgeKey
         ? doc.edges.filter((e) => edgeKey(e) !== replaceEdgeKey)
         : doc.edges;
-      return { editors: withDocument(s.editors, editorKey, { ...doc, edges: [...edges, edge] }) };
+      return { ...doc, edges: [...edges, edge] };
     }),
 
   disconnectPorts: (editorKey, edgeKeyStr) =>
-    set((s) => {
-      const doc = s.editors[editorKey];
-      if (!doc) return s;
-      return {
-        editors: withDocument(s.editors, editorKey, {
-          ...doc,
-          edges: doc.edges.filter((e) => edgeKey(e) !== edgeKeyStr),
-        }),
-      };
-    }),
+    updateDoc(set, editorKey, (doc) => ({
+      ...doc,
+      edges: doc.edges.filter((e) => edgeKey(e) !== edgeKeyStr),
+    })),
 
   renameNode: (editorKey, nodeId, displayName) =>
-    set((s) => {
-      const doc = s.editors[editorKey];
-      if (!doc) return s;
-      return {
-        editors: withDocument(s.editors, editorKey, {
-          ...doc,
-          nodes: doc.nodes.map((n) => (n.nodeId === nodeId ? { ...n, displayName } : n)),
-        }),
-      };
-    }),
+    updateDoc(set, editorKey, (doc) => ({
+      ...doc,
+      nodes: doc.nodes.map((n) => (n.nodeId === nodeId ? { ...n, displayName } : n)),
+    })),
 
   duplicateNode: (editorKey, nodeId) => {
     let newId: string | null = null;
-    set((s) => {
-      const doc = s.editors[editorKey];
-      if (!doc) return s;
+    updateDoc(set, editorKey, (doc) => {
       const source = doc.nodes.find((n) => n.nodeId === nodeId);
-      if (!source) return s;
+      if (!source) return doc;
       newId = generateNodeId();
       const clone: GraphNode = {
         nodeId: newId,
@@ -219,25 +202,14 @@ export const useEditorStore = create<EditorState>()((set) => ({
             }
           : null,
       };
-      return {
-        editors: withDocument(s.editors, editorKey, {
-          ...doc,
-          nodes: [...doc.nodes, clone],
-        }),
-      };
+      return { ...doc, nodes: [...doc.nodes, clone] };
     });
     return newId;
   },
 
   updateNodeConfig: (editorKey, nodeId, config) =>
-    set((s) => {
-      const doc = s.editors[editorKey];
-      if (!doc) return s;
-      return {
-        editors: withDocument(s.editors, editorKey, {
-          ...doc,
-          nodes: doc.nodes.map((n) => (n.nodeId === nodeId ? { ...n, config } : n)),
-        }),
-      };
-    }),
+    updateDoc(set, editorKey, (doc) => ({
+      ...doc,
+      nodes: doc.nodes.map((n) => (n.nodeId === nodeId ? { ...n, config } : n)),
+    })),
 }));

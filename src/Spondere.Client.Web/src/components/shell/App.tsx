@@ -3,6 +3,7 @@ import {
   Actions,
   DockLocation,
   TabNode,
+  type IJsonTabNode,
   type Model,
   type ITabRenderValues,
 } from 'flexlayout-react';
@@ -20,12 +21,33 @@ import { UnsavedDot } from '../ui/UnsavedDot';
 import { AdminViewport } from '../admin/AdminViewport';
 import { CatalogViewport } from '../catalog/CatalogViewport';
 import { ArchetypeEditorViewport } from '../canvas/ArchetypeEditorViewport';
-import { TAB_ICONS } from './tabIcons';
+import { renderTabIcon } from './tabIcons';
 import { createOuterModel } from '../../layout/outerModel';
+import { scopeKey } from '../../lib/scopeKey';
 import { HubProvider, useHubs } from '../../connection/HubContext';
 import { useRoster } from '../../queries/useRoster';
 import type { EventStream, Promoted } from '../../types/wire';
 import '../../styles/global.css';
+
+// Find-or-create a FlexLayout tab. If the tab exists, select it. Otherwise add
+// it to the active tabset (or the first tabset). No-op when no tabset exists.
+function openTab(model: Model, tab: IJsonTabNode): void {
+  const tabId = tab.id ?? '';
+  if (tabId) {
+    const existing = model.getNodeById(tabId);
+    if (existing) {
+      model.doAction(Actions.selectTab(tabId));
+      return;
+    }
+  }
+
+  const activeTabset = model.getActiveTabset();
+  const tabsetId =
+    activeTabset?.getId() ?? model.getRootRow()?.getChildren()[0]?.getId();
+  if (!tabsetId) return;
+
+  model.doAction(Actions.addTab(tab, tabsetId, DockLocation.CENTER, -1));
+}
 
 export function App() {
   const [activePanel, setActivePanel] = useState('roster');
@@ -55,152 +77,60 @@ export function App() {
   // The stream and promoted data are passed via the tab config for the
   // factory to read when rendering.
   const openViewport = useCallback((stream: EventStream, promoted: Promoted) => {
-    const tabId = `stream-${stream.id}`;
-    const existing = modelRef.current.getNodeById(tabId);
-
-    if (existing) {
-      modelRef.current.doAction(Actions.selectTab(tabId));
-    } else {
-      // The outer model starts with one empty tabset. Use it (or the active
-      // one if the user has been interacting) as the drop target.
-      const activeTabset = modelRef.current.getActiveTabset();
-      const tabsetId = activeTabset?.getId()
-        ?? modelRef.current.getRootRow()?.getChildren()[0]?.getId();
-
-      if (!tabsetId) return;
-
-      modelRef.current.doAction(
-        Actions.addTab(
-          {
-            type: 'tab',
-            name: stream.name,
-            component: 'viewport',
-            id: tabId,
-            config: { stream, promoted },
-          },
-          tabsetId,
-          DockLocation.CENTER,
-          -1,
-        ),
-      );
-    }
+    openTab(modelRef.current, {
+      type: 'tab',
+      name: stream.name,
+      component: 'viewport',
+      id: `stream-${stream.id}`,
+      config: { stream, promoted },
+    });
   }, []);
 
   // Open an instance config viewport (outer tab). One tab per instance.
   const openConfigViewport = useCallback(
     (instanceId: string, archetypeId: string, title: string) => {
-      const tabId = `config-${instanceId}`;
-      const existing = modelRef.current.getNodeById(tabId);
-
-      if (existing) {
-        modelRef.current.doAction(Actions.selectTab(tabId));
-        return;
-      }
-
-      const activeTabset = modelRef.current.getActiveTabset();
-      const tabsetId =
-        activeTabset?.getId() ?? modelRef.current.getRootRow()?.getChildren()[0]?.getId();
-      if (!tabsetId) return;
-
-      modelRef.current.doAction(
-        Actions.addTab(
-          {
-            type: 'tab',
-            name: `Config: ${title}`,
-            component: 'config',
-            id: tabId,
-            config: { instanceId, archetypeId, title },
-          },
-          tabsetId,
-          DockLocation.CENTER,
-          -1,
-        ),
-      );
+      openTab(modelRef.current, {
+        type: 'tab',
+        name: `Config: ${title}`,
+        component: 'config',
+        id: `config-${instanceId}`,
+        config: { instanceId, archetypeId, title },
+      });
     },
     [],
   );
 
   // Open the admin viewport (outer tab). Single tab.
   const openAdminViewport = useCallback(() => {
-    const tabId = 'admin';
-    const existing = modelRef.current.getNodeById(tabId);
-
-    if (existing) {
-      modelRef.current.doAction(Actions.selectTab(tabId));
-      return;
-    }
-
-    const activeTabset = modelRef.current.getActiveTabset();
-    const tabsetId =
-      activeTabset?.getId() ?? modelRef.current.getRootRow()?.getChildren()[0]?.getId();
-    if (!tabsetId) return;
-
-    modelRef.current.doAction(
-      Actions.addTab(
-        { type: 'tab', name: 'Admin', component: 'admin', id: tabId },
-        tabsetId,
-        DockLocation.CENTER,
-        -1,
-      ),
-    );
+    openTab(modelRef.current, {
+      type: 'tab',
+      name: 'Admin',
+      component: 'admin',
+      id: 'admin',
+    });
   }, []);
 
   // Open the catalog viewport (outer tab). Single tab. Same pattern as admin.
   const openCatalogViewport = useCallback(() => {
-    const tabId = 'catalog';
-    const existing = modelRef.current.getNodeById(tabId);
-
-    if (existing) {
-      modelRef.current.doAction(Actions.selectTab(tabId));
-      return;
-    }
-
-    const activeTabset = modelRef.current.getActiveTabset();
-    const tabsetId =
-      activeTabset?.getId() ?? modelRef.current.getRootRow()?.getChildren()[0]?.getId();
-    if (!tabsetId) return;
-
-    modelRef.current.doAction(
-      Actions.addTab(
-        { type: 'tab', name: 'Catalog', component: 'catalog', id: tabId },
-        tabsetId,
-        DockLocation.CENTER,
-        -1,
-      ),
-    );
+    openTab(modelRef.current, {
+      type: 'tab',
+      name: 'Catalog',
+      component: 'catalog',
+      id: 'catalog',
+    });
   }, []);
 
   // Open the archetype editor (outer tab). One tab per archetype; a new
   // archetype gets a generated id (isNew) and no saved entity.
   const openArchetypeEditor = useCallback(
     (archetypeId: string, name: string, isNew?: boolean) => {
-      const tabId = `editor-${archetypeId}`;
-      const existing = modelRef.current.getNodeById(tabId);
-
-      if (existing) {
-        modelRef.current.doAction(Actions.selectTab(tabId));
-        return;
-      }
-
-      const activeTabset = modelRef.current.getActiveTabset();
-      const tabsetId =
-        activeTabset?.getId() ?? modelRef.current.getRootRow()?.getChildren()[0]?.getId();
-      if (!tabsetId) return;
-
-      modelRef.current.doAction(
-        Actions.addTab(
-          {
-            type: 'tab',
-            name: name || 'New Archetype',
-            component: 'archetype-editor',
-            id: tabId,
-            config: { archetypeId, isNew: isNew ?? false },
-          },
-          tabsetId,
-          DockLocation.CENTER,
-          -1,
-        ),
-      );
+      openTab(modelRef.current, {
+        type: 'tab',
+        name: name || 'New Archetype',
+        component: 'archetype-editor',
+        id: `editor-${archetypeId}`,
+        config: { archetypeId, isNew: isNew ?? false },
+      });
     },
     [],
   );
@@ -224,8 +154,7 @@ export function App() {
                 <Layout
                   model={model}
                   onRenderTab={(node: TabNode, renderValues: ITabRenderValues) => {
-                    const Icon = TAB_ICONS[node.getComponent() ?? ''];
-                    if (Icon) renderValues.leading = <Icon size={12} />;
+                    renderTabIcon(node, renderValues);
 
                     // Unsaved-changes indicator on the config viewport tab
                     // (D-CS-053). The dot subscribes to the store itself, so it
@@ -233,7 +162,7 @@ export function App() {
                     const config = node.getConfig();
                     if (node.getComponent() === 'config' && config?.instanceId) {
                       renderValues.buttons.push(
-                        <UnsavedDot key="unsaved" scopeKey={`instance:${config.instanceId}`} />,
+                        <UnsavedDot key="unsaved" scopeKey={scopeKey('instance', config.instanceId)} />,
                       );
                     }
                   }}

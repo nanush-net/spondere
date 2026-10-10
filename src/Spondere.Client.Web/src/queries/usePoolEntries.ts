@@ -12,7 +12,5 @@ export function usePoolEntries(poolName: string) {
   return useQuery<PoolEntryDto[]>({
     queryKey: queryKeys.poolEntries(poolName),
     queryFn: async () => await roster.invoke("GetPoolEntries", poolName),
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
   });
 }

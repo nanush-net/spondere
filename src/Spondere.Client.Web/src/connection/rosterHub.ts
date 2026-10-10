@@ -1,9 +1,7 @@
-import {
-  HubConnectionBuilder,
-  type HubConnection,
-} from "@microsoft/signalr";
+import type { HubConnection } from "@microsoft/signalr";
 import type { QueryClient } from "@tanstack/react-query";
 import { queryKeys } from "../queries/keys";
+import { createHub } from "./createHub";
 import type { RosterDto, Promoted, Instance, EventStream } from "../types/wire";
 
 // Creates the RosterHub connection. Sets up push event handlers
@@ -21,10 +19,14 @@ import type { RosterDto, Promoted, Instance, EventStream } from "../types/wire";
 export function createRosterConnection(
   queryClient: QueryClient,
 ): HubConnection {
-  const connection = new HubConnectionBuilder()
-    .withUrl("/hubs/roster")
-    .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
-    .build();
+  const connection = createHub("/hubs/roster", queryClient, {
+    onReconnecting: () =>
+      queryClient.setQueryData(queryKeys.connection(), "Reconnecting"),
+    onReconnected: () =>
+      queryClient.setQueryData(queryKeys.connection(), "Connected"),
+    onClose: () =>
+      queryClient.setQueryData(queryKeys.connection(), "Disconnected"),
+  });
 
   connection.on(
     "RosterUpdated",
@@ -104,19 +106,6 @@ export function createRosterConnection(
       queryKeys.streamStatuses(),
       (old) => ({ ...(old ?? {}), [streamId]: status }),
     );
-  });
-
-  connection.onreconnecting(() => {
-    queryClient.setQueryData(queryKeys.connection(), "Reconnecting");
-  });
-
-  connection.onreconnected(() => {
-    queryClient.setQueryData(queryKeys.connection(), "Connected");
-    queryClient.invalidateQueries();
-  });
-
-  connection.onclose(() => {
-    queryClient.setQueryData(queryKeys.connection(), "Disconnected");
   });
 
   return connection;

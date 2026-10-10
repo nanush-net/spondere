@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { Profile } from "../types/wire";
+import type { DraftScope } from "../lib/scopeKey";
 
 // Config edit buffer. FlexLayout destroys and recreates tab content on switch,
 // so unsaved edits live here, not in component state. Two namespaces: instance
@@ -26,7 +27,7 @@ interface ConfigStore {
   initInstanceDraft: (instanceId: string, profile: Profile) => void;
   initStreamDraft: (streamId: string, profile: Profile) => void;
   updateValue: (
-    scope: "instance" | "stream",
+    scope: DraftScope,
     scopeId: string,
     key: string,
     value: unknown,

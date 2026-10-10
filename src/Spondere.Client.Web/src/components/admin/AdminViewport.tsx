@@ -1,7 +1,7 @@
 import { Layout, type ITabRenderValues, type TabNode } from 'flexlayout-react';
 import { useMemo } from 'react';
 import { createAdminModel } from '../../layout/adminModel';
-import { TAB_ICONS } from '../shell/tabIcons';
+import { renderTabIcon } from '../shell/tabIcons';
 import { PoolManager } from './PoolManager';
 
 // Admin viewport content (outer tab). No viewport-level header - the surface
@@ -16,8 +16,7 @@ export function AdminViewport() {
         <Layout
           model={model}
           onRenderTab={(node: TabNode, renderValues: ITabRenderValues) => {
-            const Icon = TAB_ICONS[node.getComponent() ?? ''];
-            if (Icon) renderValues.leading = <Icon size={12} />;
+            renderTabIcon(node, renderValues);
           }}
           factory={(node) => {
             const component = node.getComponent();

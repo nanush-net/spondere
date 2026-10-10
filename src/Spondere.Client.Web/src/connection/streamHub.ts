@@ -1,13 +1,10 @@
-import {
-  HubConnectionBuilder,
-  type HubConnection,
-} from "@microsoft/signalr";
+import type { HubConnection } from "@microsoft/signalr";
 import type { QueryClient } from "@tanstack/react-query";
 import type { ProjectionChange, ProjectionState } from "../types/wire";
 import { queryKeys } from "../queries/keys";
 import { buildTimeline, patchTimeline } from "../queries/chatTimeline";
-import type { RunTimeline } from "../domain/timelineModel";
-import { readStringField } from "../types/fieldAccess";
+import { itemIdentity, type RunTimeline } from "../domain/timelineModel";
+import { createHub } from "./createHub";
 
 // Creates the StreamHub connection. Sets up push event handlers
 // that merge projection state and run state into TanStack Query cache.
@@ -25,10 +22,10 @@ import { readStringField } from "../types/fieldAccess";
 export function createStreamConnection(
   queryClient: QueryClient,
 ): HubConnection {
-  const connection = new HubConnectionBuilder()
-    .withUrl("/hubs/stream")
-    .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
-    .build();
+  const connection = createHub("/hubs/stream", queryClient, {
+    onReconnecting: () =>
+      queryClient.setQueryData(queryKeys.connection(), "Reconnecting"),
+  });
 
   // placeholder: push event handlers
   connection.on(
@@ -54,21 +51,14 @@ export function createStreamConnection(
     },
   );
 
-  connection.onreconnecting(() => {
-    queryClient.setQueryData(queryKeys.connection(), "Reconnecting");
-  });
-
-  connection.onreconnected(() => {
-    queryClient.invalidateQueries();
-  });
-
   return connection;
 }
 
 // Apply a ProjectionChange delta to cached state. Value slots carry only
 // slot names in the change - the new values come from `state`. Collection
 // changes carry the full added/updated items. Updated items are matched on
-// node_id + run_id, which uniquely identifies a message within a slot.
+// itemIdentity (node_id + run_id + loop_id), which uniquely identifies a
+// message within a slot.
 function applyProjectionChange(
   prev: ProjectionState,
   state: ProjectionState,
@@ -96,15 +86,10 @@ function applyProjectionChange(
       items.push(added);
     }
 
-    // Update matched items (match on node_id + run_id)
+    // Update matched items (match on itemIdentity: node_id + run_id + loop_id)
     for (const updated of collChange.updatedItems) {
-      const updatedNodeId = readStringField(updated, "node_id");
-      const updatedRunId = readStringField(updated, "run_id");
-      const idx = items.findIndex(
-        (item) =>
-          readStringField(item, "node_id") === updatedNodeId &&
-          readStringField(item, "run_id") === updatedRunId,
-      );
+      const updatedKey = itemIdentity(updated);
+      const idx = items.findIndex((item) => itemIdentity(item) === updatedKey);
       if (idx >= 0) {
         items[idx] = updated;
       }

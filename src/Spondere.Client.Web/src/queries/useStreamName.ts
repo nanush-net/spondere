@@ -10,7 +10,6 @@ export function useStreamName(streamId: string, fallback: string): string {
   const { data } = useQuery<RosterDto>({
     queryKey: queryKeys.roster(),
     enabled: false,
-    staleTime: Infinity,
   });
 
   return data?.streams.find((s) => s.id === streamId)?.name ?? fallback;

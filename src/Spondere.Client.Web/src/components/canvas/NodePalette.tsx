@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Tooltip } from "../ui/Tooltip";
 import { useNodeDescriptors } from "../../queries/useNodeDescriptors";
+import { groupBy } from "../../lib/groupBy";
 import type { NodeDescriptorDto } from "../../types/wire";
 
 interface NodePaletteProps {
@@ -25,12 +26,7 @@ export function NodePalette({ visible, onDragStart }: NodePaletteProps) {
       (d) => term.length === 0 || d.nodeType.toLowerCase().includes(term),
     );
 
-    const grouped = new Map<string, NodeDescriptorDto[]>();
-    for (const descriptor of matching) {
-      const bucket = grouped.get(descriptor.category);
-      if (bucket) bucket.push(descriptor);
-      else grouped.set(descriptor.category, [descriptor]);
-    }
+    const grouped = groupBy(matching, (descriptor) => descriptor.category);
     return [...grouped.entries()];
   }, [descriptors, search]);
 

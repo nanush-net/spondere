@@ -14,7 +14,6 @@ export function useRunStatus(streamId: string | null): string | null {
   const { data } = useQuery<ProjectionState | null>({
     queryKey: streamId ? queryKeys.projection(streamId) : ["stream", "none"],
     enabled: false,
-    staleTime: Infinity,
   });
 
   return data ? (readValueSlot(data, "run_status") ?? null) : null;

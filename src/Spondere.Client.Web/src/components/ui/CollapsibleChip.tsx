@@ -5,6 +5,7 @@ import {
 } from "@radix-ui/react-collapsible";
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
+import { cx } from "../../lib/cx";
 
 interface CollapsibleChipProps {
   header: ReactNode;
@@ -30,9 +31,7 @@ export function CollapsibleChip({
 }: CollapsibleChipProps) {
   return (
     <Collapsible
-      className={
-        className ? `collapsible-chip ${className}` : "collapsible-chip"
-      }
+      className={cx("collapsible-chip", className)}
       defaultOpen={defaultOpen}
     >
       <CollapsibleTrigger className="collapsible-chip-header">

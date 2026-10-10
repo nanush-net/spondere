@@ -12,7 +12,5 @@ export function useConfigSurface(archetypeId: string) {
   return useQuery<ConfigSurface>({
     queryKey: queryKeys.configSurface(archetypeId),
     queryFn: async () => await roster.invoke("GetConfigSurface", archetypeId),
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
   });
 }

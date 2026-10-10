@@ -16,6 +16,5 @@ export function useNodeDescriptors() {
       const result = await roster.invoke<NodeDescriptorListDto>("GetNodeDescriptors");
       return result.descriptors;
     },
-    staleTime: Infinity,
   });
 }

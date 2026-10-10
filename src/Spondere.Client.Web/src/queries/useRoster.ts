@@ -18,7 +18,5 @@ export function useRoster() {
         throw err;
       }
     },
-    staleTime: Infinity,
-    refetchOnWindowFocus: false,
   });
 }
