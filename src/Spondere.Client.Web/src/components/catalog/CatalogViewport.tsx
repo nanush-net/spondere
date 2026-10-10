@@ -1,5 +1,5 @@
 import { Layout, Actions, type ITabRenderValues, type TabNode } from 'flexlayout-react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createCatalogModel } from '../../layout/catalogModel';
 import { renderTabIcon } from '../shell/tabIcons';
 import { CatalogInstances } from './CatalogInstances';
@@ -35,6 +35,14 @@ export function CatalogViewport({
   const [highlightedInstanceId, setHighlightedInstanceId] = useState<string | null>(null);
   const archetypeTimer = useRef<number | null>(null);
   const instanceTimer = useRef<number | null>(null);
+
+  // Clear pending highlight timers on unmount (tab close mid-highlight).
+  useEffect(() => {
+    return () => {
+      if (archetypeTimer.current !== null) window.clearTimeout(archetypeTimer.current);
+      if (instanceTimer.current !== null) window.clearTimeout(instanceTimer.current);
+    };
+  }, []);
 
   const showArchetype = useCallback(
     (archetypeId: string) => {

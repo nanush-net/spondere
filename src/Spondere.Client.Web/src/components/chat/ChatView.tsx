@@ -6,7 +6,7 @@ import { MessageTitle } from "./MessageTitle";
 import { MessageRegion } from "./MessageRegion";
 import { ThinkingTrace } from "./ThinkingTrace";
 import { ChatInput } from "./ChatInput";
-import { timestampOf } from "../../domain/timelineModel";
+import { timestampOf, seqOf } from "../../domain/timelineModel";
 
 interface ChatViewProps {
   streamId: string;
@@ -31,8 +31,8 @@ export function ChatView({ streamId, instanceRef, assistantName }: ChatViewProps
         {timeline.map((run, runIndex) => (
           <Fragment key={run.runId}>
             <div className="chat-run">
-              {run.userMessages.map((item, index) => (
-                <div className="chat-message chat-message--user" key={`user-${index}`}>
+              {run.userMessages.map((item) => (
+                <div className="chat-message chat-message--user" key={`user-${seqOf(item)}`}>
                   <MessageTitle name="You" timestamp={timestampOf(item)} />
                   <MessageRegion>
                     <MessageBubble item={item} kind="user" />
@@ -47,12 +47,12 @@ export function ChatView({ streamId, instanceRef, assistantName }: ChatViewProps
                     timestamp={timestampOf(run.assistant.steps[0].item)}
                   />
                   <MessageRegion>
-                    {run.assistant.steps.map((step, index) =>
+                    {run.assistant.steps.map((step) =>
                       step.kind === "thinking" ? (
-                        <ThinkingTrace key={`thinking-${index}`} item={step.item} />
+                        <ThinkingTrace key={`thinking-${seqOf(step.item)}`} item={step.item} />
                       ) : (
                         <MessageBubble
-                          key={`content-${index}`}
+                          key={`content-${seqOf(step.item)}`}
                           item={step.item}
                           kind="assistant"
                         />

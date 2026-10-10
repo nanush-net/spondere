@@ -41,7 +41,7 @@
 }
 
 .config-header-divider {
-  width: 0px;
+  width: 1px;
   height: 24px;
   background: var(--color-hairline-strong);
   flex: none;

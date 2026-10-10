@@ -42,6 +42,7 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
   const [fixingPort, setFixingPort] = useState<string | null>(null);
   const [width, setWidth] = useState(INSPECTOR_DEFAULT_WIDTH);
   const lastTokenRef = useRef(0);
+  const resizeCleanupRef = useRef<(() => void) | null>(null);
 
   // Reset transient edit state when the selection changes.
   useEffect(() => {
@@ -60,6 +61,13 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
     }
   }, [renameFocusToken, displayName]);
 
+  // Remove any in-flight resize listeners on unmount (tab switch mid-drag).
+  useEffect(() => {
+    return () => {
+      resizeCleanupRef.current?.();
+    };
+  }, []);
+
   // Drag the left edge to resize. Width grows as the pointer moves left, so the
   // delta is the negated horizontal travel; clamped to the pane's bounds.
   const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -73,9 +81,11 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      resizeCleanupRef.current = null;
     };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    resizeCleanupRef.current = onUp;
   };
 
   if (!node) {

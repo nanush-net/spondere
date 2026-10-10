@@ -1,5 +1,7 @@
 import {
   useState,
+  useEffect,
+  useRef,
   type ComponentProps,
   type KeyboardEvent,
   type ReactElement,
@@ -19,6 +21,15 @@ export function InlineCode({
   className,
 }: InlineCodeProps): ReactElement {
   const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<number | null>(null);
+
+  // Clear the pending "copied" reset on unmount. Above the isBlock early
+  // return - hooks cannot run conditionally.
+  useEffect(() => {
+    return () => {
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+    };
+  }, []);
 
   const isBlock =
     /language-/.test(className ?? "") ||
@@ -33,7 +44,7 @@ export function InlineCode({
   const copy = async () => {
     if (await copyText(text)) {
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1200);
+      copyTimer.current = window.setTimeout(() => setCopied(false), 1200);
     }
   };
 
