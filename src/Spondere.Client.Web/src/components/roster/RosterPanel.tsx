@@ -1,4 +1,4 @@
-import { InstanceRow } from './InstanceRow';
+import { RosterInstanceRow } from './RosterInstanceRow';
 import { useRoster } from '../../queries/useRoster';
 import { groupBy } from '../../lib/groupBy';
 import type { EventStream, Promoted } from '../../types/wire';
@@ -39,7 +39,7 @@ export function RosterPanel({ onOpenStream, onOpenConfig }: RosterPanelProps) {
             </div>
             <div className="roster-panel-body">
                 {data.promoted.map((promoted) => (
-                    <InstanceRow
+                    <RosterInstanceRow
                         key={promoted.id}
                         promoted={promoted}
                         streams={streamsByInstanceRef.get(promoted.instanceRef) ?? []}

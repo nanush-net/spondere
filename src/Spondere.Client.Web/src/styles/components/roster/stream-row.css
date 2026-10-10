@@ -58,20 +58,4 @@
   opacity: 1;
 }
 
-.stream-row-action-btn {
-  width: 20px;
-  height: 20px;
-  display: grid;
-  place-items: center;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-s);
-  color: var(--color-text-subtle);
-  cursor: pointer;
-  padding: 0;
-}
 
-.stream-row-action-btn:hover {
-  background: var(--color-info-wash);
-  color: var(--color-text);
-}

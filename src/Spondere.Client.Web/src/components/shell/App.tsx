@@ -16,7 +16,7 @@ import { RosterPanel } from '../roster/RosterPanel';
 import { StatusBar } from './StatusBar';
 import { ViewportContent } from '../viewport/ViewportContent';
 import { ViewportTabSync } from '../viewport/ViewportTabSync';
-import { ConfigPage } from '../config/ConfigPage';
+import { InstanceConfigPage } from '../config/InstanceConfigPage';
 import { UnsavedDot } from '../ui/UnsavedDot';
 import { AdminViewport } from '../admin/AdminViewport';
 import { CatalogViewport } from '../catalog/CatalogViewport';
@@ -49,11 +49,19 @@ function openTab(model: Model, tab: IJsonTabNode): void {
   model.doAction(Actions.addTab(tab, tabsetId, DockLocation.CENTER, -1));
 }
 
+// Whether the roster border tab is currently shown. FlexLayout hides a border
+// tab by deselecting it (the tab element gets display: none); selecting it
+// shows the border. Derived from the model, never stored as its own flag.
+function isRosterVisible(model: Model): boolean {
+  const node = model.getNodeById('roster-tab');
+  return node instanceof TabNode && node.isSelected();
+}
+
 export function App() {
-  const [activePanel, setActivePanel] = useState('roster');
   const [model] = useState<Model>(() => createOuterModel());
   const modelRef = useRef(model);
   modelRef.current = model;
+  const [rosterVisible, setRosterVisible] = useState(() => isRosterVisible(model));
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -66,11 +74,16 @@ export function App() {
       }),
   );
 
-  const handlePanelChange = useCallback((panel: string) => {
-    setActivePanel(panel);
-    if (panel === 'roster') {
-      modelRef.current.doAction(Actions.selectTab('roster-tab'));
-    }
+  // Toggle the roster border. selectTab flips the border's selected tab between
+  // shown and hidden.
+  const toggleRoster = useCallback(() => {
+    modelRef.current.doAction(Actions.selectTab('roster-tab'));
+  }, []);
+
+  // Re-derive roster visibility after every layout action (selectTab toggles the
+  // border). setState bails when the value is unchanged, so this stays cheap.
+  const handleModelChange = useCallback(() => {
+    setRosterVisible(isRosterVisible(modelRef.current));
   }, []);
 
   // Open a viewport tab for a stream. If the tab already exists, select it.
@@ -144,8 +157,8 @@ export function App() {
             <TopBar />
             <div className="app-shell-middle">
               <IconBar
-                activePanel={activePanel}
-                onPanelChange={handlePanelChange}
+                rosterVisible={rosterVisible}
+                onToggleRoster={toggleRoster}
                 onOpenCatalog={openCatalogViewport}
                 onOpenAdmin={openAdminViewport}
                 avatarInitials="MT"
@@ -153,6 +166,7 @@ export function App() {
               <div className="app-shell-flexlayout">
                 <Layout
                   model={model}
+                  onModelChange={handleModelChange}
                   onRenderTab={(node: TabNode, renderValues: ITabRenderValues) => {
                     renderTabIcon(node, renderValues);
 
@@ -204,8 +218,7 @@ export function App() {
                       const config = node.getConfig();
                       if (config?.instanceId && config?.archetypeId) {
                         return (
-                          <ConfigPage
-                            mode="instance"
+                          <InstanceConfigPage
                             instanceId={config.instanceId}
                             archetypeId={config.archetypeId}
                             title={config.title}

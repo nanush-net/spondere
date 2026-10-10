@@ -5,7 +5,7 @@ import type { Instance } from "../types/wire";
 
 // On-demand instance fetch by ID via RosterHub.GetInstance. Caches per
 // instance. Used where a component has an instance ref but not the entity:
-// the roster row, the config page (instance mode), the stream config pane.
+// the roster row, the instance config page, the stream config pane.
 export function useInstance(instanceId: string) {
   const { roster } = useHubs();
 

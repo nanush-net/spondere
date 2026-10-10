@@ -75,22 +75,12 @@
   opacity: 1;
 }
 
-.instance-row-action-btn {
-  width: 20px;
-  height: 20px;
-  display: grid;
-  place-items: center;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-s);
-  color: var(--color-text-subtle);
-  cursor: pointer;
-  padding: 0;
-}
-
-.instance-row-action-btn:hover {
-  background: var(--color-info-wash);
-  color: var(--color-text);
+/* Separates the instance actions from the archetype jump (right-most). */
+.instance-row-actions-divider {
+  width: 1px;
+  align-self: stretch;
+  background: var(--color-hairline-strong);
+  margin: 0 0.15rem;
 }
 
 .instance-row-streams {
@@ -137,27 +127,16 @@
   }
 }
 
-/* Catalog: the archetype-name chip, right of and adjacent to the instance name. */
-.instance-row-archetype {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xxs);
-  letter-spacing: var(--letter-spacing-s);
-  color: var(--color-info);
-  background: var(--color-info-wash);
-  border: 1px solid transparent;
-  border-radius: var(--radius-s);
-  padding: 1px var(--space-s);
-  flex: none;
+/* Catalog: the archetype-name and promoted badges, right of the instance name.
+   Shrunk from the shared Badge default and capped so a long name truncates
+   rather than stretching the row. */
+.instance-row-badge {
+  font-size: var(--font-size-xxxs);
+  padding: 0 var(--space-xs);
   max-width: 8rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  cursor: pointer;
-  transition: border-color 0.12s;
-}
-
-.instance-row-archetype:hover {
-  border-color: var(--color-info);
 }
 
 .instance-row-warning {

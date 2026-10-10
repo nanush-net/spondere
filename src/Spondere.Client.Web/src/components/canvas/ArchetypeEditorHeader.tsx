@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { PanelLeft, PanelRight, Check, Save } from "lucide-react";
+import { PanelLeft, PanelLeftClose, PanelRight, PanelRightClose, Check, Save } from "lucide-react";
+import { IconButton } from "../ui/IconButton";
 import { useEditorStore } from "../../store/editorStore";
 
 interface ArchetypeEditorHeaderProps {
@@ -13,8 +14,8 @@ interface ArchetypeEditorHeaderProps {
 // Archetype editor header: the editable name, live node count, trigger count,
 // the palette and inspector toggles, and the (disabled) validate/save actions.
 // The name edits the edit store directly - there is no save path in step 9, so
-// no hub call. Validate and save land in step 11; both render disabled with no
-// tooltip.
+// no hub call. Validate and save land in step 11; both render disabled (their
+// tooltip only appears once enabled).
 export function ArchetypeEditorHeader({
   editorKey,
   paletteVisible,
@@ -44,14 +45,7 @@ export function ArchetypeEditorHeader({
 
   return (
     <div className="archetype-editor-header">
-      <button
-        className="archetype-editor-header__palette-toggle"
-        onClick={onTogglePalette}
-        aria-pressed={paletteVisible}
-        aria-label="Toggle palette"
-      >
-        <PanelLeft size={14} />
-      </button>
+      <IconButton icon={paletteVisible ? PanelLeftClose : PanelLeft} tooltip="Toggle palette" framed active={paletteVisible} onClick={onTogglePalette} />
 
       {editing ? (
         <input
@@ -79,22 +73,11 @@ export function ArchetypeEditorHeader({
       <span className="archetype-editor-header__count">0 triggers</span>
 
       <div className="archetype-editor-header__actions">
-        <button className="archetype-editor-header__action" disabled aria-label="Validate">
-          <Check size={14} />
-        </button>
-        <button className="archetype-editor-header__action" disabled aria-label="Save">
-          <Save size={14} />
-        </button>
+        <IconButton icon={Check} tooltip="Validate" framed disabled />
+        <IconButton icon={Save} tooltip="Save" framed disabled />
       </div>
 
-      <button
-        className="archetype-editor-header__inspector-toggle"
-        onClick={onToggleInspector}
-        aria-pressed={inspectorVisible}
-        aria-label="Toggle inspector"
-      >
-        <PanelRight size={14} />
-      </button>
+      <IconButton icon={inspectorVisible ? PanelRightClose : PanelRight} tooltip="Toggle inspector" framed active={inspectorVisible} className="archetype-editor-header__inspector-toggle" onClick={onToggleInspector} />
     </div>
   );
 }

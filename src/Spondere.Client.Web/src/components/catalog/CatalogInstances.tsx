@@ -1,7 +1,7 @@
 import { useRoster } from '../../queries/useRoster';
 import { useInstances } from '../../queries/useInstances';
 import { useArchetypes } from '../../queries/useArchetypes';
-import { InstanceRow } from '../roster/InstanceRow';
+import { CatalogInstanceRow } from './CatalogInstanceRow';
 import { groupBy } from '../../lib/groupBy';
 import type { EventStream, Promoted } from '../../types/wire';
 
@@ -13,10 +13,9 @@ interface CatalogInstancesProps {
 }
 
 // Catalog instances tab: every instance (promoted or not), from the catalog
-// query - not the roster. Each row is the shared instance element (the same one
-// the roster uses), in its catalog variant: framed, with a promoted badge and a
-// promote/un-promote button. A chip left of the name navigates to the row's
-// archetype.
+// query - not the roster. Each row is the catalog instance element: framed,
+// with an archetype-name badge and a promoted badge, and a promote/un-promote
+// button. A row action button jumps to the row's archetype.
 export function CatalogInstances({
   onOpenStream,
   onOpenConfig,
@@ -53,9 +52,8 @@ export function CatalogInstances({
   return (
     <div className="catalog-list">
       {instances.map((instance) => (
-        <InstanceRow
+        <CatalogInstanceRow
           key={instance.id}
-          variant="catalog"
           instance={instance}
           promoted={promotedByInstanceRef.get(instance.id) ?? null}
           streams={streamsByInstanceRef.get(instance.id) ?? []}

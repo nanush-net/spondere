@@ -1,6 +1,6 @@
 import { ChevronRight, ChevronDown, Plus, Pencil } from 'lucide-react';
 import { useState } from 'react';
-import { Tooltip } from '../ui/Tooltip';
+import { IconButton } from '../ui/IconButton';
 import { useHubs } from '../../connection/HubContext';
 import { useArchetypes } from '../../queries/useArchetypes';
 import { useInstances } from '../../queries/useInstances';
@@ -117,24 +117,8 @@ function CatalogArchetypeRow({
             {instances.length} {instances.length === 1 ? 'instance' : 'instances'}
           </span>
         </div>
-        <Tooltip content="Edit graph" side="top">
-          <button
-            className="catalog-archetype-action-btn"
-            onClick={() => onOpenArchetypeEditor(archetype.id, displayName)}
-            aria-label={`Edit ${displayName}`}
-          >
-            <Pencil size={14} />
-          </button>
-        </Tooltip>
-        <Tooltip content="New instance" side="top">
-          <button
-            className="catalog-archetype-action-btn"
-            onClick={() => void handleCreateInstance()}
-            aria-label={`New instance from ${displayName}`}
-          >
-            <Plus size={14} />
-          </button>
-        </Tooltip>
+        <IconButton icon={Pencil} tooltip="Edit graph" framed size={20} iconSize={14} onClick={() => onOpenArchetypeEditor(archetype.id, displayName)} />
+        <IconButton icon={Plus} tooltip="New instance" framed size={20} iconSize={14} onClick={() => void handleCreateInstance()} />
       </div>
       {expanded && (
         <div className="catalog-archetype-instances">

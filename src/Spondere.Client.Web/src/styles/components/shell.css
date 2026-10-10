@@ -111,29 +111,12 @@
   flex: 1;
 }
 
-.icon-bar-button {
-  position: relative;
-  width: var(--size-icon-button);
-  height: var(--size-icon-button);
-  display: grid;
-  place-items: center;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-m);
-  color: var(--color-text-muted);
-  cursor: pointer;
-  transition: background 0.12s, color 0.12s;
-}
-
-.icon-bar-button:hover {
-  background: var(--color-info-wash);
-  color: var(--color-text);
-}
-
-.icon-bar-button-active {
-  background: var(--color-info-wash);
-  color: var(--color-text);
-  box-shadow: inset 2px 0 0 var(--color-info);
+/* Separator between the roster toggle and the catalog / admin actions. */
+.icon-bar-separator {
+  width: 16px;
+  height: 1px;
+  background: var(--color-hairline-strong);
+  margin: 0.25rem 0;
 }
 
 .icon-bar-avatar {

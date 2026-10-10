@@ -19,7 +19,7 @@ export interface ConfigDraft {
 interface ConfigStore {
   instanceDrafts: Record<string, ConfigDraft>;
   streamDrafts: Record<string, ConfigDraft>;
-  // Derived unsaved signal, published by ConfigPage for the viewport tab
+  // Derived unsaved signal, published by the config pages for the viewport tab
   // indicator (keyed "instance:<id>" / "stream:<id>"). Not a source of truth -
   // dirty is recomputed from the buffer against the stored profile.
   unsaved: Record<string, boolean>;

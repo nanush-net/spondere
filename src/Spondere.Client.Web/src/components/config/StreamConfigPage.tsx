@@ -1,0 +1,160 @@
+import { useEffect } from "react";
+import { useConfigSurface } from "../../queries/useConfigSurface";
+import { useArchetype } from "../../queries/useArchetype";
+import { useStreamConfig, useApplyConfigOverride } from "../../queries/useStreamConfig";
+import { useConfigStore } from "../../store/configStore";
+import { ConfigHeader } from "./ConfigHeader";
+import { ConfigForm } from "./ConfigForm";
+import { isDirty, valueEquals } from "../../lib/configUtils";
+import { scopeKey } from "../../lib/scopeKey";
+import type { ConfigPageLayout, StreamConfigDto } from "../../types/wire";
+
+interface StreamConfigPageProps {
+  streamId: string;
+  archetypeId: string;
+  title: string;
+}
+
+// Stream config pane (inner tab): writes ConfigChanged events to the stream
+// tape. Shares the presentational layer (ConfigHeader, ConfigForm) with the
+// instance config viewport; only the save path differs. Overrides are events
+// (D-CS-024) - save writes one per changed field, revert writes another.
+export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigPageProps) {
+  const { data: surface, isLoading: surfaceLoading } = useConfigSurface(archetypeId);
+  const { data: archetype } = useArchetype(archetypeId);
+  const { data: streamConfig } = useStreamConfig(streamId);
+
+  const initStreamDraft = useConfigStore((s) => s.initStreamDraft);
+  const updateValue = useConfigStore((s) => s.updateValue);
+  const setUnsaved = useConfigStore((s) => s.setUnsaved);
+  const draft = useConfigStore((s) => s.streamDrafts[streamId]);
+
+  const applyOverride = useApplyConfigOverride(streamId);
+
+  // Seed the edit buffer from the effective profile once it is available.
+  // init* is a no-op when a buffer already exists, so this never clobbers
+  // unsaved edits.
+  useEffect(() => {
+    if (streamConfig) initStreamDraft(streamId, streamConfig.effectiveProfile);
+  }, [streamConfig, streamId, initStreamDraft]);
+
+  // Dirty is derived, never stored: the buffer differs from the effective
+  // profile. After a save the stream config refetches, so this clears itself.
+  const dirty = isDirty(draft, streamConfig?.effectiveProfile);
+  const values = draft?.values ?? {};
+
+  // Publish the derived flag for the viewport tab's unsaved indicator. Computed
+  // before the loading return so the hook order stays stable.
+  useEffect(() => {
+    setUnsaved(scopeKey("stream", streamId), dirty);
+  }, [streamId, dirty, setUnsaved]);
+
+  if (surfaceLoading || !surface) {
+    return <div className="config-page-loading">Loading config…</div>;
+  }
+
+  const layout: ConfigPageLayout = archetype?.layout ?? { sections: [] };
+
+  // Fields the stream overrides - the effective value differs from the instance
+  // base. Value-based, so a field reverted to its base value stops showing the
+  // revert button (the revert is itself another event).
+  const overriddenKeys = streamConfig ? overriddenKeysOf(streamConfig) : new Set<string>();
+
+  const handleChange = (key: string, value: unknown, source: string) =>
+    updateValue("stream", streamId, key, value, source);
+
+  // Revert an override: confirm, then write a ConfigChanged back to the base
+  // value (D-CS-024 - overrides are events; reverting is another event) and
+  // update the buffer to match.
+  const handleRevert = (key: string) => {
+    if (!streamConfig) return;
+    if (!window.confirm("Revert this override? The field returns to the instance value.")) {
+      return;
+    }
+
+    const baseEntry = streamConfig.baseProfile.values[key];
+    const baseValue = baseEntry?.value ?? null;
+    applyOverride.mutate(
+      { key, oldValue: currentValueOf(streamConfig, key), newValue: baseValue },
+      {
+        onSuccess: () => {
+          // Sync the buffer to the reverted value: the revert already wrote the
+          // event, so once the stored value matches, the buffer reads clean.
+          updateValue("stream", streamId, key, baseValue, baseEntry?.source ?? "FreeForm");
+        },
+      },
+    );
+  };
+
+  // Save persists the overrides whether or not they validate (D-CS-053). No
+  // success bookkeeping: the mutation refetches the stream config, against which
+  // the buffer then reads clean.
+  const handleSave = () => {
+    if (!draft || !streamConfig) return;
+    void Promise.allSettled(saveStreamOverrides(draft, streamConfig, applyOverride.mutateAsync));
+  };
+
+  return (
+    <div className="config-page">
+      <ConfigHeader
+        title={title}
+        onSave={handleSave}
+        saving={applyOverride.isPending}
+        dirty={dirty}
+      />
+      <ConfigForm
+        surface={surface}
+        layout={layout}
+        values={values}
+        issues={[...surface.issues]}
+        overriddenKeys={overriddenKeys}
+        onRevert={handleRevert}
+        onChange={handleChange}
+      />
+    </div>
+  );
+}
+
+// Fields whose effective value differs from the instance base value.
+function overriddenKeysOf(streamConfig: StreamConfigDto): Set<string> {
+  const base = streamConfig.baseProfile.values;
+  const effective = streamConfig.effectiveProfile.values;
+  const keys = new Set([...Object.keys(base), ...Object.keys(effective)]);
+
+  const overridden = new Set<string>();
+  for (const key of keys) {
+    const baseValue = base[key]?.value ?? null;
+    const effectiveValue = effective[key]?.value ?? null;
+    if (!valueEquals(baseValue, effectiveValue)) {
+      overridden.add(key);
+    }
+  }
+  return overridden;
+}
+
+// The field's current effective value: the latest override's new value, or the
+// base profile value when the key has no override.
+function currentValueOf(streamConfig: StreamConfigDto, key: string): unknown {
+  const overrides = streamConfig.overrides.filter((o) => o.key === key);
+  if (overrides.length > 0) return overrides[overrides.length - 1].newValue;
+  return streamConfig.baseProfile.values[key]?.value ?? null;
+}
+
+// Stream mode: one ConfigChanged override per changed field. Compare the buffer
+// against the base profile to find changed keys; the old value is the base
+// value, the new value is the buffer value.
+function saveStreamOverrides(
+  draft: { values: Record<string, unknown> },
+  streamConfig: StreamConfigDto,
+  apply: (params: { key: string; oldValue: unknown; newValue: unknown }) => Promise<unknown>,
+): Promise<unknown>[] {
+  const applied: Promise<unknown>[] = [];
+
+  for (const [key, value] of Object.entries(draft.values)) {
+    const oldValue = streamConfig.baseProfile.values[key]?.value ?? null;
+    if (valueEquals(oldValue, value)) continue;
+    applied.push(apply({ key, oldValue, newValue: value }));
+  }
+
+  return applied;
+}

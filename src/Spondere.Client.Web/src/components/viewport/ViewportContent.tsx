@@ -10,7 +10,7 @@ import { readValueSlot } from '../../types/fieldAccess';
 import { scopeKey } from '../../lib/scopeKey';
 import { ViewportHeader } from './ViewportHeader';
 import { ChatView } from '../chat/ChatView';
-import { ConfigPage } from '../config/ConfigPage';
+import { StreamConfigPage } from '../config/StreamConfigPage';
 import { UnsavedDot } from '../ui/UnsavedDot';
 import { LiveCanvasPane } from '../canvas/LiveCanvasPane';
 
@@ -69,7 +69,7 @@ export function ViewportContent({ stream, promoted }: ViewportContentProps) {
 }
 
 // Stream config pane: resolves the stream's instance (for archetypeRef) from
-// the roster cache, then renders the shared ConfigPage in stream mode.
+// the roster cache, then renders the stream config pane.
 function ConfigStreamPane({ streamId }: { streamId: string }) {
   const { data: roster } = useRoster();
   const stream = roster?.streams.find((s) => s.id === streamId);
@@ -78,11 +78,9 @@ function ConfigStreamPane({ streamId }: { streamId: string }) {
   if (!stream || !instance) return <div className="pane-placeholder">Loading…</div>;
 
   return (
-    <ConfigPage
-      mode="stream"
-      instanceId={instance.id}
-      archetypeId={instance.archetypeRef}
+    <StreamConfigPage
       streamId={streamId}
+      archetypeId={instance.archetypeRef}
       title={stream.name}
     />
   );

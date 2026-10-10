@@ -1,49 +1,26 @@
 import { Users, LayoutGrid, ShieldUser } from 'lucide-react';
-import { Tooltip } from '../ui/Tooltip';
-import type { ComponentType } from 'react';
+import { IconButton } from '../ui/IconButton';
 
 interface IconBarProps {
-  activePanel: string;
-  onPanelChange: (panel: string) => void;
+  rosterVisible: boolean;
+  onToggleRoster: () => void;
   onOpenCatalog: () => void;
   onOpenAdmin: () => void;
   avatarInitials: string;
 }
 
-interface NavItem {
-  id: string;
-  icon: ComponentType<{ size?: number }>;
-  label: string;
-  active: boolean;
-}
-
-export function IconBar({ activePanel, onPanelChange, onOpenCatalog, onOpenAdmin, avatarInitials }: IconBarProps) {
-  const navItems: NavItem[] = [
-    { id: 'roster', icon: Users, label: 'Roster', active: activePanel === 'roster' },
-    { id: 'catalog', icon: LayoutGrid, label: 'Catalog', active: activePanel === 'catalog' },
-    { id: 'admin', icon: ShieldUser, label: 'Admin', active: activePanel === 'admin' },
-  ];
-
+// The left icon bar. Roster is a toggle whose state mirrors the roster border's
+// visibility (it selects/deselects the roster tab); catalog and admin are plain
+// actions that open their viewport. A workspace sibling will later share the
+// roster's spot.
+export function IconBar({ rosterVisible, onToggleRoster, onOpenCatalog, onOpenAdmin, avatarInitials }: IconBarProps) {
   return (
     <div className="icon-bar">
       <div className="icon-bar-nav">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          return (
-            <Tooltip key={item.id} content={item.label} side="right">
-              <button
-                className={`icon-bar-button ${item.active ? 'icon-bar-button-active' : ''}`}
-                onClick={() => {
-                  onPanelChange(item.id);
-                  if (item.id === 'catalog') onOpenCatalog();
-                  if (item.id === 'admin') onOpenAdmin();
-                }}
-              >
-                <Icon size={16} />
-              </button>
-            </Tooltip>
-          );
-        })}
+        <IconButton icon={Users} tooltip="Roster" active={rosterVisible} size={32} iconSize={16} onClick={onToggleRoster} />
+        <div className="icon-bar-separator" />
+        <IconButton icon={LayoutGrid} tooltip="Catalog" size={32} iconSize={16} onClick={onOpenCatalog} />
+        <IconButton icon={ShieldUser} tooltip="Admin" size={32} iconSize={16} onClick={onOpenAdmin} />
       </div>
       <div className="icon-bar-avatar">
         <span className="icon-bar-avatar-text">{avatarInitials}</span>

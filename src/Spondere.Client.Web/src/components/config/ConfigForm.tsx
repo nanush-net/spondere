@@ -14,8 +14,10 @@ interface ConfigFormProps {
   layout: ConfigPageLayout;
   values: Record<string, unknown>;
   issues: ConfigIssueDto[];
-  overriddenKeys: Set<string>;
-  onRevert: (key: string) => void;
+  // Stream config only: fields the stream overrides (revert affordance).
+  // Absent for instance config, which has no overrides.
+  overriddenKeys?: Set<string>;
+  onRevert?: (key: string) => void;
   onChange: (key: string, value: unknown, source: string) => void;
 }
 
@@ -31,6 +33,9 @@ interface RenderSection {
   items: RenderItem[];
 }
 
+const EMPTY_KEYS = new Set<string>();
+const noop = () => {};
+
 // Shared form renderer. Sections come from the authored layout when present;
 // otherwise a default layout is generated (one section per node). Surfaced
 // inputs the layout does not reference land in a "Default" container. Issues
@@ -40,8 +45,8 @@ export function ConfigForm({
   layout,
   values,
   issues,
-  overriddenKeys,
-  onRevert,
+  overriddenKeys = EMPTY_KEYS,
+  onRevert = noop,
   onChange,
 }: ConfigFormProps) {
   const inputByKey = new Map(surface.inputs.map((input) => [input.key, input]));
