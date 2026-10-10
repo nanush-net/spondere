@@ -15,6 +15,7 @@ import type {
   Profile,
   StreamConfigDto,
 } from "../../types/wire";
+import { valueEquals } from "../../lib/configUtils";
 
 interface ConfigPageProps {
   mode: "instance" | "stream";
@@ -171,7 +172,7 @@ function isDirty(draft: ConfigDraft | undefined, stored: Profile | undefined): b
 
   const keys = new Set([...Object.keys(draft.values), ...Object.keys(stored.values)]);
   for (const key of keys) {
-    if (JSON.stringify(draft.values[key]) !== JSON.stringify(stored.values[key]?.value)) {
+    if (!valueEquals(draft.values[key], stored.values[key]?.value)) {
       return true;
     }
   }
@@ -188,7 +189,7 @@ function overriddenKeysOf(streamConfig: StreamConfigDto): Set<string> {
   for (const key of keys) {
     const baseValue = base[key]?.value ?? null;
     const effectiveValue = effective[key]?.value ?? null;
-    if (JSON.stringify(baseValue) !== JSON.stringify(effectiveValue)) {
+    if (!valueEquals(baseValue, effectiveValue)) {
       overridden.add(key);
     }
   }
@@ -224,7 +225,7 @@ function saveStreamOverrides(
 
   for (const [key, value] of Object.entries(draft.values)) {
     const oldValue = streamConfig.baseProfile.values[key]?.value ?? null;
-    if (JSON.stringify(oldValue) === JSON.stringify(value)) continue;
+    if (valueEquals(oldValue, value)) continue;
     applied.push(apply({ key, oldValue, newValue: value }));
   }
 

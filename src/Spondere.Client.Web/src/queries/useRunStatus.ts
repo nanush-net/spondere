@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "./keys";
 import type { ProjectionState } from "../types/wire";
+import { readValueSlot } from "../types/fieldAccess";
 
 // Read-only selector for a stream's run status, derived from the projection
 // state already in the TanStack cache. Owns no subscription - ViewportContent
@@ -16,5 +17,5 @@ export function useRunStatus(streamId: string | null): string | null {
     staleTime: Infinity,
   });
 
-  return (data?.valueSlots["run_status"] as string | null) ?? null;
+  return data ? (readValueSlot(data, "run_status") ?? null) : null;
 }

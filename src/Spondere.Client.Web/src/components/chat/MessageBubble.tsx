@@ -1,6 +1,7 @@
 import { useResolveContent } from "../../queries/useResolveContent";
 import { MarkdownContent } from "./MarkdownContent";
 import type { CollectionItem } from "../../types/wire";
+import { readStringField } from "../../types/fieldAccess";
 
 interface MessageBubbleProps {
   item: CollectionItem;
@@ -15,9 +16,9 @@ interface MessageBubbleProps {
 // A per-message component is required because useResolveContent is a hook -
 // hooks cannot be called conditionally or in a loop.
 export function MessageBubble({ item, kind }: MessageBubbleProps) {
-  const status = item.fields["status"] as string | undefined;
-  const contentRef = (item.fields["content_ref"] as string | null) ?? null;
-  const liveContent = (item.fields["live_content"] as string) ?? "";
+  const status = readStringField(item, "status") ?? undefined;
+  const contentRef = readStringField(item, "content_ref") ?? null;
+  const liveContent = readStringField(item, "live_content") ?? "";
 
   // User messages are always final: resolve content_ref. Assistant messages
   // that are Final or carry a persisted partial ref also resolve it.

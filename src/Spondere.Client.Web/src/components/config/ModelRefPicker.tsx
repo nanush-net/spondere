@@ -1,6 +1,7 @@
 import * as Select from "@radix-ui/react-select";
 import { ChevronDown, Check } from "lucide-react";
 import { usePoolEntries } from "../../queries/usePoolEntries";
+import type { ModelRef } from "../../types/wire";
 
 interface ModelRefPickerProps {
   poolName: string;
@@ -60,7 +61,7 @@ export function ModelRefPicker({ poolName, value, onChange }: ModelRefPickerProp
 function readModelId(value: unknown): string | null {
   if (typeof value === "string") return value;
   if (value && typeof value === "object" && "model_id" in value) {
-    const id = (value as { model_id?: unknown }).model_id;
+    const id = (value as ModelRef).model_id;
     return typeof id === "string" ? id : null;
   }
   return null;

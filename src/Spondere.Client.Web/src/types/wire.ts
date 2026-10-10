@@ -213,3 +213,9 @@ export interface StreamConfigDto {
   overrides: ConfigOverrideDto[];
   effectiveProfile: Profile;
 }
+
+// Serialized C# ModelRef - the value stored in a profile entry for model
+// reference fields. Snake_case because the server serializes verbatim.
+export interface ModelRef {
+  model_id: string;
+}

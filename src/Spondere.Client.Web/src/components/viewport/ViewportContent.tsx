@@ -6,6 +6,7 @@ import { useProjectionState } from '../../queries/useProjectionState';
 import { useRoster } from '../../queries/useRoster';
 import { useInstance } from '../../queries/useInstance';
 import type { EventStream, Promoted } from '../../types/wire';
+import { readValueSlot } from '../../types/fieldAccess';
 import { ViewportHeader } from './ViewportHeader';
 import { ChatView } from '../chat/ChatView';
 import { ConfigPage } from '../config/ConfigPage';
@@ -25,7 +26,7 @@ interface ViewportContentProps {
 export function ViewportContent({ stream, promoted }: ViewportContentProps) {
   const model = useMemo(() => createViewportModel(), []);
   const { data: state } = useProjectionState(stream.id);
-  const runStatus = (state?.valueSlots['run_status'] as string | null) ?? null;
+  const runStatus = state ? (readValueSlot(state, 'run_status') ?? null) : null;
 
   return (
     <div className="viewport-content">

@@ -7,6 +7,7 @@ import type { ProjectionChange, ProjectionState } from "../types/wire";
 import { queryKeys } from "../queries/keys";
 import { buildTimeline, patchTimeline } from "../queries/chatTimeline";
 import type { RunTimeline } from "../domain/timelineModel";
+import { readStringField } from "../types/fieldAccess";
 
 // Creates the StreamHub connection. Sets up push event handlers
 // that merge projection state and run state into TanStack Query cache.
@@ -97,12 +98,12 @@ function applyProjectionChange(
 
     // Update matched items (match on node_id + run_id)
     for (const updated of collChange.updatedItems) {
-      const updatedNodeId = updated.fields["node_id"] as string;
-      const updatedRunId = updated.fields["run_id"] as string;
+      const updatedNodeId = readStringField(updated, "node_id");
+      const updatedRunId = readStringField(updated, "run_id");
       const idx = items.findIndex(
         (item) =>
-          item.fields["node_id"] === updatedNodeId &&
-          item.fields["run_id"] === updatedRunId,
+          readStringField(item, "node_id") === updatedNodeId &&
+          readStringField(item, "run_id") === updatedRunId,
       );
       if (idx >= 0) {
         items[idx] = updated;
