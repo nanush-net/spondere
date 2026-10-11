@@ -1,7 +1,15 @@
-import { useState } from "react";
-import { PanelLeft, PanelLeftClose, PanelRight, PanelRightClose, Check, Save } from "lucide-react";
+import { useRef } from "react";
+import { PanelLeft, PanelLeftClose, PanelRight, PanelRightClose, Check, Save, Download, Upload } from "lucide-react";
 import { IconButton } from "../ui/IconButton";
+import { EditableName } from "../ui/EditableName";
+import { useHubs } from "../../connection/HubContext";
 import { useEditorStore } from "../../store/editorStore";
+import { useSaveArchetype } from "../../queries/useSaveArchetype";
+import { useValidateGraph, validateEditor } from "../../queries/useValidateGraph";
+import { useCreateArchetype } from "../../queries/useCreateArchetype";
+import { editorHistory } from "../../lib/editorHistory";
+import { exportArchetypeDocument, parseImportedArchetype } from "../../lib/exportImport";
+import { ValidationBadge } from "./ValidationBadge";
 
 interface ArchetypeEditorHeaderProps {
   editorKey: string;
@@ -9,73 +17,109 @@ interface ArchetypeEditorHeaderProps {
   inspectorVisible: boolean;
   onTogglePalette: () => void;
   onToggleInspector: () => void;
+  // Open the editor for a newly imported archetype (its server-minted id).
+  onImported: (archetypeId: string, name: string) => void;
 }
 
 // Archetype editor header: the editable name, live node count, trigger count,
-// the palette and inspector toggles, and the (disabled) validate/save actions.
-// The name edits the edit store directly - there is no save path in step 9, so
-// no hub call. Validate and save land in step 11; both render disabled (their
-// tooltip only appears once enabled).
+// the palette and inspector toggles, and the validate/save/export/import
+// actions. Save routes to the update path; Validate runs full validation (a
+// spinner shows the call, no modal - it returns in milliseconds). The dirty dot
+// shows on the editor tab (ArchetypeUnsavedDot), not here.
 export function ArchetypeEditorHeader({
   editorKey,
   paletteVisible,
   inspectorVisible,
   onTogglePalette,
   onToggleInspector,
+  onImported,
 }: ArchetypeEditorHeaderProps) {
   const editorDoc = useEditorStore((s) => s.editors[editorKey]);
-  const renameEditor = useEditorStore((s) => s.renameEditor);
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
+  const saveArchetype = useSaveArchetype();
+  const validateGraph = useValidateGraph(editorKey);
+  const createArchetype = useCreateArchetype();
+  const { roster } = useHubs();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const name = editorDoc?.name ?? "";
   const nodeCount = editorDoc?.nodes.length ?? 0;
 
-  const beginEdit = () => {
-    setDraft(name);
-    setEditing(true);
+  const commit = (next: string) => {
+    editorHistory.renameEditor(editorKey, next);
   };
 
-  const commit = () => {
-    setEditing(false);
-    const trimmed = draft.trim();
-    if (trimmed.length === 0 || trimmed === name) return;
-    renameEditor(editorKey, trimmed);
+  const handleExport = () => {
+    if (!editorDoc) return;
+    exportArchetypeDocument(editorKey, editorDoc);
+  };
+
+  // Import: parse the file, create a new archetype (server-minted id), seed its
+  // editor with the imported graph, then validate to surface issues. A parse
+  // failure (corrupted JSON) opens nothing.
+  const handleImportFile = async (file: File) => {
+    const parsed = parseImportedArchetype(await file.text());
+    if (!parsed) {
+      window.alert("Could not import: the file is not a valid archetype.");
+      return;
+    }
+
+    const created = await createArchetype.mutateAsync(parsed.name ?? "Imported");
+    useEditorStore
+      .getState()
+      .openEditor(created.id, parsed.name ?? "Imported", parsed.graph, parsed.layout, null, true);
+    onImported(created.id, parsed.name ?? "Imported");
+    // Validate to surface issues; a pass auto-saves so the hash persists
+    // (D-UI-024 amended) - the same behavior as the Validate button.
+    void validateEditor(roster, created.id).then((passed) => {
+      if (passed) saveArchetype.mutate(created.id);
+    });
   };
 
   return (
     <div className="archetype-editor-header">
       <IconButton icon={paletteVisible ? PanelLeftClose : PanelLeft} tooltip="Toggle palette" framed active={paletteVisible} onClick={onTogglePalette} />
 
-      {editing ? (
-        <input
-          className="archetype-editor-header__name-input"
-          value={draft}
-          autoFocus
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") commit();
-            else if (e.key === "Escape") setEditing(false);
-          }}
-        />
-      ) : (
-        <span
-          className="archetype-editor-header__name"
-          onDoubleClick={beginEdit}
-          title="Double-click to rename"
-        >
-          {name}
-        </span>
-      )}
+      <EditableName
+        value={name}
+        onCommit={commit}
+        className="archetype-editor-header__name"
+        tooltip="Double-click to rename"
+      />
 
       <span className="archetype-editor-header__count">{nodeCount} nodes</span>
       <span className="archetype-editor-header__count">0 triggers</span>
 
       <div className="archetype-editor-header__actions">
-        <IconButton icon={Check} tooltip="Validate" framed disabled />
-        <IconButton icon={Save} tooltip="Save" framed disabled />
+        <IconButton icon={Upload} tooltip="Export JSON" framed onClick={handleExport} />
+        <IconButton icon={Download} tooltip="Import JSON" framed onClick={() => fileInputRef.current?.click()} />
+        <IconButton
+          icon={Check}
+          tooltip={validateGraph.isPending ? "Validating…" : "Validate"}
+          framed
+          disabled={validateGraph.isPending}
+          onClick={() => validateGraph.mutate()}
+        />
+        <IconButton
+          icon={Save}
+          tooltip="Save"
+          framed
+          disabled={saveArchetype.isPending}
+          onClick={() => saveArchetype.mutate(editorKey)}
+        />
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json,.json"
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void handleImportFile(file);
+          }}
+        />
       </div>
+
+      <ValidationBadge editorKey={editorKey} />
 
       <IconButton icon={inspectorVisible ? PanelRightClose : PanelRight} tooltip="Toggle inspector" framed active={inspectorVisible} className="archetype-editor-header__inspector-toggle" onClick={onToggleInspector} />
     </div>

@@ -17,11 +17,13 @@ import { StatusBar } from './StatusBar';
 import { ViewportContent } from '../viewport/ViewportContent';
 import { ViewportTabSync } from '../viewport/ViewportTabSync';
 import { InstanceConfigPage } from '../config/InstanceConfigPage';
-import { UnsavedDot } from '../ui/UnsavedDot';
+import { ConfigUnsavedDot, ArchetypeUnsavedDot } from '../ui/UnsavedDot';
 import { AdminViewport } from '../admin/AdminViewport';
 import { CatalogViewport } from '../catalog/CatalogViewport';
 import { ArchetypeEditorViewport } from '../canvas/ArchetypeEditorViewport';
 import { renderTabIcon } from './tabIcons';
+import { CloseGuardHost } from './CloseGuardHost';
+import { CrashDraftRecovery } from '../canvas/CrashDraftRecovery';
 import { createOuterModel } from '../../layout/outerModel';
 import { scopeKey } from '../../lib/scopeKey';
 import { HubProvider, useHubs } from '../../connection/HubContext';
@@ -61,6 +63,10 @@ export function App() {
   const [model] = useState<Model>(() => createOuterModel());
   const modelRef = useRef(model);
   modelRef.current = model;
+  // The one close path. CloseGuardHost fills this with the guard's close
+  // request; the Layout's onAction and the middle-click handler both call it.
+  const closeRequestRef = useRef<((tabId: string) => void) | null>(null);
+  const getModel = useCallback(() => modelRef.current, []);
   const [rosterVisible, setRosterVisible] = useState(() => isRosterVisible(model));
   const [queryClient] = useState(
     () =>
@@ -133,16 +139,16 @@ export function App() {
     });
   }, []);
 
-  // Open the archetype editor (outer tab). One tab per archetype; a new
-  // archetype gets a generated id (isNew) and no saved entity.
+  // Open the archetype editor (outer tab). One tab per archetype; the entity
+  // already exists before the editor opens (D-UI-028).
   const openArchetypeEditor = useCallback(
-    (archetypeId: string, name: string, isNew?: boolean) => {
+    (archetypeId: string, name: string) => {
       openTab(modelRef.current, {
         type: 'tab',
-        name: name || 'New Archetype',
+        name: name || 'Untitled',
         component: 'archetype-editor',
         id: `editor-${archetypeId}`,
-        config: { archetypeId, isNew: isNew ?? false },
+        config: { archetypeId },
       });
     },
     [],
@@ -151,6 +157,10 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <HubProvider queryClient={queryClient}>
+        <CloseGuardHost getModel={getModel} closeRequestRef={closeRequestRef} />
+        <CrashDraftRecovery
+          onOpenEditor={(archetypeId, name) => openArchetypeEditor(archetypeId, name)}
+        />
         <AutoLanding openViewport={openViewport} />
         <TooltipProvider delayDuration={400}>
           <div className="app-shell">
@@ -166,6 +176,15 @@ export function App() {
               <div className="app-shell-flexlayout">
                 <Layout
                   model={model}
+                  onAction={(action) => {
+                    // Every tab close routes through the one guard: halt the
+                    // action here, the guard closes (or prompts) instead.
+                    if (action.type === Actions.DELETE_TAB) {
+                      closeRequestRef.current?.(action.data.node);
+                      return undefined;
+                    }
+                    return action;
+                  }}
                   onModelChange={handleModelChange}
                   onRenderTab={(node: TabNode, renderValues: ITabRenderValues) => {
                     renderTabIcon(node, renderValues);
@@ -176,7 +195,15 @@ export function App() {
                     const config = node.getConfig();
                     if (node.getComponent() === 'config' && config?.instanceId) {
                       renderValues.buttons.push(
-                        <UnsavedDot key="unsaved" scopeKey={scopeKey('instance', config.instanceId)} />,
+                        <ConfigUnsavedDot key="unsaved" scopeKey={scopeKey('instance', config.instanceId)} />,
+                      );
+                    }
+
+                    // Unsaved-changes indicator on the archetype editor tab - the
+                    // same dot, reading the editor document's dirty flag.
+                    if (node.getComponent() === 'archetype-editor' && config?.archetypeId) {
+                      renderValues.buttons.push(
+                        <ArchetypeUnsavedDot key="unsaved" editorKey={config.archetypeId} />,
                       );
                     }
                   }}
@@ -187,7 +214,7 @@ export function App() {
                     // border) are skipped.
                     if (event.button !== 1) return;
                     if (node instanceof TabNode && node.isCloseable()) {
-                      model.doAction(Actions.deleteTab(node.getId()));
+                      closeRequestRef.current?.(node.getId());
                     }
                   }}
                   factory={(node) => {
@@ -222,6 +249,7 @@ export function App() {
                             instanceId={config.instanceId}
                             archetypeId={config.archetypeId}
                             title={config.title}
+                            onOpenArchetype={openArchetypeEditor}
                           />
                         );
                       }
@@ -247,7 +275,7 @@ export function App() {
                         return (
                           <ArchetypeEditorViewport
                             archetypeId={config.archetypeId}
-                            isNew={config.isNew}
+                            onOpenEditor={openArchetypeEditor}
                           />
                         );
                       }

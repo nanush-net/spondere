@@ -138,6 +138,15 @@ function portStateOf(facts: {
   return "NotSurfaced";
 }
 
+// Whether config can provide a value for this type: a pool reference, a
+// free-form value, or both (D-GE-057). Neither means the type is port-only
+// (a runtime payload) - it stays a canvas port and is never surfaced, so the
+// inspector offers no surfacing controls for it.
+function configProvideable(typeDefinition: TypeDefinitionDto | null): boolean {
+  if (!typeDefinition) return false;
+  return typeDefinition.supportsPool || typeDefinition.supportsFreeForm;
+}
+
 // Derives every fact the row needs. Pure: same inputs, same view. `editingThis`
 // and `fixing` are the row's local edit state, passed in so the derivation
 // stays free of the pane's state hooks.
@@ -177,8 +186,9 @@ export function derivePortView(
     fixing,
     valueKind,
     kindMeaning: kindMeaningOf(valueKind),
-    // The L2 surface toggle applies only to authored, unconnected inputs.
-    canToggle: typeDefinition != null && !isAuto && !connected,
+    // The L2 surface toggle applies only to authored, unconnected,
+    // config-provideable inputs.
+    canToggle: configProvideable(typeDefinition) && !isAuto && !connected,
     value: config?.values[port.name],
     editingThis,
     editingValue:

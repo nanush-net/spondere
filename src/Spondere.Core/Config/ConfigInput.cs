@@ -12,7 +12,7 @@ public sealed record ConfigInput
 
     public string NodeId { get; }
 
-    public string NodeDisplayName { get; }       // section label for the UI; node type until NodeDescriptor carries one
+    public string NodeDisplayName { get; }       // the graph node's display name (falls back to node type); UI attribution
 
     public string InputName { get; }
 

@@ -78,12 +78,30 @@ export function createRosterConnection(
     });
   });
 
+  // Instance update (e.g. a rename): invalidate that instance's cache entry and
+  // the catalog list, so every surface reading the instance name (roster row,
+  // catalog row, viewport header, chat) refetches the new name.
+  connection.on("InstanceUpdated", (instanceId: string) => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.instance(instanceId) });
+    queryClient.invalidateQueries({ queryKey: queryKeys.instances() });
+  });
+
   // Instance archive: drop it from the catalog cache. Its streams and promoted
   // entries arrive separately via StreamDeleted / PromotedDeleted.
   connection.on("InstanceDeleted", (instanceId: string) => {
     queryClient.invalidateQueries({ queryKey: queryKeys.instances() });
     queryClient.removeQueries({ queryKey: queryKeys.instance(instanceId) });
     queryClient.removeQueries({ queryKey: queryKeys.instanceProfileIssues(instanceId) });
+  });
+
+  // Archetype save: invalidate the saved archetype's cache entry, the catalog
+  // list, and the derived config surface (D-CS-049 - the graph changed, so the
+  // surface did too). The editor reads from the edit store, not the query, so
+  // this never clobbers unsaved edits.
+  connection.on("ArchetypeUpdated", (archetypeId: string) => {
+    queryClient.invalidateQueries({ queryKey: queryKeys.archetype(archetypeId) });
+    queryClient.invalidateQueries({ queryKey: queryKeys.archetypes() });
+    queryClient.invalidateQueries({ queryKey: queryKeys.configSurface(archetypeId) });
   });
 
   // Rename: replace the single stream entry by id. Delta update, not a

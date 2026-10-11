@@ -12,6 +12,11 @@
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
 }
 
+/* Wider variant for modals whose action row needs more room. */
+.modal--wide {
+  max-width: 640px;
+}
+
 .modal::backdrop {
   background: var(--color-scrim);
 }
@@ -36,6 +41,9 @@
   display: flex;
   justify-content: flex-end;
   gap: var(--space-l);
+  /* Every button on one line; the modal widens rather than the row wrapping. */
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 
 .modal-btn {
@@ -54,8 +62,43 @@
   color: var(--color-text);
 }
 
-.modal-btn--confirm {
+.modal-btn--primary {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.modal-btn--danger {
   border-color: var(--color-danger);
   background: var(--color-danger);
   color: var(--color-on-primary);
+}
+
+/* Crash draft recovery list (D-UI-024): one row per draft (name + saved time).
+   The per-draft actions live in the modal's single action row, not here. */
+.crash-recovery {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+.crash-recovery__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-m);
+  padding: var(--space-xs) 0;
+  border-top: 1px solid var(--color-hairline);
+}
+
+.crash-recovery__name {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+}
+
+.crash-recovery__time {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-text-subtle);
 }

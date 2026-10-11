@@ -1,23 +1,29 @@
 import { useEffect, useState } from "react";
 import { useArchetype } from "../../queries/useArchetype";
+import { useEditorChecks } from "../../queries/useRunCheck";
+import { useDraftAutosave } from "../../queries/useCrashDraft";
 import { useEditorStore } from "../../store/editorStore";
+import { useValidationStore } from "../../store/validationStore";
+import { useHistoryStore } from "../../store/historyStore";
+import { editorHistory, useEditorHistory } from "../../lib/editorHistory";
 import { ArchetypeEditorHeader } from "./ArchetypeEditorHeader";
 import { NodePalette } from "./NodePalette";
 import { GraphCanvas } from "./GraphCanvas";
 import { NodeInspector } from "./NodeInspector";
 import { NodeContextMenu } from "./NodeContextMenu";
+import { ValidationReportPanel } from "./ValidationReportPanel";
 
 interface ArchetypeEditorViewportProps {
   archetypeId: string; // the editor key
-  isNew?: boolean; // true for a new archetype (no saved entity)
+  // Open the editor for a newly imported archetype (its server-minted id).
+  onOpenEditor: (archetypeId: string, name: string) => void;
 }
 
 // Archetype editor viewport (outer tab). Fixed flex layout: a header bar, a
 // docked palette (left), the canvas filling the rest, and a docked inspector
-// (right, step 10). Seeds the edit store from the fetched archetype (existing)
-// or opens an empty editor (new); renders from the store, not the query.
-// (D-UI-004, D-UI-020, D-UI-026, D-UI-031.)
-export function ArchetypeEditorViewport({ archetypeId, isNew }: ArchetypeEditorViewportProps) {
+// (right, step 10). Seeds the edit store from the fetched archetype and renders
+// from the store, not the query. (D-UI-004, D-UI-020, D-UI-026, D-UI-031.)
+export function ArchetypeEditorViewport({ archetypeId, onOpenEditor }: ArchetypeEditorViewportProps) {
   const [paletteVisible, setPaletteVisible] = useState(true);
   const [inspectorVisible, setInspectorVisible] = useState(true); // open by default
   const [draggedType, setDraggedType] = useState<string | null>(null);
@@ -30,25 +36,45 @@ export function ArchetypeEditorViewport({ archetypeId, isNew }: ArchetypeEditorV
   } | null>(null);
 
   const openEditor = useEditorStore((s) => s.openEditor);
-  const openNewEditor = useEditorStore((s) => s.openNewEditor);
-  const duplicateNode = useEditorStore((s) => s.duplicateNode);
-  const removeNode = useEditorStore((s) => s.removeNode);
 
-  // A new archetype has no entity to fetch; the hook still runs (no enabled
-  // flag) and returns null, which is ignored below.
   const { data: archetype } = useArchetype(archetypeId);
 
-  // Seed the store once the source is available. Both opens are no-ops when the
-  // editor already exists, so a refetch never clobbers unsaved edits.
+  // Real-time checks: the one wiring point watches the document and fires the
+  // granular checks on structural changes (D-GE-029).
+  useEditorChecks(archetypeId);
+
+  // Undo/redo shortcuts for the editor on screen (D-UI-026).
+  useEditorHistory(archetypeId);
+
+  // Crash draft: debounced local save while dirty (D-UI-024).
+  useDraftAutosave(archetypeId);
+
+  // Session-scoped cleanup on tab close: undo history and validation issues do
+  // not survive the editor (the document itself is dropped by the close guard).
   useEffect(() => {
-    if (isNew) {
-      openNewEditor(archetypeId, "New Archetype");
-      return;
-    }
+    return () => {
+      useHistoryStore.getState().clear(archetypeId);
+      useValidationStore.getState().clearEditor(archetypeId);
+    };
+  }, [archetypeId]);
+
+  // Seed the store once the fetched archetype is available. openEditor is a
+  // no-op when the editor already exists, so a refetch never clobbers unsaved
+  // edits.
+  useEffect(() => {
     if (archetype) {
-      openEditor(archetypeId, archetype.name ?? "Untitled", archetype.graph, archetype.layout);
+      // Reopening a persisted archetype: the editing copy matches the persisted
+      // copy, so it opens clean (no dirty dot).
+      openEditor(
+        archetypeId,
+        archetype.name ?? "Untitled",
+        archetype.graph,
+        archetype.layout,
+        archetype.validationHash || null,
+        false,
+      );
     }
-  }, [isNew, archetypeId, archetype, openEditor, openNewEditor]);
+  }, [archetypeId, archetype, openEditor]);
 
   const handleRename = (nodeId: string) => {
     setSelectedNodeId(nodeId);
@@ -57,12 +83,12 @@ export function ArchetypeEditorViewport({ archetypeId, isNew }: ArchetypeEditorV
   };
 
   const handleDuplicate = (nodeId: string) => {
-    const newId = duplicateNode(archetypeId, nodeId);
+    const newId = editorHistory.duplicateNode(archetypeId, nodeId);
     if (newId) setSelectedNodeId(newId);
   };
 
   const handleDelete = (nodeId: string) => {
-    removeNode(archetypeId, nodeId);
+    editorHistory.removeNode(archetypeId, nodeId);
     setSelectedNodeId(null);
   };
 
@@ -74,6 +100,7 @@ export function ArchetypeEditorViewport({ archetypeId, isNew }: ArchetypeEditorV
         inspectorVisible={inspectorVisible}
         onTogglePalette={() => setPaletteVisible((visible) => !visible)}
         onToggleInspector={() => setInspectorVisible((visible) => !visible)}
+        onImported={onOpenEditor}
       />
       <div className="archetype-editor__body">
         <NodePalette visible={paletteVisible} onDragStart={setDraggedType} />
@@ -91,6 +118,15 @@ export function ArchetypeEditorViewport({ archetypeId, isNew }: ArchetypeEditorV
             renameFocusToken={renameFocusToken}
           />
         )}
+      </div>
+      <div className="archetype-editor__validation">
+        <ValidationReportPanel
+          editorKey={archetypeId}
+          onSelectNode={(nodeId) => {
+            setSelectedNodeId(nodeId);
+            setInspectorVisible(true);
+          }}
+        />
       </div>
       {contextMenu && (
         <NodeContextMenu

@@ -1,29 +1,31 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { cx } from "../../lib/cx";
+
+export interface ModalButton {
+  label: string;
+  tone?: "default" | "primary" | "danger";
+  onClick: () => void;
+}
 
 interface ModalProps {
   open: boolean;
   onClose: () => void;
   title: string;
-  message: string;
-  confirmLabel: string;
-  onConfirm: () => void;
-  cancelLabel?: string;
+  // Body: a plain message string, or custom content (children) for richer
+  // bodies such as the recovery list. Children win when both are given.
+  message?: string;
+  children?: ReactNode;
+  buttons: ModalButton[];
+  // Widen the modal when its action row needs more room (e.g. several buttons).
+  wide?: boolean;
 }
 
 // Reusable modal template, built on the native <dialog> element: focus
 // trapping, Escape-to-close, and the backdrop come from the platform - no extra
-// dependency. The caller supplies the content (title, message, button labels)
-// and the callbacks (onConfirm, onClose); the parent owns the open state.
-// Escape and the cancel button both dismiss via onClose.
-export function Modal({
-  open,
-  onClose,
-  title,
-  message,
-  confirmLabel,
-  onConfirm,
-  cancelLabel = "Cancel",
-}: ModalProps) {
+// dependency. The caller supplies the content (title, message) and the actions
+// (buttons, in order); the parent owns the open state. Escape and the backdrop
+// dismiss via onClose; each button carries its own handler.
+export function Modal({ open, onClose, title, message, children, buttons, wide = false }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -37,7 +39,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className="modal"
+      className={cx("modal", wide && "modal--wide")}
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
@@ -47,14 +49,17 @@ export function Modal({
       <h2 id={titleId} className="modal-title">
         {title}
       </h2>
-      <p className="modal-message">{message}</p>
+      {children ?? <p className="modal-message">{message}</p>}
       <div className="modal-actions">
-        <button className="modal-btn" onClick={onClose}>
-          {cancelLabel}
-        </button>
-        <button className="modal-btn modal-btn--confirm" onClick={onConfirm}>
-          {confirmLabel}
-        </button>
+        {buttons.map((button) => (
+          <button
+            key={button.label}
+            className={cx("modal-btn", button.tone && `modal-btn--${button.tone}`)}
+            onClick={button.onClick}
+          >
+            {button.label}
+          </button>
+        ))}
       </div>
     </dialog>
   );

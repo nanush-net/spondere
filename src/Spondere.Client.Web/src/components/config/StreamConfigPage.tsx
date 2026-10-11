@@ -5,7 +5,7 @@ import { useStreamConfig, useApplyConfigOverride } from "../../queries/useStream
 import { useConfigStore } from "../../store/configStore";
 import { ConfigHeader } from "./ConfigHeader";
 import { ConfigForm } from "./ConfigForm";
-import { isDirty, valueEquals } from "../../lib/configUtils";
+import { isDirty, saveStreamOverrides, valueEquals } from "../../lib/configUtils";
 import { scopeKey } from "../../lib/scopeKey";
 import type { ConfigPageLayout, StreamConfigDto } from "../../types/wire";
 
@@ -29,7 +29,7 @@ export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigP
   const setUnsaved = useConfigStore((s) => s.setUnsaved);
   const draft = useConfigStore((s) => s.streamDrafts[streamId]);
 
-  const applyOverride = useApplyConfigOverride(streamId);
+  const applyOverride = useApplyConfigOverride();
 
   // Seed the edit buffer from the effective profile once it is available.
   // init* is a no-op when a buffer already exists, so this never clobbers
@@ -75,7 +75,7 @@ export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigP
     const baseEntry = streamConfig.baseProfile.values[key];
     const baseValue = baseEntry?.value ?? null;
     applyOverride.mutate(
-      { key, oldValue: currentValueOf(streamConfig, key), newValue: baseValue },
+      { streamId, key, oldValue: currentValueOf(streamConfig, key), newValue: baseValue },
       {
         onSuccess: () => {
           // Sync the buffer to the reverted value: the revert already wrote the
@@ -91,7 +91,11 @@ export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigP
   // the buffer then reads clean.
   const handleSave = () => {
     if (!draft || !streamConfig) return;
-    void Promise.allSettled(saveStreamOverrides(draft, streamConfig, applyOverride.mutateAsync));
+    void Promise.allSettled(
+      saveStreamOverrides(draft, streamConfig, (params) =>
+        applyOverride.mutateAsync({ streamId, ...params }),
+      ),
+    );
   };
 
   return (
@@ -138,23 +142,4 @@ function currentValueOf(streamConfig: StreamConfigDto, key: string): unknown {
   const overrides = streamConfig.overrides.filter((o) => o.key === key);
   if (overrides.length > 0) return overrides[overrides.length - 1].newValue;
   return streamConfig.baseProfile.values[key]?.value ?? null;
-}
-
-// Stream mode: one ConfigChanged override per changed field. Compare the buffer
-// against the base profile to find changed keys; the old value is the base
-// value, the new value is the buffer value.
-function saveStreamOverrides(
-  draft: { values: Record<string, unknown> },
-  streamConfig: StreamConfigDto,
-  apply: (params: { key: string; oldValue: unknown; newValue: unknown }) => Promise<unknown>,
-): Promise<unknown>[] {
-  const applied: Promise<unknown>[] = [];
-
-  for (const [key, value] of Object.entries(draft.values)) {
-    const oldValue = streamConfig.baseProfile.values[key]?.value ?? null;
-    if (valueEquals(oldValue, value)) continue;
-    applied.push(apply({ key, oldValue, newValue: value }));
-  }
-
-  return applied;
 }

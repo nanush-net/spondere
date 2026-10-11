@@ -14,17 +14,20 @@ import {
   type NodeTypes,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import type { ArchetypeGraph, GraphEdge, GraphNode, NodeDescriptorDto } from "../../types/wire";
+import type { ArchetypeGraph, GraphEdge, GraphNode, NodeDescriptorDto, ValidationIssueDto } from "../../types/wire";
 import type { SpondereNodeData } from "../../lib/graphTranslate";
-import { canConnect, edgeKey, toReactFlow } from "../../lib/graphTranslate";
+import { canConnect, edgeKey, groupIssuesByNode, toReactFlow } from "../../lib/graphTranslate";
 import { useNodeDescriptors } from "../../queries/useNodeDescriptors";
 import { useEditorStore } from "../../store/editorStore";
+import { useValidationStore } from "../../store/validationStore";
+import { editorHistory } from "../../lib/editorHistory";
 import { SpondereNode } from "./SpondereNode";
 
 const nodeTypes: NodeTypes = { spondere: SpondereNode };
 
 const EMPTY_NODES: GraphNode[] = [];
 const EMPTY_EDGES: GraphEdge[] = [];
+const EMPTY_ISSUES: ValidationIssueDto[] = [];
 
 // Edit mode: the canvas reads from and writes to the edit store (single writer,
 // D-UI-026), keyed by editorKey. draggedNodeType is the type the palette last
@@ -78,7 +81,7 @@ function GraphCanvasInner(props: GraphCanvasProps) {
   // useId) are stripped - they are valid HTML but not valid in an SVG id.
   const canvasId = `rf-${useId().replace(/:/g, "")}`;
 
-  const { data: descriptors } = useNodeDescriptors();
+  const { data: descriptors, isPending: descriptorsPending } = useNodeDescriptors();
   const { screenToFlowPosition } = useReactFlow();
 
   const descriptorMap = useMemo(() => {
@@ -86,6 +89,14 @@ function GraphCanvasInner(props: GraphCanvasProps) {
     for (const descriptor of descriptors ?? []) map.set(descriptor.nodeType, descriptor);
     return map;
   }, [descriptors]);
+
+  // Descriptors resolve asynchronously. A node mounts with its port handles only
+  // once its descriptor is known; rendering before that mounts handle-less
+  // nodes, and an edge whose endpoints have no handles fails to attach (React
+  // Flow needs the handle DOM to route the edge). Hold the canvas until the
+  // descriptor query settles, so nodes and edges render together. On an error
+  // the query is no longer pending, so the canvas still renders (handle-less).
+  const descriptorsReady = !descriptorsPending;
 
   // Source of truth: the edit store (edit mode) or the passed graph (read-only).
   const editorDocument = useEditorStore((s) =>
@@ -97,11 +108,18 @@ function GraphCanvasInner(props: GraphCanvasProps) {
   const sourceEdges =
     props.readOnly === true ? props.graph.edges : (editorDocument?.edges ?? EMPTY_EDGES);
 
-  const moveNode = useEditorStore((s) => s.moveNode);
-  const removeNode = useEditorStore((s) => s.removeNode);
-  const addNode = useEditorStore((s) => s.addNode);
-  const connectPorts = useEditorStore((s) => s.connectPorts);
-  const disconnectPorts = useEditorStore((s) => s.disconnectPorts);
+  // In edit mode the document is seeded from the fetched archetype after mount.
+  // Mounting the canvas before it exists makes React Flow fit to an empty graph
+  // (fitView runs once, on init), so the real nodes can land off-screen. Hold
+  // the canvas until both the document and the descriptors are ready.
+  const documentReady = props.readOnly === true || editorDocument !== undefined;
+
+  // Validation issues for this editor, grouped by node, for the canvas markers
+  // (read-only mode has no editor, so no issues).
+  const issues = useValidationStore((s) =>
+    props.readOnly === true ? EMPTY_ISSUES : (s.issues[props.editorKey] ?? EMPTY_ISSUES),
+  );
+  const issuesByNodeId = useMemo(() => groupIssuesByNode(issues), [issues]);
 
   // Visual layer. React Flow renders these; during a drag they lead so the node
   // follows the cursor smoothly. The store is synced on drag stop.
@@ -119,14 +137,16 @@ function GraphCanvasInner(props: GraphCanvasProps) {
       sourceEdges,
       descriptorMap,
       selectedNodeId,
+      issuesByNodeId,
     );
     setRfNodes(nextNodes);
     setRfEdges(nextEdges);
-  }, [sourceNodes, sourceEdges, descriptorMap, selectedNodeId, setRfNodes, setRfEdges]);
+  }, [sourceNodes, sourceEdges, descriptorMap, selectedNodeId, issuesByNodeId, setRfNodes, setRfEdges]);
 
   const onNodeDragStart = useCallback(() => {
     draggingRef.current = true;
-  }, []);
+    if (editorKey) editorHistory.beginTransaction(editorKey);
+  }, [editorKey]);
 
   // Drag stop is the only place position is written to the store - one write per
   // node per gesture, not one per frame. React Flow passes every dragged node
@@ -137,10 +157,11 @@ function GraphCanvasInner(props: GraphCanvasProps) {
       draggingRef.current = false;
       if (!editorKey) return;
       for (const dragged of nodes) {
-        moveNode(editorKey, dragged.id, dragged.position.x, dragged.position.y);
+        editorHistory.moveNode(editorKey, dragged.id, dragged.position.x, dragged.position.y);
       }
+      editorHistory.commitTransaction(editorKey);
     },
-    [editorKey, moveNode],
+    [editorKey],
   );
 
   // Validate the connection at drag time (name-based, D-GE-013), then commit.
@@ -171,7 +192,7 @@ function GraphCanvasInner(props: GraphCanvasProps) {
       const replaceEdgeKey =
         targetPort?.convergence === "And" && existing ? edgeKey(existing) : undefined;
 
-      connectPorts(
+      editorHistory.connectPorts(
         editorKey,
         {
           sourceNodeId: source,
@@ -182,23 +203,23 @@ function GraphCanvasInner(props: GraphCanvasProps) {
         replaceEdgeKey,
       );
     },
-    [editorKey, sourceNodes, sourceEdges, descriptorMap, connectPorts],
+    [editorKey, sourceNodes, sourceEdges, descriptorMap],
   );
 
   const onNodesDelete = useCallback(
     (deleted: Node<SpondereNodeData>[]) => {
       if (!editorKey) return;
-      for (const node of deleted) removeNode(editorKey, node.id);
+      for (const node of deleted) editorHistory.removeNode(editorKey, node.id);
     },
-    [editorKey, removeNode],
+    [editorKey],
   );
 
   const onEdgesDelete = useCallback(
     (deleted: Edge[]) => {
       if (!editorKey) return;
-      for (const edge of deleted) disconnectPorts(editorKey, edge.id);
+      for (const edge of deleted) editorHistory.disconnectPorts(editorKey, edge.id);
     },
-    [editorKey, disconnectPorts],
+    [editorKey],
   );
 
   // Drop from the palette: create a node at the cursor. The payload rides the
@@ -218,10 +239,14 @@ function GraphCanvasInner(props: GraphCanvasProps) {
       if (!nodeType) return;
 
       const position = screenToFlowPosition({ x: event.clientX, y: event.clientY });
-      addNode(editorKey, nodeType, position.x, position.y);
+      editorHistory.addNode(editorKey, nodeType, position.x, position.y);
     },
-    [editorKey, draggedNodeType, screenToFlowPosition, addNode],
+    [editorKey, draggedNodeType, screenToFlowPosition],
   );
+
+  if (!descriptorsReady || !documentReady) {
+    return <div className="graph-canvas" />;
+  }
 
   return (
     <div className="graph-canvas">

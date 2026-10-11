@@ -11,7 +11,7 @@ import { scopeKey } from '../../lib/scopeKey';
 import { ViewportHeader } from './ViewportHeader';
 import { ChatView } from '../chat/ChatView';
 import { StreamConfigPage } from '../config/StreamConfigPage';
-import { UnsavedDot } from '../ui/UnsavedDot';
+import { ConfigUnsavedDot } from '../ui/UnsavedDot';
 import { LiveCanvasPane } from '../canvas/LiveCanvasPane';
 
 interface ViewportContentProps {
@@ -25,9 +25,11 @@ interface ViewportContentProps {
 // this subscription fills: the header directly, the chat pane via useRunStatus
 // (the FlexLayout factory memoizes tab content, so props do not reach it).
 export function ViewportContent({ stream, promoted }: ViewportContentProps) {
-  const model = useMemo(() => createViewportModel(), []);
+  const model = useMemo(() => createViewportModel(stream.id), [stream.id]);
   const { data: state } = useProjectionState(stream.id);
   const runStatus = state ? (readValueSlot(state, 'run_status') ?? null) : null;
+  const { data: instance } = useInstance(stream.instanceRef ?? '');
+  const assistantName = instance?.name ?? 'Assistant';
 
   return (
     <div className="viewport-content">
@@ -41,7 +43,7 @@ export function ViewportContent({ stream, promoted }: ViewportContentProps) {
             // Unsaved-changes indicator on the stream config pane tab (D-CS-053).
             if (node.getComponent() === 'config') {
               renderValues.buttons.push(
-                <UnsavedDot key="unsaved" scopeKey={scopeKey('stream', stream.id)} />,
+                <ConfigUnsavedDot key="unsaved" scopeKey={scopeKey('stream', stream.id)} />,
               );
             }
           }}
@@ -52,7 +54,7 @@ export function ViewportContent({ stream, promoted }: ViewportContentProps) {
                 <ChatView
                   streamId={stream.id}
                   instanceRef={stream.instanceRef}
-                  assistantName={promoted.display.name}
+                  assistantName={assistantName}
                 />
               );
             }

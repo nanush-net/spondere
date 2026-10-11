@@ -43,9 +43,8 @@
   white-space: nowrap;
 }
 
-.stream-row-card:hover .stream-row-name {
-  color: var(--color-text);
-}
+/* The name's hover color is owned by the shared EditableName primitive
+   (editable-name.css) - not overridden here. */
 
 .stream-row-actions {
   display: flex;

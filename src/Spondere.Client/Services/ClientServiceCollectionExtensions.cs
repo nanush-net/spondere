@@ -59,6 +59,17 @@ public static class ClientServiceCollectionExtensions
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".spondere", "pools"),
             sp.GetRequiredService<ILogger<PoolService>>()));
 
+        // Crash draft + backup files (D-UI-024). Per-device, under ~/.spondere.
+        services.AddSingleton(sp =>
+        {
+            string spondereDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".spondere");
+            return new CrashDraftService(
+                Path.Combine(spondereDir, "drafts"),
+                Path.Combine(spondereDir, "backups"),
+                sp.GetRequiredService<ILogger<CrashDraftService>>());
+        });
+
         // Config services: instance profile edits (ConfigService) and stream
         // config overrides + effective-profile reconstruction (StreamConfigService).
         services.AddSingleton(sp => new ConfigService(
@@ -125,6 +136,27 @@ public static class ClientServiceCollectionExtensions
                 SupportsFreeForm = true,
                 PoolName = "spondere.prompts",
                 Widget = Widget.MdBox
+            });
+            // Port-only core types: a runtime payload, not config. No pool, no
+            // free-form - the profile has no way to supply a value, so these are
+            // never config-surfaced (the extractor's config-capability guard).
+            // Registered so the extractor does not misreport them as a missing
+            // type provider (D-CS-043).
+            typeRegistry.RegisterDefinition(new TypeDefinition
+            {
+                TypeName = "Spondere.UserMessage",
+                ClrType = typeof(string),
+                Surfacing = Surfacing.Authored,
+                SupportsPool = false,
+                SupportsFreeForm = false
+            });
+            typeRegistry.RegisterDefinition(new TypeDefinition
+            {
+                TypeName = "Spondere.LLMResponse",
+                ClrType = typeof(string),
+                Surfacing = Surfacing.Authored,
+                SupportsPool = false,
+                SupportsFreeForm = false
             });
             typeRegistry.RegisterValidator(new ModelPoolValidator());
             return typeRegistry;

@@ -9,6 +9,7 @@ import {
 } from "@xyflow/react";
 import type { SpondereNodeData } from "../../lib/graphTranslate";
 import { humanizeName } from "../config/fieldLabels";
+import { Tooltip } from "../ui/Tooltip";
 
 // Ports carry no per-type color. Many types are planned, user-authored types
 // arrive with them, and the distinguishable-color space is small - a hue per
@@ -79,10 +80,26 @@ export function SpondereNode({ data }: NodeProps<Node<SpondereNodeData>>) {
 
   const highlight = useConnection<Node<SpondereNodeData>, ConnectionHighlight>(selectHighlight);
 
+  const issues = data.issues ?? [];
+
   return (
     <div className="spondere-node">
       <div className="spondere-node__header">
         <span className="spondere-node__label">{data.displayName ?? data.nodeType}</span>
+        {issues.length > 0 && (
+          <Tooltip
+            content={issues.map((issue) => (
+              <div key={`${issue.check}-${issue.key ?? ""}`} className="spondere-node__issue-line">
+                <span className="spondere-node__issue-problem">{issue.problem}</span>
+                <span className="spondere-node__issue-resolution">{issue.resolution}</span>
+              </div>
+            ))}
+          >
+            <span className="spondere-node__issue-badge" aria-label={`${issues.length} issues`}>
+              {issues.length}
+            </span>
+          </Tooltip>
+        )}
       </div>
       {/* Two columns: inputs on the left, outputs on the right, both starting at
           the top of the ports section. */}

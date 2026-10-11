@@ -1,0 +1,48 @@
+import { useMutation } from "@tanstack/react-query";
+import type { HubConnection } from "@microsoft/signalr";
+import { useHubs } from "../connection/HubContext";
+import { useEditorStore } from "../store/editorStore";
+import { useValidationStore } from "../store/validationStore";
+import { useSaveArchetype } from "./useSaveArchetype";
+import type { ValidationResultDto } from "../types/wire";
+
+// Run full validation on an editor's current graph and apply the result: the
+// issue set replaces the validation store's, and a pass stamps the validated
+// hash (badge appears). Returns whether it passed - the caller auto-saves on a
+// pass (D-UI-024 amended: a successful validation saves, so the hash persists).
+// Shared by the Validate button and the import path.
+export async function validateEditor(
+  roster: HubConnection,
+  editorKey: string,
+): Promise<boolean> {
+  const doc = useEditorStore.getState().editors[editorKey];
+  if (!doc) return false;
+
+  const result = await roster.invoke<ValidationResultDto>("ValidateGraph", {
+    nodes: doc.nodes,
+    edges: doc.edges,
+    graphHash: "",
+  });
+
+  useValidationStore.getState().setFullResult(editorKey, result);
+  if (result.passed) {
+    useEditorStore.getState().markValidated(editorKey, result.hash);
+  }
+  return result.passed;
+}
+
+// Mutation: RosterHub.ValidateGraph (the Validate button). The graph is a
+// snapshot at call time - edits during the call clear the hash anyway. On a
+// pass the archetype is auto-saved so the validation hash persists (D-UI-024
+// amended) - the save reads the hash markValidated just stamped.
+export function useValidateGraph(editorKey: string) {
+  const { roster } = useHubs();
+  const saveArchetype = useSaveArchetype();
+
+  return useMutation({
+    mutationFn: () => validateEditor(roster, editorKey),
+    onSuccess: (passed) => {
+      if (passed) saveArchetype.mutate(editorKey);
+    },
+  });
+}

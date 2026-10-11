@@ -56,7 +56,7 @@ internal static class ConfigValidator
                 issues.Add(new ConfigIssue(
                     input.Key,
                     "missing-required-input",
-                    $"Required input '{input.Key}' has no profile value. Set a value for this input in the config profile."));
+                    $"Node '{input.NodeDisplayName}' has no value for required input '{input.InputName}'. Set a value for this input in the config profile. (node id {input.NodeId})"));
             }
         }
     }

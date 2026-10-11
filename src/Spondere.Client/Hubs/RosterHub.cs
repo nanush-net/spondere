@@ -5,7 +5,9 @@ using Spondere.Client.Services;
 using Spondere.Config;
 using Spondere.Core.Config;
 using Spondere.Core.Events;
+using Spondere.Core.Graphs;
 using Spondere.Engine.Registries;
+using Spondere.Engine.Validation;
 
 namespace Spondere.Client.Hubs;
 
@@ -18,6 +20,7 @@ public sealed class RosterHub : Hub
     private readonly RunService _runService;
     private readonly ConfigService _configService;
     private readonly PoolService _poolService;
+    private readonly CrashDraftService _crashDraftService;
     private readonly NodeRegistry _nodeRegistry;
     private readonly TypeRegistry _typeRegistry;
     private readonly ILogger<RosterHub> _logger;
@@ -27,6 +30,7 @@ public sealed class RosterHub : Hub
         RunService runService,
         ConfigService configService,
         PoolService poolService,
+        CrashDraftService crashDraftService,
         NodeRegistry nodeRegistry,
         TypeRegistry typeRegistry,
         ILogger<RosterHub> logger)
@@ -35,6 +39,7 @@ public sealed class RosterHub : Hub
         _runService = runService;
         _configService = configService;
         _poolService = poolService;
+        _crashDraftService = crashDraftService;
         _nodeRegistry = nodeRegistry;
         _typeRegistry = typeRegistry;
         _logger = logger;
@@ -73,6 +78,86 @@ public sealed class RosterHub : Hub
 
     public Task<Archetype?> GetArchetype(string id)
         => _entityService.GetArchetypeAsync(id, Context.ConnectionAborted);
+
+    // Create a new archetype (empty graph, default name). The client process
+    // mints the ID (D-UI-028); the browser opens the editor with the returned
+    // entity's real ID.
+    public Task<Archetype> CreateArchetype(string name)
+        => _entityService.CreateArchetypeAsync(
+            name,
+            new ArchetypeGraph([], [], string.Empty),
+            new ConfigPageLayout([]),
+            Context.ConnectionAborted);
+
+    // Save an archetype from the editor. The browser sends the full entity with
+    // a stale validation hash (empty by design, D-GE-030); the load-time hash
+    // check catches it. The client process persists and fires OnArchetypeUpdated.
+    // The hub is the composition point: on success it rotates the crash draft
+    // into the backup set (D-UI-024) - the browser knows nothing about drafts.
+    public async Task<Archetype> UpdateArchetype(Archetype archetype)
+    {
+        Archetype updated = await _entityService.UpdateArchetypeAsync(archetype, Context.ConnectionAborted);
+        _crashDraftService.RenameToBackup(archetype.Id);
+        return updated;
+    }
+
+    // Full graph validation (D-GE-020). GraphValidator stays internal to Engine;
+    // the DTOs map at this boundary. A pass carries the validation hash (D-GE-021).
+    public Task<ValidationResultDto> ValidateGraph(ArchetypeGraph graph)
+    {
+        ValidationOutcome outcome = GraphValidator.Validate(graph.Nodes, graph.Edges, _nodeRegistry);
+
+        if (outcome.Graph is not null)
+            return Task.FromResult(new ValidationResultDto(true, outcome.Graph.GraphHash, []));
+
+        IReadOnlyList<ValidationIssueDto> issues = outcome.Report!.Issues
+            .Select(ToValidationIssueDto)
+            .ToList();
+        return Task.FromResult(new ValidationResultDto(false, string.Empty, issues));
+    }
+
+    // One individual check in real time during editing (D-GE-029). Returns the
+    // first issue the check finds, or null when the graph passes it.
+    public Task<ValidationIssueDto?> RunCheck(string checkName, ArchetypeGraph graph)
+    {
+        ValidationIssue? issue = GraphValidator.RunCheck(checkName, graph.Nodes, graph.Edges, _nodeRegistry);
+        return Task.FromResult(issue is null ? null : ToValidationIssueDto(issue));
+    }
+
+    private static ValidationIssueDto ToValidationIssueDto(ValidationIssue issue) =>
+        new(issue.Check, issue.Key, issue.Problem, issue.Resolution);
+
+    // --- Crash draft (global scope, D-UI-024) ---
+
+    public Task SaveCrashDraft(DraftPayloadDto draft)
+        => _crashDraftService.SaveDraftAsync(
+            new CrashDraft(
+                draft.ArchetypeId,
+                draft.Name,
+                draft.Graph,
+                draft.Layout,
+                draft.LastValidatedHash,
+                DateTime.UtcNow),
+            Context.ConnectionAborted);
+
+    public async Task<DraftPayloadDto?> LoadCrashDraft(string archetypeId)
+    {
+        CrashDraft? draft = await _crashDraftService.LoadDraftAsync(archetypeId, Context.ConnectionAborted);
+        return draft is null
+            ? null
+            : new DraftPayloadDto(draft.ArchetypeId, draft.Name, draft.Graph, draft.Layout, draft.LastValidatedHash);
+    }
+
+    public async Task<IReadOnlyList<DraftEntryDto>> ListCrashDrafts()
+    {
+        IReadOnlyList<CrashDraft> drafts = await _crashDraftService.ListDraftsAsync(Context.ConnectionAborted);
+        return drafts
+            .Select(d => new DraftEntryDto(d.ArchetypeId, d.Name, d.SavedAt))
+            .ToList();
+    }
+
+    public Task<bool> DeleteCrashDraft(string archetypeId)
+        => Task.FromResult(_crashDraftService.DeleteDraft(archetypeId));
 
     // All registered node descriptors, for the canvas palette and drag-time
     // connection validation. NodeRegistry is internal to Engine; Client has
@@ -135,8 +220,11 @@ public sealed class RosterHub : Hub
     public Task<Instance> CreateInstance(string archetypeRef, Profile profile, string? name)
         => _entityService.CreateInstanceAsync(name, archetypeRef, profile, null, Context.ConnectionAborted);
 
-    public Task<Promoted> CreatePromoted(string instanceRef, string displayName)
-        => _entityService.CreatePromotedAsync(instanceRef, displayName, null, Context.ConnectionAborted);
+    public Task<Instance?> RenameInstance(string instanceId, string name)
+        => _entityService.RenameInstanceAsync(instanceId, name, Context.ConnectionAborted);
+
+    public Task<Promoted> CreatePromoted(string instanceRef)
+        => _entityService.CreatePromotedAsync(instanceRef, Context.ConnectionAborted);
 
     public Task<bool> DeletePromoted(string promotedId)
         => _entityService.DeletePromotedAsync(promotedId, Context.ConnectionAborted);

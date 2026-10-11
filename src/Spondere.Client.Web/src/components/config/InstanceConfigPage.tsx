@@ -5,6 +5,7 @@ import { useArchetype } from "../../queries/useArchetype";
 import { useInstanceProfileIssues } from "../../queries/useInstanceProfileIssues";
 import { useRoster } from "../../queries/useRoster";
 import { useUpdateProfile } from "../../queries/useUpdateProfile";
+import { useRenameInstance } from "../../queries/useRenameInstance";
 import { useConfigStore } from "../../store/configStore";
 import { ConfigHeader } from "./ConfigHeader";
 import { ConfigForm } from "./ConfigForm";
@@ -16,13 +17,20 @@ interface InstanceConfigPageProps {
   instanceId: string;
   archetypeId: string;
   title: string;
+  // Open this instance's archetype editor (find-or-select its viewport tab).
+  onOpenArchetype: (archetypeId: string, name: string) => void;
 }
 
 // Instance config viewport (outer tab): edits the Instance Profile. Save
 // persists the profile whether or not it validates (D-CS-053); issues ride back
 // in the result. Shares the presentational layer (ConfigHeader, ConfigForm) with
 // the stream config pane; only the save path differs.
-export function InstanceConfigPage({ instanceId, archetypeId, title }: InstanceConfigPageProps) {
+export function InstanceConfigPage({
+  instanceId,
+  archetypeId,
+  title,
+  onOpenArchetype,
+}: InstanceConfigPageProps) {
   const { data: surface, isLoading: surfaceLoading } = useConfigSurface(archetypeId);
   const { data: archetype } = useArchetype(archetypeId);
   const { data: instance } = useInstance(instanceId);
@@ -35,6 +43,7 @@ export function InstanceConfigPage({ instanceId, archetypeId, title }: InstanceC
   const draft = useConfigStore((s) => s.instanceDrafts[instanceId]);
 
   const updateProfile = useUpdateProfile();
+  const renameInstance = useRenameInstance();
 
   // Seed the edit buffer from the stored profile once it is available. init* is
   // a no-op when a buffer already exists, so this never clobbers unsaved edits.
@@ -60,6 +69,10 @@ export function InstanceConfigPage({ instanceId, archetypeId, title }: InstanceC
   const layout: ConfigPageLayout = archetype?.layout ?? { sections: [] };
   const promoted = roster?.promoted.some((p) => p.instanceRef === instanceId) ?? false;
 
+  // Prefer the live instance name (D-CS-051) over the tab-config snapshot, so a
+  // rename reflects immediately; the snapshot is the fallback until it loads.
+  const instanceTitle = instance?.name ?? title;
+
   const handleChange = (key: string, value: unknown, source: string) =>
     updateValue("instance", instanceId, key, value, source);
 
@@ -74,11 +87,13 @@ export function InstanceConfigPage({ instanceId, archetypeId, title }: InstanceC
   return (
     <div className="config-page">
       <ConfigHeader
-        title={title}
+        title={instanceTitle}
         onSave={handleSave}
         saving={updateProfile.isPending}
         dirty={dirty}
         promoted={promoted}
+        onOpenArchetype={() => onOpenArchetype(archetypeId, archetype?.name ?? "Untitled")}
+        onRenameTitle={(next) => renameInstance.mutate({ instanceId, name: next })}
       />
       <ConfigForm
         surface={surface}

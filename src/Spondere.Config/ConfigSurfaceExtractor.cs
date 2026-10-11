@@ -11,10 +11,12 @@ namespace Spondere.Config;
 // the ConfigSurface for resolved inputs, keyed issues (D-CS-030) for states
 // the walk could not classify. Port wins over config (D-GE-010); unconnected
 // resource types are auto-surfaced (L3, D-GE-015); unconnected payload types
-// are surfaced if flagged in NodeConfig.SurfacedInputs (L2, D-GE-011).
-// A port whose type has no TypeDefinition is emitted as an issue
-// ("port-type-not-registered") and skipped as an input - the user must
-// install the type provider; it is never silently dropped.
+// are surfaced if flagged in NodeConfig.SurfacedInputs (L2, D-GE-011). A
+// registered type that config cannot provide (neither pool nor free-form,
+// D-GE-057) is port-only - never config-surfaced. A port whose type has no
+// TypeDefinition is emitted as an issue ("port-type-not-registered") and
+// skipped as an input - the user must install the type provider; it is
+// never silently dropped.
 // An unregistered node type is surfaced as an issue so contract misuse
 // reports instead of crashing. Extraction is not gated by graph validation
 // (D-CS-043). (D-GE-059: takes ArchetypeGraph, not ValidatedGraph)
@@ -63,10 +65,18 @@ internal static class ConfigSurfaceExtractor
 
                 TypeDefinition typeDefinition = typeRegistry.ResolveDefinition(port.TypeName);
 
+                // A type config cannot provide is port-only: neither pool nor
+                // free-form, so the profile has no way to supply a value. It
+                // stays a canvas port and is never config-surfaced, even when
+                // auto or flagged (D-GE-057: the two booleans are the type's
+                // config-capability).
+                if (!typeDefinition.SupportsPool && !typeDefinition.SupportsFreeForm)
+                    continue;
+
                 if (typeDefinition.Surfacing == Surfacing.Auto
                     || node.Config?.SurfacedInputs.Contains(port.Name) == true)
                 {
-                    inputs.Add(CreateConfigInput(node, port, typeDefinition, nodeDefaults, node.NodeType));
+                    inputs.Add(CreateConfigInput(node, port, typeDefinition, nodeDefaults, node.DisplayName ?? node.NodeType));
                 }
             }
         }

@@ -9,7 +9,7 @@ import type { EventStream, Promoted } from '../../types/wire';
 interface CatalogViewportProps {
   onOpenStream: (stream: EventStream, promoted: Promoted) => void;
   onOpenConfig: (instanceId: string, archetypeId: string, title: string) => void;
-  onOpenArchetypeEditor: (archetypeId: string, name: string, isNew?: boolean) => void;
+  onOpenArchetypeEditor: (archetypeId: string, name: string) => void;
 }
 
 // Catalog viewport content (outer tab). No viewport-level header - the surface

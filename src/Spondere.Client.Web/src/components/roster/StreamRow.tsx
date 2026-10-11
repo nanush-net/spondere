@@ -3,7 +3,7 @@ import { IconButton } from '../ui/IconButton';
 import type { EventStream } from '../../types/wire';
 import { useHubs } from '../../connection/HubContext';
 import { useStreamStatus, isActiveStatus } from '../../queries/useStreamStatus';
-import { EditableStreamName } from '../ui/EditableStreamName';
+import { EditableName } from '../ui/EditableName';
 
 interface StreamRowProps {
   stream: EventStream;
@@ -27,9 +27,9 @@ export function StreamRow({ stream, onOpen }: StreamRowProps) {
             isActiveStatus(status) ? 'status-dot--running' : 'status-dot--idle'
           }`}
         />
-        <EditableStreamName
-          streamId={stream.id}
-          name={stream.name}
+        <EditableName
+          value={stream.name}
+          onCommit={(next) => roster.invoke('RenameStream', stream.id, next)}
           className="stream-row-name"
           onActivate={onOpen}
         />

@@ -41,7 +41,7 @@ export function CatalogInstanceRow({
   const [expanded, setExpanded] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const displayName = promoted?.display.name ?? instance.name ?? 'Unnamed instance';
+  const displayName = instance.name ?? 'Unnamed instance';
 
   const handleOpenConfig = () => {
     onOpenConfig(instance.id, instance.archetypeRef, displayName);
@@ -116,8 +116,10 @@ export function CatalogInstanceRow({
         onClose={() => setConfirmDelete(false)}
         title="Archive instance"
         message={`Archive "${displayName}"? Its streams are archived and its roster entry removed. Event tapes are preserved on disk.`}
-        confirmLabel="Archive"
-        onConfirm={() => void handleDeleteInstance()}
+        buttons={[
+          { label: 'Cancel', onClick: () => setConfirmDelete(false) },
+          { label: 'Archive', tone: 'danger', onClick: () => void handleDeleteInstance() },
+        ]}
       />
     </div>
   );

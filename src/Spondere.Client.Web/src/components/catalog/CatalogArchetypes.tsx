@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { IconButton } from '../ui/IconButton';
 import { useHubs } from '../../connection/HubContext';
 import { useArchetypes } from '../../queries/useArchetypes';
+import { useCreateArchetype } from '../../queries/useCreateArchetype';
 import { useInstances } from '../../queries/useInstances';
 import type { Archetype, Instance } from '../../types/wire';
 
@@ -13,9 +14,9 @@ interface CatalogArchetypesProps {
   // Instances pane and highlight it.
   onOpenInstance: (instanceId: string) => void;
   highlightedArchetypeId: string | null;
-  // Open the graph editor for an archetype (existing), or for a new one when
-  // isNew is true (the id is generated here).
-  onOpenArchetypeEditor: (archetypeId: string, name: string, isNew?: boolean) => void;
+  // Open the graph editor for an archetype. The entity always exists first
+  // (D-UI-028) - "New Archetype" creates it before calling this.
+  onOpenArchetypeEditor: (archetypeId: string, name: string) => void;
 }
 
 // Catalog archetypes tab: every archetype, from the catalog query. Mirrors the
@@ -30,6 +31,14 @@ export function CatalogArchetypes({
 }: CatalogArchetypesProps) {
   const { data: archetypes, isLoading } = useArchetypes();
   const { data: instances } = useInstances();
+  const createArchetype = useCreateArchetype();
+
+  // Create the entity first (the client process mints the ID, D-UI-028), then
+  // open its editor with the real ID. No browser-minted IDs.
+  const handleNewArchetype = async () => {
+    const archetype = await createArchetype.mutateAsync('New Archetype');
+    onOpenArchetypeEditor(archetype.id, archetype.name ?? 'New Archetype');
+  };
 
   if (isLoading) {
     return <span className="catalog-empty">Loading…</span>;
@@ -46,7 +55,7 @@ export function CatalogArchetypes({
     <div className="catalog-list">
       <button
         className="catalog-new-archetype"
-        onClick={() => onOpenArchetypeEditor(crypto.randomUUID(), 'New Archetype', true)}
+        onClick={() => void handleNewArchetype()}
       >
         <Plus size={14} />
         New Archetype
@@ -76,7 +85,7 @@ interface CatalogArchetypeRowProps {
   instances: Instance[];
   onInstanceCreated: () => void;
   onOpenInstance: (instanceId: string) => void;
-  onOpenArchetypeEditor: (archetypeId: string, name: string, isNew?: boolean) => void;
+  onOpenArchetypeEditor: (archetypeId: string, name: string) => void;
   highlighted: boolean;
 }
 

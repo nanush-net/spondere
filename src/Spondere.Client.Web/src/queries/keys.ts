@@ -19,5 +19,6 @@ export const queryKeys = {
     ["instance", instanceId, "profileIssues"] as const,
   instances: () => ["instances"] as const,
   archetypes: () => ["archetypes"] as const,
+  crashDrafts: () => ["crashDrafts"] as const,
   nodeDescriptors: () => ["nodeDescriptors"] as const,
 };

@@ -35,6 +35,7 @@
 @import './components/canvas/node-palette.css';
 @import './components/canvas/node-inspector.css';
 @import './components/canvas/node-context-menu.css';
+@import './components/canvas/validation-panel.css';
 
 /* -----------------------------------------------------------------------
    Font face declarations

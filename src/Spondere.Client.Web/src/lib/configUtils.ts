@@ -1,5 +1,5 @@
 import type { ConfigDraft } from "../store/configStore";
-import type { ConfigEntry, Profile } from "../types/wire";
+import type { ConfigEntry, Profile, StreamConfigDto } from "../types/wire";
 
 // Structural equality for config values. Replaces JSON.stringify comparisons
 // that are order-sensitive and fail for undefined. Config values are
@@ -46,4 +46,23 @@ export function buildProfile(draft: ConfigDraft): Profile {
     values[key] = { value, source: draft.source[key] ?? "FreeForm" };
   }
   return { values };
+}
+
+// Stream mode: one ConfigChanged override per changed field. Compare the buffer
+// against the base profile to find changed keys; the old value is the base
+// value, the new value is the buffer value. `apply` writes one override event.
+export function saveStreamOverrides(
+  draft: ConfigDraft,
+  streamConfig: StreamConfigDto,
+  apply: (params: { key: string; oldValue: unknown; newValue: unknown }) => Promise<unknown>,
+): Promise<unknown>[] {
+  const applied: Promise<unknown>[] = [];
+
+  for (const [key, value] of Object.entries(draft.values)) {
+    const oldValue = streamConfig.baseProfile.values[key]?.value ?? null;
+    if (valueEquals(oldValue, value)) continue;
+    applied.push(apply({ key, oldValue, newValue: value }));
+  }
+
+  return applied;
 }

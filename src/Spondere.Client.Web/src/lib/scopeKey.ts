@@ -4,7 +4,7 @@
 export type DraftScope = "instance" | "stream";
 
 // Build the unsaved-indicator scope key. Used by the config pages (publish) and
-// UnsavedDot (read). Centralized so the format cannot drift.
+// ConfigUnsavedDot (read). Centralized so the format cannot drift.
 export function scopeKey(scope: DraftScope, id: string): string {
   return `${scope}:${id}`;
 }

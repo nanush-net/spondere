@@ -1,6 +1,8 @@
 import type { EventStream, Promoted } from '../../types/wire';
 import { useStreamName } from '../../queries/useStreamName';
-import { EditableStreamName } from '../ui/EditableStreamName';
+import { useInstance } from '../../queries/useInstance';
+import { useHubs } from '../../connection/HubContext';
+import { EditableName } from '../ui/EditableName';
 import { Badge, type BadgeTone } from '../ui/Badge';
 
 interface ViewportHeaderProps {
@@ -14,20 +16,23 @@ interface ViewportHeaderProps {
 // stream name is editable in place (D-UI-052) and reads the live name from the
 // roster cache.
 export function ViewportHeader({ stream, promoted, runStatus }: ViewportHeaderProps) {
+  const { roster } = useHubs();
   const streamName = useStreamName(stream.id, stream.name);
+  const { data: instance } = useInstance(promoted.instanceRef);
+  const instanceName = instance?.name ?? 'Unnamed instance';
 
   return (
     <div className="viewport-header">
       <div className="viewport-header-field">
         <span className="viewport-header-eyebrow">INSTANCE</span>
-        <span className="viewport-header-name">{promoted.display.name}</span>
+        <span className="viewport-header-name">{instanceName}</span>
       </div>
       <span className="viewport-header-divider" />
       <div className="viewport-header-field">
         <span className="viewport-header-eyebrow">STREAM NAME</span>
-        <EditableStreamName
-          streamId={stream.id}
-          name={streamName}
+        <EditableName
+          value={streamName}
+          onCommit={(next) => roster.invoke('RenameStream', stream.id, next)}
           className="viewport-header-name"
         />
       </div>

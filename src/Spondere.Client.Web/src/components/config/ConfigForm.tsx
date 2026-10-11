@@ -26,20 +26,31 @@ interface RenderItem {
   label: string | null;
 }
 
+// A group of items within a section. A section authored by the user renders one
+// flat subsection (label null - no heading); the Default container renders one
+// subsection per node, headed by the node's name, so unplaced inputs stay
+// attributable to their node.
+interface RenderSubsection {
+  id: string;
+  label: string | null;
+  items: RenderItem[];
+}
+
 interface RenderSection {
   id: string;
   label: string;
   collapsible: boolean;
-  items: RenderItem[];
+  subsections: RenderSubsection[];
 }
 
 const EMPTY_KEYS = new Set<string>();
 const noop = () => {};
 
-// Shared form renderer. Sections come from the authored layout when present;
-// otherwise a default layout is generated (one section per node). Surfaced
-// inputs the layout does not reference land in a "Default" container. Issues
-// are mapped to their fields by config key.
+// Shared form renderer. There is one path: the authored layout's sections
+// render in order, and surfaced inputs it does not reference land in a
+// "Default" container (grouped per node). A new archetype ships an empty
+// authored layout, so all its inputs start in Default until the author places
+// them. Issues are mapped to their fields by config key.
 export function ConfigForm({
   surface,
   layout,
@@ -53,6 +64,20 @@ export function ConfigForm({
   const issuesByKey = buildIssuesByKey(issues);
   const sections = buildSections(surface, layout, inputByKey);
 
+  const renderItems = (items: RenderItem[]) =>
+    items.map(({ input, label }) => (
+      <ConfigField
+        key={input.key}
+        input={input}
+        label={label}
+        value={values[input.key]}
+        issues={issuesByKey.get(input.key) ?? []}
+        overridden={overriddenKeys.has(input.key)}
+        onRevert={() => onRevert(input.key)}
+        onChange={onChange}
+      />
+    ));
+
   return (
     <div className="config-form">
       {sections.map((section) => (
@@ -61,18 +86,25 @@ export function ConfigForm({
           label={section.label}
           collapsible={section.collapsible}
         >
-          {section.items.map(({ input, label }) => (
-            <ConfigField
-              key={input.key}
-              input={input}
-              label={label}
-              value={values[input.key]}
-              issues={issuesByKey.get(input.key) ?? []}
-              overridden={overriddenKeys.has(input.key)}
-              onRevert={() => onRevert(input.key)}
-              onChange={onChange}
-            />
-          ))}
+          {section.subsections.map((subsection) =>
+            // A labelled subsection is a per-node group (Default container):
+            // its own collapsible section. An unlabelled one is the authored
+            // section's own flat content - no nested heading.
+            subsection.label === null ? (
+              <div className="config-subsection" key={subsection.id}>
+                {renderItems(subsection.items)}
+              </div>
+            ) : (
+              <ConfigSection
+                key={subsection.id}
+                variant="subsection"
+                label={subsection.label}
+                collapsible
+              >
+                {renderItems(subsection.items)}
+              </ConfigSection>
+            ),
+          )}
         </ConfigSection>
       ))}
     </div>
@@ -88,8 +120,6 @@ function buildSections(
   layout: ConfigPageLayout,
   inputByKey: Map<string, ConfigInputDto>,
 ): RenderSection[] {
-  if (layout.sections.length === 0) return generateDefaultSections(surface);
-
   const referenced = new Set<string>();
   const sections: RenderSection[] = [];
 
@@ -104,37 +134,39 @@ function buildSections(
 
     if (items.length === 0) continue;
 
+    // An authored section is one flat group - the user's own grouping, no
+    // per-node heading.
     sections.push({
       id: section.id,
       label: section.labelOverride ?? humanizeName(items[0].input.nodeDisplayName),
       collapsible: section.collapsible,
-      items,
+      subsections: [{ id: section.id, label: null, items }],
     });
   }
 
-  // Default container: surfaced inputs the layout does not reference.
+  // Default container: surfaced inputs the layout does not reference, grouped
+  // into one named subsection per node so each unplaced input stays
+  // attributable to its node.
   const unreferenced = surface.inputs.filter((input) => !referenced.has(input.key));
   if (unreferenced.length > 0) {
     sections.unshift({
       id: "default",
       label: "Default",
       collapsible: true,
-      items: unreferenced.map((input) => ({ input, label: null })),
+      subsections: subsectionsByNode(unreferenced),
     });
   }
 
   return sections;
 }
 
-// No authored layout: one section per node, in surface order, labelled by the
-// node display name.
-function generateDefaultSections(surface: ConfigSurface): RenderSection[] {
-  const byNode = groupBy(surface.inputs, (input) => input.nodeId);
+// Group inputs into one subsection per node, headed by the node's display name.
+function subsectionsByNode(inputs: ConfigInputDto[]): RenderSubsection[] {
+  const byNode = groupBy(inputs, (input) => input.nodeId);
 
-  return Array.from(byNode.entries()).map(([nodeId, inputs]) => ({
+  return Array.from(byNode.entries()).map(([nodeId, nodeInputs]) => ({
     id: nodeId,
-    label: humanizeName(inputs[0].nodeDisplayName),
-    collapsible: true,
-    items: inputs.map((input) => ({ input, label: null })),
+    label: humanizeName(nodeInputs[0].nodeDisplayName),
+    items: nodeInputs.map((input) => ({ input, label: null })),
   }));
 }

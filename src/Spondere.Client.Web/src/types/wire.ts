@@ -4,11 +4,12 @@
 // producing clean plain JSON. Browser receives native JS values.
 // (Resolved design point 1: no DTO needed for push direction.)
 
+// A per-user roster entry referencing an instance. Carries no display name -
+// the instance's own Name (D-CS-051) is the single shared label.
 export interface Promoted {
   id: string;
   userId: string;
   instanceRef: string;
-  display: { name: string; icon: string | null };
 }
 
 export interface Instance {
@@ -218,4 +219,35 @@ export interface StreamConfigDto {
 // reference fields. Snake_case because the server serializes verbatim.
 export interface ModelRef {
   model_id: string;
+}
+
+// --- Graph validation (RosterHub.ValidateGraph / RunCheck) ---
+
+export interface ValidationIssueDto {
+  check: string;
+  key: string | null; // node id, or edge key; null for graph-wide issues
+  problem: string;
+  resolution: string;
+}
+
+export interface ValidationResultDto {
+  passed: boolean;
+  hash: string; // empty when validation failed
+  issues: ValidationIssueDto[];
+}
+
+// --- Crash draft (RosterHub.SaveCrashDraft / LoadCrashDraft / ListCrashDrafts) ---
+
+export interface DraftPayloadDto {
+  archetypeId: string;
+  name: string;
+  graph: ArchetypeGraph;
+  layout: ConfigPageLayout;
+  lastValidatedHash: string | null;
+}
+
+export interface DraftEntryDto {
+  archetypeId: string;
+  name: string;
+  savedAt: string;
 }

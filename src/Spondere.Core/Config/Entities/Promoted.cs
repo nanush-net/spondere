@@ -5,6 +5,11 @@ namespace Spondere.Core.Config;
 // whether to promote it. The sidebar is client-side, per-user,
 // per-device (D-CS-025). Promotion is a separate per-user layer, not
 // part of duplication.
+//
+// Carries no display metadata: the instance's own Name (D-CS-051) is the
+// single human-readable label, shared across every surface. The former
+// per-user PromotedDisplay (D-CS-021) was dropped - two name sources for one
+// instance diverged, and the shared name is what the UI shows everywhere.
 public sealed record Promoted : ISpondereEntity
 {
     public string Id { get; }                        // store-assigned entity ID
@@ -13,17 +18,13 @@ public sealed record Promoted : ISpondereEntity
 
     public string InstanceRef { get; }               // reference to the Instance entity
 
-    public PromotedDisplay Display { get; }          // personal display metadata
-
     public Promoted(
         string id,
         string userId,
-        string instanceRef,
-        PromotedDisplay display)
+        string instanceRef)
     {
         Id = id;
         UserId = userId;
         InstanceRef = instanceRef;
-        Display = display;
     }
 }

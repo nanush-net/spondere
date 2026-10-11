@@ -29,6 +29,8 @@ internal sealed class RosterNotifier
     internal void Start()
     {
         _entityService.OnEntityCreated += OnEntityCreated;
+        _entityService.OnArchetypeUpdated += OnArchetypeUpdated;
+        _entityService.OnInstanceUpdated += OnInstanceUpdated;
         _entityService.OnEventStreamDeleted += OnEventStreamDeleted;
         _entityService.OnEventStreamRenamed += OnEventStreamRenamed;
         _entityService.OnPromotedDeleted += OnPromotedDeleted;
@@ -48,6 +50,30 @@ internal sealed class RosterNotifier
             .SendAsync("RosterUpdated", entityTypeName, entity, CancellationToken.None);
 
         _logger.LogDebug("Pushed roster update for {EntityType}", entityTypeName);
+    }
+
+    // Broadcasts an archetype save to all connected browsers. Sends the
+    // archetype ID so the browser invalidates that archetype's cache entry and
+    // the catalog list.
+    private void OnArchetypeUpdated(Archetype archetype)
+    {
+        _ = _hubContext.Clients
+            .All
+            .SendAsync("ArchetypeUpdated", archetype.Id, CancellationToken.None);
+
+        _logger.LogDebug("Pushed archetype update for {ArchetypeId}", archetype.Id);
+    }
+
+    // Broadcasts an instance update to all connected browsers. Sends the
+    // instance ID so the browser invalidates that instance's cache entry and
+    // the catalog list - a rename (or any instance edit) then reads fresh.
+    private void OnInstanceUpdated(Instance instance)
+    {
+        _ = _hubContext.Clients
+            .All
+            .SendAsync("InstanceUpdated", instance.Id, CancellationToken.None);
+
+        _logger.LogDebug("Pushed instance update for {InstanceId}", instance.Id);
     }
 
     // Broadcasts stream deletion to all connected browsers. Sends the stream

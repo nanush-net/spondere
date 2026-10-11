@@ -5,7 +5,7 @@ import { Model, type IJsonModel } from 'flexlayout-react';
 // Each viewport owns its own model - panes cannot cross viewport boundaries.
 // =========================================================================
 
-export function createViewportModel(): Model {
+export function createViewportModel(streamId: string): Model {
   const json: IJsonModel = {
     global: {
       tabEnableClose: false,
@@ -38,6 +38,9 @@ export function createViewportModel(): Model {
               type: 'tab',
               name: 'Config',
               component: 'config',
+              // The stream this config pane edits - read by the close guard to
+              // resolve the tab's dirty state and save target.
+              config: { streamId },
             },
           ],
         },

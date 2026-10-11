@@ -1,10 +1,11 @@
-/* Spondere UI - Editable Stream Name (shared primitive) */
+/* Spondere UI - Editable Name (shared primitive) */
 
-/* In-place rename field (D-UI-052). One look in every surface that uses it -
-   the field owns its own appearance rather than inheriting the caller's name
-   typography, so the header and roster show an identical box. The focus accent
-   is the info hue (same hue the roster and icon bar use for active state). */
-.stream-name-input {
+/* In-place rename field (D-UI-052, amended). One look in every surface that
+   uses it - the field owns its own appearance rather than inheriting the
+   caller's name typography, so the header, roster, and node all show an
+   identical box. The focus accent is the info hue (same hue the roster and icon
+   bar use for active state). */
+.editable-name-input {
   font-family: var(--font-body);
   font-size: 0.78rem;
   line-height: 1.4;
@@ -17,6 +18,17 @@
   outline: none;
 }
 
-.stream-name-input:focus {
+.editable-name-input:focus {
   border-color: var(--color-info);
+}
+
+/* The display form. Hover takes the info hue - the app's affordance color - so
+   the name reads as editable (double-click renames). The primitive owns this
+   hover; surfaces must not override it with their own name-hover color. */
+.editable-name {
+  cursor: text;
+}
+
+.editable-name:hover {
+  color: var(--color-info);
 }

@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useEditorStore } from "../../store/editorStore";
+import { useValidationStore } from "../../store/validationStore";
 import { useNodeDescriptors } from "../../queries/useNodeDescriptors";
+import { groupIssuesByNode } from "../../lib/graphTranslate";
+import { editorHistory } from "../../lib/editorHistory";
+import { EditableName } from "../ui/EditableName";
 import { derivePortView, editConfig, PortRow, type ConfigEdit } from "./NodeInspectorPortRow";
-import type { NodeDescriptorDto } from "../../types/wire";
+import type { NodeDescriptorDto, ValidationIssueDto } from "../../types/wire";
+
+const EMPTY_ISSUES: ValidationIssueDto[] = [];
 
 interface NodeInspectorProps {
   editorKey: string;
@@ -23,8 +29,6 @@ const INSPECTOR_MAX_WIDTH = 560;
 // The per-port row lives in NodeInspectorPortRow.
 export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspectorProps) {
   const editorDoc = useEditorStore((s) => s.editors[editorKey]);
-  const renameNode = useEditorStore((s) => s.renameNode);
-  const updateNodeConfig = useEditorStore((s) => s.updateNodeConfig);
   const { data: descriptors } = useNodeDescriptors();
 
   const descriptorMap = new Map<string, NodeDescriptorDto>();
@@ -34,32 +38,24 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
   const descriptor = node ? descriptorMap.get(node.nodeType) ?? null : null;
   const edges = editorDoc?.edges ?? [];
 
+  // Validation issues anchored to the selected node (D-UI-022 inspector
+  // renderer). Derived from the one result set in validationStore.
+  const issues = useValidationStore((s) => s.issues[editorKey] ?? EMPTY_ISSUES);
+  const nodeIssues = nodeId ? (groupIssuesByNode(issues).get(nodeId) ?? EMPTY_ISSUES) : EMPTY_ISSUES;
+
   const displayName = node?.displayName ?? null;
 
-  const [editingName, setEditingName] = useState(false);
-  const [draftName, setDraftName] = useState("");
   const [editingPort, setEditingPort] = useState<string | null>(null);
   const [fixingPort, setFixingPort] = useState<string | null>(null);
   const [width, setWidth] = useState(INSPECTOR_DEFAULT_WIDTH);
-  const lastTokenRef = useRef(0);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
 
-  // Reset transient edit state when the selection changes.
+  // Reset transient edit state when the selection changes. The name field owns
+  // its own edit state (EditableName); renameFocusToken drives it directly.
   useEffect(() => {
-    setEditingName(false);
     setEditingPort(null);
     setFixingPort(null);
   }, [nodeId]);
-
-  // Context-menu Rename: enter name edit mode when the token advances. A token
-  // already > 0 on mount (inspector opened by Rename) also enters edit mode.
-  useEffect(() => {
-    if (renameFocusToken > lastTokenRef.current) {
-      lastTokenRef.current = renameFocusToken;
-      setDraftName(displayName ?? "");
-      setEditingName(true);
-    }
-  }, [renameFocusToken, displayName]);
 
   // Remove any in-flight resize listeners on unmount (tab switch mid-drag).
   useEffect(() => {
@@ -105,17 +101,19 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
     );
   }
 
-  const commitName = () => {
-    setEditingName(false);
-    const trimmed = draftName.trim();
-    const next = trimmed.length === 0 ? null : trimmed;
-    if (next === displayName) return;
-    renameNode(editorKey, node.nodeId, next);
+  // One undo unit per rename gesture. Empty reverts to the type name (null).
+  const commitName = (next: string) => {
+    editorHistory.beginTransaction(editorKey);
+    editorHistory.renameNode(editorKey, node.nodeId, next.length === 0 ? null : next);
+    editorHistory.commitTransaction(editorKey);
   };
 
   const config = node.config;
-  const applyConfigEdit = (portName: string, edit: ConfigEdit) =>
-    updateNodeConfig(editorKey, node.nodeId, editConfig(config, portName, edit));
+  const applyConfigEdit = (portName: string, edit: ConfigEdit) => {
+    editorHistory.beginTransaction(editorKey);
+    editorHistory.updateNodeConfig(editorKey, node.nodeId, editConfig(config, portName, edit));
+    editorHistory.commitTransaction(editorKey);
+  };
 
   const inputPorts = descriptor?.inputPorts ?? [];
 
@@ -129,30 +127,14 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
         aria-label="Resize inspector"
       />
       <div className="node-inspector__header">
-        {editingName ? (
-          <input
-            className="node-inspector__name-input"
-            value={draftName}
-            autoFocus
-            onChange={(e) => setDraftName(e.target.value)}
-            onBlur={commitName}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") commitName();
-              else if (e.key === "Escape") setEditingName(false);
-            }}
-          />
-        ) : (
-          <span
-            className="node-inspector__name"
-            onDoubleClick={() => {
-              setDraftName(displayName ?? "");
-              setEditingName(true);
-            }}
-            title="Double-click to rename"
-          >
-            {displayName ?? node.nodeType}
-          </span>
-        )}
+        <EditableName
+          value={displayName ?? node.nodeType}
+          onCommit={commitName}
+          className="node-inspector__name"
+          tooltip="Double-click to rename"
+          allowEmpty
+          editRequestToken={renameFocusToken}
+        />
         <div className="node-inspector__meta">
           <span className="node-inspector__type">{node.nodeType}</span>
           {descriptor && <span className="node-inspector__category">{descriptor.category}</span>}
@@ -160,6 +142,19 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
       </div>
 
       <div className="node-inspector__body">
+        {nodeIssues.length > 0 && (
+          <div className="node-inspector__issues">
+            {nodeIssues.map((issue) => (
+              <div
+                key={`${issue.check}-${issue.key ?? ""}`}
+                className="node-inspector__issue"
+              >
+                <span className="node-inspector__issue-problem">{issue.problem}</span>
+                <span className="node-inspector__issue-resolution">{issue.resolution}</span>
+              </div>
+            ))}
+          </div>
+        )}
         {!descriptor && <div className="node-inspector__empty">Node type is not registered.</div>}
         {descriptor && inputPorts.length === 0 && (
           <div className="node-inspector__empty">This node has no inputs.</div>

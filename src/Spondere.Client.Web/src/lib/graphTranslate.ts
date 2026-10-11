@@ -4,6 +4,7 @@ import type {
   GraphNode,
   NodeConfig,
   NodeDescriptorDto,
+  ValidationIssueDto,
 } from "../types/wire";
 
 // The seam between Spondere's graph model (GraphNode, GraphEdge) and React
@@ -17,6 +18,7 @@ export interface SpondereNodeData {
   displayName: string | null; // null = use nodeType as label
   descriptor: NodeDescriptorDto | null; // null if the type is not registered
   config: NodeConfig | null;
+  issues: ValidationIssueDto[]; // validation issues anchored to this node
   [key: string]: unknown; // RF requires an index signature
 }
 
@@ -29,6 +31,7 @@ export function toReactFlow(
   edges: GraphEdge[],
   descriptors: Map<string, NodeDescriptorDto>,
   selectedNodeId?: string | null,
+  issuesByNodeId?: Map<string, ValidationIssueDto[]>,
 ): { rfNodes: Node<SpondereNodeData>[]; rfEdges: Edge[] } {
   const rfNodes: Node<SpondereNodeData>[] = nodes.map((node) => ({
     id: node.nodeId,
@@ -40,6 +43,7 @@ export function toReactFlow(
       displayName: node.displayName ?? null,
       descriptor: descriptors.get(node.nodeType) ?? null,
       config: node.config,
+      issues: issuesByNodeId?.get(node.nodeId) ?? [],
     },
   }));
 
@@ -82,4 +86,26 @@ export function canConnect(
 // (D-GE-028). Config keys (`<node-id>.<input-name>`) survive future renames.
 export function generateNodeId(): string {
   return crypto.randomUUID();
+}
+
+// Group validation issues by the node they point at, for canvas markers and the
+// inspector. Node checks key on the node id; edge checks key on the edge
+// ("source.port->target.port"), so the source node is the id before the first
+// dot. Graph-wide issues (null key) belong to no node and are skipped.
+export function groupIssuesByNode(issues: ValidationIssueDto[]): Map<string, ValidationIssueDto[]> {
+  const byNode = new Map<string, ValidationIssueDto[]>();
+  for (const issue of issues) {
+    const nodeId = issueNodeId(issue);
+    if (nodeId === null) continue;
+    const group = byNode.get(nodeId);
+    if (group) group.push(issue);
+    else byNode.set(nodeId, [issue]);
+  }
+  return byNode;
+}
+
+export function issueNodeId(issue: ValidationIssueDto): string | null {
+  if (issue.key === null) return null;
+  if (issue.check.startsWith("edge")) return issue.key.split(".")[0];
+  return issue.key;
 }

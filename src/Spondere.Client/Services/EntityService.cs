@@ -31,6 +31,7 @@ public sealed class EntityService
 
     public event Action<ISpondereEntity>? OnEntityCreated;
     public event Action<Instance>? OnInstanceUpdated;
+    public event Action<Archetype>? OnArchetypeUpdated;
     public event Action<string>? OnEventStreamDeleted;
     public event Action<EventStream>? OnEventStreamRenamed;
     public event Action<string>? OnPromotedDeleted;
@@ -118,6 +119,41 @@ public sealed class EntityService
         return updated;
     }
 
+    // Rename: read-modify-write of the instance's Name, preserving every other
+    // field. Null when the instance no longer exists (expected - a concurrent
+    // archive). The instance Name is the single shared label (D-CS-051).
+    public async Task<Instance?> RenameInstanceAsync(
+        string instanceId,
+        string name,
+        CancellationToken cancellationToken)
+    {
+        Instance? existing = await _instances.ReadAsync(instanceId, cancellationToken).AsTask();
+        if (existing is null)
+            return null;
+
+        Instance renamed = new(
+            existing.Id,
+            name,
+            existing.ArchetypeRef,
+            existing.Profile,
+            existing.IsPublic,
+            existing.Description,
+            existing.Category,
+            existing.Tags);
+
+        return await UpdateInstanceAsync(renamed, cancellationToken);
+    }
+
+    // Update an existing archetype in place. The single archetype-mutation
+    // path - editor saves route here. Fires OnArchetypeUpdated so the catalog
+    // cache reflects the change.
+    public async Task<Archetype> UpdateArchetypeAsync(Archetype archetype, CancellationToken cancellationToken)
+    {
+        Archetype updated = await _archetypes.UpdateAsync(archetype, cancellationToken).AsTask();
+        OnArchetypeUpdated?.Invoke(updated);
+        return updated;
+    }
+
     // --- Promoted (per-user roster entries, D-CS-012/D-CS-022) ---
 
     public Task<IReadOnlyList<Promoted>> ListPromotedAsync(CancellationToken cancellationToken) =>
@@ -125,17 +161,12 @@ public sealed class EntityService
 
     public async Task<Promoted> CreatePromotedAsync(
         string instanceRef,
-        string displayName,
-        string? icon,
         CancellationToken cancellationToken)
     {
-        // Client mints the ID. The display name is per-user (D-CS-021).
+        // Client mints the ID. No display metadata - the instance's own Name
+        // (D-CS-051) is the single label.
         string id = Guid.NewGuid().ToString("N");
-        Promoted promoted = new(
-            id,
-            userId: _userId,
-            instanceRef,
-            display: new PromotedDisplay(displayName, icon));
+        Promoted promoted = new(id, userId: _userId, instanceRef);
 
         promoted = await _promoted.CreateAsync(promoted, cancellationToken).AsTask();
         OnEntityCreated?.Invoke(promoted);

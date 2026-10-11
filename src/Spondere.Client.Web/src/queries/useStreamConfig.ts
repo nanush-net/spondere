@@ -23,22 +23,28 @@ export function useStreamConfig(streamId: string | null) {
 
 // Mutation: StreamHub.ApplyConfigOverride (stream config path). Writes a
 // ConfigChanged event to the stream tape; invalidating the stream config
-// query refetches the effective profile.
-export function useApplyConfigOverride(streamId: string) {
+// query refetches the effective profile. The stream id is a mutation argument
+// so one hook instance serves any stream (the pane and the close guard).
+export function useApplyConfigOverride() {
   const { stream } = useHubs();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (params: { key: string; oldValue: unknown; newValue: unknown }) =>
+    mutationFn: async (params: {
+      streamId: string;
+      key: string;
+      oldValue: unknown;
+      newValue: unknown;
+    }) =>
       await stream.invoke(
         "ApplyConfigOverride",
-        streamId,
+        params.streamId,
         params.key,
         params.oldValue,
         params.newValue,
       ),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.streamConfig(streamId) });
+    onSuccess: (_data, params) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.streamConfig(params.streamId) });
     },
   });
 }

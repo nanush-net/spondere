@@ -23,7 +23,7 @@ export function RosterInstanceRow({ promoted, streams, onOpenStream, onOpenConfi
   const ensurePromoted = useEnsurePromoted(promoted, instance, roster);
   const [expanded, setExpanded] = useState(false);
 
-  const displayName = promoted.display.name ?? instance?.name ?? 'Unnamed instance';
+  const displayName = instance?.name ?? 'Unnamed instance';
 
   const handleOpenConfig = () => {
     if (instance) onOpenConfig(instance.id, instance.archetypeRef, displayName);

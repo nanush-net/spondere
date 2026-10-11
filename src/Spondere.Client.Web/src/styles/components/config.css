@@ -74,6 +74,25 @@
   background: var(--color-bg-3);
 }
 
+/* "Open Archetype" - a plain text button; pushes Save to the far right. */
+.config-header-open {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-m);
+  text-transform: uppercase;
+  padding: var(--space-xs) var(--space-m);
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  color: var(--color-text-muted);
+  background: transparent;
+}
+
+.config-header-open:hover {
+  color: var(--color-text);
+  border-color: var(--color-hairline);
+}
+
 .config-header-save:disabled {
   opacity: 0.45;
   cursor: default;
@@ -178,6 +197,44 @@
   font-family: var(--font-mono);
   font-size: var(--font-size-s);
   color: var(--color-text-muted);
+}
+
+/* A collapsible per-node group within a section (the Default container). The
+   authored section's own items render flat (no heading), directly in the
+   section body. */
+.config-subsection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+
+.config-subsection-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.config-subsection-caret {
+  color: var(--color-text-subtle);
+  transition: transform 120ms ease;
+}
+
+.config-subsection-trigger[data-state="open"] .config-subsection-caret {
+  transform: rotate(90deg);
+}
+
+.config-subsection-label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-m);
+  color: var(--color-info);
+}
+
+.config-subsection-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxl);
+  padding-left: var(--space-m);
 }
 
 /* Edit/Done toggle in the label row - a small framed control. */

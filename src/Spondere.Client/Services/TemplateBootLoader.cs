@@ -156,9 +156,9 @@ internal static class TemplateBootLoader
         Instance instance = await entityService.CreateInstanceAsync(
             templateInstance.Name, archetype.Id, templateInstance.Profile, description: null, cancellationToken);
 
-        // Promoted display name defaults to the instance name (D-CS-051).
-        await entityService.CreatePromotedAsync(
-            instance.Id, instance.Name ?? "Unnamed", icon: null, cancellationToken);
+        // No promoted display metadata - the instance's own Name (D-CS-051) is
+        // the single label every surface reads.
+        await entityService.CreatePromotedAsync(instance.Id, cancellationToken);
 
         logger.LogInformation(
             "Bootstrapped template {BaseName}: archetype {ArchetypeId}, instance {InstanceId}, {InputCount} config inputs",

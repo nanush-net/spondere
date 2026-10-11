@@ -15,10 +15,6 @@ export function useEnsurePromoted(
     if (!instance) {
       throw new Error("useEnsurePromoted: no instance to create a promoted entry from");
     }
-    return await roster.invoke<Promoted>(
-      "CreatePromoted",
-      instance.id,
-      instance.name ?? "Unnamed instance",
-    );
+    return await roster.invoke<Promoted>("CreatePromoted", instance.id);
   }, [promoted, instance, roster]);
 }
