@@ -92,7 +92,7 @@ internal sealed class ConfigResolver : IConfigResolver
     {
         if (input.GraphDefaultValue is JsonElement graphDefault)
         {
-            object value = JsonSerializer.Deserialize(graphDefault, input.TypeDefinition.ClrType)!;
+            object value = JsonSerializer.Deserialize(graphDefault, input.TypeDefinition.ClrType, s_wireOptions)!;
             resolved[input.Key] = value;
             return;
         }

@@ -1,3 +1,5 @@
+using Spondere.Abstractions.Types.Resources;
+
 namespace Spondere.Abstractions.Inference;
 
 // Canonical request shape. Multimodal from the start: messages carry

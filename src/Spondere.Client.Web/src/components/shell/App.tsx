@@ -25,6 +25,7 @@ import { renderTabIcon } from './tabIcons';
 import { CloseGuardHost } from './CloseGuardHost';
 import { CrashDraftRecovery } from '../canvas/CrashDraftRecovery';
 import { createOuterModel } from '../../layout/outerModel';
+import { TabComponents } from '../../layout/tabComponents';
 import { scopeKey } from '../../lib/scopeKey';
 import { HubProvider, useHubs } from '../../connection/HubContext';
 import { useRoster } from '../../queries/useRoster';
@@ -99,7 +100,7 @@ export function App() {
     openTab(modelRef.current, {
       type: 'tab',
       name: stream.name,
-      component: 'viewport',
+      component: TabComponents.viewport,
       id: `stream-${stream.id}`,
       config: { stream, promoted },
     });
@@ -111,7 +112,7 @@ export function App() {
       openTab(modelRef.current, {
         type: 'tab',
         name: `Config: ${title}`,
-        component: 'config',
+        component: TabComponents.config,
         id: `config-${instanceId}`,
         config: { instanceId, archetypeId, title },
       });
@@ -124,7 +125,7 @@ export function App() {
     openTab(modelRef.current, {
       type: 'tab',
       name: 'Admin',
-      component: 'admin',
+      component: TabComponents.admin,
       id: 'admin',
     });
   }, []);
@@ -134,7 +135,7 @@ export function App() {
     openTab(modelRef.current, {
       type: 'tab',
       name: 'Catalog',
-      component: 'catalog',
+      component: TabComponents.catalog,
       id: 'catalog',
     });
   }, []);
@@ -146,7 +147,7 @@ export function App() {
       openTab(modelRef.current, {
         type: 'tab',
         name: name || 'Untitled',
-        component: 'archetype-editor',
+        component: TabComponents.archetypeEditor,
         id: `editor-${archetypeId}`,
         config: { archetypeId },
       });
@@ -193,7 +194,7 @@ export function App() {
                     // (D-CS-053). The dot subscribes to the store itself, so it
                     // updates without re-rendering the layout.
                     const config = node.getConfig();
-                    if (node.getComponent() === 'config' && config?.instanceId) {
+                    if (node.getComponent() === TabComponents.config && config?.instanceId) {
                       renderValues.buttons.push(
                         <ConfigUnsavedDot key="unsaved" scopeKey={scopeKey('instance', config.instanceId)} />,
                       );
@@ -201,7 +202,7 @@ export function App() {
 
                     // Unsaved-changes indicator on the archetype editor tab - the
                     // same dot, reading the editor document's dirty flag.
-                    if (node.getComponent() === 'archetype-editor' && config?.archetypeId) {
+                    if (node.getComponent() === TabComponents.archetypeEditor && config?.archetypeId) {
                       renderValues.buttons.push(
                         <ArchetypeUnsavedDot key="unsaved" editorKey={config.archetypeId} />,
                       );
@@ -220,7 +221,7 @@ export function App() {
                   factory={(node) => {
                     const component = node.getComponent();
 
-                    if (component === 'roster') {
+                    if (component === TabComponents.roster) {
                       return (
                         <RosterPanel
                           onOpenStream={openViewport}
@@ -229,7 +230,7 @@ export function App() {
                       );
                     }
 
-                    if (component === 'viewport') {
+                    if (component === TabComponents.viewport) {
                       const config = node.getConfig();
                       if (config?.stream && config?.promoted) {
                         return (
@@ -241,7 +242,7 @@ export function App() {
                       }
                     }
 
-                    if (component === 'config') {
+                    if (component === TabComponents.config) {
                       const config = node.getConfig();
                       if (config?.instanceId && config?.archetypeId) {
                         return (
@@ -255,11 +256,11 @@ export function App() {
                       }
                     }
 
-                    if (component === 'admin') {
+                    if (component === TabComponents.admin) {
                       return <AdminViewport />;
                     }
 
-                    if (component === 'catalog') {
+                    if (component === TabComponents.catalog) {
                       return (
                         <CatalogViewport
                           onOpenStream={openViewport}
@@ -269,7 +270,7 @@ export function App() {
                       );
                     }
 
-                    if (component === 'archetype-editor') {
+                    if (component === TabComponents.archetypeEditor) {
                       const config = node.getConfig();
                       if (config?.archetypeId) {
                         return (

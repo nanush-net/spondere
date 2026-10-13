@@ -12,6 +12,8 @@ public sealed class TypeRegistry
     private readonly Dictionary<string, TypeDefinition> _definitions = [];
     private readonly Dictionary<string, ITypeValidator> _validators = [];
 
+    public void Register<T>() where T : IGraphType => RegisterDefinition(T.TypeDefinition);
+
     public void RegisterDefinition(TypeDefinition definition)
     {
         if (_definitions.ContainsKey(definition.TypeName))

@@ -1,5 +1,6 @@
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Types;
+using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Client;
 

@@ -1,4 +1,5 @@
 import { Model, type IJsonModel } from 'flexlayout-react';
+import { TabComponents } from './tabComponents';
 
 // =========================================================================
 // Catalog FlexLayout model: one per catalog viewport, mirroring the admin
@@ -28,13 +29,13 @@ export function createCatalogModel(): Model {
             {
               type: 'tab',
               name: 'Instances',
-              component: 'catalog-instances',
+              component: TabComponents.catalogInstances,
               id: 'catalog-instances',
             },
             {
               type: 'tab',
               name: 'Archetypes',
-              component: 'catalog-archetypes',
+              component: TabComponents.catalogArchetypes,
               id: 'catalog-archetypes',
             },
           ],

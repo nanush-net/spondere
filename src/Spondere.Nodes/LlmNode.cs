@@ -5,6 +5,7 @@ using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
+using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Nodes;
 
@@ -35,8 +36,8 @@ public sealed class LlmNode : INode
 
     public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
-        string systemPrompt = (string)context.Inputs["system_prompt"][0]!;
-        string userMessage = (string)context.Inputs["user_message"][0]!;
+        SystemPrompt systemPrompt = (SystemPrompt)context.Inputs["system_prompt"][0]!;
+        UserMessage userMessage = (UserMessage)context.Inputs["user_message"][0]!;
         ModelRef modelRef = (ModelRef)context.Inputs["model"][0]!;
 
         IInferenceDispatcher? dispatcher = context.GetCapability<IInferenceDispatcher>();
@@ -53,12 +54,12 @@ public sealed class LlmNode : INode
                 new InferenceMessage
                 {
                     Role = "system",
-                    Content = [ContentPart.FromText(systemPrompt)]
+                    Content = [ContentPart.FromText(systemPrompt.Text)]
                 },
                 new InferenceMessage
                 {
                     Role = "user",
-                    Content = [ContentPart.FromText(userMessage)]
+                    Content = [ContentPart.FromText(userMessage.Text)]
                 }
             ]
         };
@@ -122,7 +123,7 @@ public sealed class LlmNode : INode
 
         return NodeResult.Completed(new Dictionary<string, object?>
         {
-            ["response"] = responseText
+            ["response"] = new LLMResponse { Text = responseText }
         });
     }
 

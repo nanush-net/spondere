@@ -2,6 +2,7 @@ import { Layout, Actions, type ITabRenderValues, type TabNode } from 'flexlayout
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createCatalogModel } from '../../layout/catalogModel';
 import { renderTabIcon } from '../shell/tabIcons';
+import { TabComponents } from '../../layout/tabComponents';
 import { CatalogInstances } from './CatalogInstances';
 import { CatalogArchetypes } from './CatalogArchetypes';
 import type { EventStream, Promoted } from '../../types/wire';
@@ -79,7 +80,7 @@ export function CatalogViewport({
           factory={(node) => {
             const component = node.getComponent();
 
-            if (component === 'catalog-instances') {
+            if (component === TabComponents.catalogInstances) {
               return (
                 <div className="catalog-pane">
                   <CatalogInstances
@@ -92,7 +93,7 @@ export function CatalogViewport({
               );
             }
 
-            if (component === 'catalog-archetypes') {
+            if (component === TabComponents.catalogArchetypes) {
               return (
                 <div className="catalog-pane">
                   <CatalogArchetypes

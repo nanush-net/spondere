@@ -3,6 +3,7 @@ using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
+using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Client.Demo.Nodes;
 
@@ -51,7 +52,7 @@ public sealed class ChatEntryNode : INode
 
         return NodeResult.Completed(new Dictionary<string, object?>
         {
-            ["user_message"] = userMessage,
+            ["user_message"] = new UserMessage { Text = userMessage },
         });
     }
 }

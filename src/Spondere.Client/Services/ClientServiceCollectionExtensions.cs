@@ -6,7 +6,7 @@ using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Triggers;
-using Spondere.Abstractions.Types;
+using Spondere.Abstractions.Types.Resources;
 using Spondere.Client.Configuration;
 using Spondere.Client.Demo;
 using Spondere.Client.Demo.Nodes;
@@ -118,46 +118,12 @@ public static class ClientServiceCollectionExtensions
         services.AddSingleton(sp =>
         {
             TypeRegistry typeRegistry = new();
-            typeRegistry.RegisterDefinition(new TypeDefinition
-            {
-                TypeName = "Spondere.ModelRef",
-                ClrType = typeof(ModelRef),
-                Surfacing = Surfacing.Auto,
-                SupportsPool = true,
-                SupportsFreeForm = false,
-                PoolName = "spondere.models"
-            });
-            typeRegistry.RegisterDefinition(new TypeDefinition
-            {
-                TypeName = "Spondere.SystemPrompt",
-                ClrType = typeof(string),
-                Surfacing = Surfacing.Auto,
-                SupportsPool = true,
-                SupportsFreeForm = true,
-                PoolName = "spondere.prompts",
-                Widget = Widget.MdBox
-            });
-            // Port-only core types: a runtime payload, not config. No pool, no
-            // free-form - the profile has no way to supply a value, so these are
-            // never config-surfaced (the extractor's config-capability guard).
-            // Registered so the extractor does not misreport them as a missing
-            // type provider (D-CS-043).
-            typeRegistry.RegisterDefinition(new TypeDefinition
-            {
-                TypeName = "Spondere.UserMessage",
-                ClrType = typeof(string),
-                Surfacing = Surfacing.Authored,
-                SupportsPool = false,
-                SupportsFreeForm = false
-            });
-            typeRegistry.RegisterDefinition(new TypeDefinition
-            {
-                TypeName = "Spondere.LLMResponse",
-                ClrType = typeof(string),
-                Surfacing = Surfacing.Authored,
-                SupportsPool = false,
-                SupportsFreeForm = false
-            });
+
+            typeRegistry.Register<ModelRef>();
+            typeRegistry.Register<SystemPrompt>();
+            typeRegistry.Register<UserMessage>();
+            typeRegistry.Register<LLMResponse>();
+
             typeRegistry.RegisterValidator(new ModelPoolValidator());
             return typeRegistry;
         });

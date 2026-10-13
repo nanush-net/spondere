@@ -9,6 +9,7 @@ import type { EventStream, Promoted } from '../../types/wire';
 import { readValueSlot } from '../../types/fieldAccess';
 import { scopeKey } from '../../lib/scopeKey';
 import { ViewportHeader } from './ViewportHeader';
+import { TabComponents } from '../../layout/tabComponents';
 import { ChatView } from '../chat/ChatView';
 import { StreamConfigPage } from '../config/StreamConfigPage';
 import { ConfigUnsavedDot } from '../ui/UnsavedDot';
@@ -41,7 +42,7 @@ export function ViewportContent({ stream, promoted }: ViewportContentProps) {
             renderTabIcon(node, renderValues);
 
             // Unsaved-changes indicator on the stream config pane tab (D-CS-053).
-            if (node.getComponent() === 'config') {
+            if (node.getComponent() === TabComponents.configOverrides) {
               renderValues.buttons.push(
                 <ConfigUnsavedDot key="unsaved" scopeKey={scopeKey('stream', stream.id)} />,
               );
@@ -49,7 +50,7 @@ export function ViewportContent({ stream, promoted }: ViewportContentProps) {
           }}
           factory={(node) => {
             const component = node.getComponent();
-            if (component === 'chat') {
+            if (component === TabComponents.chat) {
               return (
                 <ChatView
                   streamId={stream.id}
@@ -58,10 +59,10 @@ export function ViewportContent({ stream, promoted }: ViewportContentProps) {
                 />
               );
             }
-            if (component === 'live-canvas') {
+            if (component === TabComponents.liveGraph) {
               return <LiveCanvasPane instanceRef={stream.instanceRef} />;
             }
-            if (component === 'config') return <ConfigStreamPane streamId={stream.id} />;
+            if (component === TabComponents.configOverrides) return <ConfigStreamPane streamId={stream.id} />;
             return <div>Unknown component: {component}</div>;
           }}
         />

@@ -2,6 +2,7 @@ import { Layout, type ITabRenderValues, type TabNode } from 'flexlayout-react';
 import { useMemo } from 'react';
 import { createAdminModel } from '../../layout/adminModel';
 import { renderTabIcon } from '../shell/tabIcons';
+import { TabComponents } from '../../layout/tabComponents';
 import { PoolManager } from './PoolManager';
 
 // Admin viewport content (outer tab). No viewport-level header - the surface
@@ -21,7 +22,7 @@ export function AdminViewport() {
           factory={(node) => {
             const component = node.getComponent();
 
-            if (component === 'admin-models') {
+            if (component === TabComponents.adminModels) {
               return (
                 <div className="admin-pane">
                   <PoolManager />

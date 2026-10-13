@@ -3,6 +3,7 @@ import { useEditorStore } from "../store/editorStore";
 import { useConfigStore } from "../store/configStore";
 import { scopeKey } from "./scopeKey";
 import { buildProfile, saveStreamOverrides } from "./configUtils";
+import { TabComponents } from "../layout/tabComponents";
 import type { Profile, StreamConfigDto } from "../types/wire";
 
 // One close path for every viewport tab (D-UI-029). The guard resolves a tab's
@@ -33,7 +34,7 @@ export interface TabSaveActions {
 
 // Resolve a tab to its close target from the tab's component and config. Null
 // for tabs with no unsaved concept (roster, admin, catalog, the stream Chat and
-// Live Canvas panes). Only the outer layout is queried, so a 'viewport' tab is
+// Live Graph panes). Only the outer layout is queried, so a 'viewport' tab is
 // the stream viewport whose stream config pane owns the unsaved state.
 export function resolveTabCloseTarget(model: Model, tabId: string): TabCloseTarget | null {
   const node = model.getNodeById(tabId);
@@ -41,11 +42,11 @@ export function resolveTabCloseTarget(model: Model, tabId: string): TabCloseTarg
   const config = node.getConfig() ?? {};
 
   switch (node.getComponent()) {
-    case "archetype-editor":
+    case TabComponents.archetypeEditor:
       return config.archetypeId ? { kind: "archetype", editorKey: config.archetypeId } : null;
-    case "config":
+    case TabComponents.config:
       return config.instanceId ? { kind: "instance-config", instanceId: config.instanceId } : null;
-    case "viewport":
+    case TabComponents.viewport:
       return config.stream?.id ? { kind: "stream-config", streamId: config.stream.id } : null;
     default:
       return null;

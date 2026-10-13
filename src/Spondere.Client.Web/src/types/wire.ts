@@ -221,6 +221,12 @@ export interface ModelRef {
   model_id: string;
 }
 
+// Serialized C# SystemPrompt - the value stored in a profile entry for the
+// system prompt field. Snake_case because the server serializes verbatim.
+export interface SystemPrompt {
+  text: string;
+}
+
 // --- Graph validation (RosterHub.ValidateGraph / RunCheck) ---
 
 export interface ValidationIssueDto {

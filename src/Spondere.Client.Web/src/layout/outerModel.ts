@@ -1,4 +1,5 @@
 import { Model, type IJsonModel } from 'flexlayout-react';
+import { TabComponents } from './tabComponents';
 
 // =========================================================================
 // Outer FlexLayout model: roster (left border) + viewport tabsets (center)
@@ -25,7 +26,7 @@ export function createOuterModel(): Model {
           {
             type: 'tab',
             name: 'Roster',
-            component: 'roster',
+            component: TabComponents.roster,
             id: 'roster-tab',
             enableClose: false,
             enableDrag: false,

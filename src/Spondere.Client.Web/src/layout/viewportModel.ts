@@ -1,4 +1,5 @@
 import { Model, type IJsonModel } from 'flexlayout-react';
+import { TabComponents } from './tabComponents';
 
 // =========================================================================
 // Inner FlexLayout model factory: one per viewport.
@@ -27,17 +28,17 @@ export function createViewportModel(streamId: string): Model {
             {
               type: 'tab',
               name: 'Chat',
-              component: 'chat',
+              component: TabComponents.chat,
             },
             {
               type: 'tab',
-              name: 'Live Canvas',
-              component: 'live-canvas',
+              name: 'Live Graph',
+              component: TabComponents.liveGraph,
             },
             {
               type: 'tab',
-              name: 'Config',
-              component: 'config',
+              name: 'Config Overrides',
+              component: TabComponents.configOverrides,
               // The stream this config pane edits - read by the close guard to
               // resolve the tab's dirty state and save target.
               config: { streamId },

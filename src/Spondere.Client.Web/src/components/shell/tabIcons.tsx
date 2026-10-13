@@ -11,22 +11,7 @@ import {
 } from "lucide-react";
 import type { ComponentType } from "react";
 import type { ITabRenderValues, TabNode } from "flexlayout-react";
-
-// All FlexLayout component name strings. Used by tabIcons, layout model
-// factories, and factory switches. A component name not in this union is
-// a compile error.
-export type TabComponent =
-  | 'roster'
-  | 'viewport'
-  | 'config'
-  | 'admin'
-  | 'catalog'
-  | 'archetype-editor'
-  | 'chat'
-  | 'live-canvas'
-  | 'admin-models'
-  | 'catalog-instances'
-  | 'catalog-archetypes';
+import { TabComponents, type TabComponent } from "../../layout/tabComponents";
 
 // Icon per FlexLayout tab component, keyed by component name. Used by both the
 // outer layout (stream / instance config / admin viewport tabs) and the inner
@@ -34,18 +19,19 @@ export type TabComponent =
 // renders without an icon.
 export const TAB_ICONS: Partial<Record<TabComponent, ComponentType<{ size?: number }>>> = {
   // Outer viewport tabs.
-  viewport: CassetteTape,
-  config: SlidersHorizontal,
-  admin: ShieldUser,
-  catalog: LayoutGrid,
-  roster: Users,
-  "archetype-editor": Workflow,
+  [TabComponents.viewport]: CassetteTape,
+  [TabComponents.config]: SlidersHorizontal,
+  [TabComponents.admin]: ShieldUser,
+  [TabComponents.catalog]: LayoutGrid,
+  [TabComponents.roster]: Users,
+  [TabComponents.archetypeEditor]: Workflow,
   // Inner pane tabs.
-  chat: MessageSquare,
-  "live-canvas": LayoutGrid,
-  "admin-models": Boxes,
-  "catalog-instances": Layers,
-  "catalog-archetypes": Workflow,
+  [TabComponents.chat]: MessageSquare,
+  [TabComponents.liveGraph]: LayoutGrid,
+  [TabComponents.configOverrides]: SlidersHorizontal,
+  [TabComponents.adminModels]: Boxes,
+  [TabComponents.catalogInstances]: Layers,
+  [TabComponents.catalogArchetypes]: Workflow,
 };
 
 // Render the tab icon for a FlexLayout tab node. Called from onRenderTab

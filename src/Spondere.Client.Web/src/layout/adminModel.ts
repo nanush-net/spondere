@@ -1,4 +1,5 @@
 import { Model, type IJsonModel } from 'flexlayout-react';
+import { TabComponents } from './tabComponents';
 
 // =========================================================================
 // Admin FlexLayout model: one per admin viewport, mirroring the stream
@@ -28,7 +29,7 @@ export function createAdminModel(): Model {
             {
               type: 'tab',
               name: 'Local Models',
-              component: 'admin-models',
+              component: TabComponents.adminModels,
             },
           ],
         },
