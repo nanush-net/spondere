@@ -2,6 +2,9 @@ import { PromotedBadge } from "../ui/PromotedBadge";
 import { EditableName } from "../ui/EditableName";
 
 interface ConfigHeaderProps {
+  // Leftmost title naming the config scope ("Instance"). Omitted when the
+  // surrounding header already names the scope (the stream viewport header).
+  label?: string;
   title: string;
   onSave: () => void;
   saving: boolean;
@@ -24,6 +27,7 @@ interface ConfigHeaderProps {
 // otherwise it is static text.
 // Unsaved changes are marked on the viewport tab itself (UnsavedDot), not here.
 export function ConfigHeader({
+  label,
   title,
   onSave,
   saving,
@@ -34,6 +38,12 @@ export function ConfigHeader({
 }: ConfigHeaderProps) {
   return (
     <div className="config-header">
+      {label && (
+        <>
+          <span className="config-header-title">{label}</span>
+          <span className="config-header-divider" />
+        </>
+      )}
       <div className="config-header-field">
         <span className="config-header-eyebrow">CONFIG</span>
         {onRenameTitle ? (

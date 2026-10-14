@@ -87,6 +87,7 @@ export function InstanceConfigPage({
   return (
     <div className="config-page">
       <ConfigHeader
+        label="Instance"
         title={instanceTitle}
         onSave={handleSave}
         saving={updateProfile.isPending}

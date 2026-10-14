@@ -26,12 +26,21 @@
   justify-content: flex-start;
   gap: 1.5rem;
   padding: var(--pad-viewport-header);
-  background: var(--color-bg-1);
+  background: var(--color-bg-2);
   border-bottom: 1px solid var(--color-hairline);
   flex-shrink: 0;
   position: sticky;
   top: 0;
   z-index: 1;
+}
+
+/* Leftmost title naming the config scope ("Instance"). Body font, set apart
+   from the mono metadata fields to its right by size and weight. */
+.config-header-title {
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  color: var(--color-text);
+  flex: none;
 }
 
 .config-header-field {

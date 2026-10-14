@@ -23,6 +23,15 @@
   flex-shrink: 0;
 }
 
+/* Leftmost title naming the surface ("Stream"). Body font, set apart from the
+   mono context fields to its right by size and weight. */
+.viewport-header-title {
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  color: var(--color-text);
+  flex: none;
+}
+
 /* One context field: an eyebrow label stacked over its name, left-aligned. */
 .viewport-header-field {
   display: flex;

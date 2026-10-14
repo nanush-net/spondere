@@ -11,10 +11,10 @@ interface ViewportHeaderProps {
   runStatus: string | null;
 }
 
-// Viewport header: the instance and stream context, each as an eyebrow over
-// its name, followed by the stream's run status pill as a further block. The
-// stream name is editable in place (D-UI-052) and reads the live name from the
-// roster cache.
+// Viewport header: the "Stream" title, then the stream and instance context,
+// each as an eyebrow over its name, followed by the stream's run status pill as
+// a further block. The stream name is editable in place (D-UI-052) and reads
+// the live name from the roster cache.
 export function ViewportHeader({ stream, promoted, runStatus }: ViewportHeaderProps) {
   const { roster } = useHubs();
   const streamName = useStreamName(stream.id, stream.name);
@@ -23,10 +23,7 @@ export function ViewportHeader({ stream, promoted, runStatus }: ViewportHeaderPr
 
   return (
     <div className="viewport-header">
-      <div className="viewport-header-field">
-        <span className="viewport-header-eyebrow">INSTANCE</span>
-        <span className="viewport-header-name">{instanceName}</span>
-      </div>
+      <span className="viewport-header-title">Stream</span>
       <span className="viewport-header-divider" />
       <div className="viewport-header-field">
         <span className="viewport-header-eyebrow">STREAM NAME</span>
@@ -35,6 +32,11 @@ export function ViewportHeader({ stream, promoted, runStatus }: ViewportHeaderPr
           onCommit={(next) => roster.invoke('RenameStream', stream.id, next)}
           className="viewport-header-name"
         />
+      </div>
+      <span className="viewport-header-divider" />
+      <div className="viewport-header-field">
+        <span className="viewport-header-eyebrow">INSTANCE</span>
+        <span className="viewport-header-name">{instanceName}</span>
       </div>
       <span className="viewport-header-divider" />
       <Badge tone={statusTone(runStatus)} shape="pill">
