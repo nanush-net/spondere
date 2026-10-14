@@ -1,4 +1,3 @@
-using Spondere.Abstractions;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 
@@ -10,18 +9,19 @@ public sealed class NodeRegistry : INodeDescriptorLookup
     private readonly Dictionary<string, NodeDescriptor> _descriptorsByType = [];
     private readonly Dictionary<string, NodeDefaults?> _defaultsByType = [];
 
-    // Graphs are data: the descriptor stores the type name,
-    // the live INode binds only at materialize time through this registry.
-    // Descriptor and defaults are cached at registration so lookups never
-    // touch the node instance.
+    // The node type name is derived from the CLR type. The registry is the
+    // single source of truth - node classes no longer declare their own type
+    // name string. Collision at registration is a startup error.
     public void Register(INode node)
     {
-        if (_nodesByType.ContainsKey(node.Descriptor.NodeType))
-            throw new InvalidOperationException($"Node type '{node.Descriptor.NodeType}' is already registered.");
+        string nodeType = node.GetType().Name;
 
-        _nodesByType[node.Descriptor.NodeType] = node;
-        _descriptorsByType[node.Descriptor.NodeType] = node.Descriptor;
-        _defaultsByType[node.Descriptor.NodeType] = node.Defaults;
+        if (_nodesByType.ContainsKey(nodeType))
+            throw new InvalidOperationException($"Node type '{nodeType}' is already registered.");
+
+        _nodesByType[nodeType] = node;
+        _descriptorsByType[nodeType] = node.Descriptor;
+        _defaultsByType[nodeType] = node.Defaults;
     }
 
     public INode Resolve(string nodeType)
@@ -42,4 +42,10 @@ public sealed class NodeRegistry : INodeDescriptorLookup
 
     public NodeDefaults? ResolveDefaults(string nodeType) =>
         _defaultsByType.GetValueOrDefault(nodeType);
+
+    // Returns the type name alongside the descriptor, for consumers that need
+    // both (e.g. the hub DTO mapping). The descriptor no longer carries its
+    // own type name - the registry owns it.
+    public IReadOnlyList<(string NodeType, NodeDescriptor Descriptor)> GetAllWithTypeNames() =>
+        _descriptorsByType.Select(kvp => (kvp.Key, kvp.Value)).ToList();
 }

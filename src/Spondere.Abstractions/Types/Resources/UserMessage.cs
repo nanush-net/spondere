@@ -11,7 +11,6 @@ public sealed record UserMessage : IGraphType
     public static TypeDefinition TypeDefinition =>
         new()
         {
-            TypeName = TypeNames.UserMessage,
             ClrType = typeof(UserMessage),
             Surfacing = Surfacing.Authored,
             SupportsPool = false,

@@ -165,13 +165,13 @@ public sealed class RosterHub : Hub
     public Task<NodeDescriptorListDto> GetNodeDescriptors()
     {
         IReadOnlyList<NodeDescriptorDto> descriptors = _nodeRegistry
-            .GetAllDescriptors()
+            .GetAllWithTypeNames()
             .Select(d => new NodeDescriptorDto(
                 d.NodeType,
-                d.Category,
-                d.Description,
-                d.InputPorts.Select(ToPortDto).ToList(),
-                d.OutputPorts.Select(ToPortDto).ToList()))
+                d.Descriptor.Category,
+                d.Descriptor.Description,
+                d.Descriptor.InputPorts.Select(ToPortDto).ToList(),
+                d.Descriptor.OutputPorts.Select(ToPortDto).ToList()))
             .ToList();
 
         return Task.FromResult(new NodeDescriptorListDto(descriptors));

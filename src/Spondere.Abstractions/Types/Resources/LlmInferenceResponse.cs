@@ -11,7 +11,6 @@ public sealed record LlmInferenceResponse : IGraphType
     public static TypeDefinition TypeDefinition =>
         new()
         {
-            TypeName = TypeNames.LlmInferenceResponse,
             ClrType = typeof(LlmInferenceResponse),
             Surfacing = Surfacing.Authored,
             SupportsPool = false,

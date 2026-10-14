@@ -12,7 +12,6 @@ public sealed record BoolFlag : IGraphType
     public static TypeDefinition TypeDefinition =>
         new()
         {
-            TypeName = TypeNames.BoolFlag,
             ClrType = typeof(BoolFlag),
             Surfacing = Surfacing.Auto,
             SupportsPool = false,

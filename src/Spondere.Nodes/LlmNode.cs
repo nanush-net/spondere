@@ -13,37 +13,34 @@ using Spondere.Abstractions.Types.Resources;
 namespace Spondere.Nodes;
 
 // Built-in LLM node. Dogfoods the plugin API - references Abstractions only.
-// Dispatch only (D-GE-063): takes a composed LlmInferenceRequest, dispatches
+// Dispatch only: takes a composed LlmInferenceRequest, dispatches
 // inference, streams tokens through IContentStream, emits semantic events. It
 // does not construct the request or handle config-surfaced inputs.
 public sealed class LlmNode : INode
 {
-    public const string NodeType = "Spondere.LLM";
+    public static readonly InputPort<LlmInferenceRequest> InferenceRequest = new("llm_inference_request");
+    public static readonly OutputPort<LlmInferenceResponse> InferenceResponse = new("llm_inference_response");
 
     public NodeDefaults? Defaults => null;
 
     public NodeDescriptor Descriptor { get; } = new(
-        1,
-        NodeType,
+        NodeVersion: 1,
         Category: "Spondere",
         Description: "Dispatches an inference request and streams the response.",
-        InputPorts:
-        [
-            new PortDescriptor("llm_inference_request", TypeNames.LlmInferenceRequest, PortDirection.Input),
-        ],
-        OutputPorts:
-        [
-            new PortDescriptor("llm_inference_response", TypeNames.LlmInferenceResponse, PortDirection.Output),
-        ],
-        Capabilities: [CapabilityNames.Inference, CapabilityNames.ContentStream]);
+        InputPorts: [InferenceRequest.ToDescriptor()],
+        OutputPorts: [InferenceResponse.ToDescriptor()],
+        Capabilities: Capability.Use<IInferenceDispatcher, IContentStream>());
 
     public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
-        LlmInferenceRequest request = (LlmInferenceRequest)context.Inputs["llm_inference_request"][0]!;
+        var r = context.ReadInputs()
+            .Get(InferenceRequest, out LlmInferenceRequest request);
+
+        if (r.Fail is { } fail) return fail;
 
         IInferenceDispatcher? dispatcher = context.GetCapability<IInferenceDispatcher>();
         if (dispatcher is null)
-            return NodeResult.Failed("Inference capability not available.");
+            return NodeResult.Fail("Inference capability not available.");
 
         IContentStream? contentStream = context.GetCapability<IContentStream>();
 
@@ -70,7 +67,7 @@ public sealed class LlmNode : INode
         {
             // Inference failed mid-stream: same - persist the partial content.
             await EmitPartialContentAsync(context, contentStream);
-            return NodeResult.Failed($"Inference failed: {ex.Message}");
+            return NodeResult.Fail($"Inference failed: {ex.Message}");
         }
 
         // Thinking traces arrive live via the "thinking" content channel. Emit the
@@ -104,10 +101,7 @@ public sealed class LlmNode : INode
             responseBytes,
             cancellationToken);
 
-        return NodeResult.Completed(new Dictionary<string, object?>
-        {
-            ["llm_inference_response"] = new LlmInferenceResponse { Text = responseText }
-        });
+        return NodeResult.Set(InferenceResponse, new LlmInferenceResponse { Text = responseText }).Complete();
     }
 
     // Persist whatever streamed to the response and thinking channels before an

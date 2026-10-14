@@ -2,10 +2,10 @@
   "name": "Chat Template",
   "graph": {
     "nodes": [
-      { "node_id": "entry", "node_type": "Spondere.ChatEntry", "x": 100, "y": 100, "config": null },
-      { "node_id": "extractor", "node_type": "Spondere.ChatExtractor", "x": 300, "y": 100, "config": null },
-      { "node_id": "request_builder", "node_type": "Spondere.RequestBuilder", "x": 500, "y": 100, "config": null },
-      { "node_id": "llm", "node_type": "Spondere.LLM", "x": 700, "y": 100, "config": null }
+      { "node_id": "entry", "node_type": "ChatEntryNode", "x": 100, "y": 100, "config": null },
+      { "node_id": "extractor", "node_type": "ChatExtractor", "x": 300, "y": 100, "config": null },
+      { "node_id": "request_builder", "node_type": "RequestBuilderNode", "x": 500, "y": 100, "config": null },
+      { "node_id": "llm", "node_type": "LlmNode", "x": 700, "y": 100, "config": null }
     ],
     "edges": [
       { "source_node_id": "entry", "source_port": "user_message", "target_node_id": "extractor", "target_port": "activation" },

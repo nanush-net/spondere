@@ -12,7 +12,6 @@ public sealed record LlmContext : IGraphType
     public static TypeDefinition TypeDefinition =>
         new()
         {
-            TypeName = TypeNames.LlmContext,
             ClrType = typeof(LlmContext),
             Surfacing = Surfacing.Authored,
             SupportsPool = false,

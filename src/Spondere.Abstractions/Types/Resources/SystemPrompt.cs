@@ -10,7 +10,6 @@ public sealed record SystemPrompt : IGraphType
     public static TypeDefinition TypeDefinition =>
         new()
         {
-            TypeName = TypeNames.SystemPrompt,
             ClrType = typeof(SystemPrompt),
             Surfacing = Surfacing.Auto,
             SupportsPool = true,

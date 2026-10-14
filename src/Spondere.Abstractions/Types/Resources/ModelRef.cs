@@ -18,7 +18,6 @@ public sealed record ModelRef : IGraphType
     public static TypeDefinition TypeDefinition =>
         new()
         {
-            TypeName = TypeNames.ModelRef,
             ClrType = typeof(ModelRef),
             Surfacing = Surfacing.Auto,
             SupportsPool = true,

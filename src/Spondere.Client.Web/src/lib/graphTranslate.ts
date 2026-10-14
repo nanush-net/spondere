@@ -67,7 +67,7 @@ export function edgeKey(edge: GraphEdge): string {
 // The reserved accept-any type name (D-GE-033). A port declaring it is a type
 // variable with no inference: an input activation port accepts any type. Defined
 // once here so the drag-time check and the node renderer's highlight share it.
-export const ACTIVATION_SIGNAL_TYPE = "Spondere.ActivationSignal";
+export const ACTIVATION_SIGNAL_TYPE = "ActivationSignal";
 
 // Drag-time connection validation (D-GE-013, name-based; refined by D-GE-033).
 // The source port must be an output on the source descriptor, the target port an

@@ -14,7 +14,6 @@ public sealed record InferenceParameters : IGraphType
     public static TypeDefinition TypeDefinition =>
         new()
         {
-            TypeName = TypeNames.InferenceParameters,
             ClrType = typeof(InferenceParameters),
             Surfacing = Surfacing.Auto,
             SupportsPool = false,

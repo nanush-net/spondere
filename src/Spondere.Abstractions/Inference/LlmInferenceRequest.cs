@@ -23,7 +23,6 @@ public sealed record LlmInferenceRequest : IGraphType
     public static TypeDefinition TypeDefinition =>
         new()
         {
-            TypeName = TypeNames.LlmInferenceRequest,
             ClrType = typeof(LlmInferenceRequest),
             Surfacing = Surfacing.Authored,
             SupportsPool = false,

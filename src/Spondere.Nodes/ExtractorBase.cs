@@ -1,14 +1,16 @@
-using System.Text.Json;
+using Spondere.Abstractions.Capabilities;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
+using Spondere.Abstractions.Types;
+using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Nodes;
 
-// Base extractor (D-GE-062). Reads the run's Event Stream through the
-// stream-access capability (D-GE-064), resolves each content-bearing event's
+// Base extractor. Reads the run's Event Stream through the
+// stream-access capability, resolves each content-bearing event's
 // payload, and produces an LlmContext. Holds the generic mechanism - capability
 // lookup, the read, content resolution, run grouping, seq ordering, loop
 // flattening. A subclass supplies two policies: which events to read, and how
@@ -16,6 +18,8 @@ namespace Spondere.Nodes;
 // types - it never knows what a "thinking" or "tool_call" item is.
 public abstract class ExtractorBase : INode
 {
+    public static readonly OutputPort<LlmContext> Context = new("context");
+
     public abstract NodeDescriptor Descriptor { get; }
 
     public virtual NodeDefaults? Defaults => null;
@@ -24,7 +28,7 @@ public abstract class ExtractorBase : INode
     {
         IEventStreamAccess? access = context.GetCapability<IEventStreamAccess>();
         if (access is null)
-            return NodeResult.Failed("Stream-access capability not available.");
+            return NodeResult.Fail("Stream-access capability not available.");
 
         IReadOnlyList<EventEnvelope> events = await access.ReadEventsAsync(
             access.StreamId, ContextFilter(context), 0, cancellationToken);
@@ -64,7 +68,7 @@ public abstract class ExtractorBase : INode
 
                 ReadOnlyMemory<byte>? content = await access.GetContentAsync(contentRef, cancellationToken);
                 if (content is null)
-                    return NodeResult.Failed(
+                    return NodeResult.Fail(
                         $"Content '{contentRef}' not found; the Event Stream references a dangling content_ref.");
 
                 LlmContextItem? item = MapItem(envelope, contentRef, content.Value);
@@ -83,10 +87,7 @@ public abstract class ExtractorBase : INode
             });
         }
 
-        return NodeResult.Completed(new Dictionary<string, object?>
-        {
-            ["context"] = new LlmContext { Runs = runs }
-        });
+        return NodeResult.Set(Context, new LlmContext { Runs = runs }).Complete();
     }
 
     // Reads the content_ref off an event's data. False when the event carries no
@@ -95,11 +96,11 @@ public abstract class ExtractorBase : INode
     {
         contentRef = string.Empty;
 
-        if (envelope.Data is not JsonElement data || data.ValueKind != JsonValueKind.Object)
+        if (envelope.Data is not System.Text.Json.JsonElement data || data.ValueKind != System.Text.Json.JsonValueKind.Object)
             return false;
 
-        if (!data.TryGetProperty("content_ref", out JsonElement element)
-            || element.ValueKind != JsonValueKind.String)
+        if (!data.TryGetProperty("content_ref", out System.Text.Json.JsonElement element)
+            || element.ValueKind != System.Text.Json.JsonValueKind.String)
             return false;
 
         contentRef = element.GetString() ?? string.Empty;

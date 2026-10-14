@@ -54,7 +54,7 @@ internal enum ValueSource
 
 // What a filter condition matches against on an event.
 //   EventType      - match event envelope type (e.g., "Spondere.InferenceCompleted")
-//   NodeType       - match event envelope node_type (e.g., "Spondere.LLM")
+//   NodeType       - match event envelope node_type (e.g., "LlmNode")
 //   RunId          - match event envelope run_id
 //   EventDataField - match a field from the event's data payload (uses EventDataFieldName)
 internal enum FilterType

@@ -2,10 +2,10 @@ using Spondere.Abstractions.Events;
 
 namespace Spondere.Abstractions.Capabilities.Interfaces;
 
-// Run-scoped capability (CapabilityNames.StreamAccess) for reading the run's
-// stream data. First consumer: the extractor (D-GE-062). Future consumers:
-// content resolution, audit, debug. Lifetime bound to the run (D-GE-064).
-public interface IEventStreamAccess
+// Run-scoped capability for reading the run's stream data. First consumer: the
+// extractor. Future consumers: content resolution, audit, debug. Lifetime bound
+// to the run.
+public interface IEventStreamAccess : ICapability
 {
     string StreamId { get; }
 

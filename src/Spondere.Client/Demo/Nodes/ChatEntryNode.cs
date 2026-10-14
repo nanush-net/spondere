@@ -14,7 +14,7 @@ namespace Spondere.Client.Demo.Nodes;
 // not outputs from this node - they come from the config profile.
 public sealed class ChatEntryNode : INode
 {
-    public const string NodeType = "Spondere.ChatEntry";
+    public static readonly OutputPort<UserMessage> UserMessagePort = new("user_message");
 
     public NodeDefaults? Defaults => null;
 
@@ -26,15 +26,11 @@ public sealed class ChatEntryNode : INode
     }
 
     public NodeDescriptor Descriptor { get; } = new(
-        1,
-        NodeType,
+        NodeVersion: 1,
         Category: "Spondere",
         Description: "Entry point that emits the user's message to start a run.",
         InputPorts: [],
-        OutputPorts:
-        [
-            new PortDescriptor("user_message", TypeNames.UserMessage, PortDirection.Output),
-        ]);
+        OutputPorts: [UserMessagePort.ToDescriptor()]);
 
     public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
@@ -52,9 +48,6 @@ public sealed class ChatEntryNode : INode
             userMessageBytes,
             cancellationToken);
 
-        return NodeResult.Completed(new Dictionary<string, object?>
-        {
-            ["user_message"] = new UserMessage { Text = userMessage },
-        });
+        return NodeResult.Set(UserMessagePort, new UserMessage { Text = userMessage }).Complete();
     }
 }

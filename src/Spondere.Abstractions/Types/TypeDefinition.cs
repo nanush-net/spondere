@@ -7,8 +7,6 @@ namespace Spondere.Abstractions.Types;
 // the profile entry's ConfigSource decides which path to walk.
 public sealed record TypeDefinition
 {
-    public required string TypeName { get; init; }
-
     public required Type ClrType { get; init; }
 
     public required Surfacing Surfacing { get; init; }
@@ -21,4 +19,7 @@ public sealed record TypeDefinition
 
     // D-UI-019: the type's default widget. Null means the CLR-default widget.
     public Widget? Widget { get; init; }
+
+    // Derived from the CLR type name. No separate declaration needed.
+    public string TypeName => ClrType.Name;
 }

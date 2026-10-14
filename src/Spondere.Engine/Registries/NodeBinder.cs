@@ -8,7 +8,7 @@ using Spondere.Core.Graphs;
 namespace Spondere.Engine.Registries;
 
 // Binds the graph's data nodes to live INode implementations:
-// resolves each NodeType once, caches the walk inputs (ports, granted capabilities).
+// resolves each node type once, caches the walk inputs (ports, granted capabilities).
 internal sealed class NodeBinder
 {
     private readonly IEventSink _eventSink;
@@ -56,13 +56,13 @@ internal sealed class NodeBinder
             _inputPortsByNode[node.NodeId] = nodeImplementation.Descriptor.InputPorts;
 
             List<CapabilityEntry> granted = [];
-            foreach (string capabilityName in nodeImplementation.Descriptor.Capabilities ?? [])
+            foreach (Type capabilityType in nodeImplementation.Descriptor.Capabilities ?? [])
             {
                 // Run-start precondition. Throws for now; folds into the
                 // validation report in a later step.
-                if (!_capabilityRegistry.TryGet(capabilityName, out CapabilityEntry entry))
+                if (!_capabilityRegistry.TryGet(capabilityType, out CapabilityEntry entry))
                     throw new InvalidOperationException(
-                        $"Capability '{capabilityName}' required by node '{node.NodeId}' has no registered provider.");
+                        $"Capability '{capabilityType.Name}' required by node '{node.NodeId}' has no registered provider.");
 
                 granted.Add(entry);
             }

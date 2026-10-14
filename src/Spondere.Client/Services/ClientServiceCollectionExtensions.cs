@@ -139,28 +139,19 @@ public static class ClientServiceCollectionExtensions
             CapabilityRegistry capabilityRegistry = new();
 
             IInferenceDispatcher dispatcher = sp.GetRequiredService<IInferenceDispatcher>();
-            capabilityRegistry.RegisterApplicationScopedCapability(
-                CapabilityNames.Inference,
-                typeof(IInferenceDispatcher),
-                dispatcher);
+            capabilityRegistry.RegisterApplication<IInferenceDispatcher>(dispatcher);
 
-            capabilityRegistry.RegisterNodeScopedCapability(
-                CapabilityNames.ContentStream,
-                typeof(IContentStream),
+            capabilityRegistry.RegisterNode<IContentStream>(
                 (run, node) => new ContentStream(node.NodeId, node.NodeType, run.RunId));
 
-            capabilityRegistry.RegisterRunScopedCapability(
-                CapabilityNames.RunControl,
-                typeof(IRunControl),
+            capabilityRegistry.RegisterRun<IRunControl>(
                 run => new RunControlProvider(run));
 
             // The two stores are captured in the factory closure at composition
             // time; the factory reads the stream id off the run (D-GE-064).
             IEventStreamStore eventStreamStore = sp.GetRequiredService<IEventStreamStore>();
             IContentStore contentStore = sp.GetRequiredService<IContentStore>();
-            capabilityRegistry.RegisterRunScopedCapability(
-                CapabilityNames.StreamAccess,
-                typeof(IEventStreamAccess),
+            capabilityRegistry.RegisterRun<IEventStreamAccess>(
                 run => new EventStreamAccess(run.StreamId, eventStreamStore, contentStore));
 
             return capabilityRegistry;

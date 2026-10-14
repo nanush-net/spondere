@@ -5,87 +5,78 @@ using Spondere.Engine.Runtime;
 namespace Spondere.Engine.Registries;
 
 // Capability registration entry. Only the field matching Scope is populated:
-// Application -> ApplicationScopedCapabilityProviderFactory, Run -> RunScopedCapabilityProviderFactory,
-// Node -> NodeScopedCapabilityProviderFactory.
+// Application -> ApplicationInstance, Run -> RunFactory, Node -> NodeFactory.
 internal sealed record CapabilityEntry
 {
-    public string CapabilityName { get; }
-
     public Type InterfaceType { get; }
 
     public CapabilityScope Scope { get; }
 
-    public object? ApplicationScopedCapabilityProviderFactory { get; }
+    public object? ApplicationInstance { get; }
 
-    public Func<GraphRunState, object>? RunScopedCapabilityProviderFactory { get; }
+    public Func<GraphRunState, object>? RunFactory { get; }
 
-    public Func<GraphRunState, GraphNode, object>? NodeScopedCapabilityProviderFactory { get; }
+    public Func<GraphRunState, GraphNode, object>? NodeFactory { get; }
 
     public CapabilityEntry(
-        string capabilityName,
         Type interfaceType,
         CapabilityScope scope,
-        object? applicationScopedCapabilityProviderFactory,
-        Func<GraphRunState, object>? runScopedCapabilityProviderFactory,
-        Func<GraphRunState, GraphNode, object>? nodeScopedCapabilityProviderFactory)
+        object? applicationInstance,
+        Func<GraphRunState, object>? runFactory,
+        Func<GraphRunState, GraphNode, object>? nodeFactory)
     {
-        CapabilityName = capabilityName;
         InterfaceType = interfaceType;
         Scope = scope;
-        ApplicationScopedCapabilityProviderFactory = applicationScopedCapabilityProviderFactory;
-        RunScopedCapabilityProviderFactory = runScopedCapabilityProviderFactory;
-        NodeScopedCapabilityProviderFactory = nodeScopedCapabilityProviderFactory;
+        ApplicationInstance = applicationInstance;
+        RunFactory = runFactory;
+        NodeFactory = nodeFactory;
     }
 }
 
-// Capability name -> entry; the 1:1 name-to-interface pair lives only here,
-// at the registration seam. Collision is an error, never a silent override.
+// Interface type -> entry. Collision is an error, never a silent override.
 internal sealed class CapabilityRegistry
 {
-    private readonly Dictionary<string, CapabilityEntry> _capabilities = [];
+    private readonly Dictionary<Type, CapabilityEntry> _capabilities = [];
 
-    public void RegisterApplicationScopedCapability(string capabilityName, Type interfaceType, object instance)
+    public void RegisterApplication<T>(T instance) where T : class, ICapability
     {
-        if (_capabilities.ContainsKey(capabilityName))
-            throw new InvalidOperationException($"Capability '{capabilityName}' is already registered.");
+        if (_capabilities.ContainsKey(typeof(T)))
+            throw new InvalidOperationException($"Capability '{typeof(T).Name}' is already registered.");
 
-        _capabilities[capabilityName] = new CapabilityEntry(
-            capabilityName,
-            interfaceType,
+        _capabilities[typeof(T)] = new CapabilityEntry(
+            typeof(T),
             CapabilityScope.Application,
-            applicationScopedCapabilityProviderFactory: instance,
-            runScopedCapabilityProviderFactory: null,
-            nodeScopedCapabilityProviderFactory: null);
+            applicationInstance: instance,
+            runFactory: null,
+            nodeFactory: null);
     }
 
-    public void RegisterRunScopedCapability(string capabilityName, Type interfaceType, Func<GraphRunState, object> factory)
+    public void RegisterRun<T>(Func<GraphRunState, T> factory) where T : class, ICapability
     {
-        if (_capabilities.ContainsKey(capabilityName))
-            throw new InvalidOperationException($"Capability '{capabilityName}' is already registered.");
+        if (_capabilities.ContainsKey(typeof(T)))
+            throw new InvalidOperationException($"Capability '{typeof(T).Name}' is already registered.");
 
-        _capabilities[capabilityName] = new CapabilityEntry(
-            capabilityName,
-            interfaceType,
+        _capabilities[typeof(T)] = new CapabilityEntry(
+            typeof(T),
             CapabilityScope.Run,
-            applicationScopedCapabilityProviderFactory: null,
-            runScopedCapabilityProviderFactory: factory,
-            nodeScopedCapabilityProviderFactory: null);
+            applicationInstance: null,
+            runFactory: run => factory(run),
+            nodeFactory: null);
     }
 
-    public void RegisterNodeScopedCapability(string capabilityName, Type interfaceType, Func<GraphRunState, GraphNode, object> factory)
+    public void RegisterNode<T>(Func<GraphRunState, GraphNode, T> factory) where T : class, ICapability
     {
-        if (_capabilities.ContainsKey(capabilityName))
-            throw new InvalidOperationException($"Capability '{capabilityName}' is already registered.");
+        if (_capabilities.ContainsKey(typeof(T)))
+            throw new InvalidOperationException($"Capability '{typeof(T).Name}' is already registered.");
 
-        _capabilities[capabilityName] = new CapabilityEntry(
-            capabilityName,
-            interfaceType,
+        _capabilities[typeof(T)] = new CapabilityEntry(
+            typeof(T),
             CapabilityScope.Node,
-            applicationScopedCapabilityProviderFactory: null,
-            runScopedCapabilityProviderFactory: null,
-            nodeScopedCapabilityProviderFactory: factory);
+            applicationInstance: null,
+            runFactory: null,
+            nodeFactory: (run, node) => factory(run, node));
     }
 
-    public bool TryGet(string capabilityName, out CapabilityEntry entry) =>
-        _capabilities.TryGetValue(capabilityName, out entry!);
+    public bool TryGet(Type interfaceType, out CapabilityEntry entry) =>
+        _capabilities.TryGetValue(interfaceType, out entry!);
 }

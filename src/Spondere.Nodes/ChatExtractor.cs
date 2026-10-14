@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json;
 using Spondere.Abstractions.Capabilities;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Events;
@@ -11,40 +10,29 @@ using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Nodes;
 
-// Chat extractor (D-GE-062). Maps the conversation's content-bearing events onto
+// Chat extractor. Maps the conversation's content-bearing events onto
 // the conventional item types the adapter understands: user_input,
 // assistant_response, thinking. Reads the Event Stream; ignores the activation
 // port's content. Tool call/result extraction is dormant - no tool nodes exist.
 public sealed class ChatExtractor : ExtractorBase
 {
-    public const string NodeType = "Spondere.ChatExtractor";
+    public static readonly InputPort<ActivationSignal> Activation = new("activation");
+    public static readonly InputPort<BoolFlag> IncludeThinking = new("include_thinking", Required: false);
+    public static readonly InputPort<BoolFlag> IncludeToolCalls = new("include_tool_calls", Required: false);
 
     public override NodeDescriptor Descriptor { get; } = new(
-        1,
-        NodeType,
+        NodeVersion: 1,
         Category: "Spondere",
-        Description: "Reads the Event Stream and produces the LlmContext window.",
-        InputPorts:
-        [
-            new PortDescriptor("activation", TypeNames.ActivationSignal, PortDirection.Input),
-            new PortDescriptor("include_thinking", TypeNames.BoolFlag, PortDirection.Input, Required: false),
-            new PortDescriptor("include_tool_calls", TypeNames.BoolFlag, PortDirection.Input, Required: false),
-        ],
-        OutputPorts:
-        [
-            new PortDescriptor("context", TypeNames.LlmContext, PortDirection.Output),
-        ],
-        Capabilities: [CapabilityNames.StreamAccess]);
+        Description: "Reads the Event Stream and produces the Llm Context window.",
+        InputPorts: [Activation.ToDescriptor(), IncludeThinking.ToDescriptor(), IncludeToolCalls.ToDescriptor()],
+        OutputPorts: [Context.ToDescriptor()],
+        Capabilities: Capability.Use<IEventStreamAccess>());
 
-    // Opt-out: a flag left unset keeps its item type (D-GE-058 node defaults).
-    public override NodeDefaults? Defaults { get; } = new()
-    {
-        Values = new Dictionary<string, JsonElement>
-        {
-            ["include_thinking"] = JsonSerializer.SerializeToElement(true),
-            ["include_tool_calls"] = JsonSerializer.SerializeToElement(true)
-        }
-    };
+    // Opt-out: a flag left unset keeps its item type (node defaults).
+    public override NodeDefaults? Defaults { get; } = NodeDefaults.Create()
+        .With(IncludeThinking, new BoolFlag { Value = true })
+        .With(IncludeToolCalls, new BoolFlag { Value = true })
+        .Build();
 
     protected override EventFilter ContextFilter(INodeContext context)
     {
@@ -55,13 +43,13 @@ public sealed class ChatExtractor : ExtractorBase
             SemanticEventTypes.InferencePartial
         ];
 
-        if (ReadFlag(context, "include_thinking"))
+        if (ReadFlag(context, IncludeThinking))
         {
             eventTypes.Add(SemanticEventTypes.ThinkingCompleted);
             eventTypes.Add(SemanticEventTypes.ThinkingPartial);
         }
 
-        if (ReadFlag(context, "include_tool_calls"))
+        if (ReadFlag(context, IncludeToolCalls))
         {
             eventTypes.Add(SemanticEventTypes.ToolCallRequested);
             eventTypes.Add(SemanticEventTypes.ToolCallCompleted);
@@ -112,15 +100,13 @@ public sealed class ChatExtractor : ExtractorBase
     };
 
     // Config-surfaced flag: the resolved value when present, else the node
-    // default (D-GE-058 - node defaults are the node's own fallback, not part of
+    // default (node defaults are the node's own fallback, not part of
     // the resolver chain).
-    private bool ReadFlag(INodeContext context, string name)
+    private bool ReadFlag(INodeContext context, InputPort<BoolFlag> port)
     {
-        if (context.Inputs.TryGetValue(name, out IReadOnlyList<object?>? values)
-            && values.Count > 0
-            && values[0] is BoolFlag flag)
+        if (context.TryGetInput(port, out BoolFlag flag))
             return flag.Value;
 
-        return Defaults!.Values[name].GetBoolean();
+        return ((BoolFlag)Defaults!.Values[port.Name]!).Value;
     }
 }

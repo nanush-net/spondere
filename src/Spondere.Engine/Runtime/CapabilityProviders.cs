@@ -29,11 +29,11 @@ internal sealed class CapabilityProviders
             switch (entry.Scope)
             {
                 case CapabilityScope.Application:
-                    _providersByInterface[entry.InterfaceType] = entry.ApplicationScopedCapabilityProviderFactory!;
+                    _providersByInterface[entry.InterfaceType] = entry.ApplicationInstance!;
                     break;
 
                 case CapabilityScope.Run:
-                    _providersByInterface[entry.InterfaceType] = entry.RunScopedCapabilityProviderFactory!(run);
+                    _providersByInterface[entry.InterfaceType] = entry.RunFactory!(run);
                     break;
 
                 case CapabilityScope.Node:
@@ -51,7 +51,7 @@ internal sealed class CapabilityProviders
         foreach (CapabilityEntry entry in _binder.GetGrantedCapabilities(node.NodeId))
         {
             if (entry.Scope == CapabilityScope.Node)
-                capabilities[entry.InterfaceType] = entry.NodeScopedCapabilityProviderFactory!(_run, node);
+                capabilities[entry.InterfaceType] = entry.NodeFactory!(_run, node);
             else
                 capabilities[entry.InterfaceType] = _providersByInterface[entry.InterfaceType];
         }

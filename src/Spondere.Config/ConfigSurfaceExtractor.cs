@@ -57,7 +57,7 @@ internal static class ConfigSurfaceExtractor
                 // D-GE-033: the activation placeholder carries no data and is
                 // never registered - skip before the definition lookup, which
                 // would otherwise report it as port-type-not-registered.
-                if (port.TypeName == TypeNames.ActivationSignal)
+                if (port.TypeName == typeof(Abstractions.Types.Resources.ActivationSignal).Name)
                     continue;
 
                 if (!typeRegistry.HasDefinition(port.TypeName))
@@ -100,12 +100,22 @@ internal static class ConfigSurfaceExtractor
             port.TypeName,
             typeDefinition,
             port.Required,
-            ResolveDefault(nodeDefaults?.Values, port.Name),
-            ResolveDefault(node.Config?.Values, port.Name));
+            ResolveNodeDefault(nodeDefaults?.Values, port.Name),
+            ResolveGraphDefault(node.Config?.Values, port.Name));
     }
 
-    // Absent key resolves to null, never to a JsonElement holding Undefined.
-    private static JsonElement? ResolveDefault(IReadOnlyDictionary<string, JsonElement>? values, string name)
+    // Node defaults are CLR objects (the authoring API). Convert to JsonElement
+    // at this boundary - the config pipeline speaks JSON from here on.
+    private static JsonElement? ResolveNodeDefault(IReadOnlyDictionary<string, object?>? values, string name)
+    {
+        if (values is not null && values.TryGetValue(name, out object? value))
+            return JsonSerializer.SerializeToElement(value);
+
+        return null;
+    }
+
+    // Graph defaults are already JsonElement (graph data, D-GE-001).
+    private static JsonElement? ResolveGraphDefault(IReadOnlyDictionary<string, JsonElement>? values, string name)
     {
         if (values is not null && values.TryGetValue(name, out JsonElement value))
             return value;

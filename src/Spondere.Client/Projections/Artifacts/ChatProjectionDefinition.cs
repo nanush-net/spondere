@@ -128,7 +128,7 @@ internal static class ChatProjectionDefinition
                 filters:
                 [
                     new FilterCondition(FilterType.EventType, SemanticEventTypes.InferenceStarted),
-                    new FilterCondition(FilterType.NodeType, "Spondere.LLM"),
+                    new FilterCondition(FilterType.NodeType, "LlmNode"),
                 ],
                 action: new RuleAction(
                     RuleActionType.Append,
@@ -149,7 +149,7 @@ internal static class ChatProjectionDefinition
                 filters:
                 [
                     new FilterCondition(FilterType.EventType, SemanticEventTypes.ThinkingStarted),
-                    new FilterCondition(FilterType.NodeType, "Spondere.LLM"),
+                    new FilterCondition(FilterType.NodeType, "LlmNode"),
                 ],
                 action: new RuleAction(
                     RuleActionType.Append,
@@ -170,7 +170,7 @@ internal static class ChatProjectionDefinition
                 filters:
                 [
                     new FilterCondition(FilterType.EventType, SemanticEventTypes.InferenceCompleted),
-                    new FilterCondition(FilterType.NodeType, "Spondere.LLM"),
+                    new FilterCondition(FilterType.NodeType, "LlmNode"),
                 ],
                 action: new RuleAction(
                     RuleActionType.Update,
@@ -225,7 +225,7 @@ internal static class ChatProjectionDefinition
                 filters:
                 [
                     new FilterCondition(FilterType.EventType, StructuralEventTypes.NodeCompleted),
-                    new FilterCondition(FilterType.NodeType, "Spondere.LLM"),
+                    new FilterCondition(FilterType.NodeType, "LlmNode"),
                     new FilterCondition(FilterType.EventDataField, "failed", eventDataFieldName: "status"),
                 ],
                 action: new RuleAction(
@@ -247,7 +247,7 @@ internal static class ChatProjectionDefinition
                 filters:
                 [
                     new FilterCondition(FilterType.EventType, StructuralEventTypes.NodeCompleted),
-                    new FilterCondition(FilterType.NodeType, "Spondere.LLM"),
+                    new FilterCondition(FilterType.NodeType, "LlmNode"),
                     new FilterCondition(FilterType.EventDataField, "failed", eventDataFieldName: "status"),
                 ],
                 action: new RuleAction(
@@ -272,7 +272,7 @@ internal static class ChatProjectionDefinition
                 filters:
                 [
                     new FilterCondition(FilterType.EventType, SemanticEventTypes.ThinkingCompleted),
-                    new FilterCondition(FilterType.NodeType, "Spondere.LLM"),
+                    new FilterCondition(FilterType.NodeType, "LlmNode"),
                 ],
                 action: new RuleAction(
                     RuleActionType.Upsert,
@@ -296,7 +296,7 @@ internal static class ChatProjectionDefinition
                 filters:
                 [
                     new FilterCondition(FilterType.EventType, SemanticEventTypes.InferencePartial),
-                    new FilterCondition(FilterType.NodeType, "Spondere.LLM"),
+                    new FilterCondition(FilterType.NodeType, "LlmNode"),
                 ],
                 action: new RuleAction(
                     RuleActionType.Update,
@@ -319,7 +319,7 @@ internal static class ChatProjectionDefinition
                 filters:
                 [
                     new FilterCondition(FilterType.EventType, SemanticEventTypes.ThinkingPartial),
-                    new FilterCondition(FilterType.NodeType, "Spondere.LLM"),
+                    new FilterCondition(FilterType.NodeType, "LlmNode"),
                 ],
                 action: new RuleAction(
                     RuleActionType.Upsert,
@@ -343,7 +343,7 @@ internal static class ChatProjectionDefinition
                 channelKind: "response",
                 targetSlot: "assistant_messages",
                 contentItemField: "live_content",
-                nodeTypeFilter: "Spondere.LLM",
+                nodeTypeFilter: "LlmNode",
                 matchConditions:
                 [
                     new FieldMapping("node_id", ValueSource.StreamField, sourceFieldName: "node_id"),
@@ -363,7 +363,7 @@ internal static class ChatProjectionDefinition
                 channelKind: "thinking",
                 targetSlot: "thinking_traces",
                 contentItemField: "live_content",
-                nodeTypeFilter: "Spondere.LLM",
+                nodeTypeFilter: "LlmNode",
                 matchConditions:
                 [
                     new FieldMapping("node_id", ValueSource.StreamField, sourceFieldName: "node_id"),

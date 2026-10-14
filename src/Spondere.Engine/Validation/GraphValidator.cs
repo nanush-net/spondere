@@ -140,7 +140,7 @@ internal static class GraphValidator
     {
         // D-GE-033: an input activation port accepts any type. Match when the
         // target is the ActivationSignal placeholder, or the names are equal.
-        return targetPort.TypeName == TypeNames.ActivationSignal
+        return targetPort.TypeName == typeof(Abstractions.Types.Resources.ActivationSignal).Name
             || sourcePort.TypeName == targetPort.TypeName ? null
             : new ValidationIssue(
                 "edge-type-match",
@@ -266,6 +266,10 @@ internal static class GraphValidator
 
     private static string ComputeGraphHash(IReadOnlyList<GraphNode> nodes, IReadOnlyList<GraphEdge> edges, Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId)
     {
+        // Node type names come from the graph data (GraphNode.NodeType), not the
+        // descriptor - the descriptor no longer carries its own type name.
+        Dictionary<string, string> nodeTypeByNodeId = nodes.ToDictionary(n => n.NodeId, n => n.NodeType);
+
         object payload = new
         {
             nodes = nodes
@@ -277,11 +281,21 @@ internal static class GraphValidator
                 .ThenBy(e => e.TargetNodeId)
                 .ThenBy(e => e.TargetPort)
                 .Select(e => new { e.SourceNodeId, e.SourcePort, e.TargetNodeId, e.TargetPort }),
-            nodeDescriptors = nodeDescriptorsByNodeId.Values
-                .Where(d => d is not null)
-                .Select(d => d!)
-                .DistinctBy(d => d.NodeType)
-                .OrderBy(d => d.NodeType),
+            nodeDescriptors = nodeDescriptorsByNodeId
+                .Where(kvp => kvp.Value is not null)
+                .Select(kvp => new
+                {
+                    NodeType = nodeTypeByNodeId.GetValueOrDefault(kvp.Key),
+                    Ports = kvp.Value!.InputPorts
+                        .Select(p => new { p.Name, p.TypeName, p.Direction, p.Required })
+                        .OrderBy(p => p.Name),
+                    OutputPorts = kvp.Value!.OutputPorts
+                        .Select(p => new { p.Name, p.TypeName })
+                        .OrderBy(p => p.Name),
+                })
+                .Where(x => x.NodeType is not null)
+                .DistinctBy(x => x.NodeType)
+                .OrderBy(x => x.NodeType),
         };
 
         byte[] json = JsonSerializer.SerializeToUtf8Bytes(payload);

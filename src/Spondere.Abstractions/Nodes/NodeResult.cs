@@ -10,11 +10,18 @@ public sealed record NodeResult
 
     public required IReadOnlyDictionary<string, object?> Outputs { get; init; }
 
-    public static NodeResult Completed(IReadOnlyDictionary<string, object?> outputs) =>
-        new() { Status = NodeStatus.Completed, Outputs = outputs };
+    // Entry point - starts the output builder with one output.
+    public static OutputBuilder Set<T>(OutputPort<T> port, T value) where T : class, Types.IGraphType
+        => new OutputBuilder().Set(port, value);
 
-    public static NodeResult Failed(string? reason = null) =>
-        new() { Status = NodeStatus.Failed, Reason = reason, Outputs = EmptyOutputs };
+    // Failure - returns NodeResult. The async state machine wraps it.
+    public static NodeResult Fail(string? reason = null) =>
+        new()
+        {
+            Status = NodeStatus.Failed,
+            Reason = reason,
+            Outputs = EmptyOutputs
+        };
 
     private static readonly IReadOnlyDictionary<string, object?> EmptyOutputs =
         new Dictionary<string, object?>();
