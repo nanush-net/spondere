@@ -27,10 +27,30 @@
   border-radius: calc(var(--radius-s) - 1px) calc(var(--radius-s) - 1px) 0 0;
 }
 
+/* Name over namespaced type. The identity column shrinks within the header so
+   the name ellipsises rather than pushing the issue badge off the edge. */
+.spondere-node__identity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
 .spondere-node__label {
   font-size: var(--font-size-xxs);
+  font-weight: 700;
   letter-spacing: var(--letter-spacing-s);
   color: var(--color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.spondere-node__type {
+  font-size: var(--font-size-xxxs);
+  color: var(--color-text-subtle);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Two columns: inputs left, outputs right, each starting at the top. */
@@ -77,7 +97,7 @@
   white-space: nowrap;
 }
 
-/* Handles are neutral at rest - type is carried by the port label, not a hue
+/* Handles are hollow at rest - type is carried by the port label, not a hue
    (D-UI-017). React Flow's default left:0 / right:0 centres each on its port
    row's edge, which is the node's edge. */
 .spondere-node__handle {
@@ -85,6 +105,14 @@
   height: 8px;
   border: 1px solid var(--color-hairline-strong);
   background: var(--color-bg-1);
+}
+
+/* A port that carries an edge fills solid, taking its own outline color - so a
+   connected port reads as filled, an unconnected one as hollow. Placed before
+   the drag rule so the transient accent still wins when a port is both. */
+.spondere-node__handle--connected {
+  background: var(--color-info);
+  border-color: var(--color-info);
 }
 
 /* Drag-time highlight (D-UI-017): the ports that can receive the dragged

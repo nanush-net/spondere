@@ -2,9 +2,11 @@ import {
   Handle,
   Position,
   useConnection,
+  useNodeConnections,
   type ConnectionState,
   type InternalNode,
   type Node,
+  type NodeConnection,
   type NodeProps,
 } from "@xyflow/react";
 import type { SpondereNodeData } from "../../lib/graphTranslate";
@@ -14,10 +16,11 @@ import { Tooltip } from "../ui/Tooltip";
 // Ports carry no per-type color. Many types are planned, user-authored types
 // arrive with them, and the distinguishable-color space is small - a hue per
 // type collides and stops meaning anything. Type is carried by the port label.
-// Color is spent on the transient, scalable signal instead: during a connection
-// drag the ports that can legally receive it light in the primary accent
-// (D-UI-017). Compatibility is name-based (D-GE-013): a port matches when its
-// type name equals the dragged port's and its direction is opposite.
+// Two scalable signals are spent instead: a port that carries an edge fills
+// solid, and during a connection drag the ports that can legally receive it
+// light in the primary accent (D-UI-017). Compatibility is name-based
+// (D-GE-013): a port matches when its type name equals the dragged port's and
+// its direction is opposite.
 interface ConnectionHighlight {
   inProgress: boolean;
   sourceType: string | null;
@@ -63,16 +66,36 @@ function isCompatible(
   return typeName === highlight.sourceType && highlight.fromType !== direction;
 }
 
-function handleClassName(compatible: boolean): string {
-  return compatible
-    ? "spondere-node__handle spondere-node__handle--compatible"
-    : "spondere-node__handle";
+// Handle ids on this node that carry at least one edge. React Flow reports each
+// connection's endpoints; a source-side connection names this node's handle in
+// sourceHandle, a target-side one in targetHandle. Collected per direction so an
+// input and an output that share a name do not collide.
+function collectConnected(
+  connections: NodeConnection[],
+  direction: "source" | "target",
+): Set<string> {
+  const ids = new Set<string>();
+  for (const connection of connections) {
+    const handleId = direction === "source" ? connection.sourceHandle : connection.targetHandle;
+    if (handleId) ids.add(handleId);
+  }
+  return ids;
 }
 
-// Custom React Flow node. Renders the display name as the label, falling back
-// to the node type name when none is set, and its declared ports as handles -
-// inputs on the left (target), outputs on the right (source). An unregistered
-// node type renders as a bare label with no ports.
+// Connected fills solid; a compatible port takes the drag accent. The accent is
+// added last and its rule sits later in the stylesheet, so it wins when a port
+// is both.
+function handleClassName(compatible: boolean, connected: boolean): string {
+  const classes = ["spondere-node__handle"];
+  if (connected) classes.push("spondere-node__handle--connected");
+  if (compatible) classes.push("spondere-node__handle--compatible");
+  return classes.join(" ");
+}
+
+// Custom React Flow node. Renders the display name over its namespaced type
+// (falling back to the type name when no display name is set), and its declared
+// ports as handles - inputs on the left (target), outputs on the right (source).
+// An unregistered node type renders as a bare label with no ports.
 export function SpondereNode({ data }: NodeProps<Node<SpondereNodeData>>) {
   const descriptor = data.descriptor;
   const inputPorts = descriptor?.inputPorts ?? [];
@@ -80,12 +103,20 @@ export function SpondereNode({ data }: NodeProps<Node<SpondereNodeData>>) {
 
   const highlight = useConnection<Node<SpondereNodeData>, ConnectionHighlight>(selectHighlight);
 
+  const inputConnections = useNodeConnections({ handleType: "target" });
+  const outputConnections = useNodeConnections({ handleType: "source" });
+  const connectedInputs = collectConnected(inputConnections, "target");
+  const connectedOutputs = collectConnected(outputConnections, "source");
+
   const issues = data.issues ?? [];
 
   return (
     <div className="spondere-node">
       <div className="spondere-node__header">
-        <span className="spondere-node__label">{data.displayName ?? data.nodeType}</span>
+        <div className="spondere-node__identity">
+          <span className="spondere-node__label">{data.displayName ?? data.nodeType}</span>
+          <span className="spondere-node__type">{data.nodeType}</span>
+        </div>
         {issues.length > 0 && (
           <Tooltip
             content={issues.map((issue) => (
@@ -111,7 +142,10 @@ export function SpondereNode({ data }: NodeProps<Node<SpondereNodeData>>) {
                 id={port.name}
                 type="target"
                 position={Position.Left}
-                className={handleClassName(isCompatible(port.typeName, "target", highlight))}
+                className={handleClassName(
+                  isCompatible(port.typeName, "target", highlight),
+                  connectedInputs.has(port.name),
+                )}
               />
               <span className="spondere-node__port-name">{humanizeName(port.name)}</span>
             </div>
@@ -125,7 +159,10 @@ export function SpondereNode({ data }: NodeProps<Node<SpondereNodeData>>) {
                 id={port.name}
                 type="source"
                 position={Position.Right}
-                className={handleClassName(isCompatible(port.typeName, "source", highlight))}
+                className={handleClassName(
+                  isCompatible(port.typeName, "source", highlight),
+                  connectedOutputs.has(port.name),
+                )}
               />
             </div>
           ))}
