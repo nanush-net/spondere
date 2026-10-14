@@ -42,26 +42,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
             ["stream"] = true
         };
 
-        JsonArray messages = new();
-
-        if (!string.IsNullOrEmpty(request.SystemPrompt))
-            messages.Add(new JsonObject { ["role"] = "system", ["content"] = request.SystemPrompt });
-
-        foreach (LlmContextRun run in request.LlmContext.Runs)
-        {
-            foreach (LlmContextItem item in run.Items)
-            {
-                string? role = RoleFor(item.Type);
-                if (role is null)
-                {
-                    _logger.LogDebug("Dropping LlmContext item of type {ItemType}: no provider role", item.Type);
-                    continue;
-                }
-
-                messages.Add(SerializeItem(item, role));
-            }
-        }
-
+        JsonArray messages = SerializeMessages(request);
         root["messages"] = messages;
 
         if (request.Parameters is { } parameters)
@@ -90,8 +71,75 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         return root.ToJsonString(JsonOptions);
     }
 
-    // Item type -> provider role. Thinking is dropped - a model is not fed its
-    // own prior reasoning. Unknown types are dropped. tool_call / tool_result
+    // Build the message sequence: the leading system message, then each run's
+    // items in seq order. Runs are the turn boundary; items stay flat within a
+    // run.
+    private JsonArray SerializeMessages(LlmInferenceRequest request)
+    {
+        JsonArray messages = new();
+
+        if (!string.IsNullOrEmpty(request.SystemPrompt))
+            messages.Add(new JsonObject { ["role"] = "system", ["content"] = request.SystemPrompt });
+
+        foreach (LlmContextRun run in request.LlmContext.Runs)
+            AppendRunMessages(messages, run);
+
+        return messages;
+    }
+
+    // One run's items -> messages. Thinking is a flat item, but the provider wants
+    // prior reasoning attached to the assistant message it belongs to, not as its
+    // own message - so a thinking item is buffered and attached to the next
+    // assistant-role message (reasoning_content, the documented DeepSeek/GLM
+    // field). The LLM node emits ThinkingCompleted before InferenceCompleted, so
+    // the thinking item precedes its assistant message in seq order. reasoning_content
+    // is valid only on an assistant message, so reasoning not followed by one (a
+    // run that ended early, or an interleaving that broke the association) is
+    // dropped rather than mis-attached.
+    private void AppendRunMessages(JsonArray messages, LlmContextRun run)
+    {
+        string? pendingReasoning = null;
+
+        foreach (LlmContextItem item in run.Items)
+        {
+            if (item.Type == LlmContextItemTypes.Thinking)
+            {
+                pendingReasoning = AppendReasoning(pendingReasoning, item);
+                continue;
+            }
+
+            string? role = RoleFor(item.Type);
+            if (role is null)
+            {
+                _logger.LogDebug("Dropping LlmContext item of type {ItemType}: no provider role", item.Type);
+                continue;
+            }
+
+            string? reasoning = role == "assistant" ? pendingReasoning : null;
+            if (pendingReasoning is not null && reasoning is null)
+                _logger.LogDebug("Dropping reasoning not followed by an assistant message in run {RunId}", run.RunId);
+
+            pendingReasoning = null;
+            messages.Add(SerializeItem(item, role, reasoning));
+        }
+
+        if (pendingReasoning is not null)
+            _logger.LogDebug("Dropping trailing reasoning with no following assistant message in run {RunId}", run.RunId);
+    }
+
+    // Accumulate an item's text parts into the run's pending reasoning. Multiple
+    // thinking items (a thinking trace split across events) concatenate.
+    private static string AppendReasoning(string? current, LlmContextItem item)
+    {
+        StringBuilder text = new(current ?? string.Empty);
+        foreach (ContentPart part in item.Content)
+            if (part.Text is { } partText)
+                text.Append(partText);
+
+        return text.ToString();
+    }
+
+    // Item type -> provider role. Unknown types are dropped. tool_call / tool_result
     // roles are the intended mapping; the tool message construction (tool_calls
     // array, tool_call_id) is a placeholder - no tool nodes exist yet.
     private static string? RoleFor(string itemType) => itemType switch
@@ -103,7 +151,10 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         _ => null
     };
 
-    private JsonNode SerializeItem(LlmContextItem item, string role)
+    // One item -> one message. reasoning_content rides the message when the run
+    // carried a preceding thinking item - the documented field for prior
+    // reasoning on an assistant message (DeepSeek/GLM).
+    private JsonNode SerializeItem(LlmContextItem item, string role, string? reasoning)
     {
         JsonObject msg = new() { ["role"] = role };
 
@@ -112,6 +163,9 @@ public sealed class OpenAIAdapter : IInferenceAdapter
             parts.Add(SerializeContentPart(part));
 
         msg["content"] = parts;
+
+        if (reasoning is not null)
+            msg["reasoning_content"] = reasoning;
 
         return msg;
     }
