@@ -78,10 +78,15 @@ internal sealed class ContentCache
             }
         }
 
-        // Layer 3: server.
-        ReadOnlyMemory<byte> content = await _contentStore.GetAsync(contentRef, cancellationToken);
-        await PutAsync(contentRef, content, cancellationToken);
-        return content;
+        // Layer 3: server. Absence here is a defect - the projection is displaying
+        // a content_ref the store does not have (dangling ref), not missing data.
+        ReadOnlyMemory<byte>? content = await _contentStore.GetAsync(contentRef, cancellationToken);
+        if (content is null)
+            throw new InvalidOperationException(
+                $"Content '{contentRef}' not found; the projection references a dangling content_ref.");
+
+        await PutAsync(contentRef, content.Value, cancellationToken);
+        return content.Value;
     }
 
     // Add content to the cache (when it arrives from live stream or server fetch).

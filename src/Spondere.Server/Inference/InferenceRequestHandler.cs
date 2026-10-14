@@ -35,7 +35,7 @@ internal sealed class InferenceRequestHandler
     // stream. Returns when the subscriber has drained all data
     // (including the result line) or the client disconnects.
     internal async Task StartAsync(
-        InferenceRequest request,
+        LlmInferenceRequest request,
         string userId,
         string requestId,
         Stream output,
@@ -79,7 +79,7 @@ internal sealed class InferenceRequestHandler
     // Background inference task. Dispatches to the provider, writes the
     // result line to the buffer, then marks completion and schedules cleanup.
     private async Task RunInferenceAsync(
-        InferenceRequest request,
+        LlmInferenceRequest request,
         ServerContentStream stream,
         string sessionKey,
         CancellationToken cancellationToken)

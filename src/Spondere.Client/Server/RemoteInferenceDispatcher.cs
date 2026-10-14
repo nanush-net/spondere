@@ -1,12 +1,12 @@
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
-using Spondere.Abstractions.Content;
+using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Inference;
 
 namespace Spondere.Client.Server;
 
-// IInferenceDispatcher over HTTP to the Spondere server. Sends InferenceRequest
+// IInferenceDispatcher over HTTP to the Spondere server. Sends LlmInferenceRequest
 // to POST /inference, reads newline-delimited JSON token stream, routes tokens
 // to IContentStream channels by kind. On disconnect: reconnects via GET
 // /inference/{requestId}/stream?from={cursor} and continues.
@@ -50,7 +50,7 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
         _userId = userId;
     }
 
-    public async Task<InferenceResult> InvokeAsync(InferenceRequest request, IContentStream? contentStream, CancellationToken cancellationToken)
+    public async Task<InferenceResult> InvokeAsync(LlmInferenceRequest request, IContentStream? contentStream, CancellationToken cancellationToken)
     {
         (string requestId, Stream responseStream) = await PostRequestAsync(request, cancellationToken);
 
@@ -65,10 +65,10 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
         return await ReconnectAsync(requestId, contentStream, state, cancellationToken);
     }
 
-    // POST the InferenceRequest to the server. Returns the request ID
+    // POST the LlmInferenceRequest to the server. Returns the request ID
     // (for reconnect) and the response stream to read tokens from.
     private async Task<(string requestId, Stream responseStream)> PostRequestAsync(
-        InferenceRequest request,
+        LlmInferenceRequest request,
         CancellationToken cancellationToken)
     {
         string json = JsonSerializer.Serialize(request, RequestJsonOptions);

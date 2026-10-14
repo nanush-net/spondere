@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Undo2, Pencil, TriangleAlert } from "lucide-react";
 import { Tooltip } from "../ui/Tooltip";
-import { FieldWidget } from "./FieldWidget";
+import { FieldWidget, hasEditToggle } from "./FieldWidget";
 import { humanizeName } from "./fieldLabels";
 import type { ConfigInputDto, ConfigIssueDto } from "../../types/wire";
 
@@ -72,7 +72,7 @@ export function ConfigField({
           </Tooltip>
         )}
 
-        {!isPoolOnly && (
+        {hasEditToggle(typeDefinition) && (
           <button
             type="button"
             className="config-field-edit"

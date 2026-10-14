@@ -7,5 +7,6 @@ public interface IContentStore
 {
     ValueTask StoreAsync(string contentRef, ReadOnlyMemory<byte> content, CancellationToken cancellationToken);
 
-    ValueTask<ReadOnlyMemory<byte>> GetAsync(string contentRef, CancellationToken cancellationToken);
+    // Absence convention: null when the ref is not present, instead of throwing.
+    ValueTask<ReadOnlyMemory<byte>?> GetAsync(string contentRef, CancellationToken cancellationToken);
 }

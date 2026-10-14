@@ -1,3 +1,4 @@
+using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Events;
 
@@ -38,7 +39,7 @@ internal sealed class ContentStream : IContentStream
                 Func<string, Task> onFirstToken = async token =>
                 {
                     await EventEmitter.EmitAsync(
-                        "Spondere.ThinkingStarted",
+                        SemanticEventTypes.ThinkingStarted,
                         data: null,
                         contentRef: null,
                         content: null,

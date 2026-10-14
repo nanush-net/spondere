@@ -49,6 +49,27 @@ function draftFromProfile(profile: Profile): ConfigDraft {
   return { values, source };
 }
 
+// Merge profile keys the buffer lacks into an existing buffer. The buffer holds
+// unsaved edits, but it must still be a complete snapshot: dirty is derived
+// against the profile's full key set (configUtils.isDirty), so a key the buffer
+// never saw reads as a change forever and save writes nothing for it (the save
+// path iterates only the buffer's keys). This happens when a config input is
+// added to the graph after the buffer was seeded. Existing values are never
+// clobbered - unsaved edits survive. Returns the same reference when no key is
+// missing, so an unchanged profile does not churn the store.
+function reconcileDraft(draft: ConfigDraft, profile: Profile): ConfigDraft {
+  const missing = Object.keys(profile.values).filter((key) => !(key in draft.values));
+  if (missing.length === 0) return draft;
+
+  const values = { ...draft.values };
+  const source = { ...draft.source };
+  for (const key of missing) {
+    values[key] = profile.values[key].value;
+    source[key] = profile.values[key].source;
+  }
+  return { values, source };
+}
+
 function applyValue(
   draft: ConfigDraft,
   key: string,
@@ -75,21 +96,21 @@ export const useConfigStore = create<ConfigStore>()(
           (s.unsaved[key] ?? false) === dirty ? s : { unsaved: { ...s.unsaved, [key]: dirty } },
         ),
 
-      // Seed the buffer from the source profile once it is available. A no-op
-      // when a buffer already exists, so a re-init after a push update never
-      // clobbers the user's unsaved edits.
+      // Seed the buffer from the source profile once it is available. A re-init
+      // (after a push update) reconciles keys the buffer lacks rather than
+      // clobbering the user's unsaved edits - see reconcileDraft.
       initInstanceDraft: (instanceId, profile) => {
-        if (get().instanceDrafts[instanceId]) return;
-        set((s) => ({
-          instanceDrafts: { ...s.instanceDrafts, [instanceId]: draftFromProfile(profile) },
-        }));
+        const existing = get().instanceDrafts[instanceId];
+        const next = existing ? reconcileDraft(existing, profile) : draftFromProfile(profile);
+        if (next === existing) return;
+        set((s) => ({ instanceDrafts: { ...s.instanceDrafts, [instanceId]: next } }));
       },
 
       initStreamDraft: (streamId, profile) => {
-        if (get().streamDrafts[streamId]) return;
-        set((s) => ({
-          streamDrafts: { ...s.streamDrafts, [streamId]: draftFromProfile(profile) },
-        }));
+        const existing = get().streamDrafts[streamId];
+        const next = existing ? reconcileDraft(existing, profile) : draftFromProfile(profile);
+        if (next === existing) return;
+        set((s) => ({ streamDrafts: { ...s.streamDrafts, [streamId]: next } }));
       },
 
       updateValue: (scope, scopeId, key, value, source) => {

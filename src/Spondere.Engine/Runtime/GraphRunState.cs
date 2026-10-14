@@ -4,6 +4,10 @@ internal sealed record GraphRunState
 {
     public Guid RunId { get; }
 
+    // Run identity metadata (D-GE-064): the stream the run belongs to. Read by
+    // the run-scoped IEventStreamAccess factory to bind the provider to its stream.
+    public string StreamId { get; }
+
     public int ActiveNodeCount { get; private set; }
 
     public CancellationToken CancellationToken { get; }
@@ -22,9 +26,10 @@ internal sealed record GraphRunState
 
     private readonly CancellationTokenSource _cancellationSource;
 
-    public GraphRunState(Guid runId)
+    public GraphRunState(Guid runId, string streamId)
     {
         RunId = runId;
+        StreamId = streamId;
         _cancellationSource = new CancellationTokenSource();
         CancellationToken = _cancellationSource.Token;
         Completion = new TaskCompletionSource();

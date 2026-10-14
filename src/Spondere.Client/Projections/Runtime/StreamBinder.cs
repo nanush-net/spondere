@@ -1,3 +1,4 @@
+using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Content;
 
 namespace Spondere.Client.Projections;

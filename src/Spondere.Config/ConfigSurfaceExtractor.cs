@@ -54,6 +54,12 @@ internal static class ConfigSurfaceExtractor
                 if (connectedInputs.Contains((node.NodeId, port.Name)))
                     continue;
 
+                // D-GE-033: the activation placeholder carries no data and is
+                // never registered - skip before the definition lookup, which
+                // would otherwise report it as port-type-not-registered.
+                if (port.TypeName == TypeNames.ActivationSignal)
+                    continue;
+
                 if (!typeRegistry.HasDefinition(port.TypeName))
                 {
                     issues.Add(new ConfigIssue(

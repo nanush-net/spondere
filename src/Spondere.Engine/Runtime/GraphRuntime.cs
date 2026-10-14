@@ -1,11 +1,12 @@
 using Microsoft.Extensions.Logging;
 using Spondere.Abstractions;
-using Spondere.Abstractions.Content;
+using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Config;
 using Spondere.Core;
 using Spondere.Core.Content;
+using Spondere.Abstractions.Events;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
 using Spondere.Engine.Registries;
@@ -22,6 +23,7 @@ internal sealed class GraphRuntime
     private readonly IReadOnlyList<GraphNode> _nodes;
     private readonly IReadOnlyList<GraphEdge> _edges;
     private readonly IContentStore? _contentStore;
+    private readonly string _eventStreamId;
     private readonly string _graphHash;
     private readonly ResolvedConfig? _resolvedConfig;
 
@@ -45,6 +47,7 @@ internal sealed class GraphRuntime
         NodeRegistry nodeRegistry,
         CapabilityRegistry capabilityRegistry,
         IContentStore? contentStore,
+        string eventStreamId,
         ResolvedConfig? resolvedConfig = null)
     {
         _eventSink = eventSink;
@@ -54,6 +57,7 @@ internal sealed class GraphRuntime
         _edges = graph.Edges;
         _graphHash = graph.GraphHash;
         _contentStore = contentStore;
+        _eventStreamId = eventStreamId;
         _resolvedConfig = resolvedConfig;
         _nodeBinder = new NodeBinder(eventSink, loggerFactory, _nodes, _edges, nodeRegistry, capabilityRegistry);
     }
@@ -101,7 +105,7 @@ internal sealed class GraphRuntime
 
     private GraphRunState StartRun()
     {
-        GraphRunState run = new(Guid.NewGuid());
+        GraphRunState run = new(Guid.NewGuid(), _eventStreamId);
         _capabilityProviders = new CapabilityProviders(run, _nodeBinder);
         _run = run;
         _ = RunUntilCompletedAsync(run);

@@ -64,10 +64,16 @@ export function edgeKey(edge: GraphEdge): string {
   return `${edge.sourceNodeId}.${edge.sourcePort}->${edge.targetNodeId}.${edge.targetPort}`;
 }
 
-// Drag-time connection validation (D-GE-013, name-based). The source port must
-// be an output on the source descriptor, the target port an input on the target
-// descriptor, and the two type names must match. Type variables (D-GE-033) are
-// not resolved here - that is validation's job (step 11).
+// The reserved accept-any type name (D-GE-033). A port declaring it is a type
+// variable with no inference: an input activation port accepts any type. Defined
+// once here so the drag-time check and the node renderer's highlight share it.
+export const ACTIVATION_SIGNAL_TYPE = "Spondere.ActivationSignal";
+
+// Drag-time connection validation (D-GE-013, name-based; refined by D-GE-033).
+// The source port must be an output on the source descriptor, the target port an
+// input on the target descriptor, and the types must match: either the target is
+// the ActivationSignal placeholder (accepts any type), or the two type names are
+// equal. General type-variable inference is still validation's job (step 11).
 export function canConnect(
   source: NodeDescriptorDto,
   sourcePortName: string,
@@ -79,7 +85,10 @@ export function canConnect(
 
   if (!sourcePort || !targetPort) return false;
 
-  return sourcePort.typeName === targetPort.typeName;
+  return (
+    targetPort.typeName === ACTIVATION_SIGNAL_TYPE ||
+    sourcePort.typeName === targetPort.typeName
+  );
 }
 
 // A new node's identity, generated at creation and immutable thereafter

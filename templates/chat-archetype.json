@@ -2,22 +2,27 @@
   "name": "Chat Template",
   "graph": {
     "nodes": [
-      { "node_id": "entry", "node_type": "Spondere.Demo.ChatEntry", "x": 100, "y": 100, "config": null },
-      { "node_id": "llm", "node_type": "Spondere.LLM", "x": 400, "y": 100, "config": null }
+      { "node_id": "entry", "node_type": "Spondere.ChatEntry", "x": 100, "y": 100, "config": null },
+      { "node_id": "extractor", "node_type": "Spondere.ChatExtractor", "x": 300, "y": 100, "config": null },
+      { "node_id": "request_builder", "node_type": "Spondere.RequestBuilder", "x": 500, "y": 100, "config": null },
+      { "node_id": "llm", "node_type": "Spondere.LLM", "x": 700, "y": 100, "config": null }
     ],
     "edges": [
-      { "source_node_id": "entry", "source_port": "user_message", "target_node_id": "llm", "target_port": "user_message" }
+      { "source_node_id": "entry", "source_port": "user_message", "target_node_id": "extractor", "target_port": "activation" },
+      { "source_node_id": "extractor", "source_port": "context", "target_node_id": "request_builder", "target_port": "context" },
+      { "source_node_id": "request_builder", "source_port": "request", "target_node_id": "llm", "target_port": "llm_inference_request" }
     ]
   },
   "layout": {
     "sections": [
       {
-        "id": "llm",
+        "id": "request_builder",
         "label_override": null,
         "collapsible": true,
         "items": [
-          { "key": "llm.system_prompt", "label_override": null },
-          { "key": "llm.model", "label_override": null }
+          { "key": "request_builder.model", "label_override": null },
+          { "key": "request_builder.system_prompt", "label_override": null },
+          { "key": "request_builder.parameters", "label_override": null }
         ]
       }
     ]

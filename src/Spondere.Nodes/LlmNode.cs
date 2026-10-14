@@ -1,17 +1,21 @@
 using System.Text;
 using Spondere.Abstractions;
 using Spondere.Abstractions.Capabilities;
+using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Content;
+using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
+using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Nodes;
 
 // Built-in LLM node. Dogfoods the plugin API - references Abstractions only.
-// Takes system prompt + user message + model ref, dispatches inference,
-// streams tokens through IContentStream, emits semantic events.
+// Dispatch only (D-GE-063): takes a composed LlmInferenceRequest, dispatches
+// inference, streams tokens through IContentStream, emits semantic events. It
+// does not construct the request or handle config-surfaced inputs.
 public sealed class LlmNode : INode
 {
     public const string NodeType = "Spondere.LLM";
@@ -19,26 +23,23 @@ public sealed class LlmNode : INode
     public NodeDefaults? Defaults => null;
 
     public NodeDescriptor Descriptor { get; } = new(
+        1,
         NodeType,
         Category: "Spondere",
-        Description: "Sends a system prompt and user message to a model and streams the response.",
+        Description: "Dispatches an inference request and streams the response.",
         InputPorts:
         [
-            new PortDescriptor("system_prompt", "Spondere.SystemPrompt", PortDirection.Input),
-            new PortDescriptor("user_message", "Spondere.UserMessage", PortDirection.Input),
-            new PortDescriptor("model", "Spondere.ModelRef", PortDirection.Input),
+            new PortDescriptor("llm_inference_request", TypeNames.LlmInferenceRequest, PortDirection.Input),
         ],
         OutputPorts:
         [
-            new PortDescriptor("response", "Spondere.LLMResponse", PortDirection.Output),
+            new PortDescriptor("llm_inference_response", TypeNames.LlmInferenceResponse, PortDirection.Output),
         ],
         Capabilities: [CapabilityNames.Inference, CapabilityNames.ContentStream]);
 
     public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
-        SystemPrompt systemPrompt = (SystemPrompt)context.Inputs["system_prompt"][0]!;
-        UserMessage userMessage = (UserMessage)context.Inputs["user_message"][0]!;
-        ModelRef modelRef = (ModelRef)context.Inputs["model"][0]!;
+        LlmInferenceRequest request = (LlmInferenceRequest)context.Inputs["llm_inference_request"][0]!;
 
         IInferenceDispatcher? dispatcher = context.GetCapability<IInferenceDispatcher>();
         if (dispatcher is null)
@@ -46,27 +47,9 @@ public sealed class LlmNode : INode
 
         IContentStream? contentStream = context.GetCapability<IContentStream>();
 
-        InferenceRequest request = new()
-        {
-            Model = modelRef,
-            Messages =
-            [
-                new InferenceMessage
-                {
-                    Role = "system",
-                    Content = [ContentPart.FromText(systemPrompt.Text)]
-                },
-                new InferenceMessage
-                {
-                    Role = "user",
-                    Content = [ContentPart.FromText(userMessage.Text)]
-                }
-            ]
-        };
-
         await context.EventEmitter.EmitAsync(
-            "Spondere.InferenceStarted",
-            new { model = modelRef.ToString() },
+            SemanticEventTypes.InferenceStarted,
+            new { model = request.Model.ToString() },
             null,
             null,
             cancellationToken);
@@ -90,10 +73,6 @@ public sealed class LlmNode : INode
             return NodeResult.Failed($"Inference failed: {ex.Message}");
         }
 
-        string responseText = result.Content.Count > 0 ? result.Content[0].Text ?? string.Empty : string.Empty;
-        byte[] responseBytes = Encoding.UTF8.GetBytes(responseText);
-        string contentRef = ContentHasher.ComputeHash(responseBytes);
-
         // Thinking traces arrive live via the "thinking" content channel. Emit the
         // final reasoning content as a semantic event so the projection can
         // finalize the trace (status Streaming -> Final, content_ref set).
@@ -106,24 +85,28 @@ public sealed class LlmNode : INode
                 string reasoningRef = ContentHasher.ComputeHash(reasoningBytes);
 
                 await context.EventEmitter.EmitAsync(
-                    "Spondere.ThinkingCompleted",
-                    new { model = modelRef.ToString(), content_ref = reasoningRef },
+                    SemanticEventTypes.ThinkingCompleted,
+                    new { model = request.Model.ToString(), content_ref = reasoningRef },
                     reasoningRef,
                     reasoningBytes,
                     cancellationToken);
             }
         }
 
+        string responseText = result.Content.Count > 0 ? result.Content[0].Text ?? string.Empty : string.Empty;
+        byte[] responseBytes = Encoding.UTF8.GetBytes(responseText);
+        string contentRef = ContentHasher.ComputeHash(responseBytes);
+
         await context.EventEmitter.EmitAsync(
-            "Spondere.InferenceCompleted",
-            new { model = modelRef.ToString(), finish_reason = result.FinishReason, content_ref = contentRef },
+            SemanticEventTypes.InferenceCompleted,
+            new { model = request.Model.ToString(), finish_reason = result.FinishReason, content_ref = contentRef },
             contentRef,
             responseBytes,
             cancellationToken);
 
         return NodeResult.Completed(new Dictionary<string, object?>
         {
-            ["response"] = new LLMResponse { Text = responseText }
+            ["llm_inference_response"] = new LlmInferenceResponse { Text = responseText }
         });
     }
 
@@ -140,11 +123,11 @@ public sealed class LlmNode : INode
 
         string response = contentStream.GetChannel("response").Content;
         if (response.Length > 0)
-            await EmitPartialAsync(context, "Spondere.InferencePartial", response);
+            await EmitPartialAsync(context, SemanticEventTypes.InferencePartial, response);
 
         string thinking = contentStream.GetChannel("thinking").Content;
         if (thinking.Length > 0)
-            await EmitPartialAsync(context, "Spondere.ThinkingPartial", thinking);
+            await EmitPartialAsync(context, SemanticEventTypes.ThinkingPartial, thinking);
     }
 
     private static async Task EmitPartialAsync(INodeContext context, string eventType, string text)

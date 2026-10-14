@@ -1,3 +1,4 @@
+using Spondere.Abstractions.Events;
 using Spondere.Core.Events;
 
 namespace Spondere.Client.Events;

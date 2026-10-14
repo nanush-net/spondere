@@ -1,4 +1,6 @@
-namespace Spondere.Abstractions.Content;
+using Spondere.Abstractions.Content;
+
+namespace Spondere.Abstractions.Capabilities.Interfaces;
 
 // Descriptor-declared capability for nodes that produce live displayable content.
 // Multi-channel: GetChannel("response"), GetChannel("thinking"), GetChannel("tool_call").

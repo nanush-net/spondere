@@ -19,9 +19,9 @@ internal sealed class RemoteContentStore : IContentStore
         await _transport.PostBytesAsync(path, content, cancellationToken);
     }
 
-    public async ValueTask<ReadOnlyMemory<byte>> GetAsync(string contentRef, CancellationToken cancellationToken)
+    public async ValueTask<ReadOnlyMemory<byte>?> GetAsync(string contentRef, CancellationToken cancellationToken)
     {
         string path = $"/content/{contentRef}";
-        return await _transport.GetBytesAsync(path, cancellationToken);
+        return await _transport.TryGetBytesAsync(path, cancellationToken);
     }
 }

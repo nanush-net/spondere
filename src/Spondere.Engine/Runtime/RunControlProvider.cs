@@ -1,4 +1,4 @@
-using Spondere.Abstractions.Nodes;
+using Spondere.Abstractions.Capabilities.Interfaces;
 
 namespace Spondere.Engine.Runtime;
 

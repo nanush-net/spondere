@@ -1,7 +1,7 @@
 using System.Net.Http;
 using System.Text;
 using Microsoft.Extensions.Logging;
-using Spondere.Abstractions.Content;
+using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Inference;
 
 namespace Spondere.Inference;
@@ -26,7 +26,7 @@ public sealed class InferenceDispatcher : IInferenceDispatcher
         _logger = logger;
     }
 
-    public async Task<InferenceResult> InvokeAsync(InferenceRequest request, IContentStream? contentStream, CancellationToken cancellationToken)
+    public async Task<InferenceResult> InvokeAsync(LlmInferenceRequest request, IContentStream? contentStream, CancellationToken cancellationToken)
     {
         string json = _adapter.SerializeRequest(request);
         string url = $"{_endpoint}{_adapter.RequestPath}";

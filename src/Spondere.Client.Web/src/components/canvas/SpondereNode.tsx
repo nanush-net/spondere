@@ -9,7 +9,7 @@ import {
   type NodeConnection,
   type NodeProps,
 } from "@xyflow/react";
-import type { SpondereNodeData } from "../../lib/graphTranslate";
+import { ACTIVATION_SIGNAL_TYPE, type SpondereNodeData } from "../../lib/graphTranslate";
 import { humanizeName } from "../config/fieldLabels";
 import { Tooltip } from "../ui/Tooltip";
 
@@ -19,8 +19,9 @@ import { Tooltip } from "../ui/Tooltip";
 // Two scalable signals are spent instead: a port that carries an edge fills
 // solid, and during a connection drag the ports that can legally receive it
 // light in the primary accent (D-UI-017). Compatibility is name-based
-// (D-GE-013): a port matches when its type name equals the dragged port's and
-// its direction is opposite.
+// (D-GE-013): a port matches when its direction is opposite and its type name
+// equals the dragged port's - or the target is the ActivationSignal placeholder,
+// which accepts any type (D-GE-033).
 interface ConnectionHighlight {
   inProgress: boolean;
   sourceType: string | null;
@@ -54,16 +55,24 @@ function selectHighlight(
   };
 }
 
-// Whether this port can receive the dragged connection: same type name, opposite
-// direction. The drag origin itself is excluded here - React Flow marks it with
-// its own class, styled in the same accent.
+// Whether this port can receive the dragged connection: opposite direction, and
+// the types match by the same rule the validator uses (D-GE-013, refined by
+// D-GE-033) - the target port is the ActivationSignal placeholder (an input
+// accepts any type), or the two type names are equal. A drag can start from
+// either end, so the target of the prospective edge is whichever port is an
+// input. The drag origin itself is excluded here - React Flow marks it with its
+// own class, styled in the same accent.
 function isCompatible(
   typeName: string,
   direction: "source" | "target",
   highlight: ConnectionHighlight,
 ): boolean {
   if (!highlight.inProgress || !highlight.sourceType) return false;
-  return typeName === highlight.sourceType && highlight.fromType !== direction;
+  if (highlight.fromType === direction) return false;
+
+  const targetType = direction === "target" ? typeName : highlight.sourceType;
+  const sourceType = direction === "target" ? highlight.sourceType : typeName;
+  return targetType === ACTIVATION_SIGNAL_TYPE || sourceType === targetType;
 }
 
 // Handle ids on this node that carry at least one edge. React Flow reports each

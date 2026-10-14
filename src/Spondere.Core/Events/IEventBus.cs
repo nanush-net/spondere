@@ -1,3 +1,5 @@
+using Spondere.Abstractions.Events;
+
 namespace Spondere.Core.Events;
 
 // Extends IEventSink with subscriber notification. The engine sees IEventSink

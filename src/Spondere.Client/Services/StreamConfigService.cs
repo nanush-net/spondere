@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Spondere.Client.Hubs;
 using Spondere.Core.Config;
+using Spondere.Abstractions.Events;
 using Spondere.Core.Events;
 using Spondere.Core.Persistence;
 

@@ -62,7 +62,7 @@ export function NodePalette({ visible, onDragStart }: NodePaletteProps) {
   );
 }
 
-// The entry shows the bare name, not the namespaced type. `Spondere.Demo.ChatEntry`
+// The entry shows the bare name, not the namespaced type. `Spondere.ChatEntry`
 // reads as `ChatEntry`. The full type stays the drag payload.
 function shortName(nodeType: string): string {
   const dot = nodeType.lastIndexOf(".");

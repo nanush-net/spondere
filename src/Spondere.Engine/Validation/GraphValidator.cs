@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Spondere.Abstractions.Ports;
+using Spondere.Abstractions.Types;
 using Spondere.Core.Graphs;
 using Spondere.Engine.Registries;
 
@@ -137,7 +138,10 @@ internal static class GraphValidator
 
     internal static ValidationIssue? CheckEdgeTypeMatch(GraphEdge edge, PortDescriptor sourcePort, PortDescriptor targetPort)
     {
-        return sourcePort.TypeName == targetPort.TypeName ? null
+        // D-GE-033: an input activation port accepts any type. Match when the
+        // target is the ActivationSignal placeholder, or the names are equal.
+        return targetPort.TypeName == TypeNames.ActivationSignal
+            || sourcePort.TypeName == targetPort.TypeName ? null
             : new ValidationIssue(
                 "edge-type-match",
                 IssueKey(edge),

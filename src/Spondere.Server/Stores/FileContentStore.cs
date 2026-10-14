@@ -39,12 +39,12 @@ internal sealed class FileContentStore : IContentStore
         }
     }
 
-    public async ValueTask<ReadOnlyMemory<byte>> GetAsync(string contentRef, CancellationToken cancellationToken)
+    public async ValueTask<ReadOnlyMemory<byte>?> GetAsync(string contentRef, CancellationToken cancellationToken)
     {
         string path = Path.Combine(_root, contentRef);
 
         if (!File.Exists(path))
-            throw new FileNotFoundException($"Content '{contentRef}' not found.");
+            return null;
 
         byte[] bytes = await File.ReadAllBytesAsync(path, cancellationToken);
         return bytes;

@@ -129,4 +129,22 @@ internal sealed class ServerTransport
         byte[] bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
         return bytes;
     }
+
+    // GET bytes that returns null on 404 instead of throwing. Absence is an
+    // expected outcome, not an error (section 3: expected failures are data).
+    internal async Task<ReadOnlyMemory<byte>?> TryGetBytesAsync(string path, CancellationToken cancellationToken)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Get, path);
+        request.Headers.Add("User-Id", _userId);
+
+        using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
+
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            return null;
+
+        response.EnsureSuccessStatusCode();
+
+        byte[] bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        return bytes;
+    }
 }

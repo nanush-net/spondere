@@ -1,3 +1,4 @@
+using Spondere.Abstractions.Events;
 using Spondere.Core.Events;
 
 namespace Spondere.Client.Projections;
@@ -109,7 +110,7 @@ internal static class ChatProjectionDefinition
 
             // UserInputReceived -> append user message
             new ReducerRule(
-                filters: [new FilterCondition(FilterType.EventType, "Spondere.UserInputReceived")],
+                filters: [new FilterCondition(FilterType.EventType, SemanticEventTypes.UserInputReceived)],
                 action: new RuleAction(
                     RuleActionType.Append,
                     targetSlot: "user_messages",
@@ -126,7 +127,7 @@ internal static class ChatProjectionDefinition
             new ReducerRule(
                 filters:
                 [
-                    new FilterCondition(FilterType.EventType, "Spondere.InferenceStarted"),
+                    new FilterCondition(FilterType.EventType, SemanticEventTypes.InferenceStarted),
                     new FilterCondition(FilterType.NodeType, "Spondere.LLM"),
                 ],
                 action: new RuleAction(
@@ -147,7 +148,7 @@ internal static class ChatProjectionDefinition
             new ReducerRule(
                 filters:
                 [
-                    new FilterCondition(FilterType.EventType, "Spondere.ThinkingStarted"),
+                    new FilterCondition(FilterType.EventType, SemanticEventTypes.ThinkingStarted),
                     new FilterCondition(FilterType.NodeType, "Spondere.LLM"),
                 ],
                 action: new RuleAction(
@@ -168,7 +169,7 @@ internal static class ChatProjectionDefinition
             new ReducerRule(
                 filters:
                 [
-                    new FilterCondition(FilterType.EventType, "Spondere.InferenceCompleted"),
+                    new FilterCondition(FilterType.EventType, SemanticEventTypes.InferenceCompleted),
                     new FilterCondition(FilterType.NodeType, "Spondere.LLM"),
                 ],
                 action: new RuleAction(
@@ -270,7 +271,7 @@ internal static class ChatProjectionDefinition
             new ReducerRule(
                 filters:
                 [
-                    new FilterCondition(FilterType.EventType, "Spondere.ThinkingCompleted"),
+                    new FilterCondition(FilterType.EventType, SemanticEventTypes.ThinkingCompleted),
                     new FilterCondition(FilterType.NodeType, "Spondere.LLM"),
                 ],
                 action: new RuleAction(
@@ -294,7 +295,7 @@ internal static class ChatProjectionDefinition
             new ReducerRule(
                 filters:
                 [
-                    new FilterCondition(FilterType.EventType, "Spondere.InferencePartial"),
+                    new FilterCondition(FilterType.EventType, SemanticEventTypes.InferencePartial),
                     new FilterCondition(FilterType.NodeType, "Spondere.LLM"),
                 ],
                 action: new RuleAction(
@@ -317,7 +318,7 @@ internal static class ChatProjectionDefinition
             new ReducerRule(
                 filters:
                 [
-                    new FilterCondition(FilterType.EventType, "Spondere.ThinkingPartial"),
+                    new FilterCondition(FilterType.EventType, SemanticEventTypes.ThinkingPartial),
                     new FilterCondition(FilterType.NodeType, "Spondere.LLM"),
                 ],
                 action: new RuleAction(

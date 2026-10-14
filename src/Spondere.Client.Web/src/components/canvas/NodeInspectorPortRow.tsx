@@ -2,7 +2,7 @@ import * as Collapsible from "@radix-ui/react-collapsible";
 import { Tooltip } from "../ui/Tooltip";
 import { Badge } from "../ui/Badge";
 import { ChevronRight } from "lucide-react";
-import { FieldWidget } from "../config/FieldWidget";
+import { FieldWidget, hasEditToggle } from "../config/FieldWidget";
 import { humanizeName } from "../config/fieldLabels";
 import type {
   GraphEdge,
@@ -236,8 +236,9 @@ interface PortControlsProps {
 // The L2 edit affordances. Renders nothing when the port has no editable
 // choice (connected, auto-surfaced, or an unregistered type).
 function PortControls({ view, applyEdit, onSurface, onStartFix, onToggleEdit }: PortControlsProps) {
-  const { state, canToggle, editingValue, isFreeForm, editingThis, fixing } = view;
-  if (!(canToggle || (editingValue && isFreeForm))) return null;
+  const { port, state, canToggle, editingValue, editingThis, fixing } = view;
+  const showEditToggle = editingValue && hasEditToggle(port.typeDefinition);
+  if (!(canToggle || showEditToggle)) return null;
 
   return (
     <div className="node-inspector__port-controls">
@@ -269,7 +270,7 @@ function PortControls({ view, applyEdit, onSurface, onStartFix, onToggleEdit }: 
           Set fixed value
         </button>
       )}
-      {editingValue && isFreeForm && (
+      {showEditToggle && (
         <button type="button" className="node-inspector__edit" onClick={onToggleEdit}>
           {editingThis ? "Done" : "Edit"}
         </button>

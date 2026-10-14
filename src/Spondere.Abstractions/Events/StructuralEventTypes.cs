@@ -1,4 +1,4 @@
-namespace Spondere.Core.Events;
+namespace Spondere.Abstractions.Events;
 
 public static class StructuralEventTypes
 {

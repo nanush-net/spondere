@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Spondere.Abstractions.Events;
 using Spondere.Core.Events;
 
 namespace Spondere.Client.Projections;

@@ -39,9 +39,11 @@ internal static class ContentStoreEndpoints
         string userId = GetUserId(context);
         IContentStore store = registry.GetOrAdd(userId);
 
-        ReadOnlyMemory<byte> content = await store.GetAsync(contentRef, cancellationToken);
+        ReadOnlyMemory<byte>? content = await store.GetAsync(contentRef, cancellationToken);
+        if (content is null)
+            return Results.NotFound();
 
-        return Results.File(content.ToArray(), "application/octet-stream");
+        return Results.File(content.Value.ToArray(), "application/octet-stream");
     }
 
     internal static string GetUserId(HttpContext context)

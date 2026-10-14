@@ -3,17 +3,18 @@ using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
+using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Client.Demo.Nodes;
 
 // Demo entry node for the LLM vertical slice. Fires on trigger.
 // Outputs user_message (from trigger payload or constructor default).
-// system_prompt and model are config-surfaced inputs on LlmNode,
+// system_prompt and model are config-surfaced inputs on the request builder,
 // not outputs from this node - they come from the config profile.
 public sealed class ChatEntryNode : INode
 {
-    public const string NodeType = "Spondere.Demo.ChatEntry";
+    public const string NodeType = "Spondere.ChatEntry";
 
     public NodeDefaults? Defaults => null;
 
@@ -25,13 +26,14 @@ public sealed class ChatEntryNode : INode
     }
 
     public NodeDescriptor Descriptor { get; } = new(
+        1,
         NodeType,
-        Category: "Spondere.Demo",
+        Category: "Spondere",
         Description: "Entry point that emits the user's message to start a run.",
         InputPorts: [],
         OutputPorts:
         [
-            new PortDescriptor("user_message", "Spondere.UserMessage", PortDirection.Output),
+            new PortDescriptor("user_message", TypeNames.UserMessage, PortDirection.Output),
         ]);
 
     public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
@@ -44,7 +46,7 @@ public sealed class ChatEntryNode : INode
         string contentRef = ContentHasher.ComputeHash(userMessageBytes);
 
         await context.EventEmitter.EmitAsync(
-            "Spondere.UserInputReceived",
+            SemanticEventTypes.UserInputReceived,
             new { content_ref = contentRef },
             contentRef,
             userMessageBytes,

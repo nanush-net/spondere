@@ -8,5 +8,7 @@ namespace Spondere.Abstractions.Types;
 public enum Widget
 {
     TextBox,
-    MdBox
+    MdBox,
+    CheckBox,
+    NumberFields
 }

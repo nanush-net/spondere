@@ -69,3 +69,67 @@
   outline: none;
   border-color: var(--color-hairline-strong);
 }
+
+/* -----------------------------------------------------------------------
+   Checkbox (CheckBox) - boolean flag, always directly editable
+   ----------------------------------------------------------------------- */
+
+.checkbox-input {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-s);
+  cursor: pointer;
+}
+
+.checkbox-input input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.checkbox-input-label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  color: var(--color-text-muted);
+}
+
+/* -----------------------------------------------------------------------
+   Number fields (NumberFields) - compound numeric input
+   ----------------------------------------------------------------------- */
+
+.number-fields-input {
+  display: flex;
+  gap: var(--space-l);
+  flex-wrap: wrap;
+}
+
+.number-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+}
+
+.number-field-label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  letter-spacing: var(--letter-spacing-m);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.number-field-input {
+  width: 8rem;
+  padding: var(--space-xs) var(--space-s);
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+}
+
+.number-field-input:focus {
+  outline: none;
+  border-color: var(--color-hairline-strong);
+}

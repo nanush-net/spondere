@@ -1,3 +1,5 @@
+using Spondere.Abstractions.Events;
+
 namespace Spondere.Core.Events;
 
 public interface IEventSink

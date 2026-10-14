@@ -1,6 +1,6 @@
-using Spondere.Abstractions.Content;
+using Spondere.Abstractions.Inference;
 
-namespace Spondere.Abstractions.Inference;
+namespace Spondere.Abstractions.Capabilities.Interfaces;
 
 // Dispatches inference requests to a provider endpoint. The composition root
 // wires the implementation: local pool -> InferenceDispatcher direct to endpoint,
@@ -8,5 +8,5 @@ namespace Spondere.Abstractions.Inference;
 // The node requests inference; the app resolves who dispatches.
 public interface IInferenceDispatcher
 {
-    Task<InferenceResult> InvokeAsync(InferenceRequest request, IContentStream? contentStream, CancellationToken cancellationToken);
+    Task<InferenceResult> InvokeAsync(LlmInferenceRequest request, IContentStream? contentStream, CancellationToken cancellationToken);
 }

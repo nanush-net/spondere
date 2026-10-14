@@ -3,6 +3,7 @@ using Spondere.Abstractions;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Core;
+using Spondere.Abstractions.Events;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
 

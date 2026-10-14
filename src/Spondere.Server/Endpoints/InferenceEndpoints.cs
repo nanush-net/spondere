@@ -15,7 +15,7 @@ internal static class InferenceEndpoints
     }
 
     private static async Task PostAsync(
-        InferenceRequest request,
+        LlmInferenceRequest request,
         InferenceRequestHandler handler,
         HttpContext context,
         CancellationToken cancellationToken)

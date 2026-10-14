@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Spondere.Core;
+using Spondere.Abstractions.Events;
 using Spondere.Core.Events;
 using Spondere.Core.Persistence;
 

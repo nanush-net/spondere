@@ -18,7 +18,7 @@ public sealed record ModelRef : IGraphType
     public static TypeDefinition TypeDefinition =>
         new()
         {
-            TypeName = "Spondere.ModelRef",
+            TypeName = TypeNames.ModelRef,
             ClrType = typeof(ModelRef),
             Surfacing = Surfacing.Auto,
             SupportsPool = true,

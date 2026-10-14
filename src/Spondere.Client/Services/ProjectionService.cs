@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Logging;
-using Spondere.Abstractions.Content;
+using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Client.Events;
 using Spondere.Client.Projections;
 using Spondere.Core.Events;

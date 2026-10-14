@@ -2,9 +2,13 @@
   "name": "Chat Agent",
   "profile": {
     "values": {
-      "llm.system_prompt": {
+      "request_builder.system_prompt": {
         "source": "FreeForm",
         "value": { "text": "You are a helpful assistant. Keep responses concise." }
+      },
+      "request_builder.parameters": {
+        "source": "FreeForm",
+        "value": { "temperature": 0.7 }
       }
     }
   }

@@ -7,4 +7,6 @@ public static class CapabilityNames
     public const string Inference = "spondere.inference";
 
     public const string ContentStream = "spondere.content-stream";
+
+    public const string StreamAccess = "spondere.stream-access";
 }

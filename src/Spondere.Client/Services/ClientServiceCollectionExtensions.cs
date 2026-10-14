@@ -2,7 +2,7 @@ using System.Net.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Capabilities;
-using Spondere.Abstractions.Content;
+using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Triggers;
@@ -112,6 +112,8 @@ public static class ClientServiceCollectionExtensions
             NodeRegistry nodeRegistry = new();
             nodeRegistry.Register(new ChatEntryNode());
             nodeRegistry.Register(new LlmNode());
+            nodeRegistry.Register(new ChatExtractor());
+            nodeRegistry.Register(new RequestBuilderNode());
             return nodeRegistry;
         });
 
@@ -122,7 +124,11 @@ public static class ClientServiceCollectionExtensions
             typeRegistry.Register<ModelRef>();
             typeRegistry.Register<SystemPrompt>();
             typeRegistry.Register<UserMessage>();
-            typeRegistry.Register<LLMResponse>();
+            typeRegistry.Register<LlmInferenceResponse>();
+            typeRegistry.Register<LlmContext>();
+            typeRegistry.Register<LlmInferenceRequest>();
+            typeRegistry.Register<InferenceParameters>();
+            typeRegistry.Register<BoolFlag>();
 
             typeRegistry.RegisterValidator(new ModelPoolValidator());
             return typeRegistry;
@@ -147,6 +153,15 @@ public static class ClientServiceCollectionExtensions
                 CapabilityNames.RunControl,
                 typeof(IRunControl),
                 run => new RunControlProvider(run));
+
+            // The two stores are captured in the factory closure at composition
+            // time; the factory reads the stream id off the run (D-GE-064).
+            IEventStreamStore eventStreamStore = sp.GetRequiredService<IEventStreamStore>();
+            IContentStore contentStore = sp.GetRequiredService<IContentStore>();
+            capabilityRegistry.RegisterRunScopedCapability(
+                CapabilityNames.StreamAccess,
+                typeof(IEventStreamAccess),
+                run => new EventStreamAccess(run.StreamId, eventStreamStore, contentStore));
 
             return capabilityRegistry;
         });

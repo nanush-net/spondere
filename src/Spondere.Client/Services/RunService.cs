@@ -8,6 +8,7 @@ using Spondere.Client.Triggers;
 using Spondere.Config;
 using Spondere.Core.Config;
 using Spondere.Core.Content;
+using Spondere.Abstractions.Events;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
 using Spondere.Engine.Registries;
@@ -156,7 +157,7 @@ public sealed class RunService
         // Build runtime.
         IEventBus bus = _busRegistry.GetOrCreate(eventStreamId);
 
-        GraphRuntime runtime = new(bus, _loggerFactory, validatedGraph, _nodeRegistry, _capabilityRegistry, _contentStore, resolution.Config);
+        GraphRuntime runtime = new(bus, _loggerFactory, validatedGraph, _nodeRegistry, _capabilityRegistry, _contentStore, eventStreamId, resolution.Config);
 
         // Wire content stream creation -> projection (step 6 seam).
         runtime.ContentStreamCreated += contentStream =>
