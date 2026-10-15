@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useHubs } from "../connection/HubContext";
 import { queryKeys } from "./keys";
+import { invalidateInstanceStreamConfigs } from "./streamConfigCache";
 import type { Instance, Profile, UpdateProfileResult } from "../types/wire";
 
 // Mutation: RosterHub.UpdateInstanceProfile (instance config path). The profile
@@ -27,6 +28,9 @@ export function useUpdateProfile() {
       queryClient.setQueryData<Instance>(queryKeys.instance(updated.id), updated);
       queryClient.invalidateQueries({ queryKey: queryKeys.instances() });
       queryClient.invalidateQueries({ queryKey: queryKeys.instanceProfileIssues(updated.id) });
+      // The instance profile is a stream's config base: refresh the open stream
+      // config panes and their validity warnings for this instance's streams.
+      invalidateInstanceStreamConfigs(queryClient, updated.id);
     },
   });
 }

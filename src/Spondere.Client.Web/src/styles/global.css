@@ -15,6 +15,7 @@
 @import './components/ui/editable-name.css';
 @import './components/ui/badge.css';
 @import './components/ui/icon-button.css';
+@import './components/ui/config-issue-badge.css';
 @import './components/ui/inputs.css';
 @import './components/shell.css';
 @import './components/roster/roster-well.css';

@@ -48,6 +48,6 @@ public sealed class ChatEntryNode : INode
             userMessageBytes,
             cancellationToken);
 
-        return NodeResult.Set(UserMessagePort, new UserMessage { Text = userMessage }).Complete();
+        return NodeResult.SetOutputPort(UserMessagePort, new UserMessage { Text = userMessage }).Complete();
     }
 }

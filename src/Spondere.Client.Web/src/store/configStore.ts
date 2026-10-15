@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { Profile } from "../types/wire";
 import type { DraftScope } from "../lib/scopeKey";
+import { valueEquals } from "../lib/configUtils";
 
 // Config edit buffer. FlexLayout destroys and recreates tab content on switch,
 // so unsaved edits live here, not in component state. Two namespaces: instance
@@ -14,6 +15,12 @@ import type { DraftScope } from "../lib/scopeKey";
 export interface ConfigDraft {
   values: Record<string, unknown>;
   source: Record<string, string>; // "FreeForm" | "Pool" per key
+  // The profile values the buffer was last synced against. A key whose buffer
+  // value differs from its baseline is a user edit; a key that only moved
+  // because the profile changed upstream still equals its baseline. See
+  // reconcileDraft - this is what lets an open stream config pane reflect an
+  // instance-profile change without discarding the user's unsaved overrides.
+  baseline: Record<string, unknown>;
 }
 
 interface ConfigStore {
@@ -40,34 +47,61 @@ interface ConfigStore {
 function draftFromProfile(profile: Profile): ConfigDraft {
   const values: Record<string, unknown> = {};
   const source: Record<string, string> = {};
+  const baseline: Record<string, unknown> = {};
 
   for (const [key, entry] of Object.entries(profile.values)) {
     values[key] = entry.value;
     source[key] = entry.source;
+    baseline[key] = entry.value;
   }
 
-  return { values, source };
+  return { values, source, baseline };
 }
 
-// Merge profile keys the buffer lacks into an existing buffer. The buffer holds
-// unsaved edits, but it must still be a complete snapshot: dirty is derived
-// against the profile's full key set (configUtils.isDirty), so a key the buffer
-// never saw reads as a change forever and save writes nothing for it (the save
-// path iterates only the buffer's keys). This happens when a config input is
-// added to the graph after the buffer was seeded. Existing values are never
-// clobbered - unsaved edits survive. Returns the same reference when no key is
-// missing, so an unchanged profile does not churn the store.
+// Merge an incoming profile into an existing buffer. A key the user edited
+// (buffer value differs from the baseline) keeps the user's value; a key that
+// only moved because the profile changed upstream (buffer still equals the
+// baseline) adopts the new value. Keys the profile adds are seeded; keys it
+// drops are removed. The baseline then advances to the incoming profile. This
+// is what lets an open stream config pane reflect an instance-profile change
+// without discarding the user's unsaved overrides.
 function reconcileDraft(draft: ConfigDraft, profile: Profile): ConfigDraft {
-  const missing = Object.keys(profile.values).filter((key) => !(key in draft.values));
-  if (missing.length === 0) return draft;
+  const values: Record<string, unknown> = {};
+  const source: Record<string, string> = {};
+  const baseline: Record<string, unknown> = {};
+  const keys = new Set([...Object.keys(draft.values), ...Object.keys(profile.values)]);
 
-  const values = { ...draft.values };
-  const source = { ...draft.source };
-  for (const key of missing) {
-    values[key] = profile.values[key].value;
-    source[key] = profile.values[key].source;
+  for (const key of keys) {
+    const inProfile = key in profile.values;
+    const userEdited = key in draft.values && !valueEquals(draft.values[key], draft.baseline[key]);
+
+    if (userEdited) {
+      values[key] = draft.values[key];
+      source[key] = draft.source[key];
+    } else if (inProfile) {
+      values[key] = profile.values[key].value;
+      source[key] = profile.values[key].source;
+    }
+
+    if (inProfile) baseline[key] = profile.values[key].value;
   }
-  return { values, source };
+
+  return { values, source, baseline };
+}
+
+// Structural equality of two drafts across all three maps. Used to keep the
+// existing reference when a re-init produced no change, so an unchanged profile
+// does not churn the store (and re-render the tab indicator).
+function draftsEqual(a: ConfigDraft, b: ConfigDraft): boolean {
+  return mapsEqual(a.values, b.values)
+    && mapsEqual(a.source, b.source)
+    && mapsEqual(a.baseline, b.baseline);
+}
+
+function mapsEqual(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((key) => key in b && valueEquals(a[key], b[key]));
 }
 
 function applyValue(
@@ -79,7 +113,21 @@ function applyValue(
   return {
     values: { ...draft.values, [key]: value },
     source: { ...draft.source, [key]: source },
+    baseline: draft.baseline,
   };
+}
+
+// Backfill the baseline for buffers persisted before it existed. Without it a
+// reloaded buffer has no reference to tell an edit from an upstream change, so
+// the current values become the baseline - the pre-existing "keep the edits"
+// behavior for a legacy buffer.
+function withBaseline(drafts: Record<string, ConfigDraft> | undefined): Record<string, ConfigDraft> {
+  if (!drafts) return {};
+  const next: Record<string, ConfigDraft> = {};
+  for (const [id, draft] of Object.entries(drafts)) {
+    next[id] = draft.baseline ? draft : { ...draft, baseline: draft.values };
+  }
+  return next;
 }
 
 export const useConfigStore = create<ConfigStore>()(
@@ -97,19 +145,27 @@ export const useConfigStore = create<ConfigStore>()(
         ),
 
       // Seed the buffer from the source profile once it is available. A re-init
-      // (after a push update) reconciles keys the buffer lacks rather than
-      // clobbering the user's unsaved edits - see reconcileDraft.
+      // (after a push update) reconciles the buffer against the incoming profile
+      // rather than clobbering the user's unsaved edits - see reconcileDraft.
       initInstanceDraft: (instanceId, profile) => {
         const existing = get().instanceDrafts[instanceId];
-        const next = existing ? reconcileDraft(existing, profile) : draftFromProfile(profile);
-        if (next === existing) return;
+        if (!existing) {
+          set((s) => ({ instanceDrafts: { ...s.instanceDrafts, [instanceId]: draftFromProfile(profile) } }));
+          return;
+        }
+        const next = reconcileDraft(existing, profile);
+        if (draftsEqual(existing, next)) return;
         set((s) => ({ instanceDrafts: { ...s.instanceDrafts, [instanceId]: next } }));
       },
 
       initStreamDraft: (streamId, profile) => {
         const existing = get().streamDrafts[streamId];
-        const next = existing ? reconcileDraft(existing, profile) : draftFromProfile(profile);
-        if (next === existing) return;
+        if (!existing) {
+          set((s) => ({ streamDrafts: { ...s.streamDrafts, [streamId]: draftFromProfile(profile) } }));
+          return;
+        }
+        const next = reconcileDraft(existing, profile);
+        if (draftsEqual(existing, next)) return;
         set((s) => ({ streamDrafts: { ...s.streamDrafts, [streamId]: next } }));
       },
 
@@ -154,6 +210,15 @@ export const useConfigStore = create<ConfigStore>()(
     {
       name: "spondere-config",
       storage: createJSONStorage(() => sessionStorage),
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<ConfigStore>;
+        return {
+          ...current,
+          ...p,
+          instanceDrafts: withBaseline(p.instanceDrafts),
+          streamDrafts: withBaseline(p.streamDrafts),
+        };
+      },
     },
   ),
 );

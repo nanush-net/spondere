@@ -28,14 +28,25 @@ public sealed class ChatExtractor : ExtractorBase
         OutputPorts: [Context.ToDescriptor()],
         Capabilities: Capability.Use<IEventStreamAccess>());
 
-    // Opt-out: a flag left unset keeps its item type (node defaults).
+    // Opt-out: a flag left unset keeps its item type (node defaults). The
+    // reader applies these defaults for the flags; the node never passes them.
     public override NodeDefaults? Defaults { get; } = NodeDefaults.Create()
-        .With(IncludeThinking, new BoolFlag { Value = true })
-        .With(IncludeToolCalls, new BoolFlag { Value = true })
+        .SetDefault(IncludeThinking, new BoolFlag { Value = true })
+        .SetDefault(IncludeToolCalls, new BoolFlag { Value = true })
         .Build();
 
-    protected override EventFilter ContextFilter(INodeContext context)
+    protected override NodeResult? TryBuildContextFilter(INodeContext context, out EventFilter filter)
     {
+        var inputReader = this.ReadInputs(context)
+            .Get(IncludeThinking, out BoolFlag includeThinking)
+            .Get(IncludeToolCalls, out BoolFlag includeToolCalls);
+
+        if (inputReader.Fail is { } fail)
+        {
+            filter = null!;
+            return fail;
+        }
+
         List<string> eventTypes =
         [
             SemanticEventTypes.UserInputReceived,
@@ -43,19 +54,20 @@ public sealed class ChatExtractor : ExtractorBase
             SemanticEventTypes.InferencePartial
         ];
 
-        if (ReadFlag(context, IncludeThinking))
+        if (includeThinking.Value)
         {
             eventTypes.Add(SemanticEventTypes.ThinkingCompleted);
             eventTypes.Add(SemanticEventTypes.ThinkingPartial);
         }
 
-        if (ReadFlag(context, IncludeToolCalls))
+        if (includeToolCalls.Value)
         {
             eventTypes.Add(SemanticEventTypes.ToolCallRequested);
             eventTypes.Add(SemanticEventTypes.ToolCallCompleted);
         }
 
-        return new EventFilter { EventTypes = eventTypes };
+        filter = new EventFilter { EventTypes = eventTypes };
+        return null;
     }
 
     // Chat item types are all text. Binary item types (image/audio/video, from a
@@ -98,15 +110,4 @@ public sealed class ChatExtractor : ExtractorBase
 
         _ => null
     };
-
-    // Config-surfaced flag: the resolved value when present, else the node
-    // default (node defaults are the node's own fallback, not part of
-    // the resolver chain).
-    private bool ReadFlag(INodeContext context, InputPort<BoolFlag> port)
-    {
-        if (context.TryGetInput(port, out BoolFlag flag))
-            return flag.Value;
-
-        return ((BoolFlag)Defaults!.Values[port.Name]!).Value;
-    }
 }

@@ -10,7 +10,7 @@ public sealed class DefaultsBuilder
 
     internal DefaultsBuilder() { }
 
-    public DefaultsBuilder With<T>(InputPort<T> port, T value) where T : class, Types.IGraphType
+    public DefaultsBuilder SetDefault<T>(InputPort<T> port, T value) where T : class, Types.IGraphType
     {
         _values[port.Name] = value;
         return this;

@@ -63,6 +63,12 @@ public sealed class StreamHub : Hub
     public Task<StreamConfigDto> GetStreamConfig(string streamId)
         => _streamConfigService.GetStreamConfigAsync(streamId, Context.ConnectionAborted);
 
+    // Read-only structural validation of the stream's effective profile. Used by
+    // the stream header to warn when the config is invalid, mirroring the
+    // catalog's instance-row indicator.
+    public Task<IReadOnlyList<ConfigIssueDto>> ValidateStreamConfig(string streamId)
+        => _streamConfigService.ValidateEffectiveProfileAsync(streamId, Context.ConnectionAborted);
+
     // Write a ConfigChanged override to the stream tape. Per-stream, run-independent.
     public Task ApplyConfigOverride(string streamId, string configKey, object? oldValue, object? newValue)
         => _streamConfigService.ApplyConfigOverrideAsync(

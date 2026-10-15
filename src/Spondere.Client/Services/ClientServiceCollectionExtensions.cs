@@ -81,6 +81,7 @@ public static class ClientServiceCollectionExtensions
         services.AddSingleton(sp => new StreamConfigService(
             sp.GetRequiredService<IEventStreamStore>(),
             sp.GetRequiredService<EntityService>(),
+            sp.GetRequiredService<ConfigService>(),
             sp.GetRequiredService<ILogger<StreamConfigService>>()));
 
         // Projection infrastructure (server-backed stores + caches + bus).

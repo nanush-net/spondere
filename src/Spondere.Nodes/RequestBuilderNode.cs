@@ -33,13 +33,13 @@ public sealed class RequestBuilderNode : INode
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var r = context.ReadInputs()
+        InputReader inputReader = this.ReadInputs(context)
             .Get(Context, out LlmContext llmContext)
             .Get(Model, out ModelRef model)
             .Get(SystemPrompt, out SystemPrompt systemPrompt)
             .Get(Parameters, out InferenceParameters parameters);
 
-        if (r.Fail is { } fail) return fail;
+        if (inputReader.Fail is { } fail) return fail;
 
         LlmInferenceRequest request = new()
         {
@@ -52,6 +52,6 @@ public sealed class RequestBuilderNode : INode
             LlmContext = llmContext
         };
 
-        return NodeResult.Set(Request, request).Complete();
+        return NodeResult.SetOutputPort(Request, request).Complete();
     }
 }

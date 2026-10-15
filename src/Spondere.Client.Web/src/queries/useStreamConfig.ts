@@ -45,6 +45,7 @@ export function useApplyConfigOverride() {
       ),
     onSuccess: (_data, params) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.streamConfig(params.streamId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.streamConfigIssues(params.streamId) });
     },
   });
 }

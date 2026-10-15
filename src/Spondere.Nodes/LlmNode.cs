@@ -33,10 +33,10 @@ public sealed class LlmNode : INode
 
     public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
-        var r = context.ReadInputs()
+        var inputReader = this.ReadInputs(context)
             .Get(InferenceRequest, out LlmInferenceRequest request);
 
-        if (r.Fail is { } fail) return fail;
+        if (inputReader.Fail is { } fail) return fail;
 
         IInferenceDispatcher? dispatcher = context.GetCapability<IInferenceDispatcher>();
         if (dispatcher is null)
@@ -101,7 +101,7 @@ public sealed class LlmNode : INode
             responseBytes,
             cancellationToken);
 
-        return NodeResult.Set(InferenceResponse, new LlmInferenceResponse { Text = responseText }).Complete();
+        return NodeResult.SetOutputPort(InferenceResponse, new LlmInferenceResponse { Text = responseText }).Complete();
     }
 
     // Persist whatever streamed to the response and thinking channels before an

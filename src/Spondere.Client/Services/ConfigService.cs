@@ -92,10 +92,31 @@ public sealed class ConfigService
         CancellationToken cancellationToken)
     {
         ProfileContext context = await ResolveProfileContextAsync(instanceId, cancellationToken);
-        if (!context.IsResolved)
-            return context.Issues;
+        return context.IsResolved
+            ? ValidateResolved(context, context.Instance!.Profile)
+            : context.Issues;
+    }
 
-        ConfigValidationReport report = ConfigValidator.Validate(context.Extraction!.Surface, context.Instance!.Profile);
+    // Read-only structural validation of an arbitrary profile against an
+    // instance's archetype surface. Used for a stream's effective profile
+    // (base + overrides), whose validity can differ from the instance's stored
+    // profile. Same validate step as ValidateInstanceProfileAsync, no write.
+    public async Task<IReadOnlyList<ConfigIssueDto>> ValidateProfileAsync(
+        string instanceId,
+        Profile profile,
+        CancellationToken cancellationToken)
+    {
+        ProfileContext context = await ResolveProfileContextAsync(instanceId, cancellationToken);
+        return context.IsResolved
+            ? ValidateResolved(context, profile)
+            : context.Issues;
+    }
+
+    // Shared tail of the two read-only validations: validate the given profile
+    // against the resolved surface and map the report to wire DTOs.
+    private static IReadOnlyList<ConfigIssueDto> ValidateResolved(ProfileContext context, Profile profile)
+    {
+        ConfigValidationReport report = ConfigValidator.Validate(context.Extraction!.Surface, profile);
         return ToIssueDtos(report.Issues);
     }
 

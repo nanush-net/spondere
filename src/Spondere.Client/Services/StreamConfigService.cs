@@ -18,15 +18,18 @@ public sealed class StreamConfigService
 {
     private readonly IEventStreamStore _eventStreamStore;
     private readonly EntityService _entityService;
+    private readonly ConfigService _configService;
     private readonly ILogger<StreamConfigService> _logger;
 
     internal StreamConfigService(
         IEventStreamStore eventStreamStore,
         EntityService entityService,
+        ConfigService configService,
         ILogger<StreamConfigService> logger)
     {
         _eventStreamStore = eventStreamStore;
         _entityService = entityService;
+        _configService = configService;
         _logger = logger;
     }
 
@@ -71,6 +74,37 @@ public sealed class StreamConfigService
     // Current stream config state for the UI: base profile + overrides + effective.
     public async Task<StreamConfigDto> GetStreamConfigAsync(string eventStreamId, CancellationToken cancellationToken)
     {
+        Instance instance = await ResolveStreamInstanceAsync(eventStreamId, cancellationToken);
+
+        IReadOnlyList<ConfigOverrideDto> overrides = await ReadOverridesAsync(eventStreamId, cancellationToken);
+        Profile effective = ApplyOverrides(instance.Profile, overrides);
+
+        return new StreamConfigDto(instance.Profile, overrides, effective);
+    }
+
+    // Read-only structural validation of a stream's effective profile (base +
+    // overrides). The stream header warns when this differs from the instance
+    // profile - an override can introduce or clear an issue. Structural only
+    // (ConfigValidator); pool validation needs a runtime context and is not here.
+    public async Task<IReadOnlyList<ConfigIssueDto>> ValidateEffectiveProfileAsync(
+        string eventStreamId,
+        CancellationToken cancellationToken)
+    {
+        Instance instance = await ResolveStreamInstanceAsync(eventStreamId, cancellationToken);
+
+        IReadOnlyList<ConfigOverrideDto> overrides = await ReadOverridesAsync(eventStreamId, cancellationToken);
+        Profile effective = ApplyOverrides(instance.Profile, overrides);
+
+        return await _configService.ValidateProfileAsync(instance.Id, effective, cancellationToken);
+    }
+
+    // Resolve the instance backing a stream: the stream's instance reference,
+    // then that instance. Both are required stream config inputs, so a missing
+    // one is a broken reference, not expected data.
+    private async Task<Instance> ResolveStreamInstanceAsync(
+        string eventStreamId,
+        CancellationToken cancellationToken)
+    {
         EventStream? stream = await _entityService.GetEventStreamAsync(eventStreamId, cancellationToken);
         if (stream is null)
             throw new InvalidOperationException($"Event stream '{eventStreamId}' not found.");
@@ -82,10 +116,7 @@ public sealed class StreamConfigService
         if (instance is null)
             throw new InvalidOperationException($"Instance '{stream.InstanceRef}' not found.");
 
-        IReadOnlyList<ConfigOverrideDto> overrides = await ReadOverridesAsync(eventStreamId, cancellationToken);
-        Profile effective = ApplyOverrides(instance.Profile, overrides);
-
-        return new StreamConfigDto(instance.Profile, overrides, effective);
+        return instance;
     }
 
     // Fold the overrides onto the base profile. A null new_value removes the key

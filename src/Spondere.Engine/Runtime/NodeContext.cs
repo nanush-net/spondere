@@ -1,6 +1,5 @@
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
-using Spondere.Abstractions.Ports;
 
 namespace Spondere.Engine.Runtime;
 
@@ -32,20 +31,4 @@ internal sealed record NodeContext : INodeContext
 
     public T? GetCapability<T>() where T : class =>
         _capabilities.TryGetValue(typeof(T), out object? capability) ? (T)capability : null;
-
-    public bool TryGetInput<T>(InputPort<T> port, out T value) where T : class, Spondere.Abstractions.Types.IGraphType
-    {
-        if (Inputs.TryGetValue(port.Name, out IReadOnlyList<object?>? values)
-            && values.Count > 0
-            && values[0] is T typed)
-        {
-            value = typed;
-            return true;
-        }
-
-        value = null!;
-        return false;
-    }
-
-    public InputReader ReadInputs() => new(Inputs);
 }

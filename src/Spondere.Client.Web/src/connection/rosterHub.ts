@@ -1,6 +1,7 @@
 import type { HubConnection } from "@microsoft/signalr";
 import type { QueryClient } from "@tanstack/react-query";
 import { queryKeys } from "../queries/keys";
+import { invalidateInstanceStreamConfigs } from "../queries/streamConfigCache";
 import { createHub } from "./createHub";
 import type { RosterDto, Promoted, Instance, EventStream } from "../types/wire";
 
@@ -80,10 +81,13 @@ export function createRosterConnection(
 
   // Instance update (e.g. a rename): invalidate that instance's cache entry and
   // the catalog list, so every surface reading the instance name (roster row,
-  // catalog row, viewport header, chat) refetches the new name.
+  // catalog row, viewport header, chat) refetches the new name. Also refresh
+  // the instance's streams' config queries - the instance profile is their
+  // config base, so an open stream config pane must not go stale.
   connection.on("InstanceUpdated", (instanceId: string) => {
     queryClient.invalidateQueries({ queryKey: queryKeys.instance(instanceId) });
     queryClient.invalidateQueries({ queryKey: queryKeys.instances() });
+    invalidateInstanceStreamConfigs(queryClient, instanceId);
   });
 
   // Instance archive: drop it from the catalog cache. Its streams and promoted

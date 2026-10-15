@@ -14,6 +14,8 @@ export const queryKeys = {
   poolEntries: (poolName: string) => ["poolEntries", poolName] as const,
   archetype: (archetypeId: string) => ["archetype", archetypeId] as const,
   streamConfig: (streamId: string) => ["stream", streamId, "config"] as const,
+  streamConfigIssues: (streamId: string) =>
+    ["stream", streamId, "configIssues"] as const,
   instance: (instanceId: string) => ["instance", instanceId] as const,
   instanceProfileIssues: (instanceId: string) =>
     ["instance", instanceId, "profileIssues"] as const,

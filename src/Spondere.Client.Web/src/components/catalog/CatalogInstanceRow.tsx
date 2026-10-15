@@ -1,5 +1,4 @@
-import { ChevronRight, ChevronDown, Plus, Settings, BookmarkPlus, BookmarkMinus, TriangleAlert, Trash2, WorkflowIcon } from 'lucide-react';
-import { Tooltip } from '../ui/Tooltip';
+import { ChevronRight, ChevronDown, Plus, Settings, BookmarkPlus, BookmarkMinus, Trash2, WorkflowIcon } from 'lucide-react';
 import { IconButton } from '../ui/IconButton';
 import { Badge } from '../ui/Badge';
 import { useState } from 'react';
@@ -8,8 +7,9 @@ import { useEnsurePromoted } from '../roster/useEnsurePromoted';
 import { useHubs } from '../../connection/HubContext';
 import { useInstanceProfileIssues } from '../../queries/useInstanceProfileIssues';
 import { PromotedBadge } from '../ui/PromotedBadge';
+import { ConfigIssueBadge } from '../ui/ConfigIssueBadge';
 import { Modal } from '../ui/Modal';
-import type { Promoted, EventStream, Instance, ConfigIssueDto } from '../../types/wire';
+import type { Promoted, EventStream, Instance } from '../../types/wire';
 
 interface CatalogInstanceRowProps {
   instance: Instance;
@@ -90,9 +90,7 @@ export function CatalogInstanceRow({
               {archetypeName}
             </Badge>
           )}
-          {profileIssues && profileIssues.length > 0 && (
-            <ProfileIssueBadge issues={profileIssues} />
-          )}
+          <ConfigIssueBadge issues={profileIssues ?? []} />
           {promoted && <PromotedBadge shape="tag" className="instance-row-badge" />}
         </div>
         <div className="instance-row-actions">
@@ -122,27 +120,5 @@ export function CatalogInstanceRow({
         ]}
       />
     </div>
-  );
-}
-
-// Profile validation warning: the instance's stored profile has structural
-// issues (e.g. an unconfigured model). The tooltip lists them.
-function ProfileIssueBadge({ issues }: { issues: ConfigIssueDto[] }) {
-  return (
-    <Tooltip
-      content={
-        <ul className="instance-row-warning-list">
-          {issues.map((issue) => (
-            <li key={issue.key}>{issue.message}</li>
-          ))}
-        </ul>
-      }
-      side="top"
-      contentClassName="instance-row-warning-tooltip"
-    >
-      <span className="instance-row-warning" aria-label={`${issues.length} profile issue(s)`}>
-        <TriangleAlert size={12} />
-      </span>
-    </Tooltip>
   );
 }

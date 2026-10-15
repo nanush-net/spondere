@@ -30,15 +30,20 @@ public abstract class ExtractorBase : INode
         if (access is null)
             return NodeResult.Fail("Stream-access capability not available.");
 
+        if (TryBuildContextFilter(context, out EventFilter filter) is { } fail)
+            return fail;
+
         IReadOnlyList<EventEnvelope> events = await access.ReadEventsAsync(
-            access.StreamId, ContextFilter(context), 0, cancellationToken);
+            access.StreamId, filter, 0, cancellationToken);
 
         return await BuildLlmContextAsync(events, access, cancellationToken);
     }
 
     // Policy: which events to read from the Event Stream. The subclass reads its
     // own config here (inclusion flags); the base stays neutral about item types.
-    protected abstract EventFilter ContextFilter(INodeContext context);
+    // Null on success (filter populated); a NodeResult.Fail when the subclass
+    // cannot read its inputs.
+    protected abstract NodeResult? TryBuildContextFilter(INodeContext context, out EventFilter filter);
 
     // Policy: one resolved event -> one context item, or null when the event
     // carries no relevant content. The subclass owns the item type and the
@@ -87,7 +92,7 @@ public abstract class ExtractorBase : INode
             });
         }
 
-        return NodeResult.Set(Context, new LlmContext { Runs = runs }).Complete();
+        return NodeResult.SetOutputPort(Context, new LlmContext { Runs = runs }).Complete();
     }
 
     // Reads the content_ref off an event's data. False when the event carries no

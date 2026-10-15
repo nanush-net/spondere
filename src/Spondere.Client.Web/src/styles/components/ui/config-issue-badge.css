@@ -1,0 +1,22 @@
+/* Config validation warning badge. Shared by the catalog instance row and the
+   stream viewport header: a small warning icon whose tooltip lists the issues. */
+
+.config-issue-badge {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-warning);
+  flex: none;
+}
+
+.config-issue-badge-tooltip {
+  max-width: 320px;
+  line-height: 1.5;
+}
+
+.config-issue-badge-list {
+  margin: 0;
+  padding-left: var(--space-l);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}

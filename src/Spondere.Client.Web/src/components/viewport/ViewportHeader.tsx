@@ -1,9 +1,11 @@
 import type { EventStream, Promoted } from '../../types/wire';
 import { useStreamName } from '../../queries/useStreamName';
 import { useInstance } from '../../queries/useInstance';
+import { useStreamConfigIssues } from '../../queries/useStreamConfigIssues';
 import { useHubs } from '../../connection/HubContext';
 import { EditableName } from '../ui/EditableName';
 import { Badge, type BadgeTone } from '../ui/Badge';
+import { ConfigIssueBadge } from '../ui/ConfigIssueBadge';
 
 interface ViewportHeaderProps {
   stream: EventStream;
@@ -20,6 +22,10 @@ export function ViewportHeader({ stream, promoted, runStatus }: ViewportHeaderPr
   const streamName = useStreamName(stream.id, stream.name);
   const { data: instance } = useInstance(promoted.instanceRef);
   const instanceName = instance?.name ?? 'Unnamed instance';
+  // Structural validation of the stream's effective profile (base + overrides).
+  // Warns when an override left the config invalid, mirroring the catalog's
+  // instance-row indicator.
+  const { data: configIssues } = useStreamConfigIssues(stream.id);
 
   return (
     <div className="viewport-header">
@@ -39,6 +45,7 @@ export function ViewportHeader({ stream, promoted, runStatus }: ViewportHeaderPr
         <span className="viewport-header-name">{instanceName}</span>
       </div>
       <span className="viewport-header-divider" />
+      <ConfigIssueBadge issues={configIssues ?? []} />
       <Badge tone={statusTone(runStatus)} shape="pill">
         {runStatus ?? 'Idle'}
       </Badge>

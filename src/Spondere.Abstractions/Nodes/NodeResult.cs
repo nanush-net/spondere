@@ -11,7 +11,7 @@ public sealed record NodeResult
     public required IReadOnlyDictionary<string, object?> Outputs { get; init; }
 
     // Entry point - starts the output builder with one output.
-    public static OutputBuilder Set<T>(OutputPort<T> port, T value) where T : class, Types.IGraphType
+    public static OutputBuilder SetOutputPort<T>(OutputPort<T> port, T value) where T : class, Types.IGraphType
         => new OutputBuilder().Set(port, value);
 
     // Failure - returns NodeResult. The async state machine wraps it.
