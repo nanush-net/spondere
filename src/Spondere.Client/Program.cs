@@ -43,11 +43,6 @@ builder.Services.AddProjectionService(action => action());
 
 builder.Services.AddRunService();
 
-// Stream notifier - bridges ProjectionService events to hub push.
-builder.Services.AddSingleton<StreamNotifier>();
-builder.Services.AddSingleton<RosterNotifier>();
-builder.Services.AddSingleton<RunNotifier>();
-
 WebApplication app = builder.Build();
 
 // Static files (production: Vite build output in artifacts/wwwroot).

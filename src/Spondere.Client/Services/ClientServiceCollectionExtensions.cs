@@ -11,6 +11,7 @@ using Spondere.Client.Configuration;
 using Spondere.Client.Demo;
 using Spondere.Client.Demo.Nodes;
 using Spondere.Client.Events;
+using Spondere.Client.Hubs;
 using Spondere.Client.Projections;
 using Spondere.Client.Server;
 using Spondere.Client.Triggers;
@@ -35,14 +36,31 @@ public static class ClientServiceCollectionExtensions
     {
         services.AddSingleton(settings);
 
-        // Shared HTTP transport - entity stores and projection stores route
-        // through one transport. Registered as a singleton, not trapped inside
-        // a single service factory.
+        AddTransport(services, settings);
+        AddEntityStores(services, settings);
+        AddLocalFileServices(services);
+        AddConfigServices(services);
+        AddProjectionInfrastructure(services, settings);
+        AddInference(services, settings);
+        AddRuntimeRegistries(services);
+        AddNotifiers(services);
+
+        return services;
+    }
+
+    // Shared HTTP transport - entity stores and projection stores route
+    // through one transport. Registered as a singleton, not trapped inside
+    // a single service factory.
+    private static void AddTransport(IServiceCollection services, ClientSettings settings)
+    {
         services.AddSingleton(_ => new ServerTransport(
             new HttpClient { BaseAddress = new Uri(settings.ServerUrl) },
             settings.UserId));
+    }
 
-        // Entity stores (server-backed).
+    // Entity stores (server-backed).
+    private static void AddEntityStores(IServiceCollection services, ClientSettings settings)
+    {
         services.AddSingleton(sp =>
         {
             ServerTransport transport = sp.GetRequiredService<ServerTransport>();
@@ -53,7 +71,10 @@ public static class ClientServiceCollectionExtensions
 
             return new EntityService(archetypes, instances, promoted, eventStreamService, settings.UserId);
         });
+    }
 
+    private static void AddLocalFileServices(IServiceCollection services)
+    {
         // Local pool store (D-CS-040). Per-device JSON files under ~/.spondere/pools.
         services.AddSingleton(sp => new PoolService(
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".spondere", "pools"),
@@ -69,9 +90,12 @@ public static class ClientServiceCollectionExtensions
                 Path.Combine(spondereDir, "backups"),
                 sp.GetRequiredService<ILogger<CrashDraftService>>());
         });
+    }
 
-        // Config services: instance profile edits (ConfigService) and stream
-        // config overrides + effective-profile reconstruction (StreamConfigService).
+    // Config services: instance profile edits (ConfigService) and stream
+    // config overrides + effective-profile reconstruction (StreamConfigService).
+    private static void AddConfigServices(IServiceCollection services)
+    {
         services.AddSingleton(sp => new ConfigService(
             sp.GetRequiredService<EntityService>(),
             sp.GetRequiredService<NodeRegistry>(),
@@ -83,8 +107,11 @@ public static class ClientServiceCollectionExtensions
             sp.GetRequiredService<EntityService>(),
             sp.GetRequiredService<ConfigService>(),
             sp.GetRequiredService<ILogger<StreamConfigService>>()));
+    }
 
-        // Projection infrastructure (server-backed stores + caches + bus).
+    // Projection infrastructure (server-backed stores + caches + bus).
+    private static void AddProjectionInfrastructure(IServiceCollection services, ClientSettings settings)
+    {
         services.AddSingleton(sp => new RemoteContentStore(sp.GetRequiredService<ServerTransport>()));
         services.AddSingleton(sp => new RemoteEventStreamStore(sp.GetRequiredService<ServerTransport>()));
         services.AddSingleton<IContentStore>(sp => sp.GetRequiredService<RemoteContentStore>());
@@ -97,17 +124,23 @@ public static class ClientServiceCollectionExtensions
             sp.GetRequiredService<IContentStore>(),
             Path.Combine(settings.CacheDir, "content"),
             sp.GetRequiredService<ILogger<ContentCache>>()));
+    }
 
-        // Inference dispatcher (shared across all runs, supports concurrent
-        // inference via shared HttpClient). Provider endpoint from ClientSettings.
+    // Inference dispatcher (shared across all runs, supports concurrent
+    // inference via shared HttpClient). Provider endpoint from ClientSettings.
+    private static void AddInference(IServiceCollection services, ClientSettings settings)
+    {
         services.AddSingleton<IInferenceDispatcher>(sp => new InferenceDispatcher(
             new HttpClient(),
             settings.ProviderEndpoint,
             new OpenAIAdapter(sp.GetRequiredService<ILogger<OpenAIAdapter>>()),
             sp.GetRequiredService<ILogger<InferenceDispatcher>>()));
+    }
 
-        // Runtime infrastructure registries. Created once, shared across all
-        // runs. Populated here in the composition root, not inside RunService.
+    // Runtime infrastructure registries. Created once, shared across all
+    // runs. Populated here in the composition root, not inside RunService.
+    private static void AddRuntimeRegistries(IServiceCollection services)
+    {
         services.AddSingleton(sp =>
         {
             NodeRegistry nodeRegistry = new();
@@ -164,8 +197,14 @@ public static class ClientServiceCollectionExtensions
             triggerRouter.Register(new ManualTrigger());
             return triggerRouter;
         });
+    }
 
-        return services;
+    // Stream notifier - bridges ProjectionService events to hub push.
+    private static void AddNotifiers(IServiceCollection services)
+    {
+        services.AddSingleton<StreamNotifier>();
+        services.AddSingleton<RosterNotifier>();
+        services.AddSingleton<RunNotifier>();
     }
 
     // Registers ProjectionService. The dispatch callback will be replaced by
