@@ -113,7 +113,7 @@ public static class ClientServiceCollectionExtensions
             NodeRegistry nodeRegistry = new();
             nodeRegistry.Register(new ChatEntryNode());
             nodeRegistry.Register(new LlmNode());
-            nodeRegistry.Register(new ChatExtractor());
+            nodeRegistry.Register(new ChatExtractorNode());
             nodeRegistry.Register(new RequestBuilderNode());
             return nodeRegistry;
         });

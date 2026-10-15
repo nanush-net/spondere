@@ -14,7 +14,7 @@ namespace Spondere.Nodes;
 // the conventional item types the adapter understands: user_input,
 // assistant_response, thinking. Reads the Event Stream; ignores the activation
 // port's content. Tool call/result extraction is dormant - no tool nodes exist.
-public sealed class ChatExtractor : ExtractorBase
+public sealed class ChatExtractorNode : ExtractorBaseNode
 {
     public static readonly InputPort<ActivationSignal> Activation = new("activation");
     public static readonly InputPort<BoolFlag> IncludeThinking = new("include_thinking", Required: false);

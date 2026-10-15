@@ -16,7 +16,7 @@ namespace Spondere.Nodes;
 // flattening. A subclass supplies two policies: which events to read, and how
 // one resolved event becomes one context item. The base stays neutral about item
 // types - it never knows what a "thinking" or "tool_call" item is.
-public abstract class ExtractorBase : INode
+public abstract class ExtractorBaseNode : INode
 {
     public static readonly OutputPort<LlmContext> Context = new("context");
 
