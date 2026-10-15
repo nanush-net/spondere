@@ -83,15 +83,15 @@
   background: var(--color-bg-3);
 }
 
-/* "Open Archetype" - a plain text button; pushes Save to the far right. */
+/* "Open Archetype" - a ghost button with a frame: hairline border, no fill.
+   Sits with Save after the fields. */
 .config-header-open {
-  margin-left: auto;
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
   letter-spacing: var(--letter-spacing-m);
   text-transform: uppercase;
   padding: var(--space-xs) var(--space-m);
-  border: 1px solid transparent;
+  border: 1px solid var(--color-hairline-strong);
   border-radius: var(--radius-s);
   color: var(--color-text-muted);
   background: transparent;
@@ -99,7 +99,7 @@
 
 .config-header-open:hover {
   color: var(--color-text);
-  border-color: var(--color-hairline);
+  border-color: var(--color-info);
 }
 
 .config-header-save:disabled {
