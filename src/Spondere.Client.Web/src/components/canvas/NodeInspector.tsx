@@ -22,10 +22,10 @@ const INSPECTOR_DEFAULT_WIDTH = 280;
 const INSPECTOR_MIN_WIDTH = 220;
 const INSPECTOR_MAX_WIDTH = 560;
 
-// Node inspector (D-UI-020): the archetype authoring surface, docked in the
+// Node inspector: the archetype authoring surface, docked in the
 // editor viewport. Shows the selected node's full input set with its current
-// state and lets the author edit display name and L2 surfacing choices. Emits
-// intents to the edit store (D-UI-026); never mutates the graph directly.
+// state and lets the author edit display name and surfacing choices. Emits
+// intents to the edit store; never mutates the graph directly.
 // The per-port row lives in NodeInspectorPortRow.
 export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspectorProps) {
   const editorDoc = useEditorStore((s) => s.editors[editorKey]);
@@ -38,7 +38,7 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
   const descriptor = node ? descriptorMap.get(node.nodeType) ?? null : null;
   const edges = editorDoc?.edges ?? [];
 
-  // Validation issues anchored to the selected node (D-UI-022 inspector
+  // Validation issues anchored to the selected node (inspector
   // renderer). Derived from the one result set in validationStore.
   const issues = useValidationStore((s) => s.issues[editorKey] ?? EMPTY_ISSUES);
   const nodeIssues = nodeId ? (groupIssuesByNode(issues).get(nodeId) ?? EMPTY_ISSUES) : EMPTY_ISSUES;

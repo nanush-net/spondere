@@ -3,10 +3,13 @@ using System.Net.Http.Headers;
 
 namespace Spondere.Client.Server;
 
-// Shared HTTP transport to the Spondere server. All remote seam adapters
-// (RemoteEventStreamStore, RemoteContentStore, RemoteStore<T>) route through one
-// transport. User header (User-Id) is sent on every request for per-user
-// scoping.
+/// <summary>The one HTTP transport every remote adapter routes through.</summary>
+/// <remarks>
+/// Every remote seam adapter reaches the server through this transport. Each request carries the user header,
+/// which scopes the request to that user on the server.
+/// A call whose absence is an expected outcome has a try variant that returns null on a not-found response
+/// instead of throwing.
+/// </remarks>
 internal sealed class ServerTransport
 {
     private readonly HttpClient _httpClient;
@@ -18,6 +21,12 @@ internal sealed class ServerTransport
         _userId = userId;
     }
 
+    /// <summary>Posts a JSON body and returns the response body.</summary>
+    /// <param name="path">Request path.</param>
+    /// <param name="jsonBody">JSON request body.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The response body. Never null.</returns>
+    /// <exception cref="HttpRequestException">The response reports a failure status.</exception>
     internal async Task<string> PostAsync(string path, string jsonBody, CancellationToken cancellationToken)
     {
         using StringContent content = new(jsonBody);
@@ -32,9 +41,13 @@ internal sealed class ServerTransport
         return await response.Content.ReadAsStringAsync(cancellationToken);
     }
 
-    // POST that returns null on 404 instead of throwing. Used where a missing
-    // target is an expected outcome, not an error (section 3: expected failures
-    // are data) - e.g. renaming a stream that was concurrently deleted.
+    /// <summary>Posts a JSON body and returns null on a not-found response.</summary>
+    /// <remarks>A missing target is an expected outcome, not an error, for example renaming a stream that was deleted concurrently.</remarks>
+    /// <param name="path">Request path.</param>
+    /// <param name="jsonBody">JSON request body.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The response body, or null when the response reports not found.</returns>
+    /// <exception cref="HttpRequestException">The response reports a failure status other than not found.</exception>
     internal async Task<string?> TryPostAsync(string path, string jsonBody, CancellationToken cancellationToken)
     {
         using StringContent content = new(jsonBody);
@@ -53,6 +66,11 @@ internal sealed class ServerTransport
         return await response.Content.ReadAsStringAsync(cancellationToken);
     }
 
+    /// <summary>Gets a path and returns the response body.</summary>
+    /// <param name="path">Request path.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The response body. Never null.</returns>
+    /// <exception cref="HttpRequestException">The response reports a failure status.</exception>
     internal async Task<string> GetAsync(string path, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = new(HttpMethod.Get, path);
@@ -64,9 +82,12 @@ internal sealed class ServerTransport
         return await response.Content.ReadAsStringAsync(cancellationToken);
     }
 
-    // GET that returns null on 404 instead of throwing. Used by
-    // RemoteStore<T>.ReadAsync where Not Found is an expected outcome,
-    // not an error (section 3: expected failures are data).
+    /// <summary>Gets a path and returns null on a not-found response.</summary>
+    /// <remarks>Absence is an expected outcome, not an error, for a read where not found is a normal result.</remarks>
+    /// <param name="path">Request path.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The response body, or null when the response reports not found.</returns>
+    /// <exception cref="HttpRequestException">The response reports a failure status other than not found.</exception>
     internal async Task<string?> TryGetAsync(string path, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = new(HttpMethod.Get, path);
@@ -82,6 +103,12 @@ internal sealed class ServerTransport
         return await response.Content.ReadAsStringAsync(cancellationToken);
     }
 
+    /// <summary>Puts a JSON body and returns the response body.</summary>
+    /// <param name="path">Request path.</param>
+    /// <param name="jsonBody">JSON request body.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The response body. Never null.</returns>
+    /// <exception cref="HttpRequestException">The response reports a failure status.</exception>
     internal async Task<string> PutAsync(string path, string jsonBody, CancellationToken cancellationToken)
     {
         using StringContent content = new(jsonBody);
@@ -96,6 +123,10 @@ internal sealed class ServerTransport
         return await response.Content.ReadAsStringAsync(cancellationToken);
     }
 
+    /// <summary>Deletes a path.</summary>
+    /// <param name="path">Request path.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>True when the response reports success; false otherwise. A not-found response reports false.</returns>
     internal async Task<bool> DeleteAsync(string path, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = new(HttpMethod.Delete, path);
@@ -106,6 +137,11 @@ internal sealed class ServerTransport
         return response.IsSuccessStatusCode;
     }
 
+    /// <summary>Posts raw bytes.</summary>
+    /// <param name="path">Request path.</param>
+    /// <param name="body">Bytes to send.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <exception cref="HttpRequestException">The response reports a failure status.</exception>
     internal async Task PostBytesAsync(string path, ReadOnlyMemory<byte> body, CancellationToken cancellationToken)
     {
         using ByteArrayContent content = new(body.ToArray());
@@ -118,6 +154,11 @@ internal sealed class ServerTransport
         response.EnsureSuccessStatusCode();
     }
 
+    /// <summary>Gets raw bytes.</summary>
+    /// <param name="path">Request path.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The response bytes. Never null.</returns>
+    /// <exception cref="HttpRequestException">The response reports a failure status.</exception>
     internal async Task<ReadOnlyMemory<byte>> GetBytesAsync(string path, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = new(HttpMethod.Get, path);
@@ -130,8 +171,12 @@ internal sealed class ServerTransport
         return bytes;
     }
 
-    // GET bytes that returns null on 404 instead of throwing. Absence is an
-    // expected outcome, not an error (section 3: expected failures are data).
+    /// <summary>Gets raw bytes and returns null on a not-found response.</summary>
+    /// <remarks>Absence is an expected outcome, not an error.</remarks>
+    /// <param name="path">Request path.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The response bytes, or null when the response reports not found.</returns>
+    /// <exception cref="HttpRequestException">The response reports a failure status other than not found.</exception>
     internal async Task<ReadOnlyMemory<byte>?> TryGetBytesAsync(string path, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = new(HttpMethod.Get, path);

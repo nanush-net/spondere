@@ -1,17 +1,19 @@
 namespace Spondere.Core.Config;
 
-// Authored organization of a node's config page (D-GE-018). Layout =
-// organization only: never widget choice (D-UI-019), never surfacing
-// choices (D-GE-018), never values (Profile). Lives on the Archetype,
-// inherited by all instances.
-//
-// MVP primitives: sections (collapsible) + explicit ordering + label
-// overrides. The schema is designed to extend to tabs/groups/indentation/
-// collapsible sections/tables post-MVP without a rewrite.
+/// <summary>The authored organization of a graph's config page.</summary>
+/// <remarks>
+/// Layout is organization only: it carries no widget choice, no surfacing choice, and no values.
+/// The layout lives on the archetype and is inherited by every instance of it.
+/// The primitives are sections, explicit ordering, and label overrides. The schema extends to tabs,
+/// groups, indentation, and tables without a rewrite.
+/// </remarks>
 public sealed record ConfigPageLayout
 {
+    /// <summary>The layout's sections, in display order.</summary>
     public IReadOnlyList<LayoutSection> Sections { get; }
 
+    /// <summary>Creates a config page layout.</summary>
+    /// <param name="sections">Layout sections, in display order.</param>
     public ConfigPageLayout(IReadOnlyList<LayoutSection> sections)
     {
         Sections = sections;

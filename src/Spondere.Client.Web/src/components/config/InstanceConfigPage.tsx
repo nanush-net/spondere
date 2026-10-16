@@ -22,7 +22,7 @@ interface InstanceConfigPageProps {
 }
 
 // Instance config viewport (outer tab): edits the Instance Profile. Save
-// persists the profile whether or not it validates (D-CS-053); issues ride back
+// persists the profile whether or not it validates; issues ride back
 // in the result. Shares the presentational layer (ConfigHeader, ConfigForm) with
 // the stream config pane; only the save path differs.
 export function InstanceConfigPage({
@@ -69,14 +69,14 @@ export function InstanceConfigPage({
   const layout: ConfigPageLayout = archetype?.layout ?? { sections: [] };
   const promoted = roster?.promoted.some((p) => p.instanceRef === instanceId) ?? false;
 
-  // Prefer the live instance name (D-CS-051) over the tab-config snapshot, so a
+  // Prefer the live instance name over the tab-config snapshot, so a
   // rename reflects immediately; the snapshot is the fallback until it loads.
   const instanceTitle = instance?.name ?? title;
 
   const handleChange = (key: string, value: unknown, source: string) =>
     updateValue("instance", instanceId, key, value, source);
 
-  // Save persists the profile whether or not it validates (D-CS-053). No success
+  // Save persists the profile whether or not it validates. No success
   // bookkeeping: the mutation updates the stored profile, against which the
   // buffer then reads clean and the issues surface.
   const handleSave = () => {

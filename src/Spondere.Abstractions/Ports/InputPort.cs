@@ -1,14 +1,35 @@
 namespace Spondere.Abstractions.Ports;
 
-// Typed input port handle. The CLR type T is the single source of truth for the
-// wire type name. Call ToDescriptor() to produce the data-model PortDescriptor.
+/// <summary>A typed input port handle declared by a node.</summary>
+/// <remarks>
+/// The CLR type <typeparamref name="T"/> is the single source of truth for the wire type name, so the
+/// handle carries no type name of its own. The handle is declaration-side only; the engine, the graph
+/// validator, and the client read the <see cref="PortDescriptor"/> produced by <see cref="ToDescriptor"/>.
+/// </remarks>
+/// <typeparam name="T">The graph type carried on the port.</typeparam>
 public sealed class InputPort<T> where T : Types.IGraphType
 {
+    /// <summary>The port's name.</summary>
+    /// <value>Set at construction. Matched against the target port name of a graph edge. Not checked for uniqueness at construction time.</value>
     public string Name { get; }
+
+    /// <summary>Whether the node requires a value on the port.</summary>
+    /// <value>Set at construction, default true. Enforced when the node reads its inputs: a required port with no value and no default fails the read.</value>
     public bool Required { get; }
+
+    /// <summary>How the port converges values from multiple connected sources.</summary>
+    /// <value>Set at construction, default <see cref="ConvergenceSemantics.And"/>. Under And the node starts once every connected source has delivered; under Or the node starts on the first delivery.</value>
     public ConvergenceSemantics Convergence { get; }
+
+    /// <summary>Whether the port's buffered value survives a completed run.</summary>
+    /// <value>Set at construction, default false. When true the buffered value is kept across a completed run; a stopped run resets it with every other buffer.</value>
     public bool PersistContent { get; }
 
+    /// <summary>Creates an input port handle.</summary>
+    /// <param name="name">Port name. Matches the target port name used by graph edges.</param>
+    /// <param name="Required">Whether the node requires a value on the port. Default true.</param>
+    /// <param name="Convergence">Convergence semantics for multiple connected sources. Default <see cref="ConvergenceSemantics.And"/>.</param>
+    /// <param name="PersistContent">Whether the port's buffered value survives a completed run. Default false.</param>
     public InputPort(string name, bool Required = true,
         ConvergenceSemantics Convergence = ConvergenceSemantics.And,
         bool PersistContent = false)
@@ -19,8 +40,12 @@ public sealed class InputPort<T> where T : Types.IGraphType
         this.PersistContent = PersistContent;
     }
 
+    /// <summary>The wire type name for the port.</summary>
+    /// <value>The CLR type name of <typeparamref name="T"/>.</value>
     public string TypeName => typeof(T).Name;
 
+    /// <summary>Produces the port's data-model descriptor.</summary>
+    /// <returns>A descriptor for the port with <see cref="PortDirection.Input"/>. Never null.</returns>
     public PortDescriptor ToDescriptor() => new(
         Name, TypeName, PortDirection.Input, Convergence, PersistContent, Required);
 }

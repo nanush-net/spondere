@@ -1,14 +1,11 @@
 namespace Spondere.Client.Projections;
 
-// Scans projection state for content_ref values based on the state shape's
-// field type declarations. Used by the engine to pin content refs so they
-// are not evicted while the projection is active. (D-ES-019)
+/// <summary>Scans projection state for the content references its state shape declares.</summary>
+/// <remarks>The engine uses this to pin the references, so content the projection displays is not evicted while the projection is active.</remarks>
 internal sealed class ContentRefScanner
 {
-    // Value slot names that hold content refs.
     private readonly HashSet<string> _contentRefValueSlots = [];
 
-    // Collection slot name -> field names that hold content refs.
     private readonly Dictionary<string, HashSet<string>> _contentRefCollectionFields = [];
 
     internal ContentRefScanner(StateShape shape)
@@ -33,7 +30,9 @@ internal sealed class ContentRefScanner
         }
     }
 
-    // Scan state for all non-null content_ref string values.
+    /// <summary>Scans state for every non-null content reference.</summary>
+    /// <param name="state">The state to scan.</param>
+    /// <returns>The content references found. Empty when state holds none.</returns>
     internal IEnumerable<string> Scan(ProjectionState state)
     {
         foreach (string slotName in _contentRefValueSlots)

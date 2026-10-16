@@ -4,12 +4,17 @@ using Spondere.Server.Stores;
 
 namespace Spondere.Server.Endpoints;
 
-// HTTP endpoints for Store<T> operations. One generic method maps
-// all five CRUD operations per entity type. Adding a new entity type
-// is one line in MapStoreEndpoints. User-scoped via User-Id header.
-// HTTP JSON options are configured globally in Program.cs (snake_case).
+/// <summary>The HTTP endpoints that serve entity store operations.</summary>
+/// <remarks>
+/// One generic mapping serves every CRUD operation of an entity type, so adding an entity type is one line.
+/// Every request is scoped to the user named by the User-Id header. The HTTP JSON options are configured once
+/// at startup and use snake-case naming.
+/// </remarks>
 internal static class StoreEndpoints
 {
+    /// <summary>Maps the entity store endpoints.</summary>
+    /// <param name="app">The application to map onto.</param>
+    /// <param name="registry">The registry that supplies a store per user and entity type.</param>
     internal static void MapStoreEndpoints(this WebApplication app, StoreRegistry registry)
     {
         MapEntityStore<Archetype>(app, "archetypes", registry.GetArchetypeStore, a => a.Id);
@@ -70,8 +75,10 @@ internal static class StoreEndpoints
         });
     }
 
-    // Build a StoreFilter from query parameters. Each query key-value pair
-    // becomes a predicate. v1: simple equality matching.
+    /// <summary>Builds a store filter from a request's query parameters.</summary>
+    /// <remarks>Each query key and value pair becomes a predicate, matched as equality.</remarks>
+    /// <param name="context">The request context.</param>
+    /// <returns>A filter over the non-empty query parameters, or null when the request carries none.</returns>
     private static StoreFilter? BuildFilter(HttpContext context)
     {
         if (context.Request.Query.Count == 0)

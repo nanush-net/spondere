@@ -4,8 +4,8 @@ import { edgeKey } from "../lib/graphTranslate";
 import type { GraphEdge, GraphNode } from "../types/wire";
 
 // Validation state per editor. One result set, three renderers read it (canvas
-// markers, inspector, report panel - D-UI-022). Full validation replaces the
-// set; real-time check results merge in per issue key (D-GE-029). The validated
+// markers, inspector, report panel). Full validation replaces the
+// set; real-time check results merge in per issue key. The validated
 // hash itself lives on editorStore.lastValidatedHash (the single source the
 // badge and stale-clearing read) - this store holds only the issues.
 interface ValidationState {

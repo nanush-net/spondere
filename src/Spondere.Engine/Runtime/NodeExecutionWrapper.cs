@@ -9,21 +9,31 @@ using Spondere.Core.Graphs;
 
 namespace Spondere.Engine.Runtime;
 
+/// <summary>Runs one node and emits the node's terminal event.</summary>
+/// <remarks>
+/// The wrapper emits the node's start event, runs the implementation, and emits exactly one terminal event:
+/// completed when the node returns a result, aborted when the run is cancelled. Engine bookkeeping events
+/// are emitted with <see cref="CancellationToken.None"/>, so a cancelled run token cannot block the events
+/// that report the abort.
+/// </remarks>
 internal sealed class NodeExecutionWrapper(IEventSink eventSink, Guid runId, ILoggerFactory loggerFactory)
 {
     private readonly ILogger<NodeExecutionWrapper> _logger = loggerFactory.CreateLogger<NodeExecutionWrapper>();
 
+    /// <summary>Runs one node and reports its result.</summary>
+    /// <remarks>Cancellation becomes data at this boundary: the wrapper returns null and the node is recorded as aborted.</remarks>
+    /// <param name="node">The node to run.</param>
+    /// <param name="nodeImplementation">The bound node implementation.</param>
+    /// <param name="context">The node's execution context.</param>
+    /// <param name="cancellationToken">Cancels the run.</param>
+    /// <returns>The node's result, or null when the run was cancelled before the node returned one.</returns>
     public async Task<NodeResult?> ExecuteAsync(GraphNode node, INode nodeImplementation, NodeContext context, CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested)
             return null;
 
-        // Engine bookkeeping emissions use CancellationToken.None - a canceled run token must never
-        // block the events reporting the abort.
         await EmitEventAsync(StructuralEventTypes.NodeStarted, node, data: null, CancellationToken.None);
 
-        // Cancellation converts to data at this boundary: null result, node_aborted emitted.
-        // Every started node reaches exactly one terminal event; the reason is run-scoped on run_aborted.
         try
         {
             NodeResult result = await nodeImplementation.ExecuteAsync(context, cancellationToken);
@@ -37,6 +47,10 @@ internal sealed class NodeExecutionWrapper(IEventSink eventSink, Guid runId, ILo
         }
     }
 
+    /// <summary>Maps a node status to the value recorded on the terminal event.</summary>
+    /// <param name="status">The node's terminal status.</param>
+    /// <returns>The status name. Never null.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="status"/> is not a known node status.</exception>
     private static string MapStatus(NodeStatus status) =>
         status switch
         {

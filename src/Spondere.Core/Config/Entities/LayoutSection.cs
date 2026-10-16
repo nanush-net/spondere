@@ -1,18 +1,30 @@
 namespace Spondere.Core.Config;
 
-// One section in a config page layout. Collapsible container holding
-// ordered config items. Label falls back to the node display name;
-// overridable here (D-GE-018).
+/// <summary>One section of a config page layout.</summary>
+/// <remarks>
+/// A collapsible container holding config items in display order. The label falls back to the node's
+/// display name and is overridable here.
+/// </remarks>
 public sealed record LayoutSection
 {
-    public string Id { get; }                        // node-id this section renders
+    /// <summary>The id of the node the section renders.</summary>
+    public string Id { get; }
 
-    public string? LabelOverride { get; }            // null = fall back to node display name
+    /// <summary>The label shown for the section.</summary>
+    /// <value>Null falls back to the node's display name.</value>
+    public string? LabelOverride { get; }
 
+    /// <summary>Whether the section is collapsible.</summary>
     public bool Collapsible { get; }
 
+    /// <summary>The section's config items, in display order.</summary>
     public IReadOnlyList<LayoutItem> Items { get; }
 
+    /// <summary>Creates a layout section.</summary>
+    /// <param name="id">Id of the node the section renders.</param>
+    /// <param name="labelOverride">Label for the section, or null to fall back to the node's display name.</param>
+    /// <param name="collapsible">Whether the section is collapsible.</param>
+    /// <param name="items">Config items, in display order.</param>
     public LayoutSection(
         string id,
         string? labelOverride,

@@ -23,7 +23,7 @@ interface ConfigHeaderProps {
 // disabled while saving or when nothing has changed (dirty). The promoted badge
 // shows on the instance config viewport when the instance is on the roster.
 // "Open Archetype" (instance config only) opens the archetype editor tab.
-// When onRenameTitle is given the title is editable in place (D-UI-052 amended);
+// When onRenameTitle is given the title is editable in place;
 // otherwise it is static text.
 // Unsaved changes are marked on the viewport tab itself (UnsavedDot), not here.
 export function ConfigHeader({

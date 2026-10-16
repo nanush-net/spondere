@@ -10,16 +10,27 @@ using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Nodes;
 
-// Chat extractor. Maps the conversation's content-bearing events onto
-// the conventional item types the adapter understands: user_input,
-// assistant_response, thinking. Reads the Event Stream; ignores the activation
-// port's content. Tool call/result extraction is dormant - no tool nodes exist.
+/// <summary>Reads the Event Stream and produces the conversation's Llm Context window.</summary>
+/// <remarks>
+/// Maps the conversation's content-bearing events onto the conventional item types an adapter understands:
+/// user_input, assistant_response, and thinking. The node reads the Event Stream and ignores the content
+/// on the activation port, which carries activation only.
+/// Tool call and tool result extraction is dormant: no tool node exists yet, so no event supplies those
+/// item types.
+/// </remarks>
 public sealed class ChatExtractorNode : ExtractorBaseNode
 {
+    /// <summary>The input port that activates the node.</summary>
     public static readonly InputPort<ActivationSignal> Activation = new("activation");
+
+    /// <summary>The input port controlling whether thinking items enter the context window.</summary>
     public static readonly InputPort<BoolFlag> IncludeThinking = new("include_thinking", Required: false);
+
+    /// <summary>The input port controlling whether tool call items enter the context window.</summary>
     public static readonly InputPort<BoolFlag> IncludeToolCalls = new("include_tool_calls", Required: false);
 
+    /// <summary>The node's descriptor.</summary>
+    /// <value>Declares three input ports, one output port, and the stream-access capability. Never null.</value>
     public override NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Spondere",
@@ -28,13 +39,20 @@ public sealed class ChatExtractorNode : ExtractorBaseNode
         OutputPorts: [Context.ToDescriptor()],
         Capabilities: Capability.Use<IEventStreamAccess>());
 
-    // Opt-out: a flag left unset keeps its item type (node defaults). The
-    // reader applies these defaults for the flags; the node never passes them.
+    /// <summary>The node author's default values for the inclusion flags.</summary>
+    /// <value>Both flags default to true, so an unset flag keeps its item type. The input reader applies the defaults; the node never passes them.</value>
     public override NodeDefaults? Defaults { get; } = NodeDefaults.Create()
         .SetDefault(IncludeThinking, new BoolFlag { Value = true })
         .SetDefault(IncludeToolCalls, new BoolFlag { Value = true })
         .Build();
 
+    /// <summary>Selects the event types to read from the conversation.</summary>
+    /// <remarks>
+    /// Always reads user input, completed inference, and partial inference. Thinking events are added when
+    /// the thinking flag is set; tool call and tool result events are added when the tool flag is set.
+    /// </remarks>
+    /// <param name="filter">The populated filter.</param>
+    /// <returns>Null when the filter is populated, or a failed result when an inclusion flag cannot be read.</returns>
     protected override NodeResult? TryBuildContextFilter(INodeContext context, out EventFilter filter)
     {
         var inputReader = this.ReadInputs(context)
@@ -70,9 +88,15 @@ public sealed class ChatExtractorNode : ExtractorBaseNode
         return null;
     }
 
-    // Chat item types are all text. Binary item types (image/audio/video, from a
-    // future extractor) resolve to ContentPart.Bytes + MediaType instead of Text;
-    // no binary content producer exists yet.
+    /// <summary>Maps one content-bearing event to a context item.</summary>
+    /// <remarks>
+    /// Every chat item type is text. A binary item type, from a future extractor, resolves to the content
+    /// part's bytes and media type instead of text; no binary content producer exists yet.
+    /// </remarks>
+    /// <param name="envelope">The event to map.</param>
+    /// <param name="contentRef">The content reference the payload was resolved from.</param>
+    /// <param name="content">The resolved content bytes, decoded as UTF-8 text.</param>
+    /// <returns>The context item, or null when the event type contributes nothing to the context window.</returns>
     protected override LlmContextItem? MapItem(EventEnvelope envelope, string contentRef, ReadOnlyMemory<byte> content)
     {
         string? itemType = ItemTypeFor(envelope.Type);
@@ -93,9 +117,10 @@ public sealed class ChatExtractorNode : ExtractorBaseNode
         };
     }
 
-    // The conventional item type for a content-bearing event type, or null when
-    // the event contributes nothing to the context window. Tool call/result
-    // mapping is dormant until tool nodes exist.
+    /// <summary>Resolves the conventional item type for a content-bearing event type.</summary>
+    /// <remarks>Tool call and tool result mapping stays dormant until a tool node exists.</remarks>
+    /// <param name="eventType">The event type name.</param>
+    /// <returns>The conventional item type, or null when the event type contributes nothing to the context window.</returns>
     private static string? ItemTypeFor(string eventType) => eventType switch
     {
         SemanticEventTypes.UserInputReceived => LlmContextItemTypes.UserInput,

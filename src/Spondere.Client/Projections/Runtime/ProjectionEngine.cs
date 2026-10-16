@@ -8,22 +8,17 @@ using Spondere.Core.Persistence;
 
 namespace Spondere.Client.Projections;
 
-// Generic projection engine. Coordinates lifecycle (activate/deactivate),
-// delegates reduction to ProjectionReducer, stream binding to StreamBinder,
-// state serialization to StateSerializer, and value extraction to
-// FieldValueExtractor. The same code runs every projection. (D-ES-017, D-ES-027)
-//
-// Lifecycle:
-//   ActivateAsync - load cache, catch up via ReadAfter (or full rebuild on
-//     miss/corrupt/hash mismatch), subscribe to event bus for live events,
-//     pin content refs on state.
-//   DeactivateAsync - unsubscribe from bus, unbind content streams, write cache,
-//     unpin all content refs.
-//   OnContentStreamCreated - called when GraphRuntime creates a new IContentStream.
-//     Delegates to StreamBinder which subscribes to matching channels.
-//
-// State change: the engine fires StateChanged whenever the reducer mutates
-// state or the stream binder updates state. The UI listens and re-renders.
+/// <summary>Runs one projection: its lifecycle, its reduction, and its state.</summary>
+/// <remarks>
+/// Generic: the same code runs every projection, and the definition supplies what differs. Reduction is delegated
+/// to the reducer, live tokens to the stream binder, state storage to the state cache, and value extraction to
+/// the field value extractor.
+/// Activation loads the cache and catches up from the stream, or rebuilds in full when the cache is missing,
+/// unreadable, or was built from a different definition, then subscribes to the stream's bus and pins the
+/// content references the state holds. Deactivation unsubscribes, unbinds the streams, unpins the content, and
+/// writes the cache.
+/// A state change notification fires whenever the reducer or the stream binder mutates state.
+/// </remarks>
 internal sealed class ProjectionEngine
 {
     private readonly ProjectionDefinition _definition;
@@ -39,8 +34,10 @@ internal sealed class ProjectionEngine
     private ProjectionState _state;
     private readonly List<IDisposable> _busSubscriptions = [];
 
+    /// <summary>Raised after state is mutated.</summary>
     internal event Action<ProjectionState, ProjectionChange>? StateChanged;
 
+    /// <summary>The projection's current state.</summary>
     internal ProjectionState CurrentState => _state;
 
     internal ProjectionEngine(
@@ -61,8 +58,8 @@ internal sealed class ProjectionEngine
         _refScanner = new ContentRefScanner(definition.StateShape);
     }
 
-    // Activate: load cache, catch up from server, subscribe to live events,
-    // pin content refs on state.
+    /// <summary>Activates the projection: loads or rebuilds state, subscribes to live events, and pins content.</summary>
+    /// <param name="cancellationToken">Cancels the activation.</param>
     internal async Task ActivateAsync(CancellationToken cancellationToken)
     {
         foreach (string eventStreamId in _definition.EventStreamIds)
@@ -86,7 +83,8 @@ internal sealed class ProjectionEngine
         NotifyStateChanged(ProjectionChange.Full);
     }
 
-    // Deactivate: unsubscribe, unbind streams, unpin content, write cache.
+    /// <summary>Deactivates the projection: unsubscribes, unbinds streams, unpins content, and writes the cache.</summary>
+    /// <param name="cancellationToken">Cancels the deactivation.</param>
     internal async Task DeactivateAsync(CancellationToken cancellationToken)
     {
         foreach (IDisposable subscription in _busSubscriptions)
@@ -105,15 +103,13 @@ internal sealed class ProjectionEngine
         }
     }
 
-    // Called when GraphRuntime creates a new IContentStream. Delegates to
-    // the stream binder which checks NodeTypeFilter and subscribes to
-    // matching channels.
+    /// <summary>Binds a newly created content stream to the projection.</summary>
+    /// <param name="contentStream">The stream that was created.</param>
     internal void OnContentStreamCreated(IContentStream contentStream)
     {
         _streamBinder.BindStream(contentStream);
     }
 
-    // Live event handler - wired to the event bus subscriber.
     private void OnLiveEvent(string eventStreamId, EventEnvelope envelope)
     {
         ProjectionChange change = _reducer.ReduceEvent(_state, eventStreamId, envelope);
@@ -121,7 +117,10 @@ internal sealed class ProjectionEngine
         NotifyStateChanged(change);
     }
 
-    // Catch-up path: load cache, ReadAfter(last_seq), feed events to reducer.
+    /// <summary>Catches state up from the cached sequence number.</summary>
+    /// <param name="eventStreamId">Id of the stream to catch up from.</param>
+    /// <param name="cached">The cached state to load.</param>
+    /// <param name="cancellationToken">Cancels the catch-up.</param>
     private async Task CatchUpAsync(string eventStreamId, CacheData cached, CancellationToken cancellationToken)
     {
         StateSerializer.Deserialize(_state, cached.SerializedState);
@@ -133,7 +132,9 @@ internal sealed class ProjectionEngine
             _reducer.ReduceEvent(_state, eventStreamId, envelope);
     }
 
-    // Full rebuild path: ReadAll, feed all events to reducer, save cache.
+    /// <summary>Rebuilds state from the whole stream and writes the cache.</summary>
+    /// <param name="eventStreamId">Id of the stream to rebuild from.</param>
+    /// <param name="cancellationToken">Cancels the rebuild.</param>
     private async Task FullRebuildAsync(string eventStreamId, CancellationToken cancellationToken)
     {
         IReadOnlyList<string> lines = await _eventStreamStore.ReadAllAsync(eventStreamId, cancellationToken);
@@ -147,7 +148,9 @@ internal sealed class ProjectionEngine
         await _cache.SaveAsync(eventStreamId, _definition.Name, data, cancellationToken);
     }
 
-    // Deserialize raw JSON lines (from IEventStreamStore) into EventEnvelope list.
+    /// <summary>Deserializes the stream store's raw lines into events.</summary>
+    /// <param name="lines">The serialized events to read.</param>
+    /// <returns>The events that deserialized. A line that does not deserialize is skipped.</returns>
     private static List<EventEnvelope> DeserializeEvents(IReadOnlyList<string> lines)
     {
         List<EventEnvelope> events = new(lines.Count);
@@ -161,8 +164,7 @@ internal sealed class ProjectionEngine
         return events;
     }
 
-    // Pin all content_refs found in state so they are not evicted while
-    // the projection is active.
+    /// <summary>Pins every content reference the state holds, so it is not evicted while the projection is active.</summary>
     private void PinStateContentRefs()
     {
         foreach (string contentRef in _refScanner.Scan(_state))

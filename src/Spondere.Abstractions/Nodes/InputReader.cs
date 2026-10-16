@@ -3,27 +3,37 @@ using Spondere.Abstractions.Types;
 
 namespace Spondere.Abstractions.Nodes;
 
-// Fluent input reader. Chain Get() calls for each input port, then check Fail.
-// Accumulates all failures (does not short-circuit) so the node author sees
-// every missing input in one pass. For an absent port the node's declared
-// default fills in when one exists; otherwise a required port adds a failure
-// and a non-required port sets out to null! silently.
+/// <summary>Reads a node's input ports and accumulates what is missing.</summary>
+/// <remarks>
+/// Chain one <see cref="Get{T}"/> call per input port, then read <see cref="Fail"/>. The reader accumulates
+/// every failure instead of stopping at the first, so one pass reports every missing input.
+/// </remarks>
 public sealed class InputReader
 {
     private readonly IReadOnlyDictionary<string, IReadOnlyList<object?>> _inputs;
     private readonly NodeDefaults? _defaults;
     private readonly List<string> _failures = [];
 
+    /// <summary>Creates a reader over a set of inputs.</summary>
+    /// <param name="inputs">Inputs keyed by port name.</param>
+    /// <param name="defaults">The node's declared defaults, or null when the node declares none. A default fills in for an absent port.</param>
     public InputReader(IReadOnlyDictionary<string, IReadOnlyList<object?>> inputs, NodeDefaults? defaults = null)
     {
         _inputs = inputs;
         _defaults = defaults;
     }
 
-    // Reads a required or optional input. The port's value when present; else
-    // the node default declared for the port when one exists; else, for a
-    // required port, a failure, and for a non-required port, out set to null!
-    // silently. The failMessage overrides the auto-derived message when provided.
+    /// <summary>Reads one input port.</summary>
+    /// <remarks>
+    /// Resolution order: the port's delivered value, then the node's default for the port. When neither
+    /// exists, a required port records a failure and <paramref name="value"/> is set to null, and a
+    /// non-required port sets <paramref name="value"/> to null without recording a failure.
+    /// </remarks>
+    /// <typeparam name="T">The graph type carried on the port.</typeparam>
+    /// <param name="port">The port to read.</param>
+    /// <param name="value">The port's value, the node's default, or null when neither exists.</param>
+    /// <param name="failMessage">Message to record instead of the derived one, or null to record the derived message.</param>
+    /// <returns>The reader, for chaining. Never null.</returns>
     public InputReader Get<T>(InputPort<T> port, out T value, string? failMessage = null)
         where T : class, IGraphType
     {
@@ -54,8 +64,8 @@ public sealed class InputReader
         return this;
     }
 
-    // Null when no failures. When failures exist, returns a NodeResult.Fail with
-    // all messages joined by "; ".
+    /// <summary>The accumulated read failures.</summary>
+    /// <value>Null when no failure was recorded. Otherwise a failed result whose reason joins every recorded message.</value>
     public NodeResult? Fail =>
         _failures.Count == 0 ? null : NodeResult.Fail(string.Join("; ", _failures));
 }

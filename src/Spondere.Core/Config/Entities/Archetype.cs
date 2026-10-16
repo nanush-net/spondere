@@ -2,29 +2,40 @@ using Spondere.Core.Graphs;
 
 namespace Spondere.Core.Config;
 
-// The graph topology definition (D-GE-031). Carries the validated graph,
-// config page layout, and the graph validation hash (D-GE-021). A Store<T>
-// managed entity (D-CS-020). The "Graph" entity in the entity model.
-//
-// The config surface is not stored on the Archetype - it is derived from
-// the graph topology + the type registry on the receiving machine via
-// ConfigSurfaceExtractor. The Archetype is portable: it carries only
-// graph structure and authored UI organization, no machine-local type
-// handles (ClrType). The receiving machine must have the required node
-// and type DLLs installed; missing types are surfaced as issues, not
-// silently pruned.
+/// <summary>The topology definition of a graph.</summary>
+/// <remarks>
+/// An archetype carries the graph's nodes and edges, its config page layout, and its validation hash. It is
+/// the graph definition in the entity model, and instances reference it.
+/// An archetype is portable: it carries graph structure and authored UI organization only, no
+/// machine-local type handles. The receiving machine must have the required node and type assemblies
+/// installed, and a missing type surfaces as an issue rather than being pruned silently.
+/// The config surface is not stored here; it is derived from the topology and the type registry on the
+/// receiving machine.
+/// </remarks>
 public sealed record Archetype : ISpondereEntity
 {
-    public string Id { get; }                        // store-assigned entity ID
+    /// <summary>The store-assigned entity id.</summary>
+    public string Id { get; }
 
-    public string? Name { get; }                     // UX/organizational name (D-CS-051)
+    /// <summary>The archetype's name.</summary>
+    /// <value>Null when no name was set. Used for display and organization.</value>
+    public string? Name { get; }
 
-    public ArchetypeGraph Graph { get; }             // node topology + edges + graph hash
+    /// <summary>The graph's topology.</summary>
+    public ArchetypeGraph Graph { get; }
 
-    public ConfigPageLayout Layout { get; }          // authored config page organization
+    /// <summary>The authored organization of the config page.</summary>
+    public ConfigPageLayout Layout { get; }
 
-    public string ValidationHash { get; }            // graph validation hash (D-GE-021)
+    /// <summary>The graph's validation hash.</summary>
+    public string ValidationHash { get; }
 
+    /// <summary>Creates an archetype.</summary>
+    /// <param name="id">Store-assigned entity id.</param>
+    /// <param name="name">Archetype name, or null.</param>
+    /// <param name="graph">Graph topology.</param>
+    /// <param name="layout">Authored config page organization.</param>
+    /// <param name="validationHash">Graph validation hash.</param>
     public Archetype(
         string id,
         string? name,

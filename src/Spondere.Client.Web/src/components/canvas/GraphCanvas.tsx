@@ -29,8 +29,8 @@ const EMPTY_NODES: GraphNode[] = [];
 const EMPTY_EDGES: GraphEdge[] = [];
 const EMPTY_ISSUES: ValidationIssueDto[] = [];
 
-// Edit mode: the canvas reads from and writes to the edit store (single writer,
-// D-UI-026), keyed by editorKey. draggedNodeType is the type the palette last
+// Edit mode: the canvas reads from and writes to the edit store (single writer),
+// keyed by editorKey. draggedNodeType is the type the palette last
 // reported as in flight, used by the drop target.
 export interface GraphCanvasEditProps {
   editorKey: string;
@@ -42,7 +42,7 @@ export interface GraphCanvasEditProps {
 }
 
 // Read-only mode: the canvas renders a graph passed in (the live canvas reads
-// the archetype's graph). No store, no editing. (D-UI-004, D-UI-015.)
+// the archetype's graph). No store, no editing.
 export interface GraphCanvasReadOnlyProps {
   graph: ArchetypeGraph;
   readOnly: true;
@@ -50,7 +50,7 @@ export interface GraphCanvasReadOnlyProps {
 
 export type GraphCanvasProps = GraphCanvasEditProps | GraphCanvasReadOnlyProps;
 
-// The one canvas component (D-UI-004). Both modes share rendering, port
+// The one canvas component. Both modes share rendering, port
 // descriptors, and the React Flow surface; they differ only in their data source
 // and whether interactions write back. React Flow's internal state is a
 // projection of the source, not a second source of truth.
@@ -164,7 +164,7 @@ function GraphCanvasInner(props: GraphCanvasProps) {
     [editorKey],
   );
 
-  // Validate the connection at drag time (name-based, D-GE-013), then commit.
+  // Validate the connection at drag time (name-based), then commit.
   // A second edge into a non-convergent input replaces the existing one (the
   // store does the swap atomically).
   const onConnect = useCallback(

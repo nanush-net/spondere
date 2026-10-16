@@ -74,7 +74,7 @@
   color: var(--color-on-primary);
 }
 
-/* Crash draft recovery list (D-UI-024): one row per draft (name + saved time).
+/* Crash draft recovery list: one row per draft (name + saved time).
    The per-draft actions live in the modal's single action row, not here. */
 .crash-recovery {
   display: flex;

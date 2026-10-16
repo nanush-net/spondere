@@ -98,7 +98,7 @@
 }
 
 /* Handles are hollow at rest - type is carried by the port label, not a hue
-   (D-UI-017). React Flow's default left:0 / right:0 centres each on its port
+   React Flow's default left:0 / right:0 centres each on its port
    row's edge, which is the node's edge. */
 .spondere-node__handle {
   width: 8px;
@@ -115,7 +115,7 @@
   border-color: var(--color-info);
 }
 
-/* Drag-time highlight (D-UI-017): the ports that can receive the dragged
+/* Drag-time highlight: the ports that can receive the dragged
    connection, and the drag origin, light in the primary accent. */
 .spondere-node__handle--compatible,
 .spondere-node__handle.connectingfrom {
@@ -149,7 +149,7 @@
   cursor: pointer;
 }
 
-/* Validation marker (D-UI-022 canvas renderer): an error count on the node
+/* Validation marker (canvas renderer): an error count on the node
    header when the node has issues. Red - error severity. */
 .spondere-node__issue-badge {
   margin-left: auto;

@@ -14,8 +14,8 @@ interface CatalogArchetypesProps {
   // Instances pane and highlight it.
   onOpenInstance: (instanceId: string) => void;
   highlightedArchetypeId: string | null;
-  // Open the graph editor for an archetype. The entity always exists first
-  // (D-UI-028) - "New Archetype" creates it before calling this.
+  // Open the graph editor for an archetype. The entity always exists first -
+  // "New Archetype" creates it before calling this.
   onOpenArchetypeEditor: (archetypeId: string, name: string) => void;
 }
 
@@ -33,7 +33,7 @@ export function CatalogArchetypes({
   const { data: instances } = useInstances();
   const createArchetype = useCreateArchetype();
 
-  // Create the entity first (the client process mints the ID, D-UI-028), then
+  // Create the entity first (the client process mints the ID), then
   // open its editor with the real ID. No browser-minted IDs.
   const handleNewArchetype = async () => {
     const archetype = await createArchetype.mutateAsync('New Archetype');
@@ -102,7 +102,7 @@ function CatalogArchetypeRow({
 
   const displayName = archetype.name ?? archetype.id.slice(0, 8);
 
-  // Empty profile (invariant 4): the user configures the model before running.
+  // Empty profile: the user configures the model before running.
   const handleCreateInstance = async () => {
     const name = window.prompt('Instance name', 'New Instance');
     if (!name) return;

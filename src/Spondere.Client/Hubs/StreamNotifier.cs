@@ -4,10 +4,12 @@ using Spondere.Client.Services;
 
 namespace Spondere.Client.Hubs;
 
-// Singleton bridge: subscribes to ProjectionService.StateChanged once,
-// routes to the SignalR group for the stream. Keeps ProjectionService
-// free of SignalR dependencies. IHubContext<StreamHub> is thread-safe -
-// safe to call from any thread, no dispatch marshalling needed.
+/// <summary>Bridges projection state changes to the browsers watching a stream.</summary>
+/// <remarks>
+/// Subscribes to the projection service once and routes each change to the stream's SignalR group, which keeps
+/// the projection service free of SignalR dependencies. The hub context is thread-safe, so it can be called
+/// from any thread without marshalling.
+/// </remarks>
 internal sealed class StreamNotifier
 {
     private readonly IHubContext<StreamHub> _hubContext;
@@ -24,21 +26,24 @@ internal sealed class StreamNotifier
         _logger = logger;
     }
 
-    // Called once on app startup. Wires the StateChanged subscription.
+    /// <summary>Wires the state change subscription.</summary>
+    /// <remarks>Called once at startup.</remarks>
     internal void Start()
     {
         _projectionService.StateChanged += OnProjectionStateChanged;
         _logger.LogInformation("Stream notifier started");
     }
 
-    // Routes state changes to the stream's SignalR group.
+    /// <summary>Routes a state change to the stream's group.</summary>
+    /// <remarks>Runs on the engine's thread. The send is fire-and-forget: the hub context is thread-safe, so nothing is marshalled and nothing is awaited.</remarks>
+    /// <param name="streamId">Id of the stream the change belongs to.</param>
+    /// <param name="state">The stream's new projection state.</param>
+    /// <param name="change">What changed in the state.</param>
     private void OnProjectionStateChanged(
         string streamId,
         ProjectionState state,
         ProjectionChange change)
     {
-        // Fire-and-forget: this runs on the engine's thread, and IHubContext
-        // is thread-safe, so there is nothing to marshal and nothing to await.
         _ = _hubContext.Clients
             .Group($"stream-{streamId}")
             .SendAsync("ProjectionStateChanged", streamId, state, change, CancellationToken.None);

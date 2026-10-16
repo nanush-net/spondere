@@ -4,13 +4,13 @@ The web UI for Spondere. React + TypeScript, built with Vite, served as static f
 
 ## Architecture
 
-- **Framework:** React + TypeScript (D-UI-046)
-- **Build:** Vite (D-UI-051)
-- **Transport:** SignalR - two hubs, two scopes (D-UI-045)
-- **State:** TanStack Query (client data) + Zustand persist (UI-only state) (D-UI-049)
-- **Layout:** FlexLayout (D-UI-047)
-- **Canvas:** React Flow / xyflow (D-UI-048)
-- **Primitives:** Radix UI + custom CSS (Moss & Stone theme) (D-UI-050)
+- **Framework:** React + TypeScript
+- **Build:** Vite
+- **Transport:** SignalR - two hubs, two scopes
+- **State:** TanStack Query (client data) + Zustand persist (UI-only state)
+- **Layout:** FlexLayout
+- **Canvas:** React Flow / xyflow
+- **Primitives:** Radix UI + custom CSS (Moss & Stone theme)
 
 ## Development
 

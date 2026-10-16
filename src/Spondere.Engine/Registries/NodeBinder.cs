@@ -7,8 +7,11 @@ using Spondere.Core.Graphs;
 
 namespace Spondere.Engine.Registries;
 
-// Binds the graph's data nodes to live INode implementations:
-// resolves each node type once, caches the walk inputs (ports, granted capabilities).
+/// <summary>Binds a graph's nodes to live node implementations and caches what each node needs at walk time.</summary>
+/// <remarks>
+/// Each node type is resolved once. The binder caches, per node, the implementation, the declared input ports,
+/// and the granted capabilities.
+/// </remarks>
 internal sealed class NodeBinder
 {
     private readonly IEventSink _eventSink;
@@ -45,6 +48,8 @@ internal sealed class NodeBinder
     internal IReadOnlyDictionary<string, GraphNode> NodesById => _nodesById;
     internal IReadOnlyDictionary<string, IReadOnlyList<PortDescriptor>> InputPortsByNode => _inputPortsByNode;
 
+    /// <summary>Resolves every node in the graph and caches its implementation, input ports, and granted capabilities.</summary>
+    /// <exception cref="InvalidOperationException">A node type is not registered, or a capability a node requires has no registered provider.</exception>
     internal void Bind()
     {
         foreach (GraphNode node in _nodes)
@@ -58,8 +63,6 @@ internal sealed class NodeBinder
             List<CapabilityEntry> granted = [];
             foreach (Type capabilityType in nodeImplementation.Descriptor.Capabilities ?? [])
             {
-                // Run-start precondition. Throws for now; folds into the
-                // validation report in a later step.
                 if (!_capabilityRegistry.TryGet(capabilityType, out CapabilityEntry entry))
                     throw new InvalidOperationException(
                         $"Capability '{capabilityType.Name}' required by node '{node.NodeId}' has no registered provider.");
@@ -71,10 +74,18 @@ internal sealed class NodeBinder
         }
     }
 
+    /// <summary>Gets the node implementation bound to a node.</summary>
+    /// <param name="nodeId">The node's id.</param>
+    /// <returns>The bound implementation. Never null.</returns>
     internal INode GetNodeImplementation(string nodeId) => _nodeImplementations[nodeId];
 
+    /// <summary>Gets the capabilities granted to a node.</summary>
+    /// <param name="nodeId">The node's id.</param>
+    /// <returns>The granted capability entries. Empty when the node declares none.</returns>
     internal IReadOnlyList<CapabilityEntry> GetGrantedCapabilities(string nodeId) => _grantedCapabilities[nodeId];
 
+    /// <summary>Gets every capability granted anywhere in the graph.</summary>
+    /// <returns>The granted entries across all nodes, in node order. May hold the same interface more than once.</returns>
     internal IEnumerable<CapabilityEntry> AllGrantedCapabilities() =>
         _grantedCapabilities.Values.SelectMany(g => g);
 }

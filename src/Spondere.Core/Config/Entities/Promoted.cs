@@ -1,23 +1,28 @@
 namespace Spondere.Core.Config;
 
-// A per-user Store<T> entity referencing an Instance (D-CS-012/D-CS-022).
-// Multiple users can share one Instance; each decides independently
-// whether to promote it. The sidebar is client-side, per-user,
-// per-device (D-CS-025). Promotion is a separate per-user layer, not
-// part of duplication.
-//
-// Carries no display metadata: the instance's own Name (D-CS-051) is the
-// single human-readable label, shared across every surface. The former
-// per-user PromotedDisplay (D-CS-021) was dropped - two name sources for one
-// instance diverged, and the shared name is what the UI shows everywhere.
+/// <summary>A per-user record that references an instance.</summary>
+/// <remarks>
+/// Several users can share one instance, and each decides independently whether to promote it. The
+/// promoted list is per-user and per-device. Promotion is a separate per-user layer, not part of
+/// duplication.
+/// The record carries no display metadata: the instance's own name is the single human-readable label,
+/// shared across every surface.
+/// </remarks>
 public sealed record Promoted : ISpondereEntity
 {
-    public string Id { get; }                        // store-assigned entity ID
+    /// <summary>The store-assigned entity id.</summary>
+    public string Id { get; }
 
-    public string UserId { get; }                    // who promoted
+    /// <summary>The id of the user who promoted the instance.</summary>
+    public string UserId { get; }
 
-    public string InstanceRef { get; }               // reference to the Instance entity
+    /// <summary>The id of the referenced instance.</summary>
+    public string InstanceRef { get; }
 
+    /// <summary>Creates a promotion record.</summary>
+    /// <param name="id">Store-assigned entity id.</param>
+    /// <param name="userId">Id of the user who promoted the instance.</param>
+    /// <param name="instanceRef">Id of the referenced instance.</param>
     public Promoted(
         string id,
         string userId,

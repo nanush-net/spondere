@@ -3,10 +3,13 @@ using Spondere.Abstractions.Content;
 
 namespace Spondere.Engine.Runtime;
 
-// Named sub-channel of ContentStream. StringBuilder accumulates tokens.
-// WriteTokenAsync fires TokenWritten for projection stream-binding. An optional
-// onFirstToken callback runs once, before TokenWritten, on the first token - the
-// ContentStream uses it to emit ThinkingStarted for the thinking channel.
+/// <summary>One named channel of a content stream.</summary>
+/// <remarks>
+/// Tokens accumulate in order. Writing a token raises the token-written event for the projection's stream
+/// binding. An optional callback runs once, before that event, on the first token; the stream uses it to
+/// report that a thinking trace started.
+/// Closing a channel is idempotent: the close event is raised once.
+/// </remarks>
 internal sealed class ContentChannel : IContentChannel
 {
     private readonly StringBuilder _content = new();
@@ -20,10 +23,15 @@ internal sealed class ContentChannel : IContentChannel
         _onFirstToken = onFirstToken;
     }
 
+    /// <summary>The channel's kind.</summary>
     public string Kind { get; }
 
+    /// <summary>Every token written to the channel, concatenated in write order.</summary>
+    /// <value>Empty when no token was written.</value>
     public string Content => _content.ToString();
 
+    /// <summary>Writes one token to the channel.</summary>
+    /// <param name="token">Token to append.</param>
     public async Task WriteTokenAsync(string token)
     {
         _content.Append(token);
@@ -39,6 +47,8 @@ internal sealed class ContentChannel : IContentChannel
         TokenWritten?.Invoke(token);
     }
 
+    /// <summary>Closes the channel.</summary>
+    /// <remarks>Idempotent: a second call raises nothing.</remarks>
     public void Close()
     {
         if (_closed)
@@ -48,7 +58,9 @@ internal sealed class ContentChannel : IContentChannel
         Closed?.Invoke();
     }
 
+    /// <summary>Raised after a token is written.</summary>
     public event Action<string>? TokenWritten;
 
+    /// <summary>Raised when the channel closes.</summary>
     public event Action? Closed;
 }

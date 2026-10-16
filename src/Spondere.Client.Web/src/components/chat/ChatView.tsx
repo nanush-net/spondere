@@ -20,8 +20,8 @@ interface ChatViewProps {
 
 // Chat view: renders the woven run timeline (thinking + content interleaved in
 // event order, per run). Reads the derived timeline and run status from the
-// TanStack cache - ViewportContent owns the projection subscription (D-UI-045).
-// TanStack Query is the single source of truth for token data - D-UI-049.
+// TanStack cache - ViewportContent owns the projection subscription.
+// TanStack Query is the single source of truth for token data.
 //
 // Each message is a title (name + time) over a fixed-width message region.
 // The assistant's thinking traces live inside its region, above the content.

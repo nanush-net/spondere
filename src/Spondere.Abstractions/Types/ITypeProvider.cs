@@ -1,11 +1,16 @@
 namespace Spondere.Abstractions.Types;
 
-// D-GE-057: discovery interface, parallel to INode. Plugin authors implement
-// this; the engine scans for it (future, same mechanism as node DLL scan).
-// For alpha, manual registration at the composition root.
+/// <summary>Declares a graph type to the engine.</summary>
+/// <remarks>
+/// A type author implements this alongside the type. For alpha, a type provider is registered manually at
+/// the composition root.
+/// </remarks>
 public interface ITypeProvider
 {
+    /// <summary>The type's metadata.</summary>
     TypeDefinition Definition { get; }
 
+    /// <summary>The type's pool validator.</summary>
+    /// <value>The validator for a pool type, or null for a free-form type, which needs no validation.</value>
     ITypeValidator? Validator { get; }
 }

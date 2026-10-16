@@ -2,19 +2,32 @@ using Spondere.Abstractions.Events;
 
 namespace Spondere.Abstractions.Nodes;
 
+/// <summary>Everything a node reaches the engine through during one execution.</summary>
+/// <remarks>
+/// The engine builds the context for each node start. It carries the node's inputs, the node's trigger
+/// payload, the event emitter, and the capabilities granted to the run.
+/// The event emitter is present on every context. A capability is present only when the run granted it,
+/// which happens when the node's descriptor declares it.
+/// </remarks>
 public interface INodeContext
 {
+    /// <summary>The id of the node being executed.</summary>
     string NodeId { get; }
 
+    /// <summary>The node's inputs, keyed by port name.</summary>
+    /// <value>One entry per port that received a value. Each entry holds the values delivered to the port.</value>
     IReadOnlyDictionary<string, IReadOnlyList<object?>> Inputs { get; }
 
+    /// <summary>The payload that triggered the node.</summary>
+    /// <value>The trigger payload, or null when the node was not started by a trigger.</value>
     object? TriggerPayload { get; }
 
-    // Base service - every node can emit semantic events.
-    // The engine provides it; the node does not declare it.
+    /// <summary>The emitter for the run's stream.</summary>
+    /// <value>Present on every context. Never null.</value>
     IEventEmitter EventEmitter { get; }
 
-    // Walk state only. Node services arrive as descriptor-declared capabilities;
-    // null when not granted.
+    /// <summary>Resolves a capability granted to the run.</summary>
+    /// <typeparam name="T">The capability interface to resolve.</typeparam>
+    /// <returns>The granted capability, or null when the run did not grant it.</returns>
     T? GetCapability<T>() where T : class;
 }

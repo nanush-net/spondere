@@ -14,6 +14,13 @@ using Spondere.Engine.Validation;
 
 namespace Spondere.Engine.Runtime;
 
+/// <summary>Runs a validated graph: starts nodes as their inputs arrive and delivers their outputs along the graph's edges.</summary>
+/// <remarks>
+/// One runtime drives one graph on one stream. A node starts once every input port is satisfied or a trigger
+/// fires, and the run completes when no node is left running. The runtime emits the run's own start, abort,
+/// and completion events.
+/// A trigger that arrives while the run is completing is queued and replayed after the run is released.
+/// </remarks>
 internal sealed class GraphRuntime
 {
     private readonly IEventSink _eventSink;
@@ -36,8 +43,11 @@ internal sealed class GraphRuntime
     private Dictionary<string, object?> _triggerPayloads = [];
     private CapabilityProviders? _capabilityProviders;
 
+    /// <summary>The task that completes when the current run finishes.</summary>
+    /// <value>Null when no run has started.</value>
     internal Task? RunCompletion => _run?.Completion.Task;
 
+    /// <summary>Raised when a node's content stream is created.</summary>
     internal event Action<IContentStream>? ContentStreamCreated;
 
     internal GraphRuntime(
@@ -62,6 +72,9 @@ internal sealed class GraphRuntime
         _nodeBinder = new NodeBinder(eventSink, loggerFactory, _nodes, _edges, nodeRegistry, capabilityRegistry);
     }
 
+    /// <summary>Prepares the runtime to run its graph.</summary>
+    /// <remarks>Binds every node, builds the per-node input state and the per-port buffers, and indexes the edges by source node.</remarks>
+    /// <exception cref="InvalidOperationException">A node type is not registered, or a capability a node requires has no registered provider.</exception>
     internal void Init()
     {
         _nodeBinder.Bind();
@@ -86,6 +99,13 @@ internal sealed class GraphRuntime
             .ToDictionary(g => g.Key, g => g.ToList());
     }
 
+    /// <summary>Invokes a trigger node.</summary>
+    /// <remarks>
+    /// The run is started before the trigger fires, so the callback always reaches a live run. A trigger that
+    /// arrives while the run is completing is queued and replayed once the run is released.
+    /// </remarks>
+    /// <param name="nodeId">Id of the trigger node to invoke.</param>
+    /// <param name="payload">Payload for the trigger, or null.</param>
     internal void InvokeTriggerNode(string nodeId, object? payload = null)
     {
         _triggerPayloads[nodeId] = payload;
@@ -96,7 +116,6 @@ internal sealed class GraphRuntime
             return;
         }
 
-        // Run exists before the trigger fires so the callback hits a live run.
         if (_run is null)
             StartRun();
 
@@ -112,6 +131,9 @@ internal sealed class GraphRuntime
         return run;
     }
 
+    /// <summary>Stops the current run.</summary>
+    /// <param name="reason">Reason for the stop, or null.</param>
+    /// <exception cref="InvalidOperationException">No run is active.</exception>
     internal void RequestStopRun(string? reason)
     {
         if (_run is null)
@@ -152,8 +174,6 @@ internal sealed class GraphRuntime
         await EmitRunEventAsync(run.RunId, StructuralEventTypes.RunStarted, run.CancellationToken, new { graph_hash = _graphHash });
         await run.WorkCompleted.Task;
 
-        // No joins once work is complete. The run reference stays through
-        // the completing window for terminal-event emission.
         run.MarkCompleting();
 
         if (run.Stopped)
@@ -182,15 +202,20 @@ internal sealed class GraphRuntime
         }
     }
 
+    /// <summary>Builds the context a node starts with.</summary>
+    /// <remarks>
+    /// Input values come from the node's buffers first. A resolved config value then fills in any input the
+    /// node did not receive on a port, so a port value takes precedence over config.
+    /// </remarks>
+    /// <param name="node">The node about to start.</param>
+    /// <param name="run">The active run.</param>
+    /// <returns>The node's context. Never null.</returns>
     private NodeContext CreateNodeContext(GraphNode node, GraphRunState run)
     {
         Dictionary<string, IReadOnlyList<object?>> inputs = [];
         foreach (InputBuffer buffer in _buffersByNode[node.NodeId])
             inputs[buffer.PortName] = buffer.Consume();
 
-        // Inject resolved config values for unconnected inputs (D-GE-010:
-        // port > config > default). Port values already populated from buffers;
-        // config values fill in what ports do not.
         if (_resolvedConfig is not null)
         {
             string prefix = $"{node.NodeId}.";
@@ -234,6 +259,8 @@ internal sealed class GraphRuntime
             run.MarkWorkCompleted();
     }
 
+    /// <summary>Clears the per-run state.</summary>
+    /// <param name="resetPersistent">False keeps a persistent buffer's values across a completed run; true resets every buffer, as an abort does.</param>
     private void ResetRunState(bool resetPersistent)
     {
         foreach (InputBuffer buffer in _buffers.Values)
@@ -245,6 +272,10 @@ internal sealed class GraphRuntime
         _triggerPayloads.Clear();
     }
 
+    /// <summary>Delivers a completed node's outputs along its outgoing edges.</summary>
+    /// <remarks>A failed node delivers nothing. An output the node did not set is skipped.</remarks>
+    /// <param name="node">The node that completed.</param>
+    /// <param name="result">The node's result.</param>
     private void DeliverOutputs(GraphNode node, NodeResult result)
     {
         if (result.Status != NodeStatus.Completed)

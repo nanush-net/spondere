@@ -7,13 +7,13 @@ import type { GraphEdge, NodeConfig } from "../types/wire";
 // The bridge between the document model and the undo stack: every tracked
 // mutation runs through here, which calls the editorStore mutation and records
 // its inverse into historyStore. Views call these instead of editorStore
-// directly when undo should track (D-UI-026). The document model stays ignorant
+// directly when undo should track. The document model stays ignorant
 // of undo; this module is the only place that knows both.
 //
 // Gesture transactions: while one is open, the first mutation's inverse is held
 // and pushed as a single unit on commit. The FIRST inverse wins - it restores
 // the state at gesture start; keeping a later inverse would only undo the last
-// step (the artifact the design rejects).
+// step (the wrong artifact).
 
 const openTransactions = new Set<string>();
 const pendingUnits: Record<string, UndoUnit> = {};

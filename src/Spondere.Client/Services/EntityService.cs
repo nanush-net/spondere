@@ -6,21 +6,14 @@ using Spondere.Core.Persistence;
 
 namespace Spondere.Client.Services;
 
-// The entity service the UI uses to access real entities: archetypes,
-// instances, promoted entries, and event streams. One service, one job -
-// orchestrate creation, listing, and reads through the server-backed
-// stores. The UI binds to the results; the orchestration (build the entity,
-// call the store, list) lives here, not in the view models.
-//
-// Public so the UI can consume it; the constructor is internal because only
-// Spondere.Client can build the server-backed stores. Registration happens
-// through AddSpondereClient.
-//
-// Archetypes and instances: the client mints the ID (GUID) and the store
-// persists it as-is. Promoted entries: same - client mints, store persists.
-// Event streams: creation is a compound act on the server (entity + tape +
-// StreamCreated), so it goes through RemoteEventStreamService which calls
-// POST /streams. The server mints the event stream ID.
+/// <summary>The UI's seam onto real entities: archetypes, instances, promoted entries, and event streams.</summary>
+/// <remarks>
+/// One service with one job: orchestrate creation, listing, and reads through the server-backed stores. The UI
+/// binds to the results, and the orchestration lives here rather than in the view models.
+/// The client mints an archetype's, an instance's, and a promotion record's id, and the store persists it as
+/// given. An event stream is different: its creation is a compound act on the server, so the server mints its
+/// id.
+/// </remarks>
 public sealed class EntityService
 {
     private readonly IEntityStore<Archetype> _archetypes;
@@ -29,12 +22,25 @@ public sealed class EntityService
     private readonly RemoteEventStreamService _eventStreamService;
     private readonly string _userId;
 
+    /// <summary>Raised after an entity is created.</summary>
     public event Action<ISpondereEntity>? OnEntityCreated;
+
+    /// <summary>Raised after an instance is updated.</summary>
     public event Action<Instance>? OnInstanceUpdated;
+
+    /// <summary>Raised after an archetype is updated.</summary>
     public event Action<Archetype>? OnArchetypeUpdated;
+
+    /// <summary>Raised after a stream's metadata entity is deleted.</summary>
     public event Action<string>? OnEventStreamDeleted;
+
+    /// <summary>Raised after a stream is renamed.</summary>
     public event Action<EventStream>? OnEventStreamRenamed;
+
+    /// <summary>Raised after a promotion record is deleted.</summary>
     public event Action<string>? OnPromotedDeleted;
+
+    /// <summary>Raised after an instance is deleted.</summary>
     public event Action<string>? OnInstanceDeleted;
 
     internal EntityService(
@@ -51,16 +57,25 @@ public sealed class EntityService
         _userId = userId;
     }
 
+    /// <summary>Lists every archetype.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The archetypes. Empty when none exist. Never null.</returns>
     public Task<IReadOnlyList<Archetype>> ListArchetypesAsync(CancellationToken cancellationToken) =>
         _archetypes.ListAsync(null, cancellationToken).AsTask();
 
+    /// <summary>Creates an archetype.</summary>
+    /// <remarks>The client mints the id, and the validation hash is the graph's hash.</remarks>
+    /// <param name="name">The archetype's name, or null.</param>
+    /// <param name="graph">The graph topology.</param>
+    /// <param name="layout">The config page layout.</param>
+    /// <param name="cancellationToken">Cancels the create.</param>
+    /// <returns>The created archetype. Never null.</returns>
     public async Task<Archetype> CreateArchetypeAsync(
         string? name,
         ArchetypeGraph graph,
         ConfigPageLayout layout,
         CancellationToken cancellationToken)
     {
-        // Client mints the ID. Validation hash is the graph hash (D-GE-021).
         string id = Guid.NewGuid().ToString("N");
         Archetype archetype = new(
             id,
@@ -74,16 +89,34 @@ public sealed class EntityService
         return archetype;
     }
 
+    /// <summary>Lists every instance.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The instances. Empty when none exist. Never null.</returns>
     public Task<IReadOnlyList<Instance>> ListInstancesAsync(CancellationToken cancellationToken) =>
         _instances.ListAsync(null, cancellationToken).AsTask();
 
-    // Read entities by ID. Null return = not found (expected failure is data).
+    /// <summary>Reads an archetype by id.</summary>
+    /// <param name="id">The archetype's id.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The archetype, or null when it does not exist, which is an expected outcome.</returns>
     public Task<Archetype?> GetArchetypeAsync(string id, CancellationToken cancellationToken) =>
         _archetypes.ReadAsync(id, cancellationToken).AsTask();
 
+    /// <summary>Reads an instance by id.</summary>
+    /// <param name="id">The instance's id.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The instance, or null when it does not exist, which is an expected outcome.</returns>
     public Task<Instance?> GetInstanceAsync(string id, CancellationToken cancellationToken) =>
         _instances.ReadAsync(id, cancellationToken).AsTask();
 
+    /// <summary>Creates an instance from an archetype and a profile.</summary>
+    /// <remarks>The client mints the id. The instance is private with no category or tags.</remarks>
+    /// <param name="name">The instance's name, or null.</param>
+    /// <param name="archetypeRef">Id of the archetype to build from.</param>
+    /// <param name="profile">The instance's config values.</param>
+    /// <param name="description">The instance's description, or null.</param>
+    /// <param name="cancellationToken">Cancels the create.</param>
+    /// <returns>The created instance. Never null.</returns>
     public async Task<Instance> CreateInstanceAsync(
         string? name,
         string archetypeRef,
@@ -91,8 +124,6 @@ public sealed class EntityService
         string? description,
         CancellationToken cancellationToken)
     {
-        // Client mints the ID. Visibility/taxonomy default for a local
-        // vertical-slice instance; not surfaced in the UI yet.
         string id = Guid.NewGuid().ToString("N");
         Instance instance = new(
             id,
@@ -109,9 +140,11 @@ public sealed class EntityService
         return instance;
     }
 
-    // Update an existing instance in place (same fields, new Profile). The
-    // single instance-mutation path - config edits route here. Fires
-    // OnInstanceUpdated so the roster cache reflects the change.
+    /// <summary>Updates an instance in place.</summary>
+    /// <remarks>The single instance-mutation path, which config edits route through. Raises the instance-updated event so the roster cache reflects the change.</remarks>
+    /// <param name="instance">The instance to persist.</param>
+    /// <param name="cancellationToken">Cancels the update.</param>
+    /// <returns>The persisted instance. Never null.</returns>
     public async Task<Instance> UpdateInstanceAsync(Instance instance, CancellationToken cancellationToken)
     {
         Instance updated = await _instances.UpdateAsync(instance, cancellationToken).AsTask();
@@ -119,9 +152,12 @@ public sealed class EntityService
         return updated;
     }
 
-    // Rename: read-modify-write of the instance's Name, preserving every other
-    // field. Null when the instance no longer exists (expected - a concurrent
-    // archive). The instance Name is the single shared label (D-CS-051).
+    /// <summary>Renames an instance, preserving every other field.</summary>
+    /// <remarks>The instance's name is the single label every surface reads.</remarks>
+    /// <param name="instanceId">Id of the instance to rename.</param>
+    /// <param name="name">The new name.</param>
+    /// <param name="cancellationToken">Cancels the read and write.</param>
+    /// <returns>The renamed instance, or null when the instance no longer exists, as a concurrent archive leaves it.</returns>
     public async Task<Instance?> RenameInstanceAsync(
         string instanceId,
         string name,
@@ -144,9 +180,11 @@ public sealed class EntityService
         return await UpdateInstanceAsync(renamed, cancellationToken);
     }
 
-    // Update an existing archetype in place. The single archetype-mutation
-    // path - editor saves route here. Fires OnArchetypeUpdated so the catalog
-    // cache reflects the change.
+    /// <summary>Updates an archetype in place.</summary>
+    /// <remarks>The single archetype-mutation path, which editor saves route through. Raises the archetype-updated event so the catalog cache reflects the change.</remarks>
+    /// <param name="archetype">The archetype to persist.</param>
+    /// <param name="cancellationToken">Cancels the update.</param>
+    /// <returns>The persisted archetype. Never null.</returns>
     public async Task<Archetype> UpdateArchetypeAsync(Archetype archetype, CancellationToken cancellationToken)
     {
         Archetype updated = await _archetypes.UpdateAsync(archetype, cancellationToken).AsTask();
@@ -154,17 +192,21 @@ public sealed class EntityService
         return updated;
     }
 
-    // --- Promoted (per-user roster entries, D-CS-012/D-CS-022) ---
-
+    /// <summary>Lists the current user's promotion records.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The promotion records. Empty when the user promoted nothing. Never null.</returns>
     public Task<IReadOnlyList<Promoted>> ListPromotedAsync(CancellationToken cancellationToken) =>
         _promoted.ListAsync(null, cancellationToken).AsTask();
 
+    /// <summary>Adds an instance to the current user's roster.</summary>
+    /// <remarks>The client mints the id. The record carries no display metadata, because the instance's own name is the label.</remarks>
+    /// <param name="instanceRef">Id of the instance to add.</param>
+    /// <param name="cancellationToken">Cancels the create.</param>
+    /// <returns>The created promotion record. Never null.</returns>
     public async Task<Promoted> CreatePromotedAsync(
         string instanceRef,
         CancellationToken cancellationToken)
     {
-        // Client mints the ID. No display metadata - the instance's own Name
-        // (D-CS-051) is the single label.
         string id = Guid.NewGuid().ToString("N");
         Promoted promoted = new(id, userId: _userId, instanceRef);
 
@@ -173,10 +215,11 @@ public sealed class EntityService
         return promoted;
     }
 
-    // Un-promote: removes the per-user promoted entry. The Instance and its
-    // streams are untouched - promotion is a separate per-user layer
-    // (D-CS-012/D-CS-022). Fires OnPromotedDeleted with the promoted ID so the
-    // roster drops the entry.
+    /// <summary>Removes an instance from the current user's roster.</summary>
+    /// <remarks>Promotion is a separate per-user layer, so the instance and its streams are untouched.</remarks>
+    /// <param name="promotedId">Id of the promotion record to remove.</param>
+    /// <param name="cancellationToken">Cancels the delete.</param>
+    /// <returns>True when the record was deleted; false when it did not exist.</returns>
     public async Task<bool> DeletePromotedAsync(string promotedId, CancellationToken cancellationToken)
     {
         bool deleted = await _promoted.DeleteAsync(promotedId, cancellationToken).AsTask();
@@ -185,30 +228,41 @@ public sealed class EntityService
         return deleted;
     }
 
-    // --- Event streams (server-side compound creation) ---
-
+    /// <summary>Lists event streams, optionally filtered by instance.</summary>
+    /// <param name="instanceRef">Instance reference to filter by, or null to list every stream.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The matching streams. Empty when none match. Never null.</returns>
     public Task<IReadOnlyList<EventStream>> ListEventStreamsAsync(string? instanceRef, CancellationToken cancellationToken) =>
         _eventStreamService.ListAsync(instanceRef, cancellationToken);
 
-    // Read a single event stream by ID. Null when not found (expected - a
-    // concurrent archive). GET /streams/{id} on the server.
+    /// <summary>Reads an event stream's metadata by id.</summary>
+    /// <param name="id">Id of the stream to read.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The stream, or null when it does not exist, as a concurrent archive leaves it.</returns>
     public Task<EventStream?> GetEventStreamAsync(string id, CancellationToken cancellationToken) =>
         _eventStreamService.ReadAsync(id, cancellationToken);
 
+    /// <summary>Creates an event stream.</summary>
+    /// <remarks>The server mints the id and performs the compound creation of the metadata entity, the tape, and the stream-created event.</remarks>
+    /// <param name="name">The stream's display name.</param>
+    /// <param name="instanceRef">The instance the stream relates to, or null.</param>
+    /// <param name="cancellationToken">Cancels the create.</param>
+    /// <returns>The created stream. Never null.</returns>
     public async Task<EventStream> CreateEventStreamAsync(
         string name,
         string? instanceRef,
         CancellationToken cancellationToken)
     {
-        // Server mints the ID and performs the compound creation (entity +
-        // tape + StreamCreated). The client receives the created EventStream.
         EventStream stream = await _eventStreamService.CreateAsync(name, instanceRef, cancellationToken);
         OnEntityCreated?.Invoke(stream);
         return stream;
     }
 
-    // Rename: mutates the stream's name on the server, preserving instanceRef.
-    // Null when the stream no longer exists (expected - a concurrent delete).
+    /// <summary>Renames an event stream, preserving its instance reference.</summary>
+    /// <param name="eventStreamId">Id of the stream to rename.</param>
+    /// <param name="name">The new display name.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The renamed stream, or null when it no longer exists, as a concurrent delete leaves it.</returns>
     public async Task<EventStream?> RenameEventStreamAsync(
         string eventStreamId,
         string name,
@@ -220,9 +274,11 @@ public sealed class EntityService
         return renamed;
     }
 
-    // Archive: removes the stream metadata entity from the server. The tape
-    // file remains on disk (audit trail is immutable). Fires OnEventStreamDeleted
-    // with the stream ID so the roster can remove it from the UI.
+    /// <summary>Deletes an event stream's metadata entity.</summary>
+    /// <remarks>The tape file remains on disk, because the audit trail is immutable. Raises the stream-deleted event so the roster can drop it.</remarks>
+    /// <param name="eventStreamId">Id of the stream to delete.</param>
+    /// <param name="cancellationToken">Cancels the delete.</param>
+    /// <returns>True when the entity was deleted; false when it did not exist.</returns>
     public async Task<bool> DeleteEventStreamAsync(string eventStreamId, CancellationToken cancellationToken)
     {
         bool deleted = await _eventStreamService.DeleteAsync(eventStreamId, cancellationToken);
@@ -231,14 +287,15 @@ public sealed class EntityService
         return deleted;
     }
 
-    // --- Instance teardown ---
-
-    // Archive an instance and everything that references it: its streams
-    // (metadata removed, tapes preserved on disk - same path as the per-stream
-    // archive) and its promoted entries (per-user roster rows, D-CS-012/D-CS-022).
-    // Each sub-delete rides its existing push event, so the roster and catalog
-    // update without a full refetch. The instance entity is removed last and
-    // fires OnInstanceDeleted with its ID.
+    /// <summary>Archives an instance and everything that references it.</summary>
+    /// <remarks>
+    /// Removes the instance's streams, whose metadata goes and whose tapes stay, and its promotion records. Each
+    /// removal raises its own event, so the roster and catalog update without a refetch. The instance entity is
+    /// removed last.
+    /// </remarks>
+    /// <param name="instanceId">Id of the instance to archive.</param>
+    /// <param name="cancellationToken">Cancels the removals.</param>
+    /// <returns>True when the instance was deleted; false when it did not exist.</returns>
     public async Task<bool> DeleteInstanceAsync(string instanceId, CancellationToken cancellationToken)
     {
         IReadOnlyList<EventStream> streams = await _eventStreamService.ListAsync(instanceId, cancellationToken);

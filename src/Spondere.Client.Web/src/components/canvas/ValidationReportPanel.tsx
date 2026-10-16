@@ -9,7 +9,7 @@ interface ValidationReportPanelProps {
 
 const NO_ISSUES: ValidationIssueDto[] = [];
 
-// Docked validation pane (D-UI-022): every issue, grouped by check category.
+// Docked validation pane: every issue, grouped by check category.
 // Clicking an issue selects the node it points at (edge issues select their
 // source node) and opens the inspector. Reads the one result set from
 // validationStore - the same set the canvas markers and inspector render.

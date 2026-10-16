@@ -4,7 +4,7 @@ import { queryKeys } from "./keys";
 import type { Archetype } from "../types/wire";
 
 // Fetches an archetype via RosterHub.GetArchetype. The config page reads
-// archetype.layout (the config page layout, D-UI-033/D-UI-034) to render
+// archetype.layout (the config page layout) to render
 // sections and label overrides.
 export function useArchetype(archetypeId: string) {
   const { roster } = useHubs();

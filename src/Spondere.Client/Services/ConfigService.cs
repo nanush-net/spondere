@@ -6,10 +6,11 @@ using Spondere.Engine.Registries;
 
 namespace Spondere.Client.Services;
 
-// Orchestrates config surface extraction and instance profile updates.
-// The hub stays thin: it forwards here, and this service owns the
-// extract -> validate -> persist sequence. Instance config edits the
-// Instance Profile directly, shared across all streams of that instance.
+/// <summary>Orchestrates config surface extraction and instance profile updates.</summary>
+/// <remarks>
+/// Owns the extract, validate, and persist sequence, so the hub stays thin. An instance's config edits the
+/// instance's profile directly, and that profile is shared by every stream of the instance.
+/// </remarks>
 public sealed class ConfigService
 {
     private readonly EntityService _entityService;
@@ -29,9 +30,11 @@ public sealed class ConfigService
         _logger = logger;
     }
 
-    // Extract the config surface from an archetype's graph, enriched with node
-    // display names from the registry. Null archetype is expected data - it is
-    // reported as a keyed issue, not thrown.
+    /// <summary>Extracts an archetype's config surface.</summary>
+    /// <remarks>A missing archetype is expected data, so it is reported as a keyed issue rather than thrown.</remarks>
+    /// <param name="archetypeId">Id of the archetype.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The config surface, carrying the inputs and any issue. Never null.</returns>
     public async Task<ConfigSurfaceDto> GetConfigSurfaceAsync(string archetypeId, CancellationToken cancellationToken)
     {
         Archetype? archetype = await _entityService.GetArchetypeAsync(archetypeId, cancellationToken);
@@ -42,14 +45,16 @@ public sealed class ConfigService
         return ToSurfaceDto(outcome);
     }
 
-    // Validate the profile against the archetype's config surface (structural,
-    // D-CS-026), then persist it on the instance - whether or not validation
-    // passes (D-CS-053). Validation is not a save-time gate; the recorded
-    // timing points are load, projection open, and pre-execution. Returns the
-    // updated instance plus any issues (valid -> Updated, invalid -> Invalid).
-    // Only an unresolvable instance or archetype blocks the write. Pool
-    // validation is not here - it needs runtime pool contexts and lives in
-    // ConfigResolver (D-CS-045).
+    /// <summary>Validates a profile and saves it on an instance.</summary>
+    /// <remarks>
+    /// Validation is not a save-time gate: the profile is saved whether or not it validates, and the issues
+    /// ride back in the result. Only an instance or archetype that cannot be resolved blocks the write, and
+    /// pool validation is not part of this because it needs a runtime pool context.
+    /// </remarks>
+    /// <param name="instanceId">Id of the instance.</param>
+    /// <param name="profile">The profile to validate and save.</param>
+    /// <param name="cancellationToken">Cancels the reads and the write.</param>
+    /// <returns>The saved instance and any issue found. Never null.</returns>
     public async Task<UpdateProfileResult> UpdateInstanceProfileAsync(
         string instanceId,
         Profile profile,
@@ -61,9 +66,6 @@ public sealed class ConfigService
 
         ConfigValidationReport report = ConfigValidator.Validate(context.Extraction!.Surface, profile);
 
-        // Same instance fields, new Profile. The instance is never mutated in
-        // place - the store persists the new value (D-CS-017). The profile is
-        // saved even when invalid; the issues ride back in the result.
         Instance instance = context.Instance!;
         Instance updatedInstance = new(
             instance.Id,
@@ -83,10 +85,11 @@ public sealed class ConfigService
             : UpdateProfileResult.Updated(updated);
     }
 
-    // Read-only structural validation of an instance's stored profile against
-    // its archetype's config surface. Does not persist - the catalog surfaces
-    // profile issues (e.g. an unconfigured model) without saving. Same validate
-    // step as UpdateInstanceProfileAsync, without the write.
+    /// <summary>Validates an instance's stored profile.</summary>
+    /// <remarks>Read-only, so the catalog can flag profile issues without saving. The validation step matches the update path.</remarks>
+    /// <param name="instanceId">Id of the instance.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The issues found. Empty when the profile is valid. Never null.</returns>
     public async Task<IReadOnlyList<ConfigIssueDto>> ValidateInstanceProfileAsync(
         string instanceId,
         CancellationToken cancellationToken)
@@ -97,10 +100,12 @@ public sealed class ConfigService
             : context.Issues;
     }
 
-    // Read-only structural validation of an arbitrary profile against an
-    // instance's archetype surface. Used for a stream's effective profile
-    // (base + overrides), whose validity can differ from the instance's stored
-    // profile. Same validate step as ValidateInstanceProfileAsync, no write.
+    /// <summary>Validates an arbitrary profile against an instance's archetype surface.</summary>
+    /// <remarks>Read-only. Used for a stream's effective profile, whose validity can differ from the instance's stored profile.</remarks>
+    /// <param name="instanceId">Id of the instance whose archetype supplies the surface.</param>
+    /// <param name="profile">The profile to validate.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The issues found. Empty when the profile is valid. Never null.</returns>
     public async Task<IReadOnlyList<ConfigIssueDto>> ValidateProfileAsync(
         string instanceId,
         Profile profile,
@@ -112,18 +117,21 @@ public sealed class ConfigService
             : context.Issues;
     }
 
-    // Shared tail of the two read-only validations: validate the given profile
-    // against the resolved surface and map the report to wire DTOs.
+    /// <summary>Validates a profile against a resolved surface and maps the report to the wire types.</summary>
+    /// <param name="context">The resolved context.</param>
+    /// <param name="profile">The profile to validate.</param>
+    /// <returns>The issues found. Empty when the profile is valid. Never null.</returns>
     private static IReadOnlyList<ConfigIssueDto> ValidateResolved(ProfileContext context, Profile profile)
     {
         ConfigValidationReport report = ConfigValidator.Validate(context.Extraction!.Surface, profile);
         return ToIssueDtos(report.Issues);
     }
 
-    // Shared preamble for the two profile operations: resolve the instance and
-    // its archetype, then extract the config surface. Returns the instance +
-    // extraction on success, or the keyed issues on any failure (instance not
-    // found, archetype not found, extraction issues).
+    /// <summary>Resolves an instance, its archetype, and the archetype's config surface.</summary>
+    /// <remarks>A missing instance, a missing archetype, or an issue during extraction ends resolution and is reported as keyed issues.</remarks>
+    /// <param name="instanceId">Id of the instance.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The resolved instance and extraction, or the issues that ended resolution. Never null.</returns>
     private async Task<ProfileContext> ResolveProfileContextAsync(
         string instanceId,
         CancellationToken cancellationToken)
@@ -143,18 +151,25 @@ public sealed class ConfigService
         return ProfileContext.Resolved(instance, extraction);
     }
 
-    // Either the resolved instance + extraction, or the keyed issues that
-    // stopped resolution.
+    /// <summary>Either the resolved instance and extraction, or the issues that ended resolution.</summary>
     private sealed record ProfileContext(
         Instance? Instance,
         ExtractionOutcome? Extraction,
         IReadOnlyList<ConfigIssueDto> Issues)
     {
+        /// <summary>Whether resolution succeeded.</summary>
         public bool IsResolved => Instance is not null;
 
+        /// <summary>Creates a resolved context.</summary>
+        /// <param name="instance">The resolved instance.</param>
+        /// <param name="extraction">The extracted config surface.</param>
+        /// <returns>A resolved context. Never null.</returns>
         public static ProfileContext Resolved(Instance instance, ExtractionOutcome extraction) =>
             new(instance, extraction, []);
 
+        /// <summary>Creates a failed context.</summary>
+        /// <param name="issues">The issues that ended resolution.</param>
+        /// <returns>A failed context carrying no instance. Never null.</returns>
         public static ProfileContext Failed(IReadOnlyList<ConfigIssueDto> issues) =>
             new(null, null, issues);
     }

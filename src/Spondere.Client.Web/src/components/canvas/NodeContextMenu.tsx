@@ -16,9 +16,9 @@ interface NodeContextMenuProps {
 const MENU_WIDTH = 160;
 const MENU_HEIGHT = 116;
 
-// Node context menu (step 10). A positioned menu at the cursor, opened by the
+// Node context menu. A positioned menu at the cursor, opened by the
 // canvas's onNodeContextMenu and closed on action or click-away. Emits intents
-// only (D-UI-026) - the viewport wires rename/duplicate/delete to the edit
+// only - the viewport wires rename/duplicate/delete to the edit
 // store. Plain div, following React Flow's documented context-menu pattern
 // rather than a menu primitive, so positioning comes straight from the pointer
 // coordinates.

@@ -6,18 +6,14 @@ using Spondere.Core.Events;
 
 namespace Spondere.Client.Services;
 
-// The public seam onto projection state. Wraps the internal ProjectionEngine
-// and exposes state + change notifications to the UI. The UI never touches the
-// engine, the event bus, or the stores directly. (D-ES-017, D-UI-041)
-//
-// The service is the unification point for the two state-change paths (event
-// bus + content stream): the engine fires on whatever thread it runs on, the
-// service dispatches every notification to the UI thread via the injected
-// _dispatch callback. One dispatch point, every consumer on the UI thread.
-//
-// Public so the UI can consume it; the constructor is internal because only
-// Spondere.Client can build the server-backed engine and stores. Registration
-// happens through AddProjectionService (which also injects the UI dispatch).
+/// <summary>The UI's seam onto projection state.</summary>
+/// <remarks>
+/// Wraps the projection engine and exposes state and change notifications to the UI, which never reaches the
+/// engine, the event bus, or the stores directly.
+/// The service unifies the two paths that change state, the event bus and the content stream, by dispatching
+/// every notification through the injected callback. The engine reports on whatever thread it runs on, and the
+/// callback carries each notification onward, so every consumer sees it on one thread.
+/// </remarks>
 public sealed class ProjectionService
 {
     private readonly EventBusRegistry _busRegistry;
@@ -28,14 +24,10 @@ public sealed class ProjectionService
     private readonly ILogger<ProjectionService> _logger;
     private readonly Dictionary<string, ProjectionEngine> _engines = [];
 
-    // Fires when any projection's state changes. streamId lets listeners
-    // filter - multiple projections can run simultaneously (future).
+    /// <summary>Raised when any projection's state changes.</summary>
+    /// <remarks>Carries the stream id, so a listener can filter; several projections can run at once.</remarks>
     public event Action<string, ProjectionState, ProjectionChange>? StateChanged;
 
-    // dispatch: injected from the host composition root. In the web UI this is
-    // the SignalR hub push (D-UI-045); Spondere.Client holds no UI framework
-    // reference - the callback bridges the gap without pulling UI dependencies
-    // into the client library.
     internal ProjectionService(
         EventBusRegistry busRegistry,
         IEventStreamStore eventStreamStore,
@@ -52,19 +44,21 @@ public sealed class ProjectionService
         _logger = logger;
     }
 
-    // Activate a chat projection for this stream. Creates the engine, wires
-    // StateChanged, activates (load cache, catch up, subscribe to bus).
-    // Alpha: always creates a ChatProjectionDefinition. When a second
-    // projection type arrives, add a projectionName parameter (YAGNI).
+    /// <summary>Activates a stream's projection.</summary>
+    /// <remarks>
+    /// Builds the engine, wires its state change to the dispatch callback, and activates it, which loads the
+    /// cache, catches up, and subscribes to the bus.
+    /// Activating a stream whose projection is already active does not replace the running engine, because the
+    /// first engine's bus subscription would leak. The current state is re-emitted as a full change instead, so
+    /// a resubscriber gets a snapshot.
+    /// The chat projection is always the definition used; a second projection type adds a parameter.
+    /// </remarks>
+    /// <param name="eventStreamId">Id of the stream to activate.</param>
+    /// <param name="cancellationToken">Cancels the activation.</param>
     public async Task ActivateAsync(string eventStreamId, CancellationToken cancellationToken)
     {
         if (_engines.TryGetValue(eventStreamId, out ProjectionEngine? existing))
         {
-            // Already active: a second activation would orphan the first engine
-            // (its bus subscription never disposed). Refuse rather than overwrite.
-            // Re-emit the current state as a full change so the (re)subscriber
-            // gets an initial snapshot - on refresh the engine is already active
-            // and the engine's own activate push will not fire again.
             _logger.LogWarning(
                 "Projection for stream {EventStreamId} is already active, re-emitting state",
                 eventStreamId);
@@ -72,7 +66,6 @@ public sealed class ProjectionService
             return;
         }
 
-        // ChatProjectionDefinition will be removed once we move to fully user defined projections
         ProjectionDefinition definition = ChatProjectionDefinition.Create(eventStreamId);
         ProjectionEngine engine = new(definition, _eventStreamStore, _busRegistry, _stateCache, _contentCache);
 
@@ -85,6 +78,10 @@ public sealed class ProjectionService
         await engine.ActivateAsync(cancellationToken);
     }
 
+    /// <summary>Deactivates a stream's projection.</summary>
+    /// <remarks>Does nothing when the stream has no active projection.</remarks>
+    /// <param name="eventStreamId">Id of the stream to deactivate.</param>
+    /// <param name="cancellationToken">Cancels the deactivation.</param>
     public async Task DeactivateAsync(string eventStreamId, CancellationToken cancellationToken)
     {
         if (!_engines.TryGetValue(eventStreamId, out ProjectionEngine? engine))
@@ -95,21 +92,28 @@ public sealed class ProjectionService
         _engines.Remove(eventStreamId);
     }
 
+    /// <summary>Gets a stream's current projection state.</summary>
+    /// <param name="eventStreamId">Id of the stream.</param>
+    /// <returns>The state, or null when the stream has no active projection.</returns>
     public ProjectionState? GetState(string eventStreamId)
         => _engines.TryGetValue(eventStreamId, out ProjectionEngine? engine) ? engine.CurrentState : null;
 
-    // Called by the run flow (step 6) when GraphRuntime creates a content stream.
-    // The service routes it to the engine, which delegates to StreamBinder.
+    /// <summary>Routes a newly created content stream to the stream's projection.</summary>
+    /// <remarks>Does nothing when the stream has no active projection.</remarks>
+    /// <param name="eventStreamId">Id of the stream the run belongs to.</param>
+    /// <param name="contentStream">The stream that was created.</param>
     public void OnContentStreamCreated(string eventStreamId, IContentStream contentStream)
     {
         if (_engines.TryGetValue(eventStreamId, out ProjectionEngine? engine))
             engine.OnContentStreamCreated(contentStream);
     }
 
-    // Resolve a content_ref to displayable text via ContentCache. The service
-    // owns the content cache; the VM calls this to resolve final message
-    // content (content_ref set by InferenceCompleted). Content is pinned by
-    // the projection engine while active, so this is usually a cache hit.
+    /// <summary>Resolves a content reference to its text.</summary>
+    /// <remarks>The projection engine pins the content an active projection references, so this is usually a cache hit.</remarks>
+    /// <param name="contentRef">Reference to resolve.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The content decoded as UTF-8 text, or null when the reference is empty.</returns>
+    /// <exception cref="InvalidOperationException">The reference resolves to nothing, which means a dangling content reference.</exception>
     public async Task<string?> ResolveContentAsync(string contentRef, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(contentRef))

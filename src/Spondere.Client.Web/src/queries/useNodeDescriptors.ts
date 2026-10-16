@@ -5,8 +5,8 @@ import type { NodeDescriptorDto, NodeDescriptorListDto } from "../types/wire";
 
 // All registered node descriptors via RosterHub.GetNodeDescriptors. The canvas
 // palette and the canvas node rendering read from here. The set is fixed for the
-// lifetime of the client process, so the query never goes stale (D-UI-049: all
-// client-process data through TanStack Query).
+// lifetime of the client process, so the query never goes stale (all
+// client-process data flows through TanStack Query).
 export function useNodeDescriptors() {
   const { roster } = useHubs();
 

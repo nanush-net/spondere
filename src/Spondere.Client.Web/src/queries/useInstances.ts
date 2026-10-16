@@ -4,7 +4,7 @@ import { queryKeys } from "./keys";
 import type { Instance } from "../types/wire";
 
 // Catalog: all instances via RosterHub.ListInstances. Independent of the roster
-// fetch (D-UI-013 catalog surface) - the catalog and roster do not share cache
+// fetch (catalog surface) - the catalog and roster do not share cache
 // entries. A RosterUpdated push of type "Instance" invalidates this query
 // (rosterHub.ts).
 export function useInstances() {

@@ -5,11 +5,12 @@ using Spondere.Core.Persistence;
 
 namespace Spondere.Client.Services;
 
-// Local pool entry store (D-CS-040). The local pool is user-owned and
-// per-device: no governance, no server round-trip. One JSON file per pool
-// under {poolsDir}/{poolName}.json, written atomically through AtomicWrite
-// (D-ES-018). The admin panel writes entries here; the config form dropdown
-// and the run-time PoolContext both read from it.
+/// <summary>Owns the local pool's entries.</summary>
+/// <remarks>
+/// The local pool belongs to the user and lives on the device, so it needs no governance and no server round
+/// trip. One JSON file per pool, written atomically. The admin panel writes entries here, and both the config
+/// form's dropdown and the run's pool context read from it.
+/// </remarks>
 public sealed class PoolService
 {
     private readonly string _poolsDir;
@@ -21,7 +22,10 @@ public sealed class PoolService
         _logger = logger;
     }
 
-    // Read all entries for a pool. Empty list when the pool file does not exist.
+    /// <summary>Reads a pool's entries.</summary>
+    /// <param name="poolName">Name of the pool.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The pool's entries. Empty when the pool file does not exist. Never null.</returns>
     public async Task<IReadOnlyList<PoolEntry>> GetPoolEntriesAsync(string poolName, CancellationToken cancellationToken)
     {
         string path = PoolFilePath(poolName);
@@ -33,8 +37,13 @@ public sealed class PoolService
         return JsonSerializer.Deserialize<List<PoolEntry>>(json, SpondereJson.Options) ?? [];
     }
 
-    // Add an entry. Read current, append, atomic write. Throws on duplicate ID -
-    // the admin panel never issues one, so it is a wiring defect, not user input.
+    /// <summary>Adds an entry to a pool.</summary>
+    /// <remarks>Reads the pool, appends the entry, and writes it back atomically.</remarks>
+    /// <param name="poolName">Name of the pool.</param>
+    /// <param name="entry">The entry to add.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>The pool's entries after the addition. Never null.</returns>
+    /// <exception cref="InvalidOperationException">The pool already holds an entry with the id, which is a wiring defect rather than user input.</exception>
     public async Task<IReadOnlyList<PoolEntry>> AddPoolEntryAsync(string poolName, PoolEntry entry, CancellationToken cancellationToken)
     {
         List<PoolEntry> entries = (await GetPoolEntriesAsync(poolName, cancellationToken)).ToList();
@@ -49,9 +58,14 @@ public sealed class PoolService
         return entries;
     }
 
-    // Update an entry in place, matched by originalId (the entry's Id may change -
-    // an edit can rename the Spondere id). Throws when the entry is missing
-    // (wiring defect) or the new Id collides with a different entry.
+    /// <summary>Updates a pool entry.</summary>
+    /// <remarks>Matches the entry by its current id, because an edit can rename it. An entry that is missing, or a new id that collides with a different entry, is a wiring defect.</remarks>
+    /// <param name="poolName">Name of the pool.</param>
+    /// <param name="originalId">The entry's current id.</param>
+    /// <param name="entry">The entry to store.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>The pool's entries after the update. Never null.</returns>
+    /// <exception cref="InvalidOperationException">No entry holds the current id, or the new id belongs to a different entry.</exception>
     public async Task<IReadOnlyList<PoolEntry>> UpdatePoolEntryAsync(
         string poolName,
         string originalId,
@@ -74,8 +88,12 @@ public sealed class PoolService
         return entries;
     }
 
-    // Remove an entry by Id. Read current, filter, atomic write. Absent id is a
-    // no-op (expected - a concurrent remove from another surface).
+    /// <summary>Removes an entry from a pool.</summary>
+    /// <remarks>Reads the pool, drops the entry, and writes it back atomically. An absent id does nothing, which is an expected outcome of a concurrent removal.</remarks>
+    /// <param name="poolName">Name of the pool.</param>
+    /// <param name="entryId">Id of the entry to remove.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>The pool's entries after the removal. Never null.</returns>
     public async Task<IReadOnlyList<PoolEntry>> RemovePoolEntryAsync(string poolName, string entryId, CancellationToken cancellationToken)
     {
         List<PoolEntry> entries = (await GetPoolEntriesAsync(poolName, cancellationToken))

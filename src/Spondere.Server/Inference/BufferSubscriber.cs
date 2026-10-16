@@ -3,10 +3,12 @@ using Spondere.Abstractions.Content;
 
 namespace Spondere.Server.Inference;
 
-// Reads from a ServerContentStream's shared buffer and writes lines to an
-// output stream (HTTP response body). Each subscriber owns its own cursor -
-// multiple subscribers read independently without interfering. The buffer
-// is passive; the subscriber drives the read.
+/// <summary>Drains a content stream's shared buffer to an output stream.</summary>
+/// <remarks>
+/// Each subscriber owns its cursor, so several subscribers read the same buffer independently without
+/// interfering. The buffer is passive; the subscriber drives the read.
+/// Draining ends when the buffer is complete and every line is drained, or when the client disconnects.
+/// </remarks>
 internal sealed class BufferSubscriber
 {
     private readonly ServerContentStream _stream;
@@ -20,9 +22,9 @@ internal sealed class BufferSubscriber
         _cursor = cursor;
     }
 
-    // Read from the buffer at the cursor position, write lines to the output
-    // stream. Waits for new data via Monitor signal. Exits on completion
-    // (all lines drained) or client disconnect (IOException).
+    /// <summary>Writes every line from the cursor onward to the output stream.</summary>
+    /// <remarks>Waits for new data between reads, and exits when the buffer completes or the client disconnects. A client disconnect leaves the buffer in place.</remarks>
+    /// <param name="cancellationToken">Cancels the drain. A cancelled drain is the client-disconnect case and returns normally.</param>
     internal async Task DrainAsync(CancellationToken cancellationToken)
     {
         try
@@ -48,7 +50,6 @@ internal sealed class BufferSubscriber
         }
         catch (OperationCanceledException)
         {
-            // Client disconnected - subscriber exits, buffer lives on.
         }
     }
 }

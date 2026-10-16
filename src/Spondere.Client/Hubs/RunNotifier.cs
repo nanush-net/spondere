@@ -3,10 +3,11 @@ using Spondere.Client.Services;
 
 namespace Spondere.Client.Hubs;
 
-// Singleton bridge: subscribes to RunService.RunStateChanged once, broadcasts
-// StreamStatusChanged to all RosterHub clients. Keeps RunService free of
-// SignalR dependencies. Same pattern as RosterNotifier and StreamNotifier.
-// (D-UI-045: global scope - run status shown on the roster/status bar.)
+/// <summary>Bridges run state changes to every connected browser.</summary>
+/// <remarks>
+/// Subscribes to the run service once and broadcasts to all roster clients, which keeps the run service free of
+/// SignalR dependencies. The scope is global: run status reaches every connected browser.
+/// </remarks>
 internal sealed class RunNotifier
 {
     private readonly IHubContext<RosterHub> _hubContext;
@@ -23,15 +24,18 @@ internal sealed class RunNotifier
         _logger = logger;
     }
 
-    // Called once on app startup. Wires the run lifecycle subscription.
+    /// <summary>Wires the run lifecycle subscription.</summary>
+    /// <remarks>Called once at startup.</remarks>
     internal void Start()
     {
         _runService.RunStateChanged += OnRunStateChanged;
         _logger.LogInformation("Run notifier started");
     }
 
-    // Broadcasts to all connected browsers. Sends the stream ID alongside the
-    // status so the browser merges into the correct entry in its status map.
+    /// <summary>Broadcasts a run state change to every browser.</summary>
+    /// <remarks>Sends the stream id alongside the status, so the browser merges it into the right entry in its status map.</remarks>
+    /// <param name="streamId">Id of the stream the run belongs to.</param>
+    /// <param name="status">The run's new status.</param>
     private void OnRunStateChanged(string streamId, string status)
     {
         _ = _hubContext.Clients

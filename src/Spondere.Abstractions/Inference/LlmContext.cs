@@ -2,13 +2,19 @@ using Spondere.Abstractions.Types;
 
 namespace Spondere.Abstractions.Inference;
 
-// Pure context window - the conversation history (D-GE-061). Produced by the
-// extractor, consumed by the request builder. Carries only runs and items: no
-// system prompt, tools, or parameters (those live on LlmInferenceRequest).
+/// <summary>The conversation history for an inference request.</summary>
+/// <remarks>
+/// A pure context window: it carries runs and items only. The system prompt, tools, and parameters live on
+/// <see cref="LlmInferenceRequest"/>, not here. Produced by an extractor node and consumed by a request
+/// builder node.
+/// </remarks>
 public sealed record LlmContext : IGraphType
 {
+    /// <summary>The runs in the context window.</summary>
+    /// <value>Empty when the window holds no run.</value>
     public required IReadOnlyList<LlmContextRun> Runs { get; init; }
 
+    /// <summary>The type metadata for the context window.</summary>
     public static TypeDefinition TypeDefinition =>
         new()
         {
@@ -19,34 +25,44 @@ public sealed record LlmContext : IGraphType
         };
 }
 
-// One run = one turn through the graph. Carries run identity and the sequence
-// where the run started; enables turn-level and item-level pruning.
+/// <summary>One turn through the graph, as it appears in the context window.</summary>
+/// <remarks>The run carries its identity and the sequence where it started, which supports pruning by turn or by item.</remarks>
 public sealed record LlmContextRun
 {
+    /// <summary>The run's id.</summary>
+    /// <value>The run id as a string, or empty when the events carried no run id.</value>
     public required string RunId { get; init; }
 
+    /// <summary>The sequence number where the run starts.</summary>
     public required int StartSeq { get; init; }
 
+    /// <summary>The run's items, ordered by sequence.</summary>
+    /// <value>Never empty; a run with no mapped item is dropped.</value>
     public required IReadOnlyList<LlmContextItem> Items { get; init; }
 }
 
-// One item in the context window. Type is a conventional string ("user_input",
-// "assistant_response", "thinking", "tool_call", "tool_result"); the engine
-// stays semantically blind (D-GE-008), the adapter knows the types.
+/// <summary>One item in the context window.</summary>
+/// <remarks>
+/// <see cref="Type"/> is a conventional string the extractor and the adapter agree on; the engine stays
+/// semantically blind to it. See <see cref="LlmContextItemTypes"/> for the conventional values.
+/// </remarks>
 public sealed record LlmContextItem
 {
+    /// <summary>The item's type.</summary>
+    /// <value>A conventional type string, for example "user_input" or "assistant_response".</value>
     public required string Type { get; init; }
 
+    /// <summary>The item's position on the stream.</summary>
     public required int Seq { get; init; }
 
+    /// <summary>The item's content.</summary>
     public required IReadOnlyList<ContentPart> Content { get; init; }
 
-    // Innermost iteration of the envelope's nested loop context, or null. The
-    // envelope nests loops (IReadOnlyList<LoopContextEntry>); items flatten to a
-    // single iteration. Inert for alpha - loops do not exist.
+    /// <summary>The innermost loop iteration the item was produced in.</summary>
+    /// <value>Null outside a loop. Inert for alpha - loops do not exist.</value>
     public int? LoopIteration { get; init; }
 
-    // Type-specific structured fields (call_id, tool_name, ...). Open bag:
-    // unknown keys pass through. Hybrid model - typed core, open extension.
+    /// <summary>The item's type-specific structured fields.</summary>
+    /// <value>Null when the item carries none. An open bag: an unknown key passes through.</value>
     public IReadOnlyDictionary<string, object?>? Properties { get; init; }
 }

@@ -6,20 +6,20 @@ using Spondere.Core.Persistence;
 
 namespace Spondere.Server.Stores;
 
-// Per-stream append-only JSON Lines store. The store is the single appender.
-// StreamCreated is written at creation time via InitializeAsync (called by
-// EventStreamService), not lazily on first append. Every event takes the
-// next seq from the shared server-global sequencer - one authoritative order
-// across all streams. A pre-existing file (prior boot) is detected and
-// StreamCreated is not re-emitted. Flush to disk before returning; the
-// confirmation the engine awaits is durable.
+/// <summary>An append-only JSON Lines store for one event stream.</summary>
+/// <remarks>
+/// The store is the stream's single appender. The stream-created event is written at creation time through
+/// initialization rather than lazily on the first append. Every event takes the next sequence number from the
+/// shared server-global sequencer, so one authoritative order spans all streams.
+/// A file left by a prior boot is detected, and the stream-created event is not written again. Every append
+/// flushes to disk before it returns, so the confirmation the engine awaits is durable.
+/// </remarks>
 internal sealed class FileEventStreamStore : IEventStreamStore
 {
     private readonly string _eventStreamId;
     private readonly EventSequencer _sequencer;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
 
-    // Set by InitializeAsync or by detecting a pre-existing file.
     private bool _streamCreated;
 
     internal FileEventStreamStore(string eventStreamId, string rootDirectory, EventSequencer sequencer)
@@ -27,15 +27,15 @@ internal sealed class FileEventStreamStore : IEventStreamStore
         _eventStreamId = eventStreamId;
         _sequencer = sequencer;
 
-        // Root is resolved once at composition; the store only places its file.
         FilePath = Path.Combine(rootDirectory, $"{_eventStreamId}.jsonl");
     }
 
+    /// <summary>The path of the stream's tape file.</summary>
     internal string FilePath { get; }
 
-    // Called by EventStreamService at creation time. Writes StreamCreated as
-    // the tape's first event. If the file already exists (prior boot), the
-    // stream is already initialized and this is a no-op.
+    /// <summary>Writes the stream-created event as the tape's first event.</summary>
+    /// <remarks>Called at creation time. A tape that already exists belongs to a prior boot, so the stream is already initialized and this does nothing.</remarks>
+    /// <param name="cancellationToken">Cancels the initialization.</param>
     internal async Task InitializeAsync(CancellationToken cancellationToken)
     {
         if (File.Exists(FilePath))
@@ -75,6 +75,17 @@ internal sealed class FileEventStreamStore : IEventStreamStore
         }
     }
 
+    /// <summary>Appends one event to the stream.</summary>
+    /// <remarks>
+    /// The event takes the next sequence number from the shared sequencer, and the line is flushed to disk
+    /// before this returns. A tape left by a prior boot is recognized, and the stream-created event is not
+    /// written again.
+    /// </remarks>
+    /// <param name="eventStreamId">Id of the stream to append to. Must be the stream this store serves.</param>
+    /// <param name="envelope">The event to append.</param>
+    /// <param name="cancellationToken">Cancels the append.</param>
+    /// <returns>The appended event, carrying the assigned sequence number. Never null.</returns>
+    /// <exception cref="InvalidOperationException"><paramref name="eventStreamId"/> names a different stream.</exception>
     public async ValueTask<EventEnvelope> AppendAsync(string eventStreamId, EventEnvelope envelope, CancellationToken cancellationToken)
     {
         if (eventStreamId != _eventStreamId)
@@ -83,9 +94,6 @@ internal sealed class FileEventStreamStore : IEventStreamStore
         await _writeGate.WaitAsync(cancellationToken);
         try
         {
-            // A pre-existing file means the stream was created in a prior boot.
-            // The service prevents double-creation within one process; this
-            // handles the reboot case. StreamCreated is not re-emitted.
             if (!_streamCreated && File.Exists(FilePath))
                 _streamCreated = true;
 
@@ -110,6 +118,12 @@ internal sealed class FileEventStreamStore : IEventStreamStore
         }
     }
 
+    /// <summary>Reads the stream's events after a sequence number.</summary>
+    /// <param name="eventStreamId">Id of the stream to read. Must be the stream this store serves.</param>
+    /// <param name="seq">Sequence number to read after.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The serialized events after the sequence number, in append order. Empty when none follow or the tape does not exist. Never null.</returns>
+    /// <exception cref="InvalidOperationException"><paramref name="eventStreamId"/> names a different stream.</exception>
     public ValueTask<IReadOnlyList<string>> ReadAfterAsync(string eventStreamId, long seq, CancellationToken cancellationToken)
     {
         if (eventStreamId != _eventStreamId)
@@ -129,6 +143,11 @@ internal sealed class FileEventStreamStore : IEventStreamStore
         return new((IReadOnlyList<string>)lines);
     }
 
+    /// <summary>Reads every event of the stream.</summary>
+    /// <param name="eventStreamId">Id of the stream to read. Must be the stream this store serves.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The stream's serialized events, in append order. Empty when the tape does not exist. Never null.</returns>
+    /// <exception cref="InvalidOperationException"><paramref name="eventStreamId"/> names a different stream.</exception>
     public ValueTask<IReadOnlyList<string>> ReadAllAsync(string eventStreamId, CancellationToken cancellationToken)
     {
         if (eventStreamId != _eventStreamId)
@@ -140,9 +159,13 @@ internal sealed class FileEventStreamStore : IEventStreamStore
         return new((IReadOnlyList<string>)File.ReadLines(FilePath).ToList());
     }
 
-    // Boot recovery: one tail read per stream file - the tip carries the
-    // stream's max seq (appends are ordered), so history depth is never read.
-    // The composition derives the boot floor as max(cursor, this).
+    /// <summary>Reads the highest sequence number present across every stream tape.</summary>
+    /// <remarks>
+    /// One tail read per tape file, because the tip carries the stream's highest sequence number and appends
+    /// are ordered, so history depth is never read. The composition derives the boot floor from this value.
+    /// </remarks>
+    /// <param name="root">The data root to scan.</param>
+    /// <returns>The highest sequence number found, or 0 when no tape holds one.</returns>
     internal static long RecoverMaxSeq(string root)
     {
         long max = 0;
@@ -156,9 +179,15 @@ internal sealed class FileEventStreamStore : IEventStreamStore
         return max;
     }
 
+    /// <summary>Reads the sequence number of the last parsable line in a tape file.</summary>
+    /// <remarks>
+    /// Lines are ordered, so the last parsable line carries the stream's highest sequence number. A torn tail
+    /// from a crash during an append loses that number, and the cursor still holds it.
+    /// </remarks>
+    /// <param name="filePath">Path of the tape file.</param>
+    /// <returns>The highest sequence number in the file, or 0 when no line carries one.</returns>
     private static long ReadTailSeq(string filePath)
     {
-        // Envelope lines are small (~300 bytes); the window covers the tip line.
         const int TailWindow = 8 * 1024;
 
         using FileStream file = new(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
@@ -172,9 +201,6 @@ internal sealed class FileEventStreamStore : IEventStreamStore
         string tail = reader.ReadToEnd();
         string[] lines = tail.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-        // Lines are ordered, so the last parsable line carries the stream's max
-        // seq. A torn tail from a crash mid-append loses that seq - the cursor
-        // still holds it.
         for (int i = lines.Length - 1; i >= 0; i--)
         {
             if (TryExtractSeq(lines[i], out long seq))
@@ -184,8 +210,11 @@ internal sealed class FileEventStreamStore : IEventStreamStore
         return 0;
     }
 
-    // The envelope's seq precedes data in serialization order, so the first
-    // `"seq":` occurrence on a line is the envelope's.
+    /// <summary>Reads the sequence number from one serialized event line.</summary>
+    /// <remarks>The envelope's sequence number precedes its data in serialization order, so the first occurrence of the field name on a line is the envelope's.</remarks>
+    /// <param name="line">The serialized event line.</param>
+    /// <param name="seq">The sequence number read. Zero when the line carries none.</param>
+    /// <returns>True when the line carries a positive sequence number; false otherwise.</returns>
     private static bool TryExtractSeq(string line, out long seq)
     {
         seq = 0;
@@ -202,9 +231,13 @@ internal sealed class FileEventStreamStore : IEventStreamStore
         return long.TryParse(line[valueStart..end], out seq) && seq > 0;
     }
 
-    // StreamCreated with null data fields - archetype_hash rides RunStarted
-    // as graph_hash; instance/config hashes need config machinery that does
-    // not exist yet.
+    /// <summary>Builds the stream-created event with its sequence number.</summary>
+    /// <remarks>
+    /// The data fields are null: the archetype hash rides the run-started event, and the instance and config
+    /// hashes need config machinery that does not exist yet.
+    /// </remarks>
+    /// <param name="seq">Sequence number to record on the event.</param>
+    /// <returns>The stream-created event. Never null.</returns>
     private static EventEnvelope CreateStreamCreatedEnvelope(long seq) => WithSeq(
         new EventEnvelope(
             type: StructuralEventTypes.StreamCreated,
@@ -219,6 +252,10 @@ internal sealed class FileEventStreamStore : IEventStreamStore
             data: new StreamCreatedData(instanceRef: null, archetypeHash: null, configHash: null)),
         seq: seq);
 
+    /// <summary>Returns a copy of an envelope with a sequence number.</summary>
+    /// <param name="envelope">The envelope to copy.</param>
+    /// <param name="seq">Sequence number to record.</param>
+    /// <returns>The copied envelope. Never null.</returns>
     private static EventEnvelope WithSeq(EventEnvelope envelope, long seq) => new(
         type: envelope.Type,
         schemaVersion: envelope.SchemaVersion,

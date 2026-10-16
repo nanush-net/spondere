@@ -7,18 +7,19 @@ using Spondere.Server.Endpoints;
 using Spondere.Server.Inference;
 using Spondere.Server.Stores;
 
-// Boot: derive seq floor as max of persistent cursor and stream tips, create
-// the shared sequencer, compose the store registries and event stream service,
-// wire inference dispatch, and start the HTTP host. The server owns seq
-// assignment and durability - the client never assigns seq. User scoping: all
-// storage paths are {dataRoot}/{userId}/... via User-Id header (default: "default").
+// Boot: derive the seq floor as the max of the persistent cursor and the stream
+// tips, create the shared sequencer, compose the store registries and the event
+// stream service, wire inference dispatch, and start the HTTP host. The server
+// owns seq assignment and durability; the client never assigns seq. Storage
+// paths are {dataRoot}/{userId}/... selected by the User-Id header, defaulting
+// to "default".
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.AddSimpleConsole(options => options.SingleLine = true);
 
-// The wire format is snake_case - shared serialization settings.
-// The server's HTTP JSON options must match so request body binding and
-// response serialization use the same property names as the persisted stream.
+// The wire format is snake_case. The server's HTTP JSON options must match, so
+// request body binding and response serialization use the same property names
+// as the persisted stream.
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
     options.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower;

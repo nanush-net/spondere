@@ -9,9 +9,9 @@ import { valueEquals } from "../lib/configUtils";
 // buffers keyed by instanceId (instance config path) and stream buffers keyed by
 // streamId (stream config path). Persisted to sessionStorage so edits survive a
 // tab switch or refresh. The buffer holds only unsaved edits - Save persists the
-// profile on the server (D-CS-053) and the buffer is cleared. Whether the buffer
+// profile on the server and the buffer is cleared. Whether the buffer
 // is dirty (differs from the stored profile) is derived by the caller, not
-// stored here. (D-UI-049: UI-only state is Zustand + sessionStorage.)
+// stored here. (UI-only state is Zustand + sessionStorage.)
 export interface ConfigDraft {
   values: Record<string, unknown>;
   source: Record<string, string>; // "FreeForm" | "Pool" per key

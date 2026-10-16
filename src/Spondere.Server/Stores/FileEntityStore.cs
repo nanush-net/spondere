@@ -4,15 +4,14 @@ using Spondere.Core.Persistence;
 
 namespace Spondere.Server.Stores;
 
-// File-backed JSON implementation of IEntityStore<T> (D-CS-006). One JSON file
-// per entity: {root}/{id}.json. Writes are atomic through AtomicWrite
-// (D-ES-018). The caller assigns entity IDs; the store persists what it's
-// given and rejects empty or pre-existing IDs.
-//
-// Entity-specific logic (id extraction, filtering) is delegated to an
-// EntityTypeInfo<T>. The store itself is type-agnostic - it reads, writes,
-// and lists files. Serialization options are shared system-wide
-// (SpondereJson.Options), not per-type.
+/// <summary>A file-backed JSON store for one entity type.</summary>
+/// <remarks>
+/// One JSON file per entity. Writes go through the atomic write helper. The caller assigns the entity's id;
+/// the store persists what it is given and rejects an empty id or an id that already exists.
+/// Everything entity-specific, such as reading the id and matching a filter, is delegated to the entity's type
+/// info, which keeps the store type-agnostic. Serialization uses the shared system-wide options.
+/// </remarks>
+/// <typeparam name="T">The entity type the store holds.</typeparam>
 internal sealed class FileEntityStore<T> : IEntityStore<T> where T : class
 {
     private readonly string _root;
@@ -25,6 +24,11 @@ internal sealed class FileEntityStore<T> : IEntityStore<T> where T : class
         _typeInfo = typeInfo;
     }
 
+    /// <summary>Creates an entity.</summary>
+    /// <param name="entity">The entity to create.</param>
+    /// <param name="cancellationToken">Cancels the create.</param>
+    /// <returns>The persisted entity. Never null.</returns>
+    /// <exception cref="InvalidOperationException">The entity's id is empty, or an entity with that id already exists.</exception>
     public async ValueTask<T> CreateAsync(T entity, CancellationToken cancellationToken)
     {
         string id = _typeInfo.GetId(entity);
@@ -52,6 +56,10 @@ internal sealed class FileEntityStore<T> : IEntityStore<T> where T : class
         }
     }
 
+    /// <summary>Reads an entity by id.</summary>
+    /// <param name="id">The entity's id.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The entity, or null when no entity holds the id.</returns>
     public async ValueTask<T?> ReadAsync(string id, CancellationToken cancellationToken)
     {
         string path = GetFilePath(id);
@@ -63,6 +71,11 @@ internal sealed class FileEntityStore<T> : IEntityStore<T> where T : class
         return JsonSerializer.Deserialize<T>(json, SpondereJson.Options);
     }
 
+    /// <summary>Updates an existing entity.</summary>
+    /// <param name="entity">The entity to persist.</param>
+    /// <param name="cancellationToken">Cancels the update.</param>
+    /// <returns>The persisted entity. Never null.</returns>
+    /// <exception cref="InvalidOperationException">No entity holds the id.</exception>
     public async ValueTask<T> UpdateAsync(T entity, CancellationToken cancellationToken)
     {
         await _writeGate.WaitAsync(cancellationToken);
@@ -85,6 +98,10 @@ internal sealed class FileEntityStore<T> : IEntityStore<T> where T : class
         }
     }
 
+    /// <summary>Deletes an entity by id.</summary>
+    /// <param name="id">The entity's id.</param>
+    /// <param name="cancellationToken">Cancels the delete.</param>
+    /// <returns>True when an entity was deleted; false when no entity held the id.</returns>
     public async ValueTask<bool> DeleteAsync(string id, CancellationToken cancellationToken)
     {
         await _writeGate.WaitAsync(cancellationToken);
@@ -104,6 +121,11 @@ internal sealed class FileEntityStore<T> : IEntityStore<T> where T : class
         }
     }
 
+    /// <summary>Lists the entities that match a filter.</summary>
+    /// <remarks>Reads every JSON file in the entity directory and matches each against the filter.</remarks>
+    /// <param name="filter">Filter to apply, or null to list every entity.</param>
+    /// <param name="cancellationToken">Cancels the list.</param>
+    /// <returns>The matching entities. Empty when the directory holds none or none match. Never null.</returns>
     public async ValueTask<IReadOnlyList<T>> ListAsync(StoreFilter? filter, CancellationToken cancellationToken)
     {
         string directory = _root;

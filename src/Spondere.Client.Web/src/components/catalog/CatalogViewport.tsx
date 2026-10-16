@@ -17,7 +17,7 @@ interface CatalogViewportProps {
 // is an inner FlexLayout whose tabs the user can dock and organize, the same
 // treatment as the admin viewport. The catalog is the browse surface for all
 // instances and archetypes, including ones not promoted to the roster
-// (D-UI-013). Its data comes from the catalog queries, not the roster.
+// Its data comes from the catalog queries, not the roster.
 //
 // It owns cross-pane navigation: clicking an instance's archetype chip switches
 // to the Archetypes pane and highlights that archetype; clicking an archetype's

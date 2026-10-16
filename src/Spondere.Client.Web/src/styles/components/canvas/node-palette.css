@@ -1,6 +1,6 @@
 /* Spondere UI - Node Palette Styles */
 
-/* Docked node palette (D-UI-016) - docked left in the archetype editor. */
+/* Docked node palette - docked left in the archetype editor. */
 .node-palette {
   display: flex;
   flex-direction: column;

@@ -9,7 +9,7 @@ import type { ValidationResultDto } from "../types/wire";
 // Run full validation on an editor's current graph and apply the result: the
 // issue set replaces the validation store's, and a pass stamps the validated
 // hash (badge appears). Returns whether it passed - the caller auto-saves on a
-// pass (D-UI-024 amended: a successful validation saves, so the hash persists).
+// pass (a successful validation saves, so the hash persists).
 // Shared by the Validate button and the import path.
 export async function validateEditor(
   roster: HubConnection,
@@ -33,8 +33,8 @@ export async function validateEditor(
 
 // Mutation: RosterHub.ValidateGraph (the Validate button). The graph is a
 // snapshot at call time - edits during the call clear the hash anyway. On a
-// pass the archetype is auto-saved so the validation hash persists (D-UI-024
-// amended) - the save reads the hash markValidated just stamped.
+// pass the archetype is auto-saved so the validation hash persists - the
+// save reads the hash markValidated just stamped.
 export function useValidateGraph(editorKey: string) {
   const { roster } = useHubs();
   const saveArchetype = useSaveArchetype();

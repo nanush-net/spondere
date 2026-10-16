@@ -1,17 +1,26 @@
 namespace Spondere.Config;
 
-// Outcome of config resolution. Carries the resolved config and any
-// issues that occurred during resolution (pool validation failures,
-// missing pool context). Pool validation issues use ConfigIssue
-// (D-CS-030 shape) because pool validation is part of config validation.
+/// <summary>The result of resolving a graph's config.</summary>
+/// <remarks>
+/// Carries the resolved config and every issue resolution raised, such as a pool validation failure or a
+/// missing pool context. A pool issue uses the same shape as a validation issue, because pool validation is
+/// part of config validation.
+/// </remarks>
 public sealed record ResolutionResult
 {
+    /// <summary>The resolved config.</summary>
     public ResolvedConfig Config { get; }
 
+    /// <summary>The issues resolution raised.</summary>
+    /// <value>Empty when every input resolved. Never null.</value>
     public IReadOnlyList<ConfigIssue> Issues { get; }
 
+    /// <summary>Whether resolution raised any issue.</summary>
     public bool HasIssues => Issues.Count > 0;
 
+    /// <summary>Creates a resolution result.</summary>
+    /// <param name="config">The resolved config.</param>
+    /// <param name="issues">The issues resolution raised.</param>
     public ResolutionResult(ResolvedConfig config, IReadOnlyList<ConfigIssue> issues)
     {
         Config = config;

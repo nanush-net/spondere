@@ -9,6 +9,7 @@ using Spondere.Config;
 using Spondere.Core.Config;
 using Spondere.Core.Content;
 using Spondere.Abstractions.Events;
+using Spondere.Abstractions.Nodes;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
 using Spondere.Engine.Registries;
@@ -17,18 +18,15 @@ using Spondere.Engine.Validation;
 
 namespace Spondere.Client.Services;
 
-// Runtime lifecycle owner. Singleton: one instance manages all stream
-// runtimes, keyed by EventStreamId. Builds GraphRuntime from an instance's
-// archetype (fetch, verify hash, resolve config), wires content stream
-// creation to ProjectionService, exposes trigger invocation and stop.
-//
-// The UI never touches GraphRuntime, TriggerRouter, or the registries
-// directly - RunService is the only seam. Same pattern as ProjectionService
-// and EntityService: public class, internal constructor, DI-registered.
-//
-// The infrastructure registries (NodeRegistry, CapabilityRegistry, TypeRegistry,
-// TriggerRouter) are composed in AddSpondereClient and injected here. RunService
-// does not own or populate them - it consumes them.
+/// <summary>Owns the runtime lifecycle of every stream.</summary>
+/// <remarks>
+/// One instance manages all stream runtimes, keyed by stream id. Starting a run builds the runtime from the
+/// instance's archetype: fetch, verify the graph hash, extract the config surface, reconstruct the effective
+/// profile, validate, resolve, then construct and initialize the runtime and bind its trigger.
+/// The service is the only seam the UI has onto the runtime, the trigger router, and the registries. The
+/// registries are composed at the composition root and injected here; the service consumes them rather than
+/// owning them.
+/// </remarks>
 public sealed class RunService
 {
     private readonly EntityService _entityService;
@@ -44,18 +42,12 @@ public sealed class RunService
     private readonly ILogger<RunService> _logger;
     private readonly ILoggerFactory _loggerFactory;
 
-    // Per-stream runtime state. Keyed by EventStreamId.
     private readonly Dictionary<string, GraphRuntime> _runtimes = [];
 
-    // Latest run-lifecycle status per stream, keyed by EventStreamId. The
-    // authoritative snapshot the browser seeds from on connect (GetStreamStatuses).
-    // Concurrent: written from bus notification threads, read from hub threads.
     private readonly ConcurrentDictionary<string, string> _streamStatuses = [];
 
-    // Fires on every run-lifecycle transition for a stream (streamId, status).
-    // Consumed by RunNotifier -> global scope push (D-UI-045). The status
-    // vocabulary matches the projection's run_status slot (Running/Completed/
-    // Aborted) so roster and viewport agree on names.
+    /// <summary>Raised on every run lifecycle transition for a stream.</summary>
+    /// <remarks>Carries the stream id and the new status. The status vocabulary matches the projection's run status, so the roster and the viewport agree on the names.</remarks>
     public event Action<string, string>? RunStateChanged;
 
     internal RunService(
@@ -86,9 +78,20 @@ public sealed class RunService
         _logger = logger;
     }
 
-    // Build and start a runtime for a stream. Fetches the instance +
-    // archetype, verifies the graph hash, resolves config, constructs
-    // GraphRuntime, wires content stream -> projection, inits, binds trigger.
+    /// <summary>Builds and starts a stream's runtime.</summary>
+    /// <remarks>
+    /// A stream that already has a runtime is refused rather than started twice.
+    /// The effective profile is the instance's profile with the stream's recorded config overrides applied, so a
+    /// stream override never mutates the instance. The pool context comes from the local pool store, and the
+    /// profile's model reference is validated against it.
+    /// The trigger node is the graph node whose descriptor declares no input port. It auto-binds to the stream,
+    /// because only a manual trigger is available. Binding a user-defined trigger through instance config, and
+    /// scoped routing for several triggers, are not built.
+    /// </remarks>
+    /// <param name="eventStreamId">Id of the stream to run on.</param>
+    /// <param name="instanceId">Id of the instance to run.</param>
+    /// <param name="cancellationToken">Cancels the reads and the resolution.</param>
+    /// <returns>The start result. A failure carries its reason. Never null.</returns>
     public async Task<RunStartResult> StartRunAsync(
         string eventStreamId,
         string instanceId,
@@ -97,7 +100,6 @@ public sealed class RunService
         if (_runtimes.ContainsKey(eventStreamId))
             return RunStartResult.AlreadyRunning;
 
-        // Fetch instance + archetype from server.
         Instance? instance = await _entityService.GetInstanceAsync(instanceId, cancellationToken);
         if (instance is null)
             return RunStartResult.Failed($"Instance {instanceId} not found");
@@ -115,7 +117,6 @@ public sealed class RunService
 
         ValidatedGraph validatedGraph = hashOutcome.Graph;
 
-        // Extract config surface + resolve config.
         ExtractionOutcome extraction = ConfigSurfaceExtractor.Extract(
             validatedGraph.ArchetypeGraph, _nodeRegistry, _typeRegistry);
         if (extraction.HasIssues)
@@ -124,8 +125,6 @@ public sealed class RunService
             return RunStartResult.Failed("Config surface extraction failed");
         }
 
-        // Reconstruct the effective profile: instance profile + stream ConfigChanged
-        // overrides (D-CS-024). Per-stream config never mutates the Instance Profile.
         Profile effectiveProfile = await _streamConfigService.ReconstructEffectiveProfileAsync(
             eventStreamId, instance.Profile, cancellationToken);
 
@@ -136,8 +135,6 @@ public sealed class RunService
             return RunStartResult.Failed("Config validation failed");
         }
 
-        // Pool context from the local pool store (D-CS-040). The store is the
-        // source of truth; the profile's model ref validates against it.
         IReadOnlyList<PoolEntry> modelEntries = await _poolService.GetPoolEntriesAsync("spondere.models", cancellationToken);
         PoolContext poolContext = new()
         {
@@ -154,33 +151,21 @@ public sealed class RunService
             return RunStartResult.Failed("Config resolution failed");
         }
 
-        // Build runtime.
         IEventBus bus = _busRegistry.GetOrCreate(eventStreamId);
 
         GraphRuntime runtime = new(bus, _loggerFactory, validatedGraph, _nodeRegistry, _capabilityRegistry, _contentStore, eventStreamId, resolution.Config);
 
-        // Wire content stream creation -> projection (step 6 seam).
         runtime.ContentStreamCreated += contentStream =>
             _projectionService.OnContentStreamCreated(eventStreamId, contentStream);
 
         runtime.Init();
 
-        // Bind trigger: the trigger node is the graph node with zero input
-        // ports (D-GE-044: trigger nodes are output-only shells). System
-        // triggers auto-bind to their stream (D-GE-041). For alpha, the
-        // manual trigger auto-binds to the single trigger node.
-        // TODO: instance-config trigger binding for user-defined triggers (triggers.md).
-        // TODO: redesign TriggerRouter for proper scoped routing (ENTRY-074).
         string triggerNodeId = FindTriggerNode(validatedGraph.ArchetypeGraph, _nodeRegistry);
         string triggerKey = $"demo.manual:{eventStreamId}";
         _triggerRouter.Bind(triggerKey, runtime, triggerNodeId);
 
         _runtimes[eventStreamId] = runtime;
 
-        // Observe run lifecycle on the stream's bus and forward transitions to
-        // the UI. The bus is authoritative - the runtime writes its own
-        // RunStarted/RunCompleted/RunAborted through it (D-ES-025). The
-        // subscription lives for the runtime's lifetime; the bus owns it.
         bus.Subscribe(RaiseRunStateChanged);
 
         _logger.LogInformation("Runtime started for stream {EventStreamId}", eventStreamId);
@@ -188,7 +173,10 @@ public sealed class RunService
         return RunStartResult.Started;
     }
 
-    // Invoke the trigger with the user's text as payload.
+    /// <summary>Invokes the stream's trigger with a payload.</summary>
+    /// <param name="eventStreamId">Id of the stream.</param>
+    /// <param name="payload">Payload for the trigger, or null.</param>
+    /// <returns>An invoked result, or a not-running result when the stream has no runtime.</returns>
     public RunInvokeResult InvokeTrigger(string eventStreamId, string? payload)
     {
         if (!_runtimes.ContainsKey(eventStreamId))
@@ -199,7 +187,10 @@ public sealed class RunService
         return RunInvokeResult.Invoked;
     }
 
-    // Stop the active run for a stream.
+    /// <summary>Stops a stream's run.</summary>
+    /// <remarks>Does nothing when the stream has no runtime.</remarks>
+    /// <param name="eventStreamId">Id of the stream to stop.</param>
+    /// <param name="reason">Reason for the stop, or null.</param>
     public void StopRun(string eventStreamId, string? reason = null)
     {
         if (!_runtimes.TryGetValue(eventStreamId, out GraphRuntime? runtime))
@@ -208,11 +199,15 @@ public sealed class RunService
         runtime.RequestStopRun(reason);
     }
 
+    /// <summary>Reports whether a stream has a runtime.</summary>
+    /// <param name="eventStreamId">Id of the stream.</param>
+    /// <returns>True when the stream has a runtime; false otherwise.</returns>
     public bool IsRunning(string eventStreamId)
         => _runtimes.ContainsKey(eventStreamId);
 
-    // Maps a bus event to a run-lifecycle status, or null for unrelated events.
-    // Vocabulary matches the projection's run_status slot (ChatProjectionDefinition).
+    /// <summary>Maps an event type to the run status it reports.</summary>
+    /// <param name="eventType">The event type name.</param>
+    /// <returns>The run status, or null when the event type is unrelated to the run lifecycle.</returns>
     private static string? RunStatusOf(string eventType) =>
         eventType switch
         {
@@ -232,15 +227,18 @@ public sealed class RunService
         RunStateChanged?.Invoke(eventStreamId, status);
     }
 
-    // Snapshot of the latest run status per stream. The browser seeds its
-    // status map from this on connect (RosterHub.GetStreamStatuses) so a
-    // refresh or reconnect reflects runs already in flight.
+    /// <summary>Gets the latest run status per stream.</summary>
+    /// <remarks>The browser seeds its status map from this on connect, so a refresh or a reconnect reflects the runs already in flight.</remarks>
+    /// <returns>The status per stream id. Empty when no run has reported a status. Never null.</returns>
     public IReadOnlyDictionary<string, string> GetStreamStatuses()
         => new Dictionary<string, string>(_streamStatuses);
 
-    // Find the trigger node in the graph: the node whose descriptor declares
-    // zero input ports (D-GE-044: trigger nodes are output-only shells).
-    // Alpha: one trigger node per graph. Multiple trigger nodes is future.
+    /// <summary>Finds a graph's trigger node.</summary>
+    /// <remarks>A trigger node is an output-only shell, so it declares no input port. One trigger node per graph is supported.</remarks>
+    /// <param name="graph">The graph to search.</param>
+    /// <param name="nodeRegistry">Registry the node types resolve against.</param>
+    /// <returns>The trigger node's id. Never null.</returns>
+    /// <exception cref="InvalidOperationException">No node in the graph declares zero input ports, so the graph cannot be invoked externally.</exception>
     private static string FindTriggerNode(ArchetypeGraph graph, NodeRegistry nodeRegistry)
     {
         foreach (GraphNode node in graph.Nodes)
@@ -252,6 +250,6 @@ public sealed class RunService
 
         throw new InvalidOperationException(
             "Graph has no trigger node (no node with zero input ports). " +
-            "Every graph must have at least one trigger node for external invocation (D-GE-053).");
+            "Every graph must have at least one trigger node for external invocation.");
     }
 }

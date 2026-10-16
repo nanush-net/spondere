@@ -21,7 +21,7 @@ interface ViewportContentProps {
 }
 
 // Viewport content: the viewport-scoped owner of the projection subscription
-// (D-UI-045 - subscribed when the stream viewport opens, unsubscribed when it
+// (subscribed when the stream viewport opens, unsubscribed when it
 // closes). The header and the chat pane both read run status from the cache
 // this subscription fills: the header directly, the chat pane via useRunStatus
 // (the FlexLayout factory memoizes tab content, so props do not reach it).
@@ -41,7 +41,7 @@ export function ViewportContent({ stream, promoted }: ViewportContentProps) {
           onRenderTab={(node: TabNode, renderValues: ITabRenderValues) => {
             renderTabIcon(node, renderValues);
 
-            // Unsaved-changes indicator on the stream config pane tab (D-CS-053).
+            // Unsaved-changes indicator on the stream config pane tab.
             if (node.getComponent() === TabComponents.configOverrides) {
               renderValues.buttons.push(
                 <ConfigUnsavedDot key="unsaved" scopeKey={scopeKey('stream', stream.id)} />,

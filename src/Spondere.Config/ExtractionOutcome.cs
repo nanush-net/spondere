@@ -2,18 +2,27 @@ using Spondere.Core.Config;
 
 namespace Spondere.Config;
 
-// Outcome of walking a graph for its config surface. Mirrors ValidationOutcome:
-// the surface for resolved inputs, issues for states the walk could not
-// classify (missing type registrations). Issues are surfaced to the user as
-// typed, keyed entries - never silently dropped (D-CS-030).
+/// <summary>The result of walking a graph for its config surface.</summary>
+/// <remarks>
+/// Carries the surface for the inputs the walk resolved, and an issue for each state it could not classify,
+/// such as a type that is not registered. Issues reach the user as typed, keyed entries and are never
+/// dropped silently.
+/// </remarks>
 public sealed record ExtractionOutcome
 {
+    /// <summary>The config surface the walk extracted.</summary>
     public ConfigSurface Surface { get; }
 
+    /// <summary>The issues the walk raised.</summary>
+    /// <value>Empty when the walk classified every input. Never null.</value>
     public IReadOnlyList<ConfigIssue> Issues { get; }
 
+    /// <summary>Whether the walk raised any issue.</summary>
     public bool HasIssues => Issues.Count > 0;
 
+    /// <summary>Creates an extraction outcome.</summary>
+    /// <param name="surface">The extracted config surface.</param>
+    /// <param name="issues">The issues the walk raised.</param>
     public ExtractionOutcome(ConfigSurface surface, IReadOnlyList<ConfigIssue> issues)
     {
         Surface = surface;

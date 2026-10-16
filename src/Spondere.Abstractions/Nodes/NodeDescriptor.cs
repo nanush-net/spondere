@@ -1,0 +1,22 @@
+using Spondere.Abstractions.Ports;
+
+namespace Spondere.Abstractions.Nodes;
+
+/// <summary>A node's declaration of its ports, category, description, and capabilities.</summary>
+/// <remarks>
+/// The engine, the graph validator, the config resolution pass, and the client all read this record. It is
+/// declaration data: it describes the node, and the node's behavior lives in its execution method.
+/// </remarks>
+/// <param name="NodeVersion">The node type's version.</param>
+/// <param name="Category">The palette category the node is grouped under.</param>
+/// <param name="Description">The node's display description.</param>
+/// <param name="InputPorts">The node's input ports.</param>
+/// <param name="OutputPorts">The node's output ports.</param>
+/// <param name="Capabilities">The capabilities the node requires, or null when it requires none.</param>
+public sealed record NodeDescriptor(
+    int NodeVersion,
+    string Category,
+    string Description,
+    IReadOnlyList<PortDescriptor> InputPorts,
+    IReadOnlyList<PortDescriptor> OutputPorts,
+    IReadOnlyList<Type>? Capabilities = null);

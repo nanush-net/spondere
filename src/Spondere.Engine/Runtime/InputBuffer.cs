@@ -2,6 +2,12 @@ using Spondere.Abstractions.Ports;
 
 namespace Spondere.Engine.Runtime;
 
+/// <summary>Collects the values one input port receives until the port is satisfied.</summary>
+/// <remarks>
+/// Values arrive from the node's connected sources. The port is satisfied once every connected source has
+/// delivered under And semantics, or on the first delivery under Or semantics. A persistent port survives a
+/// completed run; a stopped run resets it with every other buffer.
+/// </remarks>
 internal sealed class InputBuffer
 {
     private readonly string _nodeId;
@@ -10,13 +16,14 @@ internal sealed class InputBuffer
     private readonly int _connectedSourceCount;
     private readonly bool _persistContent;
     private readonly List<object?> _payloads = [];
-    private readonly HashSet<string> _doneSourceIds = []; // a source node that delivered its payload to this target
+    private readonly HashSet<string> _doneSourceIds = [];
     private bool _satisfied;
 
     internal string NodeId => _nodeId;
 
     internal string PortName => _portName;
 
+    /// <summary>Invoked with the node id and port name when the port is satisfied.</summary>
     internal Action<string, string>? Satisfied;
 
     internal InputBuffer(string nodeId, string portName, ConvergenceSemantics convergence, int connectedSourceCount, bool persistContent)
@@ -28,6 +35,11 @@ internal sealed class InputBuffer
         _connectedSourceCount = connectedSourceCount;
     }
 
+    /// <summary>Appends a value delivered by one connected source.</summary>
+    /// <remarks>A port already satisfied in this round accepts further values without firing again.</remarks>
+    /// <param name="sourceNodeId">Id of the node that delivered the value.</param>
+    /// <param name="payload">The delivered value.</param>
+    /// <exception cref="InvalidOperationException">The convergence semantics are not recognized.</exception>
     internal void Append(string sourceNodeId, object? payload)
     {
         _payloads.Add(payload);
@@ -50,6 +62,8 @@ internal sealed class InputBuffer
         }
     }
 
+    /// <summary>Takes the values collected on the port and clears the round.</summary>
+    /// <returns>The values collected, in delivery order. Empty when none arrived.</returns>
     internal IReadOnlyList<object?> Consume()
     {
         List<object?> payloads = _payloads.ToList();
@@ -59,8 +73,8 @@ internal sealed class InputBuffer
         return payloads;
     }
 
-    // Run-end reset: persistent buffers survive a completed run (queue-node
-    // content); an abort resets everything, persistence included.
+    /// <summary>Clears the buffer at the end of a run.</summary>
+    /// <param name="includePersistent">False keeps a persistent buffer's values across a completed run; true resets every buffer.</param>
     internal void Reset(bool includePersistent)
     {
         if (!includePersistent && _persistContent)

@@ -13,7 +13,7 @@ import {
 
 // Derived chat timeline. Built from projection state and patched from the same
 // ProjectionStateChanged push. This is not a second state path: it is derived
-// from projection state and lives in the TanStack cache (invariant 1).
+// from projection state and lives in the TanStack cache.
 //
 // Full rebuild only on change.isFull (activation, catch-up). Otherwise only the
 // runs named by the delta are recomposed - O(changed), not O(all runs).

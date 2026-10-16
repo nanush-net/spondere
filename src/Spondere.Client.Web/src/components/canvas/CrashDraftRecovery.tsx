@@ -4,7 +4,7 @@ import { useCrashDrafts, useDeleteDraft, useLoadDraft } from "../../queries/useC
 import { useEditorStore } from "../../store/editorStore";
 import type { DraftEntryDto } from "../../types/wire";
 
-// Launch recovery prompt (D-UI-024): a draft existing at launch means unsaved
+// Launch recovery prompt: a draft existing at launch means unsaved
 // work existed. Recover loads a draft into the editor (dirty) and opens the
 // editor; Discard deletes it. Later dismisses and leaves the drafts in place.
 // The body lists the drafts (name + saved time); every button lives in the

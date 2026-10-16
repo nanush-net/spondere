@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types;
 using Spondere.Core.Graphs;
@@ -7,8 +8,19 @@ using Spondere.Engine.Registries;
 
 namespace Spondere.Engine.Validation;
 
+/// <summary>Checks a graph's structure and produces the graph the runtime accepts.</summary>
+/// <remarks>
+/// The checks cover node type registration, edge endpoint existence, edge port existence, and port type
+/// matching. A graph that passes every check is wrapped in a validated graph together with its computed
+/// hash.
+/// </remarks>
 internal static class GraphValidator
 {
+    /// <summary>Validates a graph in full.</summary>
+    /// <param name="nodes">The graph's nodes.</param>
+    /// <param name="edges">The graph's edges.</param>
+    /// <param name="nodeRegistry">The registry the node types resolve against.</param>
+    /// <returns>A passing outcome carrying the validated graph, or a failing outcome carrying every issue found.</returns>
     public static ValidationOutcome Validate(IReadOnlyList<GraphNode> nodes, IReadOnlyList<GraphEdge> edges, NodeRegistry nodeRegistry)
     {
         List<ValidationIssue> issues = [];
@@ -53,10 +65,15 @@ internal static class GraphValidator
         return ValidationOutcome.Passed(new ValidatedGraph(archetypeGraph));
     }
 
-    // Load-time hash check (D-GE-030, D-GE-060). Recomputes the hash from
-    // the graph data + resolved node descriptors. Match: fast-wrap in
-    // ValidatedGraph. Mismatch: full revalidation - structural checks may
-    // also fail. Failure: return report.
+    /// <summary>Verifies a stored graph against its recorded hash.</summary>
+    /// <remarks>
+    /// The hash is recomputed from the graph data and the resolved node descriptors. A match wraps the graph
+    /// in a validated graph directly. A mismatch means the graph was modified after validation, so the graph
+    /// is validated in full, where the structural checks may also fail.
+    /// </remarks>
+    /// <param name="graph">The stored graph.</param>
+    /// <param name="nodeRegistry">The registry the node types resolve against.</param>
+    /// <returns>A passing outcome carrying the validated graph, or a failing outcome carrying the issues.</returns>
     internal static ValidationOutcome VerifyGraphHash(ArchetypeGraph graph, NodeRegistry nodeRegistry)
     {
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId = ResolveNodeDescriptors(graph.Nodes, nodeRegistry);
@@ -66,14 +83,20 @@ internal static class GraphValidator
         if (computedHash == graph.GraphHash)
             return ValidationOutcome.Passed(new ValidatedGraph(graph));
 
-        // Hash mismatch: the graph was modified after validation. Route to
-        // full validation - structural checks may also fail.
         return Validate(graph.Nodes, graph.Edges, nodeRegistry);
     }
 
-    // Run one named check across the whole graph, returning the first issue it
-    // finds or null. The UI calls this in real time during editing; each check
-    // is independently callable (D-GE-029). Unknown names are a wiring defect.
+    /// <summary>Runs one named check across the whole graph.</summary>
+    /// <remarks>
+    /// The UI calls a single check in real time while the graph is being edited. An unknown check name is a
+    /// wiring defect.
+    /// </remarks>
+    /// <param name="checkName">Name of the check to run.</param>
+    /// <param name="nodes">The graph's nodes.</param>
+    /// <param name="edges">The graph's edges.</param>
+    /// <param name="nodeRegistry">The registry the node types resolve against.</param>
+    /// <returns>The first issue the check found, or null when the check passed.</returns>
+    /// <exception cref="ArgumentException"><paramref name="checkName"/> names no check.</exception>
     internal static ValidationIssue? RunCheck(string checkName, IReadOnlyList<GraphNode> nodes, IReadOnlyList<GraphEdge> edges, NodeRegistry nodeRegistry)
     {
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId = ResolveNodeDescriptors(nodes, nodeRegistry);
@@ -88,6 +111,10 @@ internal static class GraphValidator
         };
     }
 
+    /// <summary>Checks that a node's type is registered.</summary>
+    /// <param name="node">The node to check.</param>
+    /// <param name="descriptor">The node type's descriptor, or null when the type is not registered.</param>
+    /// <returns>An issue naming the unregistered type, or null when the type is registered.</returns>
     internal static ValidationIssue? CheckNodeTypeRegistered(GraphNode node, NodeDescriptor? descriptor)
     {
         return descriptor is not null ? null
@@ -98,7 +125,11 @@ internal static class GraphValidator
             "Register/Install the node type or remove the node from the graph.");
     }
 
-    // The edge references a node id that is absent from the graph - one or both.
+    /// <summary>Checks that an edge's endpoint nodes exist in the graph.</summary>
+    /// <param name="edge">The edge to check.</param>
+    /// <param name="sourceExists">Whether the source node exists.</param>
+    /// <param name="targetExists">Whether the target node exists.</param>
+    /// <returns>An issue naming every missing endpoint, or null when both endpoints exist.</returns>
     internal static ValidationIssue? CheckEdgeNodeIds(GraphEdge edge, bool sourceExists, bool targetExists)
     {
         if (sourceExists && targetExists)
@@ -117,7 +148,11 @@ internal static class GraphValidator
             "Remove the edge or restore the node.");
     }
 
-    // The edge's endpoint node exists but declares no port under the wired name - one or both.
+    /// <summary>Checks that an edge's endpoint nodes declare the wired ports.</summary>
+    /// <param name="edge">The edge to check.</param>
+    /// <param name="sourcePort">The resolved source port, or null when the node declares no port under the wired name.</param>
+    /// <param name="targetPort">The resolved target port, or null when the node declares no port under the wired name.</param>
+    /// <returns>An issue naming every missing port, or null when both ports exist.</returns>
     internal static ValidationIssue? CheckEdgePortNames(GraphEdge edge, PortDescriptor? sourcePort, PortDescriptor? targetPort)
     {
         if (sourcePort is not null && targetPort is not null)
@@ -136,10 +171,14 @@ internal static class GraphValidator
             "Rewire the edge to an existing port or remove the edge.");
     }
 
+    /// <summary>Checks that the two ports an edge connects carry matching types.</summary>
+    /// <remarks>An input activation port accepts any type. Types match when the target port carries the activation signal, or when the two type names are equal.</remarks>
+    /// <param name="edge">The edge to check.</param>
+    /// <param name="sourcePort">The resolved source port.</param>
+    /// <param name="targetPort">The resolved target port.</param>
+    /// <returns>An issue naming the mismatched types, or null when the types match.</returns>
     internal static ValidationIssue? CheckEdgeTypeMatch(GraphEdge edge, PortDescriptor sourcePort, PortDescriptor targetPort)
     {
-        // D-GE-033: an input activation port accepts any type. Match when the
-        // target is the ActivationSignal placeholder, or the names are equal.
         return targetPort.TypeName == typeof(Abstractions.Types.Resources.ActivationSignal).Name
             || sourcePort.TypeName == targetPort.TypeName ? null
             : new ValidationIssue(
@@ -172,8 +211,11 @@ internal static class GraphValidator
         return null;
     }
 
-    // Port existence assumes the endpoint nodes exist - edge-node-exists owns
-    // the absent-node case, so an edge with a missing endpoint is skipped here.
+    /// <summary>Runs the port existence check across a graph.</summary>
+    /// <remarks>Port existence assumes the endpoint nodes exist. An edge with a missing endpoint belongs to the node existence check, so it is skipped here.</remarks>
+    /// <param name="edges">The graph's edges.</param>
+    /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
+    /// <returns>The first issue found, or null when the check passed.</returns>
     private static ValidationIssue? RunEdgePortExists(IReadOnlyList<GraphEdge> edges, Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId)
     {
         foreach (GraphEdge edge in edges)
@@ -187,8 +229,11 @@ internal static class GraphValidator
         return null;
     }
 
-    // Type match assumes both ports resolve - edge-port-exists owns the
-    // absent-port case, so an edge with a missing port is skipped here.
+    /// <summary>Runs the type match check across a graph.</summary>
+    /// <remarks>Type matching assumes both ports resolve. An edge with a missing port belongs to the port existence check, so it is skipped here.</remarks>
+    /// <param name="edges">The graph's edges.</param>
+    /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
+    /// <returns>The first issue found, or null when the check passed.</returns>
     private static ValidationIssue? RunEdgeTypeMatch(IReadOnlyList<GraphEdge> edges, Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId)
     {
         foreach (GraphEdge edge in edges)
@@ -206,8 +251,12 @@ internal static class GraphValidator
         return null;
     }
 
-    // Resolve both endpoint ports for an edge. False when either endpoint node
-    // is absent from the graph (the caller skips such edges).
+    /// <summary>Resolves both endpoint ports of an edge.</summary>
+    /// <param name="edge">The edge to resolve.</param>
+    /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
+    /// <param name="sourcePort">The resolved source port, or null when the node declares no port under the wired name.</param>
+    /// <param name="targetPort">The resolved target port, or null when the node declares no port under the wired name.</param>
+    /// <returns>False when either endpoint node is absent from the graph, in which case the caller skips the edge; true otherwise.</returns>
     private static bool TryResolveEdgePorts(
         GraphEdge edge,
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
@@ -264,10 +313,18 @@ internal static class GraphValidator
         return (sourcePort, targetPort);
     }
 
+    /// <summary>Computes the graph's fingerprint.</summary>
+    /// <remarks>
+    /// The hash covers the ordered node and edge data and the resolved node descriptors. Node type names come
+    /// from the graph data; the descriptor does not carry its own type name. Nodes and edges are ordered so
+    /// the hash does not depend on the order they were authored in.
+    /// </remarks>
+    /// <param name="nodes">The graph's nodes.</param>
+    /// <param name="edges">The graph's edges.</param>
+    /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
+    /// <returns>The lower-case hexadecimal SHA-256 hash of the graph's structure. Never null.</returns>
     private static string ComputeGraphHash(IReadOnlyList<GraphNode> nodes, IReadOnlyList<GraphEdge> edges, Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId)
     {
-        // Node type names come from the graph data (GraphNode.NodeType), not the
-        // descriptor - the descriptor no longer carries its own type name.
         Dictionary<string, string> nodeTypeByNodeId = nodes.ToDictionary(n => n.NodeId, n => n.NodeType);
 
         object payload = new
@@ -302,6 +359,9 @@ internal static class GraphValidator
         return Convert.ToHexString(SHA256.HashData(json)).ToLowerInvariant();
     }
 
+    /// <summary>Builds the key that identifies an edge in a validation issue.</summary>
+    /// <param name="edge">The edge to key.</param>
+    /// <returns>The source node and port joined to the target node and port by an arrow. Never null.</returns>
     private static string IssueKey(GraphEdge edge) =>
         $"{edge.SourceNodeId}.{edge.SourcePort}->{edge.TargetNodeId}.{edge.TargetPort}";
 }

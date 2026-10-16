@@ -11,7 +11,7 @@ interface NodePaletteProps {
   onDragStart: (nodeType: string) => void;
 }
 
-// Docked node palette (D-UI-016). Lists the registered node types grouped by
+// Docked node palette. Lists the registered node types grouped by
 // category, filtered by a substring search. Each card is draggable onto the
 // canvas; the drop creates a node at the cursor. Toggled from the editor header.
 export function NodePalette({ visible, onDragStart }: NodePaletteProps) {

@@ -4,11 +4,12 @@ using Spondere.Engine.Registries;
 
 namespace Spondere.Engine.Runtime;
 
-// Per-run capability composition: provider instances created by registered
-// factories at run start, keyed by interface for GetCapability<T>.
-// Application-scoped: pre-built instance, stored at construction.
-// Run-scoped: factory invoked at construction, stored.
-// Node-scoped: factory invoked per-node in ProvidersSnapshot.
+/// <summary>Builds the capability providers a run grants, and the snapshot one node sees.</summary>
+/// <remarks>
+/// An application-scoped capability is a pre-built instance stored at construction. A run-scoped capability
+/// is built by its factory at construction. A node-scoped capability is built by its factory per node, when
+/// the node's snapshot is taken.
+/// </remarks>
 internal sealed class CapabilityProviders
 {
     private readonly Dictionary<Type, object> _providersByInterface = [];
@@ -43,7 +44,9 @@ internal sealed class CapabilityProviders
         }
     }
 
-    // Granted, provider-instantiated capabilities for one node's context.
+    /// <summary>Builds the granted capabilities for one node's context.</summary>
+    /// <param name="node">The node about to start.</param>
+    /// <returns>The granted capabilities, keyed by interface. Empty when the node declares none.</returns>
     internal IReadOnlyDictionary<Type, object> ProvidersSnapshot(GraphNode node)
     {
         Dictionary<Type, object> capabilities = [];

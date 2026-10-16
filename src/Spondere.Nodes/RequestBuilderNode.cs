@@ -8,20 +8,36 @@ using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Nodes;
 
-// Request builder. Combines the LlmContext window with the
-// config-surfaced inference inputs (model, system prompt, parameters) into an
-// LlmInferenceRequest for the LLM node. A processing node: it transforms existing
-// content, so it writes no content_ref to the Event Stream.
+/// <summary>Combines the context window with the inference inputs into a request.</summary>
+/// <remarks>
+/// Takes the context window and the config-surfaced inputs for model, system prompt, and parameters, and
+/// produces the request the inference node dispatches.
+/// A processing node: it transforms content that already exists, so it writes no content to the Event
+/// Stream and emits no event.
+/// </remarks>
 public sealed class RequestBuilderNode : INode
 {
+    /// <summary>The input port carrying the context window.</summary>
     public static readonly InputPort<LlmContext> Context = new("context");
+
+    /// <summary>The input port carrying the model to invoke.</summary>
     public static readonly InputPort<ModelRef> Model = new("model");
+
+    /// <summary>The input port carrying the system prompt.</summary>
     public static readonly InputPort<SystemPrompt> SystemPrompt = new("system_prompt");
+
+    /// <summary>The input port carrying the sampling parameters.</summary>
     public static readonly InputPort<InferenceParameters> Parameters = new("parameters");
+
+    /// <summary>The output port carrying the composed request.</summary>
     public static readonly OutputPort<LlmInferenceRequest> Request = new("request");
 
+    /// <summary>The node author's default values for free-form inputs.</summary>
+    /// <value>Always null. The node takes no free-form inputs; its inputs arrive on its ports.</value>
     public NodeDefaults? Defaults => null;
 
+    /// <summary>The node's descriptor.</summary>
+    /// <value>Declares four input ports and one output port. Declares no capability. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Spondere",
@@ -29,6 +45,13 @@ public sealed class RequestBuilderNode : INode
         InputPorts: [Context.ToDescriptor(), Model.ToDescriptor(), SystemPrompt.ToDescriptor(), Parameters.ToDescriptor()],
         OutputPorts: [Request.ToDescriptor()]);
 
+    /// <summary>Composes the request from the node's inputs.</summary>
+    /// <remarks>
+    /// The system prompt is carried inline on the request. Resolving it to a content reference before the
+    /// adapter is not built yet.
+    /// </remarks>
+    /// <returns>A completed result carrying the request on <see cref="Request"/>, or a failed result when a required input is missing.</returns>
+    /// <exception cref="OperationCanceledException">The run is cancelled before the node composes the request.</exception>
     public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -44,9 +67,6 @@ public sealed class RequestBuilderNode : INode
         LlmInferenceRequest request = new()
         {
             Model = model,
-            // placeholder: inline for alpha. Becomes a content_ref resolved before
-            // the adapter (a request-builder concern), when the stream-state
-            // workstream lands.
             SystemPrompt = systemPrompt.Text,
             Parameters = parameters,
             LlmContext = llmContext

@@ -6,11 +6,13 @@ using Spondere.Core.Persistence;
 
 namespace Spondere.Client.Services;
 
-// Crash draft + backup file I/O (D-UI-024). Per-archetype JSON files under
-// {draftsDir}/{archetypeId}.json, written atomically (D-ES-018). On an explicit
-// save the draft is renamed into a rotating backup set - up to 10 per archetype,
-// oldest evicted, timestamped filenames. Per-device, client-side. Separate from
-// EntityService: this owns only draft/backup files.
+/// <summary>Owns an archetype's crash draft and its rotating backup set.</summary>
+/// <remarks>
+/// A draft is one JSON file per archetype, written atomically. An explicit save rotates the draft into the
+/// archetype's backup set, which keeps a fixed number of timestamped files and drops the oldest. The files live
+/// on the client, per device.
+/// This service owns draft and backup files only; entity storage belongs elsewhere.
+/// </remarks>
 public sealed class CrashDraftService
 {
     private const int MaxBackups = 10;
@@ -26,8 +28,10 @@ public sealed class CrashDraftService
         _logger = logger;
     }
 
-    // Write the draft atomically, stamped with the current time. Overwrites any
-    // prior draft for the archetype - one draft per archetype.
+    /// <summary>Saves an archetype's draft.</summary>
+    /// <remarks>Stamps the current time and replaces any prior draft, because an archetype holds one draft.</remarks>
+    /// <param name="draft">The draft to save.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
     public async Task SaveDraftAsync(CrashDraft draft, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(_draftsDir);
@@ -37,7 +41,11 @@ public sealed class CrashDraftService
         _logger.LogDebug("Saved crash draft for {ArchetypeId}", draft.ArchetypeId);
     }
 
-    // Null when no draft exists for the archetype (expected - nothing unsaved).
+    /// <summary>Loads an archetype's draft.</summary>
+    /// <remarks>A missing draft is an expected outcome: it means nothing is unsaved.</remarks>
+    /// <param name="archetypeId">Id of the archetype.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The draft, or null when the archetype has none.</returns>
     public async Task<CrashDraft?> LoadDraftAsync(string archetypeId, CancellationToken cancellationToken)
     {
         string path = DraftPath(archetypeId);
@@ -48,6 +56,9 @@ public sealed class CrashDraftService
         return JsonSerializer.Deserialize<CrashDraft>(json, SpondereJson.Options);
     }
 
+    /// <summary>Lists every saved draft.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>One draft per archetype. Empty when none exist. Never null.</returns>
     public async Task<IReadOnlyList<CrashDraft>> ListDraftsAsync(CancellationToken cancellationToken)
     {
         if (!Directory.Exists(_draftsDir))
@@ -64,7 +75,9 @@ public sealed class CrashDraftService
         return drafts;
     }
 
-    // Remove the archetype's draft. False when there was none (expected).
+    /// <summary>Deletes an archetype's draft.</summary>
+    /// <param name="archetypeId">Id of the archetype.</param>
+    /// <returns>True when a draft was deleted; false when the archetype had none.</returns>
     public bool DeleteDraft(string archetypeId)
     {
         string path = DraftPath(archetypeId);
@@ -76,8 +89,9 @@ public sealed class CrashDraftService
         return true;
     }
 
-    // On explicit save: move the draft into the archetype's backup set, then
-    // evict the oldest beyond the cap. A no-op when no draft exists.
+    /// <summary>Rotates an archetype's draft into its backup set.</summary>
+    /// <remarks>Does nothing when the archetype has no draft.</remarks>
+    /// <param name="archetypeId">Id of the archetype.</param>
     public void RenameToBackup(string archetypeId)
     {
         string draftPath = DraftPath(archetypeId);
@@ -94,8 +108,9 @@ public sealed class CrashDraftService
         _logger.LogInformation("Rotated crash draft to backup for {ArchetypeId}", archetypeId);
     }
 
-    // Timestamp filenames sort lexically = chronologically; drop the oldest
-    // until the cap holds.
+    /// <summary>Drops the oldest backups until the archetype's backup set is within its cap.</summary>
+    /// <remarks>Timestamped filenames sort chronologically, so the oldest files come first.</remarks>
+    /// <param name="backupDir">The archetype's backup directory.</param>
     private static void EvictOldBackups(string backupDir)
     {
         List<string> backups = Directory
@@ -110,8 +125,13 @@ public sealed class CrashDraftService
     private string DraftPath(string archetypeId) => Path.Combine(_draftsDir, $"{archetypeId}.json");
 }
 
-// The draft's content: the editing document plus the last-validated hash
-// (D-UI-024). SavedAt is stamped by the service on write.
+/// <summary>An unsaved editing document and the hash of its last valid state.</summary>
+/// <param name="ArchetypeId">Id of the archetype the draft belongs to.</param>
+/// <param name="Name">The archetype's name as edited.</param>
+/// <param name="Graph">The graph as edited.</param>
+/// <param name="Layout">The config page layout as edited.</param>
+/// <param name="LastValidatedHash">Hash of the graph's last valid state, or null.</param>
+/// <param name="SavedAt">Time the service stamped the draft on write.</param>
 public sealed record CrashDraft(
     string ArchetypeId,
     string Name,

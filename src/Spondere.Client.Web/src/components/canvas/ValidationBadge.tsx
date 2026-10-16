@@ -3,7 +3,7 @@ import { Tooltip } from "../ui/Tooltip";
 
 // "Archetype Validated" badge in the editor header. Reads the editor document's
 // lastValidatedHash (the single source of the validated state). Any structural
-// mutation clears it (the badge goes stale on the next edit, D-UI-030); position,
+// mutation clears it (the badge goes stale on the next edit); position,
 // display-name, and config edits do not - none of them is in the graph hash.
 // The hover hint (shared Tooltip) carries the hash for reference; the visible
 // label stays the plain validated state.

@@ -5,10 +5,12 @@ using Spondere.Core.Events;
 
 namespace Spondere.Client.Hubs;
 
-// Singleton bridge: subscribes to EntityService.OnEntityCreated once,
-// broadcasts RosterUpdated to all RosterHub clients. Keeps EntityService
-// free of SignalR dependencies. Same pattern as StreamNotifier.
-// (D-UI-045: global scope - roster updates, instance changes.)
+/// <summary>Bridges entity changes to every connected browser.</summary>
+/// <remarks>
+/// Subscribes to the entity service's events once and broadcasts to all roster clients, which keeps the entity
+/// service free of SignalR dependencies. The scope is global: roster updates and instance changes reach every
+/// connected browser.
+/// </remarks>
 internal sealed class RosterNotifier
 {
     private readonly IHubContext<RosterHub> _hubContext;
@@ -25,7 +27,8 @@ internal sealed class RosterNotifier
         _logger = logger;
     }
 
-    // Called once on app startup. Wires the entity event subscriptions.
+    /// <summary>Wires the entity event subscriptions.</summary>
+    /// <remarks>Called once at startup.</remarks>
     internal void Start()
     {
         _entityService.OnEntityCreated += OnEntityCreated;
@@ -38,9 +41,9 @@ internal sealed class RosterNotifier
         _logger.LogInformation("Roster notifier started");
     }
 
-    // Broadcasts to all connected browsers. Sends the entity type name
-    // alongside the entity so the browser can merge into the correct
-    // roster array. The browser does a targeted setQueryData append - no full roster refetch.
+    /// <summary>Broadcasts a created entity to every browser.</summary>
+    /// <remarks>Sends the entity type name alongside the entity, so the browser merges it into the right roster list without refetching.</remarks>
+    /// <param name="entity">The created entity.</param>
     private void OnEntityCreated(ISpondereEntity entity)
     {
         string entityTypeName = entity.GetType().Name;
@@ -52,9 +55,9 @@ internal sealed class RosterNotifier
         _logger.LogDebug("Pushed roster update for {EntityType}", entityTypeName);
     }
 
-    // Broadcasts an archetype save to all connected browsers. Sends the
-    // archetype ID so the browser invalidates that archetype's cache entry and
-    // the catalog list.
+    /// <summary>Broadcasts an archetype save to every browser.</summary>
+    /// <remarks>Sends the archetype id, so the browser invalidates that archetype's cache entry and the catalog list.</remarks>
+    /// <param name="archetype">The saved archetype.</param>
     private void OnArchetypeUpdated(Archetype archetype)
     {
         _ = _hubContext.Clients
@@ -64,9 +67,9 @@ internal sealed class RosterNotifier
         _logger.LogDebug("Pushed archetype update for {ArchetypeId}", archetype.Id);
     }
 
-    // Broadcasts an instance update to all connected browsers. Sends the
-    // instance ID so the browser invalidates that instance's cache entry and
-    // the catalog list - a rename (or any instance edit) then reads fresh.
+    /// <summary>Broadcasts an instance update to every browser.</summary>
+    /// <remarks>Sends the instance id, so the browser invalidates that instance's cache entry and the catalog list.</remarks>
+    /// <param name="instance">The updated instance.</param>
     private void OnInstanceUpdated(Instance instance)
     {
         _ = _hubContext.Clients
@@ -76,8 +79,9 @@ internal sealed class RosterNotifier
         _logger.LogDebug("Pushed instance update for {InstanceId}", instance.Id);
     }
 
-    // Broadcasts stream deletion to all connected browsers. Sends the stream
-    // ID so the browser can remove it from the roster cache.
+    /// <summary>Broadcasts a stream deletion to every browser.</summary>
+    /// <remarks>Sends the stream id, so the browser removes it from the roster cache.</remarks>
+    /// <param name="streamId">Id of the deleted stream.</param>
     private void OnEventStreamDeleted(string streamId)
     {
         _ = _hubContext.Clients
@@ -87,8 +91,9 @@ internal sealed class RosterNotifier
         _logger.LogDebug("Pushed stream deletion for {StreamId}", streamId);
     }
 
-    // Broadcasts a stream rename to all connected browsers. Sends the renamed
-    // entity so the browser replaces that single roster entry by id.
+    /// <summary>Broadcasts a stream rename to every browser.</summary>
+    /// <remarks>Sends the renamed entity, so the browser replaces that single roster entry by id.</remarks>
+    /// <param name="eventStream">The renamed stream.</param>
     private void OnEventStreamRenamed(EventStream eventStream)
     {
         _ = _hubContext.Clients
@@ -98,8 +103,9 @@ internal sealed class RosterNotifier
         _logger.LogDebug("Pushed stream rename for {StreamId}", eventStream.Id);
     }
 
-    // Broadcasts an un-promote to all connected browsers. Sends the promoted ID
-    // so the browser removes that roster entry.
+    /// <summary>Broadcasts an un-promote to every browser.</summary>
+    /// <remarks>Sends the promotion record's id, so the browser removes that roster entry.</remarks>
+    /// <param name="promotedId">Id of the removed promotion record.</param>
     private void OnPromotedDeleted(string promotedId)
     {
         _ = _hubContext.Clients
@@ -109,9 +115,9 @@ internal sealed class RosterNotifier
         _logger.LogDebug("Pushed un-promote for {PromotedId}", promotedId);
     }
 
-    // Broadcasts an instance archive to all connected browsers. Sends the
-    // instance ID so the browser drops it from the catalog cache. Its streams
-    // and promoted entries are pushed separately by their own deletes.
+    /// <summary>Broadcasts an instance archive to every browser.</summary>
+    /// <remarks>Sends the instance id, so the browser drops it from the catalog cache. Its streams and promotion records are pushed by their own deletions.</remarks>
+    /// <param name="instanceId">Id of the archived instance.</param>
     private void OnInstanceDeleted(string instanceId)
     {
         _ = _hubContext.Clients

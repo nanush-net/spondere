@@ -11,9 +11,12 @@ using Spondere.Engine.Validation;
 
 namespace Spondere.Client.Hubs;
 
-// Global scope hub. One connection per browser, lives for the session.
-// Thin pass-through to EntityService. No group management.
-// (D-UI-045: global scope - roster updates, instance changes, connection status.)
+/// <summary>The hub the browser holds for the whole session.</summary>
+/// <remarks>
+/// The scope is global: roster updates, instance changes, and connection status reach one connection per
+/// browser, which lives for the session. The hub is a thin pass-through to the client services and manages no
+/// groups of its own.
+/// </remarks>
 public sealed class RosterHub : Hub
 {
     private readonly EntityService _entityService;
@@ -45,15 +48,16 @@ public sealed class RosterHub : Hub
         _logger = logger;
     }
 
-    // Latest run status per stream. The browser seeds its status map from this
-    // on connect so a refresh reflects runs already in flight. Global scope
-    // (D-UI-045) - same hub as the roster, not the per-stream hub.
+    /// <summary>Gets the latest run status per stream.</summary>
+    /// <remarks>The browser seeds its status map from this on connect, so a refresh reflects the runs already in flight. The scope is global, so this lives on the roster hub rather than the per-stream hub.</remarks>
+    /// <returns>The status per stream id. Empty when no run has reported a status.</returns>
     public Task<IReadOnlyDictionary<string, string>> GetStreamStatuses()
         => Task.FromResult(_runService.GetStreamStatuses());
 
-    // Fetch all roster data in one call. Browser caches under ['roster'].
-    // CancellationToken comes from Context.ConnectionAborted - SignalR does
-    // not auto-inject it for client-invoked methods.
+    /// <summary>Fetches the whole roster in one call.</summary>
+    /// <remarks>Cancellation comes from the connection, because SignalR does not inject a token into a client-invoked method.</remarks>
+    /// <returns>The promoted entries and the streams. Never null.</returns>
+    /// <exception cref="Exception">A store read failed. The failure is logged and rethrown.</exception>
     public async Task<RosterDto> GetRoster()
     {
         try
@@ -76,12 +80,16 @@ public sealed class RosterHub : Hub
         }
     }
 
+    /// <summary>Gets an archetype.</summary>
+    /// <param name="id">Id of the archetype to read.</param>
+    /// <returns>The archetype, or null when it does not exist.</returns>
     public Task<Archetype?> GetArchetype(string id)
         => _entityService.GetArchetypeAsync(id, Context.ConnectionAborted);
 
-    // Create a new archetype (empty graph, default name). The client process
-    // mints the ID (D-UI-028); the browser opens the editor with the returned
-    // entity's real ID.
+    /// <summary>Creates an archetype with an empty graph.</summary>
+    /// <remarks>The client process mints the id, and the browser opens the editor with the returned entity's id.</remarks>
+    /// <param name="name">The archetype's name.</param>
+    /// <returns>The created archetype. Never null.</returns>
     public Task<Archetype> CreateArchetype(string name)
         => _entityService.CreateArchetypeAsync(
             name,
@@ -89,11 +97,14 @@ public sealed class RosterHub : Hub
             new ConfigPageLayout([]),
             Context.ConnectionAborted);
 
-    // Save an archetype from the editor. The browser sends the full entity with
-    // a stale validation hash (empty by design, D-GE-030); the load-time hash
-    // check catches it. The client process persists and fires OnArchetypeUpdated.
-    // The hub is the composition point: on success it rotates the crash draft
-    // into the backup set (D-UI-024) - the browser knows nothing about drafts.
+    /// <summary>Saves an archetype from the editor.</summary>
+    /// <remarks>
+    /// The browser sends the whole entity with a stale validation hash, which the load-time hash check catches.
+    /// On success the hub rotates the crash draft into the backup set, so the browser needs no knowledge of
+    /// drafts.
+    /// </remarks>
+    /// <param name="archetype">The archetype to save.</param>
+    /// <returns>The saved archetype. Never null.</returns>
     public async Task<Archetype> UpdateArchetype(Archetype archetype)
     {
         Archetype updated = await _entityService.UpdateArchetypeAsync(archetype, Context.ConnectionAborted);
@@ -101,8 +112,10 @@ public sealed class RosterHub : Hub
         return updated;
     }
 
-    // Full graph validation (D-GE-020). GraphValidator stays internal to Engine;
-    // the DTOs map at this boundary. A pass carries the validation hash (D-GE-021).
+    /// <summary>Validates a graph in full.</summary>
+    /// <remarks>The engine's validator stays internal; the hub maps its outcome onto the wire types. A passing result carries the graph's validation hash.</remarks>
+    /// <param name="graph">The graph to validate.</param>
+    /// <returns>The validation result, carrying the hash on a pass and the issues on a failure. Never null.</returns>
     public Task<ValidationResultDto> ValidateGraph(ArchetypeGraph graph)
     {
         ValidationOutcome outcome = GraphValidator.Validate(graph.Nodes, graph.Edges, _nodeRegistry);
@@ -116,8 +129,12 @@ public sealed class RosterHub : Hub
         return Task.FromResult(new ValidationResultDto(false, string.Empty, issues));
     }
 
-    // One individual check in real time during editing (D-GE-029). Returns the
-    // first issue the check finds, or null when the graph passes it.
+    /// <summary>Runs one validation check against a graph.</summary>
+    /// <remarks>The browser calls this in real time while the graph is edited.</remarks>
+    /// <param name="checkName">Name of the check to run.</param>
+    /// <param name="graph">The graph to check.</param>
+    /// <returns>The first issue the check found, or null when the graph passes it.</returns>
+    /// <exception cref="ArgumentException"><paramref name="checkName"/> names no check.</exception>
     public Task<ValidationIssueDto?> RunCheck(string checkName, ArchetypeGraph graph)
     {
         ValidationIssue? issue = GraphValidator.RunCheck(checkName, graph.Nodes, graph.Edges, _nodeRegistry);
@@ -127,8 +144,10 @@ public sealed class RosterHub : Hub
     private static ValidationIssueDto ToValidationIssueDto(ValidationIssue issue) =>
         new(issue.Check, issue.Key, issue.Problem, issue.Resolution);
 
-    // --- Crash draft (global scope, D-UI-024) ---
-
+    /// <summary>Saves a crash draft for an archetype.</summary>
+    /// <remarks>The scope is global; the draft belongs to the archetype, not to a stream.</remarks>
+    /// <param name="draft">The draft to save.</param>
+    /// <returns>A task that completes when the draft is saved.</returns>
     public Task SaveCrashDraft(DraftPayloadDto draft)
         => _crashDraftService.SaveDraftAsync(
             new CrashDraft(
@@ -140,6 +159,9 @@ public sealed class RosterHub : Hub
                 DateTime.UtcNow),
             Context.ConnectionAborted);
 
+    /// <summary>Loads an archetype's crash draft.</summary>
+    /// <param name="archetypeId">Id of the archetype.</param>
+    /// <returns>The draft's payload, or null when the archetype has no draft.</returns>
     public async Task<DraftPayloadDto?> LoadCrashDraft(string archetypeId)
     {
         CrashDraft? draft = await _crashDraftService.LoadDraftAsync(archetypeId, Context.ConnectionAborted);
@@ -148,6 +170,8 @@ public sealed class RosterHub : Hub
             : new DraftPayloadDto(draft.ArchetypeId, draft.Name, draft.Graph, draft.Layout, draft.LastValidatedHash);
     }
 
+    /// <summary>Lists the saved crash drafts.</summary>
+    /// <returns>One entry per draft. Empty when none exist. Never null.</returns>
     public async Task<IReadOnlyList<DraftEntryDto>> ListCrashDrafts()
     {
         IReadOnlyList<CrashDraft> drafts = await _crashDraftService.ListDraftsAsync(Context.ConnectionAborted);
@@ -156,12 +180,15 @@ public sealed class RosterHub : Hub
             .ToList();
     }
 
+    /// <summary>Deletes an archetype's crash draft.</summary>
+    /// <param name="archetypeId">Id of the archetype.</param>
+    /// <returns>True when a draft was deleted; false when the archetype had none.</returns>
     public Task<bool> DeleteCrashDraft(string archetypeId)
         => Task.FromResult(_crashDraftService.DeleteDraft(archetypeId));
 
-    // All registered node descriptors, for the canvas palette and drag-time
-    // connection validation. NodeRegistry is internal to Engine; Client has
-    // InternalsVisibleTo. The registry is already in DI as a singleton.
+    /// <summary>Gets every registered node type's descriptor.</summary>
+    /// <remarks>Feeds the canvas palette and drag-time connection validation.</remarks>
+    /// <returns>The descriptors. Empty when no node is registered. Never null.</returns>
     public Task<NodeDescriptorListDto> GetNodeDescriptors()
     {
         IReadOnlyList<NodeDescriptorDto> descriptors = _nodeRegistry
@@ -177,9 +204,10 @@ public sealed class RosterHub : Hub
         return Task.FromResult(new NodeDescriptorListDto(descriptors));
     }
 
-    // Maps PortDescriptor -> PortDescriptorDto. Enum values become strings so
-    // the browser sees "Input"/"Output" and "And"/"Or" directly. TypeDefinition
-    // is resolved from the registry; null when the port's type is not registered.
+    /// <summary>Maps a port descriptor onto its wire type.</summary>
+    /// <remarks>Enum values become strings, so the browser reads them directly. The type definition is resolved from the registry and is null when the port's type is not registered.</remarks>
+    /// <param name="p">The descriptor to map.</param>
+    /// <returns>The wire type. Never null.</returns>
     private PortDescriptorDto ToPortDto(PortDescriptor p)
     {
         TypeDefinitionDto? typeDefinition = null;
@@ -203,66 +231,110 @@ public sealed class RosterHub : Hub
             typeDefinition);
     }
 
+    /// <summary>Gets an instance.</summary>
+    /// <param name="id">Id of the instance to read.</param>
+    /// <returns>The instance, or null when it does not exist.</returns>
     public Task<Instance?> GetInstance(string id)
         => _entityService.GetInstanceAsync(id, Context.ConnectionAborted);
 
-    // --- Catalog (global scope) - independent of the roster fetch ---
-
+    /// <summary>Lists every instance.</summary>
+    /// <returns>The instances. Empty when none exist. Never null.</returns>
     public Task<IReadOnlyList<Instance>> ListInstances()
         => _entityService.ListInstancesAsync(Context.ConnectionAborted);
 
+    /// <summary>Lists every archetype.</summary>
+    /// <returns>The archetypes. Empty when none exist. Never null.</returns>
     public Task<IReadOnlyList<Archetype>> ListArchetypes()
         => _entityService.ListArchetypesAsync(Context.ConnectionAborted);
 
+    /// <summary>Creates a stream.</summary>
+    /// <param name="name">The stream's display name.</param>
+    /// <param name="instanceRef">The instance the stream relates to, or null.</param>
+    /// <returns>The created stream. Never null.</returns>
     public Task<EventStream> CreateStream(string name, string? instanceRef)
         => _entityService.CreateEventStreamAsync(name, instanceRef, Context.ConnectionAborted);
 
+    /// <summary>Creates an instance from an archetype and a profile.</summary>
+    /// <param name="archetypeRef">Id of the archetype to build from.</param>
+    /// <param name="profile">The profile holding the instance's config values.</param>
+    /// <param name="name">The instance's name, or null.</param>
+    /// <returns>The created instance. Never null.</returns>
     public Task<Instance> CreateInstance(string archetypeRef, Profile profile, string? name)
         => _entityService.CreateInstanceAsync(name, archetypeRef, profile, null, Context.ConnectionAborted);
 
+    /// <summary>Renames an instance.</summary>
+    /// <param name="instanceId">Id of the instance to rename.</param>
+    /// <param name="name">The new name.</param>
+    /// <returns>The renamed instance, or null when it does not exist.</returns>
     public Task<Instance?> RenameInstance(string instanceId, string name)
         => _entityService.RenameInstanceAsync(instanceId, name, Context.ConnectionAborted);
 
+    /// <summary>Adds an instance to the current user's roster.</summary>
+    /// <param name="instanceRef">Id of the instance to add.</param>
+    /// <returns>The created promotion record. Never null.</returns>
     public Task<Promoted> CreatePromoted(string instanceRef)
         => _entityService.CreatePromotedAsync(instanceRef, Context.ConnectionAborted);
 
+    /// <summary>Removes an instance from the current user's roster.</summary>
+    /// <param name="promotedId">Id of the promotion record to remove.</param>
+    /// <returns>True when the record was deleted; false when it did not exist.</returns>
     public Task<bool> DeletePromoted(string promotedId)
         => _entityService.DeletePromotedAsync(promotedId, Context.ConnectionAborted);
 
-    // Archive an instance: its streams (tapes preserved) and promoted entries
-    // are removed too, then the instance itself. Each delete pushes its own
-    // event, so the roster and catalog update without a full refetch.
+    /// <summary>Archives an instance.</summary>
+    /// <remarks>Its streams and promotion records are removed too, with the tapes preserved. Each deletion reports its own event, so the roster and catalog update without a refetch.</remarks>
+    /// <param name="instanceId">Id of the instance to archive.</param>
+    /// <returns>True when the instance was deleted; false when it did not exist.</returns>
     public Task<bool> DeleteInstance(string instanceId)
         => _entityService.DeleteInstanceAsync(instanceId, Context.ConnectionAborted);
 
+    /// <summary>Renames a stream.</summary>
+    /// <param name="streamId">Id of the stream to rename.</param>
+    /// <param name="name">The new display name.</param>
+    /// <returns>The renamed stream, or null when it does not exist.</returns>
     public Task<EventStream?> RenameStream(string streamId, string name)
         => _entityService.RenameEventStreamAsync(streamId, name, Context.ConnectionAborted);
 
+    /// <summary>Deletes a stream's metadata entity.</summary>
+    /// <param name="streamId">Id of the stream to delete.</param>
+    /// <returns>True when the entity was deleted; false when it did not exist.</returns>
     public Task<bool> DeleteStream(string streamId)
         => _entityService.DeleteEventStreamAsync(streamId, Context.ConnectionAborted);
 
-    // --- Config surface + instance profile (global scope) ---
-
+    /// <summary>Gets an archetype's config surface.</summary>
+    /// <param name="archetypeId">Id of the archetype.</param>
+    /// <returns>The config surface, carrying the extracted inputs and any issue. Never null.</returns>
     public Task<ConfigSurfaceDto> GetConfigSurface(string archetypeId)
         => _configService.GetConfigSurfaceAsync(archetypeId, Context.ConnectionAborted);
 
+    /// <summary>Updates an instance's profile.</summary>
+    /// <param name="instanceId">Id of the instance.</param>
+    /// <param name="profile">The profile to save.</param>
+    /// <returns>The update result, carrying the instance and any issue. Never null.</returns>
     public Task<UpdateProfileResult> UpdateInstanceProfile(string instanceId, Profile profile)
         => _configService.UpdateInstanceProfileAsync(instanceId, profile, Context.ConnectionAborted);
 
-    // Read-only structural validation of an instance's stored profile. Used by
-    // the catalog to flag profile issues (e.g. an unconfigured model) without
-    // saving. No write path.
+    /// <summary>Validates an instance's stored profile.</summary>
+    /// <remarks>Read-only, so the catalog can flag profile issues without saving.</remarks>
+    /// <param name="instanceId">Id of the instance.</param>
+    /// <returns>The issues found. Empty when the profile is valid. Never null.</returns>
     public Task<IReadOnlyList<ConfigIssueDto>> ValidateInstanceProfile(string instanceId)
         => _configService.ValidateInstanceProfileAsync(instanceId, Context.ConnectionAborted);
 
-    // --- Local pool management (global scope) ---
-
+    /// <summary>Gets a pool's entries.</summary>
+    /// <param name="poolName">Name of the pool.</param>
+    /// <returns>The pool's entries. Empty when the pool holds none. Never null.</returns>
     public async Task<IReadOnlyList<PoolEntryDto>> GetPoolEntries(string poolName)
     {
         IReadOnlyList<PoolEntry> entries = await _poolService.GetPoolEntriesAsync(poolName, Context.ConnectionAborted);
         return entries.Select(ToPoolEntryDto).ToList();
     }
 
+    /// <summary>Adds an entry to a pool.</summary>
+    /// <param name="poolName">Name of the pool.</param>
+    /// <param name="entry">The entry to add.</param>
+    /// <returns>The pool's entries after the addition. Never null.</returns>
+    /// <exception cref="InvalidOperationException">The pool already holds an entry with the id.</exception>
     public async Task<IReadOnlyList<PoolEntryDto>> AddPoolEntry(string poolName, PoolEntryDto entry)
     {
         PoolEntry poolEntry = new() { Id = entry.Id, Properties = entry.Properties };
@@ -270,6 +342,11 @@ public sealed class RosterHub : Hub
         return entries.Select(ToPoolEntryDto).ToList();
     }
 
+    /// <summary>Updates an entry in a pool.</summary>
+    /// <param name="poolName">Name of the pool.</param>
+    /// <param name="originalId">The entry's current id.</param>
+    /// <param name="entry">The entry to store.</param>
+    /// <returns>The pool's entries after the update. Never null.</returns>
     public async Task<IReadOnlyList<PoolEntryDto>> UpdatePoolEntry(string poolName, string originalId, PoolEntryDto entry)
     {
         PoolEntry poolEntry = new() { Id = entry.Id, Properties = entry.Properties };
@@ -277,6 +354,10 @@ public sealed class RosterHub : Hub
         return entries.Select(ToPoolEntryDto).ToList();
     }
 
+    /// <summary>Removes an entry from a pool.</summary>
+    /// <param name="poolName">Name of the pool.</param>
+    /// <param name="entryId">Id of the entry to remove.</param>
+    /// <returns>The pool's entries after the removal. Never null.</returns>
     public async Task<IReadOnlyList<PoolEntryDto>> RemovePoolEntry(string poolName, string entryId)
     {
         IReadOnlyList<PoolEntry> entries = await _poolService.RemovePoolEntryAsync(poolName, entryId, Context.ConnectionAborted);

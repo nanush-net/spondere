@@ -3,23 +3,25 @@ using Spondere.Core.Graphs;
 
 namespace Spondere.Client.Hubs;
 
-// Wire DTOs for graph validation. Positional records, matching HubDtos.cs -
-// these cross the SignalR boundary and serialize with the hub's camelCase
-// protocol (not SpondereJson's snake_case storage format). The engine's
-// ValidationIssue/ValidationReport stay internal; the hub maps them here.
+/// <summary>One graph validation issue on the wire.</summary>
+/// <remarks>
+/// Crosses the SignalR boundary and serializes with the hub protocol, not the shared storage options. The
+/// engine's validation types stay internal; the hub maps them here.
+/// </remarks>
 public sealed record ValidationIssueDto(
     string Check,
     string? Key,
     string Problem,
     string Resolution);
 
+/// <summary>The outcome of validating a graph on the wire.</summary>
 public sealed record ValidationResultDto(
     bool Passed,
     string Hash,
     IReadOnlyList<ValidationIssueDto> Issues);
 
-// Crash draft wire types (D-UI-024). The payload carries the editing document
-// plus the last-validated hash; the entry is the recovery list row.
+/// <summary>A crash draft's payload on the wire.</summary>
+/// <remarks>Carries the editing document and the hash of its last valid state.</remarks>
 public sealed record DraftPayloadDto(
     string ArchetypeId,
     string Name,
@@ -27,6 +29,7 @@ public sealed record DraftPayloadDto(
     ConfigPageLayout Layout,
     string? LastValidatedHash);
 
+/// <summary>One crash draft's recovery list row on the wire.</summary>
 public sealed record DraftEntryDto(
     string ArchetypeId,
     string Name,

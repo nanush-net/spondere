@@ -5,7 +5,7 @@ import { invalidateInstanceStreamConfigs } from "./streamConfigCache";
 import type { Instance, Profile, UpdateProfileResult } from "../types/wire";
 
 // Mutation: RosterHub.UpdateInstanceProfile (instance config path). The profile
-// is saved whether or not it validates (D-CS-053), so a non-null instance means
+// is saved whether or not it validates, so a non-null instance means
 // the write happened: replace it in its per-instance cache, invalidate the
 // catalog instances query (updated metadata), and invalidate the profile-issues
 // query (which now reflects the stored profile, valid or not). The result's

@@ -3,9 +3,13 @@ using Spondere.Core.Events;
 
 namespace Spondere.Client.Events;
 
-// Composition point for per-stream event buses. GetOrCreate returns an IEventBus
-// (the engine receives it as IEventSink - the append-only seam). Internally holds
-// IEventStreamStore + one EventBus per event stream. (D-ES-025)
+/// <summary>Holds one event bus per stream.</summary>
+/// <remarks>
+/// A projection receives a bus as the append-only sink, and subscribes through the same object.
+/// Buses are created on first request and cached. Creation happens during activation and deactivation, not
+/// concurrently, so the cache is read without locking; that assumption breaks if concurrent multi-projection
+/// activation arrives.
+/// </remarks>
 internal sealed class EventBusRegistry
 {
     private readonly IEventStreamStore _store;
@@ -16,8 +20,9 @@ internal sealed class EventBusRegistry
         _store = store;
     }
 
-    // No lock: GetOrCreate is called during activate/deactivate, not concurrently.
-    // Revisit if concurrent multi-projection activation arrives.
+    /// <summary>Gets the bus for a stream, creating it when it does not exist.</summary>
+    /// <param name="eventStreamId">Id of the stream.</param>
+    /// <returns>The stream's bus. Never null.</returns>
     internal IEventBus GetOrCreate(string eventStreamId)
     {
         if (!_buses.TryGetValue(eventStreamId, out EventBus? bus))
@@ -29,8 +34,10 @@ internal sealed class EventBusRegistry
         return bus;
     }
 
-    // Convenience for multi-stream projections: subscribe to multiple event streams
-    // with one handler. Returns a single subscription handle.
+    /// <summary>Subscribes one handler to several streams.</summary>
+    /// <param name="eventStreamIds">Ids of the streams to subscribe to.</param>
+    /// <param name="handler">Handler called with the stream id and the appended envelope.</param>
+    /// <returns>One subscription covering every stream. Dispose it to unsubscribe from all. Never null.</returns>
     internal IDisposable SubscribeMultiple(string[] eventStreamIds, Action<string, EventEnvelope> handler)
     {
         List<IDisposable> subscriptions = new(eventStreamIds.Length);
@@ -40,11 +47,14 @@ internal sealed class EventBusRegistry
         return new CompositeSubscription(subscriptions);
     }
 
-    // Future: subscribe to all event streams of an instance, auto-subscribe new streams
-    // as they are created (live-join). (D-ES-025)
+    /// <summary>Subscribes one handler to every stream of an instance.</summary>
+    /// <remarks>Not built: instance-level subscription with live-join is a future direction.</remarks>
+    /// <param name="instanceId">Id of the instance.</param>
+    /// <param name="handler">Handler called with the stream id and the appended envelope.</param>
+    /// <returns>One subscription covering the instance's streams.</returns>
+    /// <exception cref="NotImplementedException">Instance-level subscription is not built.</exception>
     internal IDisposable SubscribeInstance(string instanceId, Action<string, EventEnvelope> handler)
     {
-        // placeholder - instance-level subscription with live-join (D-ES-025 future)
         throw new NotImplementedException();
     }
 

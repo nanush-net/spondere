@@ -6,11 +6,14 @@ using Spondere.Abstractions.Inference;
 
 namespace Spondere.Inference;
 
-// Single inference dispatcher class. Endpoint URL is config, not a type
-// distinction. Used by both local pool (client direct to localhost) and
-// server pool (server dispatches to provider).
-// The adapter is injected - swap providers by registering a different
-// IInferenceAdapter implementation.
+/// <summary>Dispatches inference requests to a provider endpoint over HTTP.</summary>
+/// <remarks>
+/// One dispatcher serves both pools: the endpoint URL is configuration, not a type distinction. A local pool
+/// points the endpoint at localhost; a server pool points it at a provider.
+/// The dispatcher owns transport; the adapter owns serialization, the request path, and response parsing. The
+/// adapter is injected, so swapping providers means registering a different <see cref="IInferenceAdapter"/>
+/// implementation.
+/// </remarks>
 public sealed class InferenceDispatcher : IInferenceDispatcher
 {
     private readonly HttpClient _httpClient;
@@ -26,6 +29,17 @@ public sealed class InferenceDispatcher : IInferenceDispatcher
         _logger = logger;
     }
 
+    /// <summary>Invokes inference and returns the structured result.</summary>
+    /// <remarks>
+    /// Sends the adapter's serialized request to the endpoint and parses the streaming response. Response
+    /// headers are read before the body, so tokens reach the content stream while the body is still arriving.
+    /// A failure raised by the adapter, such as an unsupported content type, propagates to the caller
+    /// unchanged.
+    /// </remarks>
+    /// <returns>The provider's result. The result carries the response content and, when the provider supplies it, reasoning content and a finish reason.</returns>
+    /// <exception cref="HttpRequestException">The provider returns a non-success status code, or the connection fails.</exception>
+    /// <exception cref="System.Text.Json.JsonException">A chunk of the provider's stream is not valid JSON.</exception>
+    /// <exception cref="OperationCanceledException">The dispatch is cancelled.</exception>
     public async Task<InferenceResult> InvokeAsync(LlmInferenceRequest request, IContentStream? contentStream, CancellationToken cancellationToken)
     {
         string json = _adapter.SerializeRequest(request);

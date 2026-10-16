@@ -12,14 +12,14 @@ import type { PoolEntryDto } from "../../types/wire";
 
 const MODELS_POOL = "spondere.models";
 
-// Local model pool manager. A pool entry has three parts (D-CS-050):
+// Local model pool manager. A pool entry has three parts:
 //   Spondere model id  - PoolEntry.Id, the match key config references resolve
 //                        against (e.g. "llama3-local").
 //   Provider model id  - the exact name the provider endpoint expects on the
 //                        wire (e.g. "llama3:latest"). Stored in Properties.
 //   Display name       - a friendly label for the UI. Stored in Properties.
 // Entries are editable (collapsible rows). The local pool is user-owned and
-// per-device (D-CS-040).
+// per-device.
 export function PoolManager() {
   const [draft, setDraft] = useState<PoolValues>(emptyValues());
 

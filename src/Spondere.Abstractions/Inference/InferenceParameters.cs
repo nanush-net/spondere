@@ -2,15 +2,22 @@ using Spondere.Abstractions.Types;
 
 namespace Spondere.Abstractions.Inference;
 
-// Inference parameters. Extensible: future fields (top_p, frequency_penalty,
-// presence_penalty, seed, stop, etc.) land here without changing the request
-// type. Config-surfaced as one free-form field (D-GE-061).
+/// <summary>The sampling parameters for an inference request.</summary>
+/// <remarks>
+/// Config-surfaced as one free-form field, so a profile supplies the whole parameter set. A null field
+/// leaves the choice to the provider.
+/// </remarks>
 public sealed record InferenceParameters : IGraphType
 {
+    /// <summary>The sampling temperature.</summary>
+    /// <value>Null leaves the choice to the provider.</value>
     public float? Temperature { get; init; }
 
+    /// <summary>The maximum number of tokens to generate.</summary>
+    /// <value>Null leaves the choice to the provider.</value>
     public int? MaxTokens { get; init; }
 
+    /// <summary>The type metadata for the parameter set.</summary>
     public static TypeDefinition TypeDefinition =>
         new()
         {

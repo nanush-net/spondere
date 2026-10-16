@@ -5,10 +5,10 @@ using Spondere.Inference;
 
 namespace Spondere.Server.Inference;
 
-// Orchestrates inference request lifecycle: starts the inference background
-// task, manages the session, and creates subscribers that drain the shared
-// buffer to an output stream. The handler owns the orchestration;
-// the endpoints are thin delegates.
+/// <summary>Orchestrates one inference request: starts the work, manages its session, and streams its output.</summary>
+/// <remarks>
+/// The handler owns orchestration; the endpoints are thin delegates.
+/// </remarks>
 internal sealed class InferenceRequestHandler
 {
     private static readonly JsonSerializerOptions WireJsonOptions = new()
@@ -30,10 +30,18 @@ internal sealed class InferenceRequestHandler
         _logger = logger;
     }
 
-    // Start a new inference request. Creates the session, fires the inference
-    // background task, then runs a subscriber to drain tokens to the output
-    // stream. Returns when the subscriber has drained all data
-    // (including the result line) or the client disconnects.
+    /// <summary>Starts an inference request and streams its output.</summary>
+    /// <remarks>
+    /// Inference runs as a background task, so it continues even when the requesting client disconnects. The
+    /// buffer is the source of truth, and a later reconnect reads from it.
+    /// The method returns once the subscriber has drained everything, including the result line, or the client
+    /// disconnects.
+    /// </remarks>
+    /// <param name="request">The inference request to dispatch.</param>
+    /// <param name="userId">Id of the user the request is scoped to.</param>
+    /// <param name="requestId">Id minted for the request.</param>
+    /// <param name="output">Stream to write the response lines to.</param>
+    /// <param name="cancellationToken">Cancels the drain. Does not cancel the inference itself.</param>
     internal async Task StartAsync(
         LlmInferenceRequest request,
         string userId,
@@ -46,18 +54,19 @@ internal sealed class InferenceRequestHandler
         ServerContentStream stream = new(requestId);
         _sessionManager.GetOrAdd(sessionKey, stream);
 
-        // Fire inference as a background task. CancellationToken.None:
-        // inference continues even if the POST client disconnects.
-        // The buffer is the source of truth; a GET reconnect can pick up.
         _ = RunInferenceAsync(request, stream, sessionKey, CancellationToken.None);
 
         BufferSubscriber subscriber = new(stream, output, 0);
         await subscriber.DrainAsync(cancellationToken);
     }
 
-    // Reconnect to an existing inference session. Creates a subscriber at
-    // the client's cursor position and drains from there. Returns false if
-    // the session is not found (expired or unknown).
+    /// <summary>Reconnects to an existing inference request and streams from a cursor.</summary>
+    /// <param name="requestId">Id of the request to reconnect to.</param>
+    /// <param name="userId">Id of the user the request is scoped to.</param>
+    /// <param name="from">Cursor position to resume from.</param>
+    /// <param name="output">Stream to write the response lines to.</param>
+    /// <param name="cancellationToken">Cancels the drain.</param>
+    /// <returns>False when the session is unknown or has expired; true when it was drained.</returns>
     internal async Task<bool> TryReconnectAsync(
         string requestId,
         string userId,
@@ -76,8 +85,15 @@ internal sealed class InferenceRequestHandler
         return true;
     }
 
-    // Background inference task. Dispatches to the provider, writes the
-    // result line to the buffer, then marks completion and schedules cleanup.
+    /// <summary>Runs inference and writes its outcome to the buffer.</summary>
+    /// <remarks>
+    /// The result, or the failure message, is appended as a line. The stream is marked complete and session
+    /// cleanup is scheduled whether inference succeeded, failed, or was cancelled.
+    /// </remarks>
+    /// <param name="request">The inference request to dispatch.</param>
+    /// <param name="stream">The buffer the output is written to.</param>
+    /// <param name="sessionKey">Key of the session the request belongs to.</param>
+    /// <param name="cancellationToken">Cancels the inference.</param>
     private async Task RunInferenceAsync(
         LlmInferenceRequest request,
         ServerContentStream stream,

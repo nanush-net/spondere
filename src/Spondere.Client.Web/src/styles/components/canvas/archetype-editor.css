@@ -1,7 +1,7 @@
 /* Spondere UI - Archetype Editor Viewport Styles */
 
-/* Fixed flex layout: header bar, then a body of palette + canvas. (Step 9 has
-   no inner FlexLayout; the archetype editor uses a simpler fixed layout.) */
+/* Fixed flex layout: header bar, then a body of palette + canvas. No inner
+   FlexLayout; the archetype editor uses a simpler fixed layout. */
 .archetype-editor {
   display: flex;
   flex-direction: column;
@@ -45,7 +45,7 @@
   gap: var(--space-xs);
 }
 
-/* Validated badge (D-UI-030): the fresh graph-validated state. Clears on any
+/* Validated badge: the fresh graph-validated state. Clears on any
    structural edit (editorStore clears lastValidatedHash); position, name, and
    config edits keep it. Sits right of the header action buttons. */
 .validation-badge {

@@ -9,21 +9,33 @@ using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Nodes;
 
-// Base extractor. Reads the run's Event Stream through the
-// stream-access capability, resolves each content-bearing event's
-// payload, and produces an LlmContext. Holds the generic mechanism - capability
-// lookup, the read, content resolution, run grouping, seq ordering, loop
-// flattening. A subclass supplies two policies: which events to read, and how
-// one resolved event becomes one context item. The base stays neutral about item
-// types - it never knows what a "thinking" or "tool_call" item is.
+/// <summary>Reads the Event Stream and produces the Llm Context window.</summary>
+/// <remarks>
+/// The base extractor holds the shared mechanism: capability lookup, the read, content resolution, run
+/// grouping, sequence ordering, and loop flattening. It reads the run's Event Stream through the
+/// stream-access capability and resolves each content-bearing event's payload.
+/// A subclass supplies two policies: which events to read, and how one resolved event becomes one context
+/// item. The base stays neutral about item types; it never interprets a "thinking" or "tool_call" item.
+/// </remarks>
 public abstract class ExtractorBaseNode : INode
 {
+    /// <summary>The output port carrying the produced context window.</summary>
     public static readonly OutputPort<LlmContext> Context = new("context");
 
+    /// <summary>The node's descriptor.</summary>
+    /// <value>Supplied by the subclass. Never null.</value>
     public abstract NodeDescriptor Descriptor { get; }
 
+    /// <summary>The node author's default values for free-form inputs.</summary>
+    /// <value>Null unless the subclass declares defaults.</value>
     public virtual NodeDefaults? Defaults => null;
 
+    /// <summary>Reads the stream and produces the context window.</summary>
+    /// <remarks>
+    /// Emits no events of its own; the extractor reads the stream and writes only its output port.
+    /// </remarks>
+    /// <returns>A completed result carrying the context window on <see cref="Context"/>, or a failed result when the stream-access capability is not granted, the subclass cannot read its inputs, or the stream references content that does not resolve.</returns>
+    /// <exception cref="OperationCanceledException">The run is cancelled during the read. The node is recorded as aborted.</exception>
     public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
         IEventStreamAccess? access = context.GetCapability<IEventStreamAccess>();
@@ -39,22 +51,31 @@ public abstract class ExtractorBaseNode : INode
         return await BuildLlmContextAsync(events, access, cancellationToken);
     }
 
-    // Policy: which events to read from the Event Stream. The subclass reads its
-    // own config here (inclusion flags); the base stays neutral about item types.
-    // Null on success (filter populated); a NodeResult.Fail when the subclass
-    // cannot read its inputs.
+    /// <summary>Supplies the policy for which events the extractor reads.</summary>
+    /// <remarks>The subclass reads its own config from the context. The base stays neutral about item types.</remarks>
+    /// <param name="filter">The event filter to read with. Set on success; null when the subclass cannot read its inputs.</param>
+    /// <returns>Null when the filter is populated, or a failed result when the subclass cannot read its inputs.</returns>
     protected abstract NodeResult? TryBuildContextFilter(INodeContext context, out EventFilter filter);
 
-    // Policy: one resolved event -> one context item, or null when the event
-    // carries no relevant content. The subclass owns the item type and the
-    // text/binary interpretation of the payload. No item-type knowledge in the base.
+    /// <summary>Supplies the policy for turning one resolved event into one context item.</summary>
+    /// <remarks>
+    /// The subclass owns the item type and the text or binary interpretation of the payload. The base holds
+    /// no item-type knowledge.
+    /// </remarks>
+    /// <param name="envelope">The event to map.</param>
+    /// <param name="contentRef">The content reference the event's payload was resolved from.</param>
+    /// <param name="content">The resolved content bytes.</param>
+    /// <returns>The context item, or null when the event carries no relevant content.</returns>
     protected abstract LlmContextItem? MapItem(EventEnvelope envelope, string contentRef, ReadOnlyMemory<byte> content);
 
-    // Resolves each content-bearing event's payload and groups the events into
-    // runs: one run per RunId, items ordered by seq. Runs keep first-appearance
-    // order; a run with no mapped items is dropped. A content_ref that does not
-    // resolve is a defect - content is content-addressed and append-only, so a
-    // dangling ref means the store lost content (guidelines section 3: fail loud).
+    /// <summary>Resolves each content-bearing event's payload and groups the events into runs.</summary>
+    /// <remarks>
+    /// One run per run id, with items ordered by sequence. Runs keep first-appearance order, and a run with
+    /// no mapped item is dropped.
+    /// A content reference that does not resolve is a defect: content is content-addressed and append-only,
+    /// so a dangling reference means the store lost content. The node fails rather than skipping it.
+    /// </remarks>
+    /// <returns>A completed result carrying the context window, or a failed result naming the content reference that did not resolve.</returns>
     private async Task<NodeResult> BuildLlmContextAsync(
         IReadOnlyList<EventEnvelope> events,
         IEventStreamAccess access,
@@ -95,8 +116,11 @@ public abstract class ExtractorBaseNode : INode
         return NodeResult.SetOutputPort(Context, new LlmContext { Runs = runs }).Complete();
     }
 
-    // Reads the content_ref off an event's data. False when the event carries no
-    // content - the extractor builds items only for content-bearing events.
+    /// <summary>Reads the content reference off an event's payload.</summary>
+    /// <remarks>The extractor builds items only for content-bearing events.</remarks>
+    /// <param name="envelope">The event to read.</param>
+    /// <param name="contentRef">The event's content reference. Empty when the event carries no content.</param>
+    /// <returns>True when the event carries a content reference; false otherwise.</returns>
     protected static bool TryGetContentRef(EventEnvelope envelope, out string contentRef)
     {
         contentRef = string.Empty;
@@ -112,9 +136,10 @@ public abstract class ExtractorBaseNode : INode
         return contentRef.Length > 0;
     }
 
-    // The innermost iteration of the envelope's nested loop context, or null. The
-    // envelope nests loops; an item flattens to a single iteration (the last
-    // entered). Inert for alpha - loops do not exist.
+    /// <summary>Reads the innermost iteration from an event's nested loop context.</summary>
+    /// <remarks>An item flattens to a single iteration, the last one entered. Inert for alpha - loops do not exist.</remarks>
+    /// <param name="loopContext">The event's nested loop context, or null.</param>
+    /// <returns>The innermost iteration number, or null outside a loop.</returns>
     protected static int? InnermostIteration(IReadOnlyList<LoopContextEntry>? loopContext)
     {
         if (loopContext is null || loopContext.Count == 0)

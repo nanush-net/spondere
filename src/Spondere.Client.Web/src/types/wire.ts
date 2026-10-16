@@ -2,10 +2,10 @@
 // the client process - every type the hub sends or receives.
 // Server-to-browser: System.Text.Json serializes object? by runtime type,
 // producing clean plain JSON. Browser receives native JS values.
-// (Resolved design point 1: no DTO needed for push direction.)
+// (No DTO is needed for the push direction.)
 
 // A per-user roster entry referencing an instance. Carries no display name -
-// the instance's own Name (D-CS-051) is the single shared label.
+// the instance's own Name is the single shared label.
 export interface Promoted {
   id: string;
   userId: string;
@@ -14,7 +14,7 @@ export interface Promoted {
 
 export interface Instance {
   id: string;
-  name: string | null; // D-CS-051
+  name: string | null;
   archetypeRef: string;
   profile: Profile;
   isPublic: boolean;
@@ -31,7 +31,7 @@ export interface EventStream {
 
 export interface Archetype {
   id: string;
-  name: string | null; // D-CS-051
+  name: string | null;
   graph: ArchetypeGraph;
   layout: ConfigPageLayout;
   validationHash: string;
@@ -182,7 +182,7 @@ export interface UpdateProfileResult {
   issues: ConfigIssueDto[];
 }
 
-// --- Config page layout (Archetype.layout, D-UI-033/D-UI-034) ---
+// --- Config page layout (Archetype.layout) ---
 
 export interface ConfigPageLayout {
   sections: LayoutSection[];

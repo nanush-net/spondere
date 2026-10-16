@@ -11,8 +11,8 @@ interface ModelRefPickerProps {
 
 // Pool-backed model picker. Radix Select populated from the pool entries query.
 // Emits a ModelRef-shaped value (the reference the profile carries - intent,
-// not a resolved resource, D-CS-017). Alpha: only the local pool is wired, so
-// the reference pool type is "local" (D-CS-040).
+// not a resolved resource). Alpha: only the local pool is wired, so
+// the reference pool type is "local".
 export function ModelRefPicker({ poolName, value, onChange }: ModelRefPickerProps) {
   const { data: entries, isLoading } = usePoolEntries(poolName);
   const selectedId = readModelId(value);

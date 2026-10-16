@@ -6,10 +6,11 @@ using Spondere.Core.Persistence;
 
 namespace Spondere.Client.Server;
 
-// IEventStreamStore backed by the Spondere server over HTTP. Calls ServerTransport
-// and deserializes EventEnvelope from the response. The engine's IEventSink
-// seam is unchanged - ConsoleEventSink wraps this the same way it wrapped
-// the local store.
+/// <summary>An event stream store backed by the server over HTTP.</summary>
+/// <remarks>
+/// Uses the shared transport and deserializes the event envelope from the response. The engine's sink seam is
+/// unchanged: a console mirror wraps this the same way it wrapped a local store.
+/// </remarks>
 internal sealed class RemoteEventStreamStore : IEventStreamStore
 {
     private readonly ServerTransport _transport;
@@ -19,6 +20,12 @@ internal sealed class RemoteEventStreamStore : IEventStreamStore
         _transport = transport;
     }
 
+    /// <summary>Appends one event to a stream.</summary>
+    /// <param name="eventStreamId">Id of the stream to append to.</param>
+    /// <param name="envelope">The event to append.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The appended event, carrying the sequence number the server assigned. Never null.</returns>
+    /// <exception cref="System.Net.Http.HttpRequestException">The response reports a failure status.</exception>
     public async ValueTask<EventEnvelope> AppendAsync(string eventStreamId, EventEnvelope envelope, CancellationToken cancellationToken)
     {
         string body = JsonSerializer.Serialize(envelope, SpondereJson.Options);
@@ -29,6 +36,12 @@ internal sealed class RemoteEventStreamStore : IEventStreamStore
         return JsonSerializer.Deserialize<EventEnvelope>(response, SpondereJson.Options)!;
     }
 
+    /// <summary>Reads a stream's events after a sequence number.</summary>
+    /// <param name="eventStreamId">Id of the stream to read.</param>
+    /// <param name="seq">Sequence number to read after.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The serialized events after the sequence number. Empty when none follow. Never null.</returns>
+    /// <exception cref="System.Net.Http.HttpRequestException">The response reports a failure status.</exception>
     public async ValueTask<IReadOnlyList<string>> ReadAfterAsync(string eventStreamId, long seq, CancellationToken cancellationToken)
     {
         string path = $"/streams/{eventStreamId}/read-after/{seq}";
@@ -37,6 +50,11 @@ internal sealed class RemoteEventStreamStore : IEventStreamStore
         return JsonSerializer.Deserialize<List<string>>(response, SpondereJson.Options)!;
     }
 
+    /// <summary>Reads every event of a stream.</summary>
+    /// <param name="eventStreamId">Id of the stream to read.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The stream's serialized events, in append order. Empty when the stream holds none. Never null.</returns>
+    /// <exception cref="System.Net.Http.HttpRequestException">The response reports a failure status.</exception>
     public async ValueTask<IReadOnlyList<string>> ReadAllAsync(string eventStreamId, CancellationToken cancellationToken)
     {
         string path = $"/streams/{eventStreamId}/read-all";

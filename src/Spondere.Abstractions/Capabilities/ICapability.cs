@@ -1,5 +1,9 @@
 namespace Spondere.Abstractions.Capabilities;
 
-// Marker interface for all capability contracts. Constrains Capability.Use<T>
-// and CapabilityRegistry.Register*<T> to actual capability interfaces.
+/// <summary>Marks an interface as a capability contract.</summary>
+/// <remarks>
+/// A node declares a capability by type on its descriptor and resolves it through
+/// <see cref="Nodes.INodeContext.GetCapability{T}"/>. The marker constrains capability declarations to
+/// real capability interfaces.
+/// </remarks>
 public interface ICapability;

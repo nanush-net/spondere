@@ -2,14 +2,18 @@ using Spondere.Core.Config;
 
 namespace Spondere.Config;
 
-// Structural config validation (D-CS-026, D-CS-033). Checks profile
-// shape against the config surface: keys exist, required inputs
-// covered. No pool validation - that requires runtime pool contexts
-// and lives in ConfigResolver. Separated from resolution so projection
-// open can call Validate alone (D-CS-026: projection open checks
-// completeness, not context).
+/// <summary>Checks a profile's shape against a graph's config surface.</summary>
+/// <remarks>
+/// The checks cover profile keys that match no input, and required inputs with no profile entry. Pool
+/// validation is not part of this check: it needs runtime pool data and belongs to resolution.
+/// Validation is separate from resolution so a projection can check completeness without resolving.
+/// </remarks>
 internal static class ConfigValidator
 {
+    /// <summary>Validates a profile against a config surface.</summary>
+    /// <param name="surface">The graph's config surface.</param>
+    /// <param name="profile">The profile to check.</param>
+    /// <returns>The issues found. A report with no issue when the profile is complete. Never null.</returns>
     public static ConfigValidationReport Validate(
         ConfigSurface surface,
         Profile profile)
@@ -22,8 +26,11 @@ internal static class ConfigValidator
         return new ConfigValidationReport(issues);
     }
 
-    // Profile has a key that no config-surfaced input matches. The graph
-    // was updated and an input was removed; the profile is stale.
+    /// <summary>Checks for profile keys that match no config-surfaced input.</summary>
+    /// <remarks>A key with no matching input means the graph changed and the input was removed, so the profile is stale.</remarks>
+    /// <param name="surface">The graph's config surface.</param>
+    /// <param name="profile">The profile to check.</param>
+    /// <param name="issues">The issues collected so far.</param>
     private static void CheckUnknownProfileKeys(
         ConfigSurface surface,
         Profile profile,
@@ -43,7 +50,11 @@ internal static class ConfigValidator
         }
     }
 
-    // Required inputs must have a profile entry. Optional inputs may be absent.
+    /// <summary>Checks that every required input has a profile entry.</summary>
+    /// <remarks>An optional input may be absent from the profile.</remarks>
+    /// <param name="surface">The graph's config surface.</param>
+    /// <param name="profile">The profile to check.</param>
+    /// <param name="issues">The issues collected so far.</param>
     private static void CheckRequiredInputsCovered(
         ConfigSurface surface,
         Profile profile,

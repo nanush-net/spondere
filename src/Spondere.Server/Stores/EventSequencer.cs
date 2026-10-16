@@ -2,17 +2,20 @@ using Spondere.Core.Persistence;
 
 namespace Spondere.Server.Stores;
 
-// Server-global seq mint with a persistent cursor file. The cursor is the
-// deletion-proof floor; at boot the composition derives the floor as the max of
-// cursor and stream tips.
+/// <summary>Mints sequence numbers for every event stream on the server.</summary>
+/// <remarks>
+/// One sequence order spans all streams. The last minted number is persisted to a cursor file, which is the
+/// deletion-proof floor: at boot the composition derives the floor as the higher of the cursor and the stream
+/// tips.
+/// </remarks>
 internal sealed class EventSequencer
 {
+    /// <summary>The name of the cursor file.</summary>
     public const string CursorFileName = "seq.cursor";
 
     private readonly string _cursorPath;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
 
-    // The last minted seq (boot floor), not the next one.
     private long _last;
 
     public EventSequencer(string root, long floor)
@@ -21,7 +24,9 @@ internal sealed class EventSequencer
         _last = floor;
     }
 
-    // Missing or corrupt cursor returns 0 - the boot max closes the floor.
+    /// <summary>Reads the persisted cursor.</summary>
+    /// <param name="root">The data root the cursor file lives under.</param>
+    /// <returns>The last minted sequence number, or 0 when the cursor is absent or unreadable. The boot maximum closes the floor.</returns>
     public static long LoadCursor(string root)
     {
         string cursorPath = Path.Combine(root, CursorFileName);
@@ -31,8 +36,13 @@ internal sealed class EventSequencer
         return long.TryParse(File.ReadAllText(cursorPath).Trim(), out long seq) ? seq : 0;
     }
 
-    // The gate keeps mint + cursor rewrite atomic across streams: once a mint
-    // returns, the cursor already holds that seq or a higher one.
+    /// <summary>Mints the next sequence number.</summary>
+    /// <remarks>
+    /// Minting and rewriting the cursor are one atomic step across streams: once this returns, the cursor holds
+    /// that number or a higher one.
+    /// </remarks>
+    /// <param name="cancellationToken">Cancels the mint.</param>
+    /// <returns>The next sequence number. Never less than the boot floor.</returns>
     public async ValueTask<long> Next(CancellationToken cancellationToken)
     {
         await _writeGate.WaitAsync(cancellationToken);

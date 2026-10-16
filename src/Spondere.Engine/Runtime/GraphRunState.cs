@@ -1,31 +1,48 @@
 namespace Spondere.Engine.Runtime;
 
+/// <summary>The state of one run.</summary>
+/// <remarks>
+/// Carries the run's identity, its cancellation token, and the signals that drive its lifecycle. A run
+/// accepts work until it is stopped or its work completes.
+/// </remarks>
 internal sealed record GraphRunState
 {
+    /// <summary>The run's id.</summary>
     public Guid RunId { get; }
 
-    // Run identity metadata (D-GE-064): the stream the run belongs to. Read by
-    // the run-scoped IEventStreamAccess factory to bind the provider to its stream.
+    /// <summary>The stream the run belongs to.</summary>
+    /// <value>Read by the run-scoped stream-access factory to bind its provider to the stream.</value>
     public string StreamId { get; }
 
+    /// <summary>The number of nodes currently running.</summary>
     public int ActiveNodeCount { get; private set; }
 
+    /// <summary>The token that cancels the run's work.</summary>
     public CancellationToken CancellationToken { get; }
 
+    /// <summary>Resolves when the run is fully finished.</summary>
+    /// <value>Resolves only after the terminal event is durable and runtime state is released.</value>
     public TaskCompletionSource Completion { get; }
 
-    // Fires when ActiveNodeCount reaches zero. The lifecycle continuation
-    // (terminal event, release) runs before Completion resolves.
+    /// <summary>Resolves when no node is running.</summary>
+    /// <value>The lifecycle continuation runs before this resolves, so the terminal event is emitted first.</value>
     public TaskCompletionSource WorkCompleted { get; }
 
+    /// <summary>The run's lifecycle phase.</summary>
     public RunPhase Phase { get; private set; } = RunPhase.Active;
 
+    /// <summary>Whether the run was stopped.</summary>
     public bool Stopped { get; private set; }
 
+    /// <summary>The reason the run was stopped.</summary>
+    /// <value>Null when the run was not stopped, or when it was stopped without a reason.</value>
     public string? StopReason { get; private set; }
 
     private readonly CancellationTokenSource _cancellationSource;
 
+    /// <summary>Creates the state for a run.</summary>
+    /// <param name="runId">The run's id.</param>
+    /// <param name="streamId">The stream the run belongs to.</param>
     public GraphRunState(Guid runId, string streamId)
     {
         RunId = runId;
@@ -36,7 +53,13 @@ internal sealed record GraphRunState
         WorkCompleted = new TaskCompletionSource();
     }
 
-    // Full halt: idempotent; first caller records the outcome and cancels the token.
+    /// <summary>Stops the run and cancels its work.</summary>
+    /// <remarks>
+    /// Idempotent: the first caller records the outcome and cancels the token; a later call does nothing. A
+    /// run stopped with no node running signals that its work is complete here, because no node will
+    /// complete to signal it otherwise.
+    /// </remarks>
+    /// <param name="reason">Reason for the stop, or null.</param>
     internal void RequestStop(string? reason)
     {
         if (Stopped)
@@ -46,14 +69,13 @@ internal sealed record GraphRunState
         StopReason = reason;
         _cancellationSource.Cancel();
 
-        // A stopped run with no active nodes never completes a node, so the
-        // work-completed signal fires here too.
         if (ActiveNodeCount == 0)
             MarkWorkCompleted();
     }
 
-    // Work admission in one atomic step: no node starts after RequestStop or
-    // once work is complete - a rejected admission parks the delivery.
+    /// <summary>Admits one node's work to the run.</summary>
+    /// <remarks>Admission is atomic with the run's state, so no node starts after the run is stopped or once its work is complete.</remarks>
+    /// <returns>True when the work was admitted; false when the run is stopped or its work is complete.</returns>
     internal bool TryAcceptWork()
     {
         if (Stopped || WorkCompleted.Task.IsCompleted)
@@ -63,19 +85,21 @@ internal sealed record GraphRunState
         return true;
     }
 
+    /// <summary>Releases one node's work from the run.</summary>
+    /// <returns>True when no node is running after the release; false otherwise.</returns>
     internal bool TryReleaseWork()
     {
         ActiveNodeCount--;
         return ActiveNodeCount == 0;
     }
 
-    // No active nodes remaining.
+    /// <summary>Signals that no node is running.</summary>
     internal void MarkWorkCompleted() => WorkCompleted.TrySetResult();
 
-    // Completing: no active nodes, terminal event emitting, no joins.
+    /// <summary>Moves the run into its completing phase.</summary>
+    /// <remarks>No node is running, the terminal event is being emitted, and no further work is admitted.</remarks>
     internal void MarkCompleting() => Phase = RunPhase.Completing;
 
-    // Public completion resolves only after the terminal event is durable and
-    // runtime state is released.
+    /// <summary>Signals that the run is fully finished.</summary>
     internal void ResolveCompletion() => Completion.TrySetResult();
 }

@@ -1,6 +1,6 @@
 /* Spondere UI - Editable Name (shared primitive) */
 
-/* In-place rename field (D-UI-052, amended). One look in every surface that
+/* In-place rename field. One look in every surface that
    uses it - the field owns its own appearance rather than inheriting the
    caller's name typography, so the header, roster, and node all show an
    identical box. The focus accent is the info hue (same hue the roster and icon

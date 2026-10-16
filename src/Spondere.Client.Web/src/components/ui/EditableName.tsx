@@ -18,7 +18,7 @@ interface EditableNameProps {
   editRequestToken?: number;
 }
 
-// In-place editable name (D-UI-052, amended) - the shared primitive for every
+// In-place editable name - the shared primitive for every
 // surface that shows a name: stream, node, archetype, instance. Double-click
 // enters edit, Enter commits, Escape cancels, blur commits. The caller owns what
 // a commit means (a hub call, an editor-store mutation); this owns only the edit

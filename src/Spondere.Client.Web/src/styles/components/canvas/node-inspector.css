@@ -1,6 +1,6 @@
 /* Spondere UI - Node Inspector Styles */
 
-/* Inspector pane (step 10) - docked right, 280px, same bg as the palette. */
+/* Inspector pane - docked right, 280px, same bg as the palette. */
 .node-inspector {
   position: relative;
   display: flex;
@@ -171,7 +171,7 @@
   border-color: var(--color-danger);
 }
 
-/* Validation issues for the selected node (D-UI-022 inspector renderer). */
+/* Validation issues for the selected node (inspector renderer). */
 .node-inspector__issues {
   display: flex;
   flex-direction: column;

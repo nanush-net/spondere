@@ -9,7 +9,7 @@ interface UnsavedCloseModalProps {
   onCancel: () => void;
 }
 
-// The unsaved-close prompt (D-UI-029): shown when a tab with pending changes is
+// The unsaved-close prompt: shown when a tab with pending changes is
 // closed. Save persists then closes; Discard closes and drops the changes;
 // Cancel aborts. The message is per surface; the actions are owned by the
 // caller (the close guard host).

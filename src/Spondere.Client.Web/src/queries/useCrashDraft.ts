@@ -5,7 +5,7 @@ import { queryKeys } from "./keys";
 import { useEditorStore } from "../store/editorStore";
 import type { DraftEntryDto, DraftPayloadDto } from "../types/wire";
 
-// Debounce window for the draft autosave (D-UI-024, ~5-10s). The browser owns
+// Debounce window for the draft autosave (~5-10s). The browser owns
 // the timing; the client process just receives and writes.
 const DRAFT_DEBOUNCE_MS = 5000;
 

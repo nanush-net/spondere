@@ -7,12 +7,14 @@ using Microsoft.Extensions.Logging;
 
 namespace Spondere.Inference;
 
-// OpenAI-compatible provider adapter. Translates a fully-resolved
-// LlmInferenceRequest to /v1/chat/completions JSON and parses SSE streaming
-// responses back to canonical InferenceResult. One adapter, shared by both
-// local pool (client direct) and server pool (server dispatches to provider).
-// Pure serialization: the extractor resolved the content, so the adapter fetches
-// nothing and holds no content store (D-GE-062).
+/// <summary>Translates between Spondere's canonical request and result shapes to an OpenAI-compatible provider's wire format.</summary>
+/// <remarks>
+/// Translates a fully resolved <see cref="LlmInferenceRequest"/> to chat-completions JSON and parses the
+/// server-sent event stream back to a canonical <see cref="InferenceResult"/>. One adapter serves both pools:
+/// a local pool calls the provider directly, and a server pool dispatches through the server.
+/// The adapter is pure serialization. The extractor resolved the content, so the adapter fetches nothing and
+/// holds no content store.
+/// </remarks>
 public sealed class OpenAIAdapter : IInferenceAdapter
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -27,13 +29,21 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         _logger = logger;
     }
 
+    /// <summary>The provider's API path, appended to the endpoint URL.</summary>
+    /// <value>Always "/v1/chat/completions".</value>
     public string RequestPath => "/v1/chat/completions";
 
-    // Canonical -> OpenAI request JSON. Model is ModelId only (pool is routing,
-    // not provider concern). stream: true always. The system prompt is placed as
-    // the leading system message (OpenAI convention), inline for alpha. Runs
-    // flatten to a message sequence in seq order; roles come from the item type.
-    // Tools + tool_choice sent only when Tools is non-null.
+    /// <summary>Serializes a request into the provider's wire format.</summary>
+    /// <remarks>
+    /// The model is sent as the provider model id: the pool is routing, not a provider concern. The request
+    /// always asks for a stream. The system prompt becomes the leading system message, inline for alpha. Runs
+    /// flatten to a message sequence in sequence order, and roles come from the item type.
+    /// Tools and the tool choice are sent only when the request carries tools.
+    /// </remarks>
+    /// <returns>The serialized request body. Never null.</returns>
+    /// <exception cref="InvalidOperationException">A binary content part carries no resolved bytes.</exception>
+    /// <exception cref="NotSupportedException">A content part carries a type the adapter does not map.</exception>
+    /// <exception cref="JsonException">A tool's parameter schema is not valid JSON.</exception>
     public string SerializeRequest(LlmInferenceRequest request)
     {
         JsonObject root = new()
@@ -71,9 +81,8 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         return root.ToJsonString(JsonOptions);
     }
 
-    // Build the message sequence: the leading system message, then each run's
-    // items in seq order. Runs are the turn boundary; items stay flat within a
-    // run.
+    /// <summary>Builds the message sequence: the leading system message, then each run's items in sequence order.</summary>
+    /// <remarks>Runs are the turn boundary; items stay flat within a run.</remarks>
     private JsonArray SerializeMessages(LlmInferenceRequest request)
     {
         JsonArray messages = new();
@@ -87,15 +96,16 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         return messages;
     }
 
-    // One run's items -> messages. Thinking is a flat item, but the provider wants
-    // prior reasoning attached to the assistant message it belongs to, not as its
-    // own message - so a thinking item is buffered and attached to the next
-    // assistant-role message (reasoning_content, the documented DeepSeek/GLM
-    // field). The LLM node emits ThinkingCompleted before InferenceCompleted, so
-    // the thinking item precedes its assistant message in seq order. reasoning_content
-    // is valid only on an assistant message, so reasoning not followed by one (a
-    // run that ended early, or an interleaving that broke the association) is
-    // dropped rather than mis-attached.
+    /// <summary>Appends one run's items as messages, attaching buffered reasoning to the assistant message it precedes.</summary>
+    /// <remarks>
+    /// Thinking is a flat item, but the provider wants prior reasoning attached to the assistant message it
+    /// belongs to rather than as its own message, so a thinking item is buffered and attached to the next
+    /// assistant-role message as the reasoning content field. The LLM node emits its thinking-completed event
+    /// before its inference-completed event, so the thinking item precedes its assistant message in sequence
+    /// order.
+    /// Reasoning content is valid only on an assistant message, so reasoning not followed by one, from a run
+    /// that ended early or an interleaving that broke the association, is dropped rather than mis-attached.
+    /// </remarks>
     private void AppendRunMessages(JsonArray messages, LlmContextRun run)
     {
         string? pendingReasoning = null;
@@ -127,8 +137,8 @@ public sealed class OpenAIAdapter : IInferenceAdapter
             _logger.LogDebug("Dropping trailing reasoning with no following assistant message in run {RunId}", run.RunId);
     }
 
-    // Accumulate an item's text parts into the run's pending reasoning. Multiple
-    // thinking items (a thinking trace split across events) concatenate.
+    /// <summary>Accumulates an item's text parts into the run's pending reasoning.</summary>
+    /// <remarks>Multiple thinking items, from a thinking trace split across events, concatenate.</remarks>
     private static string AppendReasoning(string? current, LlmContextItem item)
     {
         StringBuilder text = new(current ?? string.Empty);
@@ -139,9 +149,12 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         return text.ToString();
     }
 
-    // Item type -> provider role. Unknown types are dropped. tool_call / tool_result
-    // roles are the intended mapping; the tool message construction (tool_calls
-    // array, tool_call_id) is a placeholder - no tool nodes exist yet.
+    /// <summary>Maps an item type to a provider role.</summary>
+    /// <remarks>
+    /// An unknown type maps to null and its item is dropped. The tool-call and tool-result roles are the
+    /// intended mapping, but the tool message construction is a placeholder: no tool node exists yet.
+    /// </remarks>
+    /// <returns>The provider role, or null when the item type has no role.</returns>
     private static string? RoleFor(string itemType) => itemType switch
     {
         LlmContextItemTypes.UserInput => "user",
@@ -151,9 +164,11 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         _ => null
     };
 
-    // One item -> one message. reasoning_content rides the message when the run
-    // carried a preceding thinking item - the documented field for prior
-    // reasoning on an assistant message (DeepSeek/GLM).
+    /// <summary>Serializes one item as one message.</summary>
+    /// <remarks>
+    /// Reasoning content rides the message when the run carried a preceding thinking item. The field carries
+    /// prior reasoning on an assistant message.
+    /// </remarks>
     private JsonNode SerializeItem(LlmContextItem item, string role, string? reasoning)
     {
         JsonObject msg = new() { ["role"] = role };
@@ -170,9 +185,13 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         return msg;
     }
 
-    // A resolved part serializes directly: text as text, binary as a base64 data
-    // URI (D-GE-062 - the extractor resolved the bytes). The audio/video envelopes
-    // are placeholders - no binary content producer exists yet.
+    /// <summary>Serializes one resolved content part into the provider's shape for its type.</summary>
+    /// <remarks>
+    /// A resolved part serializes directly: text as text, binary as a base64 data URI, because the extractor
+    /// resolved the bytes. The audio and video envelopes are placeholders: no binary content producer exists
+    /// yet.
+    /// </remarks>
+    /// <exception cref="NotSupportedException">The part carries a type the adapter does not map.</exception>
     private JsonNode SerializeContentPart(ContentPart part) => part.Type switch
     {
         "text" => new JsonObject { ["type"] = "text", ["text"] = part.Text ?? string.Empty },
@@ -182,8 +201,9 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         _ => UnsupportedContentType(part)
     };
 
-    // A resolved binary part -> the provider's envelope with a base64 data URI.
-    // The envelope key equals the type ("image_url", "input_audio", "video_url").
+    /// <summary>Serializes a resolved binary part as the provider's envelope carrying a base64 data URI.</summary>
+    /// <remarks>The envelope key equals the content type.</remarks>
+    /// <exception cref="InvalidOperationException">The part carries no resolved bytes.</exception>
     private JsonNode SerializeBinaryPart(string envelopeKey, ContentPart part)
     {
         if (part.Bytes is not { } bytes)
@@ -197,12 +217,17 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         return new JsonObject { ["type"] = envelopeKey, [envelopeKey] = new JsonObject { ["url"] = dataUri } };
     }
 
+    /// <summary>Logs and rejects a content part whose type the adapter does not map.</summary>
+    /// <exception cref="NotSupportedException">Always. The part carries an unmapped type.</exception>
     private JsonNode UnsupportedContentType(ContentPart part)
     {
         _logger.LogError("Content type {ContentType} is not supported by the OpenAI adapter", part.Type);
         throw new NotSupportedException($"Content type '{part.Type}' is not supported by the OpenAI adapter.");
     }
 
+    /// <summary>Serializes one tool definition as a function the model may call.</summary>
+    /// <remarks>The description and the parameter schema are sent only when the definition carries them.</remarks>
+    /// <exception cref="JsonException">The tool's parameter schema is not valid JSON.</exception>
     private static JsonNode SerializeTool(ToolDefinition tool)
     {
         JsonObject function = new() { ["name"] = tool.Name };
@@ -220,11 +245,18 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         };
     }
 
-    // Parses SSE lines from /v1/chat/completions stream. Extracts
-    // choices[0].delta.content, writes tokens to contentStream's "response"
-    // channel, accumulates full text. Extracts choices[0].delta.reasoning_content
-    // (falling back to delta.reasoning), writes tokens to the "thinking" channel.
-    // Returns InferenceResult on [DONE].
+    /// <summary>Reads a provider's streaming response into the canonical result.</summary>
+    /// <remarks>
+    /// Reads server-sent event lines from the chat-completions stream. Content tokens go to the "response"
+    /// channel of the content stream and accumulate into the result content; reasoning tokens go to the
+    /// "thinking" channel and accumulate into the result reasoning. Reasoning is read from the reasoning
+    /// content field, falling back to the reasoning field.
+    /// Reading ends at the done marker or at the end of the stream, and a stream that ends without a finish
+    /// reason yields a null finish reason.
+    /// </remarks>
+    /// <returns>The parsed result. The result carries the response content and, when the provider supplies it, reasoning content and a finish reason.</returns>
+    /// <exception cref="JsonException">A data line is not valid JSON.</exception>
+    /// <exception cref="OperationCanceledException">The read is cancelled.</exception>
     public async Task<InferenceResult> ParseStreamingResponseAsync(
         StreamReader reader,
         IContentStream? contentStream,
@@ -291,8 +323,8 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         };
     }
 
-    // Reads a string-valued property from a delta object. Returns false when the
-    // property is absent or not a string.
+    /// <summary>Reads a string-valued property from a delta object.</summary>
+    /// <returns>True when the property is present and holds a string; false when it is absent or holds another kind.</returns>
     private static bool TryReadDeltaText(JsonElement delta, string propertyName, out string value)
     {
         if (delta.TryGetProperty(propertyName, out JsonElement element) &&

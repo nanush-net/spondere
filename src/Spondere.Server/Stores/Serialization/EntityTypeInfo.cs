@@ -2,20 +2,25 @@ using Spondere.Core.Persistence;
 
 namespace Spondere.Server.Stores;
 
-// Per-entity-type logic for FileEntityStore<T>: everything the generic store
-// cannot know about a concrete entity type.
-// - Extract the entity's ID
-// - Match the entity against a StoreFilter
-//
-// This keeps FileEntityStore<T> generic and type-agnostic while the
-// entity-specific logic lives in one place per type. Serialization options
-// are not per-type - the whole system uses SpondereJson.Options.
-//
-// ID assignment is the caller's responsibility, not the store's. The store
-// persists what it's given.
+/// <summary>What the generic entity store cannot know about one entity type.</summary>
+/// <remarks>
+/// Supplies how to read an entity's id and how to match it against a store filter. This keeps the file-backed
+/// store generic and type-agnostic while the entity-specific logic lives in one place per type.
+/// Serialization options are not per-type; the whole system uses one shared profile.
+/// Assigning an entity's id is the caller's responsibility, not the store's: the store persists what it is
+/// given.
+/// </remarks>
+/// <typeparam name="T">The entity type the info describes.</typeparam>
 internal abstract class EntityTypeInfo<T> where T : class
 {
+    /// <summary>Reads the entity's id.</summary>
+    /// <param name="entity">The entity to read.</param>
+    /// <returns>The entity's id.</returns>
     public abstract string GetId(T entity);
 
+    /// <summary>Reports whether an entity matches a filter.</summary>
+    /// <param name="entity">The entity to test.</param>
+    /// <param name="filter">The filter to match against.</param>
+    /// <returns>True when the entity matches every predicate; false otherwise.</returns>
     public abstract bool MatchesFilter(T entity, StoreFilter filter);
 }

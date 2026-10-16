@@ -2,13 +2,17 @@ using Spondere.Abstractions.Types;
 
 namespace Spondere.Abstractions.Types.Resources;
 
-// Boolean flag as a free-form, config-surfaced type (D-GE-058). A node uses it
-// for on/off inputs (e.g. the extractor's inclusion flags). Surfacing = Auto so
-// it config-surfaces itself; free-form so the profile can supply it.
+/// <summary>A boolean flag as a free-form, config-surfaced type.</summary>
+/// <remarks>
+/// A node uses the flag for an on or off input. The type surfaces itself and accepts a free-form value, so
+/// a profile supplies it.
+/// </remarks>
 public sealed record BoolFlag : IGraphType
 {
+    /// <summary>The flag's value.</summary>
     public required bool Value { get; init; }
 
+    /// <summary>The type metadata for the flag.</summary>
     public static TypeDefinition TypeDefinition =>
         new()
         {

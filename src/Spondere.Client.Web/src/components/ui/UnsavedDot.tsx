@@ -1,7 +1,7 @@
 import { useConfigStore } from "../../store/configStore";
 import { useEditorStore } from "../../store/editorStore";
 
-// The unsaved-changes indicator (D-CS-053): a warning dot shown on a viewport
+// The unsaved-changes indicator: a warning dot shown on a viewport
 // tab while that surface has edits that differ from what is persisted. One
 // visual, two thin subscribers that read their own store - the config store
 // (instance/stream buffers) and the editor store (archetype documents).

@@ -3,7 +3,7 @@ interface CheckBoxInputProps {
   onChange: (value: unknown) => void;
 }
 
-// Boolean flag input (D-UI-019: bool -> checkbox). Reads the BoolFlag's
+// Boolean flag input (bool -> checkbox). Reads the BoolFlag's
 // serialized shape ({ value }) and emits the same shape so the profile value
 // matches the C# contract (ConfigResolver reads the record). No edit toggle -
 // a checkbox is always directly editable.

@@ -1,14 +1,20 @@
 namespace Spondere.Abstractions.Types;
 
-// D-GE-015: system resources are pooled, and pooled items auto-surface. The
-// surfacing decision is what this axis carries: Auto means the type surfaces
-// itself (L3); Authored means the graph author decides (L2, D-GE-011). None
-// means the type does not surface (ActivationSignal, VariableType). The
-// value kind - pool reference vs free-form - lives on TypeDefinition's
-// SupportsPool / SupportsFreeForm booleans, not here.
+/// <summary>The config surface of a graph type.</summary>
+/// <remarks>
+/// The surfacing decision is what this axis carries: whether a type surfaces itself, whether the graph
+/// author decides, or whether it does not surface at all. The value kind, a pool reference against a
+/// free-form value, lives on <see cref="TypeDefinition.SupportsPool"/> and
+/// <see cref="TypeDefinition.SupportsFreeForm"/>, not here.
+/// </remarks>
 public enum Surfacing
 {
+    /// <summary>The type does not surface in the configuration surface.</summary>
     None,
+
+    /// <summary>The type surfaces itself; the graph author does not configure it.</summary>
     Auto,
+
+    /// <summary>The graph author decides whether and how the type surfaces.</summary>
     Authored
 }

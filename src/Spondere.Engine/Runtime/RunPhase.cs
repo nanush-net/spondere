@@ -1,10 +1,14 @@
 namespace Spondere.Engine.Runtime;
 
-// Run lifecycle phases: Idle - no run; Active - run accepting work and joins;
-// Completing - in-flight reached zero, terminal event emitting, no joins.
+/// <summary>The lifecycle phase of a run.</summary>
 internal enum RunPhase
 {
+    /// <summary>No run exists.</summary>
     Idle,
+
+    /// <summary>The run accepts work and joins.</summary>
     Active,
+
+    /// <summary>No node is running, the terminal event is being emitted, and no further work is admitted.</summary>
     Completing,
 }

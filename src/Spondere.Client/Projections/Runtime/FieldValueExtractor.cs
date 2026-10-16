@@ -4,13 +4,17 @@ using Spondere.Core.Events;
 
 namespace Spondere.Client.Projections;
 
-// Pure value extraction from event envelopes and content streams based on
-// field mappings. No state - static functions used by the reducer and
-// stream binder. (D-ES-017 layer 1)
+/// <summary>Reads values out of event envelopes and content streams according to field mappings.</summary>
+/// <remarks>Holds no state; the reducer and the stream binder call it.</remarks>
 internal static class FieldValueExtractor
 {
-    // Extract a value from an event envelope or content stream based on a field mapping.
-    // Returns null for literal mappings (handled by caller).
+    /// <summary>Reads the value a field mapping names.</summary>
+    /// <param name="mapping">The mapping to read.</param>
+    /// <param name="eventStreamId">The event stream id, or null.</param>
+    /// <param name="envelope">The event envelope, or null when the value comes from a stream.</param>
+    /// <param name="streamNodeId">The stream's node id, or null when the value comes from an event.</param>
+    /// <param name="streamRunId">The stream's run id, or null when the value comes from an event.</param>
+    /// <returns>The value the mapping names, or null when the mapping is a literal or the field is absent.</returns>
     internal static object? ExtractValue(FieldMapping mapping, string? eventStreamId, EventEnvelope? envelope, string? streamNodeId, Guid? streamRunId)
     {
         if (mapping.Source is null)
@@ -26,7 +30,10 @@ internal static class FieldValueExtractor
         };
     }
 
-    // Check if an event matches all filter conditions on a rule.
+    /// <summary>Reports whether an event matches every filter condition.</summary>
+    /// <param name="filters">The conditions to match.</param>
+    /// <param name="envelope">The event to test.</param>
+    /// <returns>True when every condition matches; false otherwise.</returns>
     internal static bool MatchesFilters(IReadOnlyList<FilterCondition> filters, EventEnvelope envelope)
     {
         foreach (FilterCondition filter in filters)
@@ -47,7 +54,14 @@ internal static class FieldValueExtractor
         return true;
     }
 
-    // Check if a collection item matches all match conditions.
+    /// <summary>Reports whether an item matches every match condition.</summary>
+    /// <param name="matchConditions">The conditions to match.</param>
+    /// <param name="item">The item to test.</param>
+    /// <param name="eventStreamId">The event stream id, or null.</param>
+    /// <param name="envelope">The event envelope, or null when the values come from a stream.</param>
+    /// <param name="streamNodeId">The stream's node id, or null when the values come from an event.</param>
+    /// <param name="streamRunId">The stream's run id, or null when the values come from an event.</param>
+    /// <returns>True when every condition matches; false otherwise.</returns>
     internal static bool MatchesItem(IReadOnlyList<FieldMapping> matchConditions, CollectionItem item, string? eventStreamId, EventEnvelope? envelope, string? streamNodeId, Guid? streamRunId)
     {
         foreach (FieldMapping condition in matchConditions)
@@ -62,6 +76,10 @@ internal static class FieldValueExtractor
         return true;
     }
 
+    /// <summary>Reads a field of the event envelope by name.</summary>
+    /// <param name="envelope">The envelope to read, or null.</param>
+    /// <param name="fieldName">The field's name.</param>
+    /// <returns>The field's value as text, or null when the envelope or field is absent.</returns>
     private static object? ExtractEnvelopeField(EventEnvelope? envelope, string? fieldName)
     {
         if (envelope is null || fieldName is null)
@@ -81,9 +99,11 @@ internal static class FieldValueExtractor
         };
     }
 
-    // Event data arrives as JsonElement after server round-trip (RemoteEventStreamStore
-    // deserializes the response). The live path through the bus also receives the
-    // persisted envelope from the server, so Data is always JsonElement.
+    /// <summary>Reads a field of the event's data payload by name.</summary>
+    /// <remarks>Event data arrives as JSON, because the envelope was deserialized from the server's response on both the rebuild and the live path.</remarks>
+    /// <param name="envelope">The envelope to read, or null.</param>
+    /// <param name="fieldName">The field's name.</param>
+    /// <returns>The field's value as text, or null when the envelope, the payload, or the field is absent.</returns>
     private static object? ExtractDataField(EventEnvelope? envelope, string? fieldName)
     {
         if (envelope is null || envelope.Data is null || fieldName is null)
@@ -100,6 +120,11 @@ internal static class FieldValueExtractor
         return null;
     }
 
+    /// <summary>Reads a field of the content stream's identity by name.</summary>
+    /// <param name="streamNodeId">The stream's node id, or null.</param>
+    /// <param name="streamRunId">The stream's run id, or null.</param>
+    /// <param name="fieldName">The field's name.</param>
+    /// <returns>The field's value as text, or null when the field is absent.</returns>
     private static object? ExtractStreamField(string? streamNodeId, Guid? streamRunId, string? fieldName)
     {
         if (fieldName is null)
@@ -113,6 +138,10 @@ internal static class FieldValueExtractor
         };
     }
 
+    /// <summary>Compares two values as text.</summary>
+    /// <param name="expected">The expected value, or null.</param>
+    /// <param name="actual">The actual value, or null.</param>
+    /// <returns>True when both are null, or both are non-null and equal as text; false otherwise.</returns>
     private static bool ValuesEqual(object? expected, object? actual)
     {
         if (expected is null && actual is null)

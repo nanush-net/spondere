@@ -3,9 +3,8 @@ using Spondere.Core.Events;
 
 namespace Spondere.Client.Projections;
 
-// Event reducer: evaluates reducer rules against events and applies actions
-// to projection state. Holds no runtime state - receives the definition at
-// construction and the state through parameters. (D-ES-017 layer 1, D-ES-026)
+/// <summary>Evaluates a projection's rules against events and applies their actions to state.</summary>
+/// <remarks>Holds no runtime state: it receives the definition at construction and the state through parameters.</remarks>
 internal sealed class ProjectionReducer
 {
     private readonly ProjectionDefinition _definition;
@@ -15,9 +14,15 @@ internal sealed class ProjectionReducer
         _definition = definition;
     }
 
-    // Process an event: evaluate each rule, execute matching actions, and
-    // return the accumulated change (which slots were touched). Returns an
-    // empty change when no rule matched.
+    /// <summary>Reduces one event into state.</summary>
+    /// <remarks>
+    /// Every rule is evaluated in order, and each rule whose filters match runs its action. The state's last
+    /// sequence number advances to the event's sequence number when it is higher.
+    /// </remarks>
+    /// <param name="state">The state to reduce into.</param>
+    /// <param name="eventStreamId">The event's stream id.</param>
+    /// <param name="envelope">The event to reduce.</param>
+    /// <returns>The change the reduction made. Empty when no rule matched.</returns>
     internal ProjectionChange ReduceEvent(ProjectionState state, string eventStreamId, EventEnvelope envelope)
     {
         List<string> changedValueSlots = [];
@@ -75,7 +80,12 @@ internal sealed class ProjectionReducer
         }
     }
 
-    // Returns the value slot name that was set, or null if the slot does not exist.
+    /// <summary>Sets a value slot.</summary>
+    /// <param name="state">The state to write to.</param>
+    /// <param name="action">The action to run.</param>
+    /// <param name="eventStreamId">The event's stream id.</param>
+    /// <param name="envelope">The event being reduced.</param>
+    /// <returns>The name of the slot that was set, or null when the state declares no such slot.</returns>
     private static string? ExecuteSet(ProjectionState state, RuleAction action, string eventStreamId, EventEnvelope envelope)
     {
         if (!state.ValueSlots.ContainsKey(action.TargetSlot))
@@ -88,7 +98,12 @@ internal sealed class ProjectionReducer
         return action.TargetSlot;
     }
 
-    // Returns the target slot name + the appended item, or null if the slot does not exist.
+    /// <summary>Appends an item to a collection slot.</summary>
+    /// <param name="state">The state to write to.</param>
+    /// <param name="action">The action to run.</param>
+    /// <param name="eventStreamId">The event's stream id.</param>
+    /// <param name="envelope">The event being reduced.</param>
+    /// <returns>The name of the target slot and the appended item, or null when the state declares no such slot.</returns>
     private static (string SlotName, CollectionItem AddedItem)? ExecuteAppend(
         ProjectionState state,
         RuleAction action,
@@ -110,8 +125,12 @@ internal sealed class ProjectionReducer
         return (action.TargetSlot, item);
     }
 
-    // Returns the target slot name + the items updated, or null if the slot
-    // does not exist or the action carries no match conditions.
+    /// <summary>Sets fields on the items that match every match condition.</summary>
+    /// <param name="state">The state to write to.</param>
+    /// <param name="action">The action to run.</param>
+    /// <param name="eventStreamId">The event's stream id.</param>
+    /// <param name="envelope">The event being reduced.</param>
+    /// <returns>The name of the target slot and the items updated, or null when the state declares no such slot or the action carries no match conditions.</returns>
     private static (string SlotName, List<CollectionItem> UpdatedItems)? ExecuteUpdate(
         ProjectionState state,
         RuleAction action,
@@ -143,10 +162,17 @@ internal sealed class ProjectionReducer
         return (action.TargetSlot, updatedItems);
     }
 
-    // Match-or-create. Updates matching items; if none match, creates one from
-    // MatchConditions (the identifying fields) plus SetFields (the values). This
-    // is the event-side equivalent of the stream binding's GetOrCreate - it lets
-    // a finalizing rule create the item it targets when no live stream did.
+    /// <summary>Sets fields on the items that match, and creates one when none match.</summary>
+    /// <remarks>
+    /// The created item takes its identifying fields from the match conditions and its values from the set
+    /// fields. This is the event-side counterpart of a stream binding's create-if-missing behavior: it lets a
+    /// finalizing rule create the item it targets when no live stream did.
+    /// </remarks>
+    /// <param name="state">The state to write to.</param>
+    /// <param name="action">The action to run.</param>
+    /// <param name="eventStreamId">The event's stream id.</param>
+    /// <param name="envelope">The event being reduced.</param>
+    /// <returns>The name of the target slot with the items added and updated, or null when the state declares no such slot or the action carries no match conditions.</returns>
     private static (string SlotName, List<CollectionItem> AddedItems, List<CollectionItem> UpdatedItems)? ExecuteUpsert(
         ProjectionState state,
         RuleAction action,
@@ -178,8 +204,6 @@ internal sealed class ProjectionReducer
         if (updatedItems.Count > 0)
             return (action.TargetSlot, [], updatedItems);
 
-        // No match: create the item. Match conditions carry the identifying
-        // fields (node_id, run_id); set fields carry the values.
         CollectionItem created = new();
         foreach (FieldMapping mapping in action.MatchConditions)
         {

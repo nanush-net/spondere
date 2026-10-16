@@ -17,8 +17,8 @@ interface StreamConfigPageProps {
 
 // Stream config pane (inner tab): writes ConfigChanged events to the stream
 // tape. Shares the presentational layer (ConfigHeader, ConfigForm) with the
-// instance config viewport; only the save path differs. Overrides are events
-// (D-CS-024) - save writes one per changed field, revert writes another.
+// instance config viewport; only the save path differs. Overrides are events -
+// save writes one per changed field, revert writes another.
 export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigPageProps) {
   const { data: surface, isLoading: surfaceLoading } = useConfigSurface(archetypeId);
   const { data: archetype } = useArchetype(archetypeId);
@@ -64,7 +64,7 @@ export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigP
     updateValue("stream", streamId, key, value, source);
 
   // Revert an override: confirm, then write a ConfigChanged back to the base
-  // value (D-CS-024 - overrides are events; reverting is another event) and
+  // value (overrides are events; reverting is another event) and
   // update the buffer to match.
   const handleRevert = (key: string) => {
     if (!streamConfig) return;
@@ -86,7 +86,7 @@ export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigP
     );
   };
 
-  // Save persists the overrides whether or not they validate (D-CS-053). No
+  // Save persists the overrides whether or not they validate. No
   // success bookkeeping: the mutation refetches the stream config, against which
   // the buffer then reads clean.
   const handleSave = () => {

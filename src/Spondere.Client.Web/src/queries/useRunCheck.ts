@@ -5,7 +5,7 @@ import { useValidationStore } from "../store/validationStore";
 import { edgeKey } from "../lib/graphTranslate";
 import type { ValidationIssueDto } from "../types/wire";
 
-// Real-time checks (D-GE-029): fire one named check over SignalR, merge the
+// Real-time checks: fire one named check over SignalR, merge the
 // result into the validation store on resolve. Non-blocking - the UI never
 // waits. The check names are the engine's granular check ids.
 export type CheckName =

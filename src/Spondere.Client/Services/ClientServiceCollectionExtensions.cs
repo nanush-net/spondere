@@ -27,11 +27,17 @@ using Spondere.Nodes;
 
 namespace Spondere.Client.Services;
 
-// Client-side DI registration. Lives in Spondere.Client because the transport
-// and remote stores are internal to this assembly - the UI composes through
-// this extension and never sees them.
+/// <summary>Registers the client's services.</summary>
+/// <remarks>
+/// The transport and the remote stores are internal to the client assembly, so the host composes through this
+/// extension and never sees them.
+/// </remarks>
 public static class ClientServiceCollectionExtensions
 {
+    /// <summary>Registers the client's services.</summary>
+    /// <param name="services">The service collection to add to.</param>
+    /// <param name="settings">The client's configuration.</param>
+    /// <returns>The service collection, for chaining. Never null.</returns>
     public static IServiceCollection AddSpondereClient(this IServiceCollection services, ClientSettings settings)
     {
         services.AddSingleton(settings);
@@ -48,9 +54,10 @@ public static class ClientServiceCollectionExtensions
         return services;
     }
 
-    // Shared HTTP transport - entity stores and projection stores route
-    // through one transport. Registered as a singleton, not trapped inside
-    // a single service factory.
+    /// <summary>Registers the shared HTTP transport.</summary>
+    /// <remarks>Every entity store and projection store routes through this one transport, which is registered as a singleton rather than built inside one service factory.</remarks>
+    /// <param name="services">The service collection to add to.</param>
+    /// <param name="settings">The client's configuration.</param>
     private static void AddTransport(IServiceCollection services, ClientSettings settings)
     {
         services.AddSingleton(_ => new ServerTransport(
@@ -58,7 +65,9 @@ public static class ClientServiceCollectionExtensions
             settings.UserId));
     }
 
-    // Entity stores (server-backed).
+    /// <summary>Registers the server-backed entity stores and the entity service.</summary>
+    /// <param name="services">The service collection to add to.</param>
+    /// <param name="settings">The client's configuration.</param>
     private static void AddEntityStores(IServiceCollection services, ClientSettings settings)
     {
         services.AddSingleton(sp =>
@@ -73,14 +82,15 @@ public static class ClientServiceCollectionExtensions
         });
     }
 
+    /// <summary>Registers the services that own local files.</summary>
+    /// <remarks>The pool store and the crash draft files live per device under the user's home directory.</remarks>
+    /// <param name="services">The service collection to add to.</param>
     private static void AddLocalFileServices(IServiceCollection services)
     {
-        // Local pool store (D-CS-040). Per-device JSON files under ~/.spondere/pools.
         services.AddSingleton(sp => new PoolService(
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".spondere", "pools"),
             sp.GetRequiredService<ILogger<PoolService>>()));
 
-        // Crash draft + backup files (D-UI-024). Per-device, under ~/.spondere.
         services.AddSingleton(sp =>
         {
             string spondereDir = Path.Combine(
@@ -92,8 +102,9 @@ public static class ClientServiceCollectionExtensions
         });
     }
 
-    // Config services: instance profile edits (ConfigService) and stream
-    // config overrides + effective-profile reconstruction (StreamConfigService).
+    /// <summary>Registers the config services.</summary>
+    /// <remarks>One service edits an instance's profile; the other records stream config overrides and reconstructs the effective profile from them.</remarks>
+    /// <param name="services">The service collection to add to.</param>
     private static void AddConfigServices(IServiceCollection services)
     {
         services.AddSingleton(sp => new ConfigService(
@@ -109,7 +120,9 @@ public static class ClientServiceCollectionExtensions
             sp.GetRequiredService<ILogger<StreamConfigService>>()));
     }
 
-    // Projection infrastructure (server-backed stores + caches + bus).
+    /// <summary>Registers the projection infrastructure: the server-backed stores, the caches, and the bus registry.</summary>
+    /// <param name="services">The service collection to add to.</param>
+    /// <param name="settings">The client's configuration.</param>
     private static void AddProjectionInfrastructure(IServiceCollection services, ClientSettings settings)
     {
         services.AddSingleton(sp => new RemoteContentStore(sp.GetRequiredService<ServerTransport>()));
@@ -126,8 +139,10 @@ public static class ClientServiceCollectionExtensions
             sp.GetRequiredService<ILogger<ContentCache>>()));
     }
 
-    // Inference dispatcher (shared across all runs, supports concurrent
-    // inference via shared HttpClient). Provider endpoint from ClientSettings.
+    /// <summary>Registers the inference dispatcher.</summary>
+    /// <remarks>Shared across every run and supports concurrent inference through one HTTP client. The provider endpoint comes from the client settings.</remarks>
+    /// <param name="services">The service collection to add to.</param>
+    /// <param name="settings">The client's configuration.</param>
     private static void AddInference(IServiceCollection services, ClientSettings settings)
     {
         services.AddSingleton<IInferenceDispatcher>(sp => new InferenceDispatcher(
@@ -137,8 +152,13 @@ public static class ClientServiceCollectionExtensions
             sp.GetRequiredService<ILogger<InferenceDispatcher>>()));
     }
 
-    // Runtime infrastructure registries. Created once, shared across all
-    // runs. Populated here in the composition root, not inside RunService.
+    /// <summary>Registers the runtime registries.</summary>
+    /// <remarks>
+    /// Built once and shared across every run, and populated here at the composition root rather than inside the
+    /// run service. The node registry holds the built-in nodes, the type registry holds the graph types and
+    /// their pool validators, and the capability registry wires each capability to its provider.
+    /// </remarks>
+    /// <param name="services">The service collection to add to.</param>
     private static void AddRuntimeRegistries(IServiceCollection services)
     {
         services.AddSingleton(sp =>
@@ -181,8 +201,6 @@ public static class ClientServiceCollectionExtensions
             capabilityRegistry.RegisterRun<IRunControl>(
                 run => new RunControlProvider(run));
 
-            // The two stores are captured in the factory closure at composition
-            // time; the factory reads the stream id off the run (D-GE-064).
             IEventStreamStore eventStreamStore = sp.GetRequiredService<IEventStreamStore>();
             IContentStore contentStore = sp.GetRequiredService<IContentStore>();
             capabilityRegistry.RegisterRun<IEventStreamAccess>(
@@ -199,7 +217,8 @@ public static class ClientServiceCollectionExtensions
         });
     }
 
-    // Stream notifier - bridges ProjectionService events to hub push.
+    /// <summary>Registers the notifiers that bridge service events to hub push.</summary>
+    /// <param name="services">The service collection to add to.</param>
     private static void AddNotifiers(IServiceCollection services)
     {
         services.AddSingleton<StreamNotifier>();
@@ -207,9 +226,11 @@ public static class ClientServiceCollectionExtensions
         services.AddSingleton<RunNotifier>();
     }
 
-    // Registers ProjectionService. The dispatch callback will be replaced by
-    // SignalR hub push when the web UI migration lands (D-UI-044, D-UI-045).
-    // The service constructor stays internal; only this assembly can construct it.
+    /// <summary>Registers the projection service.</summary>
+    /// <remarks>The constructor stays internal, so only this assembly can build the service. The dispatch callback is supplied by the host.</remarks>
+    /// <param name="services">The service collection to add to.</param>
+    /// <param name="dispatch">Callback that carries a state change notification onward.</param>
+    /// <returns>The service collection, for chaining. Never null.</returns>
     public static IServiceCollection AddProjectionService(
         this IServiceCollection services,
         Action<Action> dispatch)
@@ -225,9 +246,10 @@ public static class ClientServiceCollectionExtensions
         return services;
     }
 
-    // Registers RunService - the runtime lifecycle owner. Singleton: one
-    // instance manages all stream runtimes, keyed by EventStreamId. Receives
-    // the infrastructure registries from DI (composed in AddSpondereClient).
+    /// <summary>Registers the run service.</summary>
+    /// <remarks>One instance manages every stream's runtime. The infrastructure registries are composed by the client registration and injected here.</remarks>
+    /// <param name="services">The service collection to add to.</param>
+    /// <returns>The service collection, for chaining. Never null.</returns>
     public static IServiceCollection AddRunService(this IServiceCollection services)
     {
         services.AddSingleton(sp => new RunService(

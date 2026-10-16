@@ -8,12 +8,14 @@ using Spondere.Core.Persistence;
 
 namespace Spondere.Client.Services;
 
-// Owns stream config: writes ConfigChanged events to the stream tape and
-// reconstructs the effective Profile from the instance's base Profile plus
-// applied overrides (D-CS-023/D-CS-024: current state = profile + events).
-// Writes go directly through IEventStreamStore, not the EventBus - config
-// overrides are user-initiated, not engine emissions; the pane refetches
-// after a write. The Instance Profile is never mutated by stream edits.
+/// <summary>Owns a stream's config overrides and the effective profile they produce.</summary>
+/// <remarks>
+/// An override is recorded on the stream's tape as a config-changed event, and the effective profile is the
+/// instance's base profile with every recorded override applied in tape order.
+/// Overrides go straight to the event stream store rather than through the bus, because a user starts them
+/// rather than the engine, and the pane refetches after a write. A stream edit never mutates the instance's
+/// profile.
+/// </remarks>
 public sealed class StreamConfigService
 {
     private readonly IEventStreamStore _eventStreamStore;
@@ -33,8 +35,13 @@ public sealed class StreamConfigService
         _logger = logger;
     }
 
-    // Write a ConfigChanged event to the stream tape. Stream-level (runId null):
-    // the override applies across all runs on the stream, not to a specific run.
+    /// <summary>Records a config override on a stream's tape.</summary>
+    /// <remarks>The override is stream-level, so it applies to every run on the stream rather than to one run.</remarks>
+    /// <param name="eventStreamId">Id of the stream.</param>
+    /// <param name="configKey">The config key the override applies to.</param>
+    /// <param name="oldValue">The previous value, or null.</param>
+    /// <param name="newValue">The new value, or null.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
     public async Task ApplyConfigOverrideAsync(
         string eventStreamId,
         string configKey,
@@ -58,10 +65,12 @@ public sealed class StreamConfigService
         _logger.LogInformation("Applied config override {ConfigKey} to stream {EventStreamId}", configKey, eventStreamId);
     }
 
-    // Reconstruct the effective Profile: the instance's base Profile plus every
-    // ConfigChanged override on the stream tape, applied in tape order. A pure
-    // function of (base profile, overrides) - the seam RunService calls at run
-    // start (D-CS-023).
+    /// <summary>Reconstructs a stream's effective profile.</summary>
+    /// <remarks>A pure function of the base profile and the recorded overrides, so a run can call it at start.</remarks>
+    /// <param name="eventStreamId">Id of the stream.</param>
+    /// <param name="baseProfile">The instance's base profile.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The base profile with every override applied in tape order. Never null.</returns>
     public async Task<Profile> ReconstructEffectiveProfileAsync(
         string eventStreamId,
         Profile baseProfile,
@@ -71,7 +80,11 @@ public sealed class StreamConfigService
         return ApplyOverrides(baseProfile, overrides);
     }
 
-    // Current stream config state for the UI: base profile + overrides + effective.
+    /// <summary>Gets a stream's config for display.</summary>
+    /// <param name="eventStreamId">Id of the stream.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The base profile, the recorded overrides, and the effective profile. Never null.</returns>
+    /// <exception cref="InvalidOperationException">The stream, its instance reference, or its instance was not found.</exception>
     public async Task<StreamConfigDto> GetStreamConfigAsync(string eventStreamId, CancellationToken cancellationToken)
     {
         Instance instance = await ResolveStreamInstanceAsync(eventStreamId, cancellationToken);
@@ -82,10 +95,15 @@ public sealed class StreamConfigService
         return new StreamConfigDto(instance.Profile, overrides, effective);
     }
 
-    // Read-only structural validation of a stream's effective profile (base +
-    // overrides). The stream header warns when this differs from the instance
-    // profile - an override can introduce or clear an issue. Structural only
-    // (ConfigValidator); pool validation needs a runtime context and is not here.
+    /// <summary>Validates a stream's effective profile.</summary>
+    /// <remarks>
+    /// Structural validation only. An override can introduce or clear an issue, so the result can differ from
+    /// the instance's stored profile. Pool validation needs a runtime pool context and is not part of this.
+    /// </remarks>
+    /// <param name="eventStreamId">Id of the stream.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The issues found. Empty when the profile is valid. Never null.</returns>
+    /// <exception cref="InvalidOperationException">The stream, its instance reference, or its instance was not found.</exception>
     public async Task<IReadOnlyList<ConfigIssueDto>> ValidateEffectiveProfileAsync(
         string eventStreamId,
         CancellationToken cancellationToken)
@@ -98,9 +116,11 @@ public sealed class StreamConfigService
         return await _configService.ValidateProfileAsync(instance.Id, effective, cancellationToken);
     }
 
-    // Resolve the instance backing a stream: the stream's instance reference,
-    // then that instance. Both are required stream config inputs, so a missing
-    // one is a broken reference, not expected data.
+    /// <summary>Resolves the instance a stream runs.</summary>
+    /// <param name="eventStreamId">Id of the stream.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The stream's instance. Never null.</returns>
+    /// <exception cref="InvalidOperationException">The stream was not found, the stream has no instance reference, or the instance was not found.</exception>
     private async Task<Instance> ResolveStreamInstanceAsync(
         string eventStreamId,
         CancellationToken cancellationToken)
@@ -119,9 +139,11 @@ public sealed class StreamConfigService
         return instance;
     }
 
-    // Fold the overrides onto the base profile. A null new_value removes the key
-    // (override to "not set"); otherwise the entry keeps its source (FreeForm for
-    // a key the profile never had) and carries the new value.
+    /// <summary>Folds the recorded overrides onto a base profile.</summary>
+    /// <remarks>An override whose new value is null removes the key, which records the value as not set. A new key keeps the free-form source.</remarks>
+    /// <param name="baseProfile">The profile to start from.</param>
+    /// <param name="overrides">The overrides to apply, in tape order.</param>
+    /// <returns>The profile with every override applied. Never null.</returns>
     private static Profile ApplyOverrides(Profile baseProfile, IReadOnlyList<ConfigOverrideDto> overrides)
     {
         Dictionary<string, ConfigEntry> values = new(baseProfile.Values);
@@ -144,7 +166,11 @@ public sealed class StreamConfigService
         return new Profile(values);
     }
 
-    // Read the ConfigChanged events from the stream tape as typed DTOs, in tape order.
+    /// <summary>Reads a stream's recorded config overrides.</summary>
+    /// <remarks>Reads every config-changed event from the tape in tape order. A line that is not a config change, or that carries no config key, is skipped.</remarks>
+    /// <param name="eventStreamId">Id of the stream.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The overrides in tape order. Empty when none were recorded. Never null.</returns>
     private async Task<IReadOnlyList<ConfigOverrideDto>> ReadOverridesAsync(
         string eventStreamId,
         CancellationToken cancellationToken)

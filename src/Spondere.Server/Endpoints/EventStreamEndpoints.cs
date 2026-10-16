@@ -6,12 +6,17 @@ using Spondere.Server.Stores;
 
 namespace Spondere.Server.Endpoints;
 
-// Stream-specific HTTP endpoints. Stream creation is a compound act
-// (entity + tape + StreamCreated), so it cannot go through the generic
-// MapEntityStore<T> pattern. Append/read delegate to EventStreamService
-// which holds the EventStream's tape store. User-scoped via User-Id header.
+/// <summary>The HTTP endpoints that serve event streams.</summary>
+/// <remarks>
+/// Stream creation is a compound act, so it does not follow the generic entity store route pattern. Append
+/// and read delegate to the event stream service, which holds the stream's tape store.
+/// Every request is scoped to the user named by the User-Id header.
+/// </remarks>
 internal static class EventStreamEndpoints
 {
+    /// <summary>Maps the event stream endpoints.</summary>
+    /// <param name="app">The application to map onto.</param>
+    /// <param name="service">The service that owns event stream lifecycle.</param>
     internal static void MapEventStreamEndpoints(this WebApplication app, EventStreamService service)
     {
         app.MapPost("/streams", CreateAsync);
@@ -24,8 +29,6 @@ internal static class EventStreamEndpoints
         app.MapDelete("/streams/{eventStreamId}", DeleteAsync);
     }
 
-    // Create: compound act - entity + tape + StreamCreated.
-    // Body: { "name": "...", "instance_ref": "..." }
     private static async Task<IResult> CreateAsync(
         CreateStreamRequest request,
         EventStreamService service,
@@ -37,7 +40,6 @@ internal static class EventStreamEndpoints
         return Results.Json(eventStream);
     }
 
-    // List: all event streams for the user, optionally filtered.
     private static async Task<IResult> ListAsync(
         EventStreamService service,
         HttpContext context,
@@ -49,7 +51,6 @@ internal static class EventStreamEndpoints
         return Results.Json(eventStreams);
     }
 
-    // Read metadata.
     private static async Task<IResult> ReadAsync(
         string eventStreamId,
         EventStreamService service,
@@ -61,7 +62,6 @@ internal static class EventStreamEndpoints
         return eventStream is not null ? Results.Json(eventStream) : Results.NotFound();
     }
 
-    // Rename: mutates the metadata entity's name. Body: { "name": "..." }
     private static async Task<IResult> RenameAsync(
         string eventStreamId,
         RenameStreamRequest request,
@@ -74,7 +74,6 @@ internal static class EventStreamEndpoints
         return renamed is not null ? Results.Json(renamed) : Results.NotFound();
     }
 
-    // Append an event to the stream's tape.
     private static async Task<IResult> AppendAsync(
         string eventStreamId,
         EventEnvelope envelope,
@@ -87,7 +86,6 @@ internal static class EventStreamEndpoints
         return Results.Json(persisted);
     }
 
-    // Read events after a seq (catch-up).
     private static async Task<IResult> ReadAfterAsync(
         string eventStreamId,
         long seq,
@@ -100,7 +98,6 @@ internal static class EventStreamEndpoints
         return Results.Json(lines);
     }
 
-    // Read all events (full rebuild).
     private static async Task<IResult> ReadAllAsync(
         string eventStreamId,
         EventStreamService service,
@@ -112,8 +109,6 @@ internal static class EventStreamEndpoints
         return Results.Json(lines);
     }
 
-    // Delete: removes the metadata entity. The tape file remains on disk
-    // (audit trail is immutable).
     private static async Task<IResult> DeleteAsync(
         string eventStreamId,
         EventStreamService service,
@@ -142,19 +137,22 @@ internal static class EventStreamEndpoints
         return predicates.Count > 0 ? new StoreFilter(predicates) : null;
     }
 
-    // Request body for stream creation. Only name and instance_ref are
-    // caller-supplied; the id is server-minted by EventStreamService.
+    /// <summary>The request body for stream creation.</summary>
+    /// <remarks>Only the name and the instance reference are caller-supplied; the service mints the id.</remarks>
     private sealed class CreateStreamRequest
     {
+        /// <summary>The stream's display name.</summary>
         public string Name { get; set; } = string.Empty;
 
+        /// <summary>The instance the stream relates to, or null.</summary>
         public string? InstanceRef { get; set; }
     }
 
-    // Request body for stream rename. Only the new name is caller-supplied;
-    // the entity's other fields are preserved by the service.
+    /// <summary>The request body for stream rename.</summary>
+    /// <remarks>Only the new name is caller-supplied; the service preserves the entity's other fields.</remarks>
     private sealed class RenameStreamRequest
     {
+        /// <summary>The stream's new display name.</summary>
         public string Name { get; set; } = string.Empty;
     }
 }

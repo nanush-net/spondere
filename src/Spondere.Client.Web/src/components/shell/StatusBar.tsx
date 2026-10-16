@@ -5,7 +5,7 @@ const APP_VERSION = '0.1.0';
 
 // Status bar: browser-to-client connection (green/gray dot), engine run state
 // with a running-stream count, and the app version. Connection and stream
-// status come from the global (roster) scope - D-UI-045.
+// status come from the global (roster) scope.
 export function StatusBar() {
   const connection = useConnectionState();
   const statuses = useStreamStatuses();

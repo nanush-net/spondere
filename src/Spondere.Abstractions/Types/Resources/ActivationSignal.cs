@@ -1,12 +1,14 @@
 namespace Spondere.Abstractions.Types.Resources;
 
-// Reserved type name for ports that carry activation only, not data.
-// The accept-any form of a type variable: an input activation port accepts
-// any concrete type; an output activation port connects only to activation
-// ports. No type inference is involved - the match rule is "the target port
-// is ActivationSignal, or the two type names are equal."
+/// <summary>The reserved type for a port that carries activation only, not data.</summary>
+/// <remarks>
+/// An input activation port accepts any concrete type; an output activation port connects only to another
+/// activation port. No type inference is involved: the match rule is that the target port is
+/// <see cref="ActivationSignal"/>, or the two type names are equal.
+/// </remarks>
 public sealed record ActivationSignal : IGraphType
 {
+    /// <summary>The type metadata for the signal.</summary>
     public static TypeDefinition TypeDefinition => new()
     {
         ClrType = typeof(ActivationSignal),

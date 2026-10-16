@@ -1,13 +1,19 @@
 namespace Spondere.Config;
 
-// Resolved config values for a graph's config-surfaced inputs.
-// Keyed by <node-id>.<input-name>. Values are deserialized CLR objects
-// (free-form) or validated references (pool). Consumed by GraphRuntime
-// to inject into NodeContext for unconnected inputs (D-GE-010).
+/// <summary>The resolved values for a graph's config-surfaced inputs.</summary>
+/// <remarks>
+/// Keyed by the node id and input name joined by a dot. A value is a deserialized CLR object for a free-form
+/// input, or a validated reference for a pool input.
+/// The runtime injects these values into a node's context for the inputs the node did not receive on a port.
+/// </remarks>
 public sealed record ResolvedConfig
 {
+    /// <summary>The resolved values, keyed by config key.</summary>
+    /// <value>Empty when no input resolved. Never null.</value>
     public IReadOnlyDictionary<string, object> Values { get; }
 
+    /// <summary>Creates a resolved config.</summary>
+    /// <param name="values">Resolved values keyed by config key.</param>
     public ResolvedConfig(IReadOnlyDictionary<string, object> values)
     {
         Values = values;

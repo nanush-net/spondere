@@ -6,7 +6,7 @@ import { buildProfile, saveStreamOverrides } from "./configUtils";
 import { TabComponents } from "../layout/tabComponents";
 import type { Profile, StreamConfigDto } from "../types/wire";
 
-// One close path for every viewport tab (D-UI-029). The guard resolves a tab's
+// One close path for every viewport tab. The guard resolves a tab's
 // dirty state from the surface that owns it, saves it through the matching hub
 // call on demand, and performs the actual model close. The outer Layout's
 // onAction and the middle-click handler both route here, so the guard and the

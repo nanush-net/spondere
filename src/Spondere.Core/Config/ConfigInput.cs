@@ -3,29 +3,55 @@ using Spondere.Abstractions.Types;
 
 namespace Spondere.Core.Config;
 
-// One config-surfaced input from the graph. Produced by ConfigSurfaceExtractor.
-// Carries both graph default and node default so the config surface is
-// self-describing - the UI can show "default: X" next to each field.
+/// <summary>One config-surfaced input read from a graph.</summary>
+/// <remarks>
+/// The config surface extractor produces these. An input carries both its graph default and its node
+/// default, so the surface describes itself and a field can show its default beside it.
+/// </remarks>
 public sealed record ConfigInput
 {
-    public string Key { get; }                    // <node-id>.<input-name> (D-GE-028)
+    /// <summary>The input's config key.</summary>
+    /// <value>The node id and the input name, joined by a dot.</value>
+    public string Key { get; }
 
+    /// <summary>The id of the node the input belongs to.</summary>
     public string NodeId { get; }
 
-    public string NodeDisplayName { get; }       // the graph node's display name (falls back to node type); UI attribution
+    /// <summary>The display name of the node the input belongs to.</summary>
+    /// <value>The node's display name, falling back to the node type. Used for attribution in the UI.</value>
+    public string NodeDisplayName { get; }
 
+    /// <summary>The input port's name.</summary>
     public string InputName { get; }
 
-    public string TypeName { get; }               // port type name
+    /// <summary>The port's type name.</summary>
+    public string TypeName { get; }
 
+    /// <summary>The port type's metadata.</summary>
     public TypeDefinition TypeDefinition { get; }
 
-    public bool Required { get; }                 // from PortDescriptor (D-GE-027)
+    /// <summary>Whether the node requires a value on the input.</summary>
+    /// <value>Read from the port descriptor.</value>
+    public bool Required { get; }
 
-    public JsonElement? NodeDefaultValue { get; }  // from INode.Defaults, null if absent
+    /// <summary>The node's declared default for the input.</summary>
+    /// <value>Null when the node declares no default.</value>
+    public JsonElement? NodeDefaultValue { get; }
 
-    public JsonElement? GraphDefaultValue { get; }  // from NodeConfig.Values, null if absent
+    /// <summary>The graph author's default for the input.</summary>
+    /// <value>Null when the graph author set no default.</value>
+    public JsonElement? GraphDefaultValue { get; }
 
+    /// <summary>Creates a config input.</summary>
+    /// <param name="key">Config key: node id and input name joined by a dot.</param>
+    /// <param name="nodeId">Id of the node the input belongs to.</param>
+    /// <param name="nodeDisplayName">Display name of the node, falling back to the node type.</param>
+    /// <param name="inputName">Input port name.</param>
+    /// <param name="typeName">Port type name.</param>
+    /// <param name="typeDefinition">Port type metadata.</param>
+    /// <param name="required">Whether the node requires a value on the input.</param>
+    /// <param name="nodeDefaultValue">Node's declared default, or null.</param>
+    /// <param name="graphDefaultValue">Graph author's default, or null.</param>
     public ConfigInput(
         string key,
         string nodeId,

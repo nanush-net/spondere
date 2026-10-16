@@ -3,9 +3,8 @@ using Spondere.Core.Config;
 
 namespace Spondere.Client.Hubs;
 
-// Wire DTOs for the config surface, pool entries, instance profile updates,
-// and stream config. Positional records, matching HubDtos.cs - these cross
-// the SignalR boundary and serialize with SpondereJson.Options (snake_case).
+/// <summary>One config-surfaced input on the wire.</summary>
+/// <remarks>Crosses the SignalR boundary and serializes with the shared storage options.</remarks>
 public sealed record ConfigInputDto(
     string Key,
     string NodeId,
@@ -17,52 +16,65 @@ public sealed record ConfigInputDto(
     JsonElement? NodeDefaultValue,
     JsonElement? GraphDefaultValue);
 
+/// <summary>A graph type's metadata on the wire.</summary>
 public sealed record TypeDefinitionDto(
-    string Surfacing,              // "Auto" | "Authored"
+    string Surfacing,
     bool SupportsPool,
     bool SupportsFreeForm,
     string? PoolName,
-    string? Widget);               // "TextBox" | "MdBox" | null
+    string? Widget);
 
+/// <summary>A graph's config surface on the wire.</summary>
 public sealed record ConfigSurfaceDto(
     IReadOnlyList<ConfigInputDto> Inputs,
     IReadOnlyList<ConfigIssueDto> Issues);
 
+/// <summary>One config issue on the wire.</summary>
 public sealed record ConfigIssueDto(
     string Key,
     string IssueType,
     string Message);
 
+/// <summary>One pool entry on the wire.</summary>
 public sealed record PoolEntryDto(
     string Id,
     IReadOnlyDictionary<string, string>? Properties);
 
+/// <summary>The outcome of updating an instance's profile.</summary>
 public sealed record UpdateProfileResult(
     bool Success,
     Instance? Instance,
     IReadOnlyList<ConfigIssueDto> Issues)
 {
-    // Valid profile: saved, no issues.
+    /// <summary>Creates the result for a valid profile.</summary>
+    /// <param name="instance">The saved instance.</param>
+    /// <returns>A successful result carrying the instance and no issue. Never null.</returns>
     public static UpdateProfileResult Updated(Instance instance) => new(true, instance, []);
 
-    // Invalid profile: saved anyway (D-CS-053). The issues surface in the form.
+    /// <summary>Creates the result for an invalid profile that was saved anyway.</summary>
+    /// <remarks>The issues surface in the form.</remarks>
+    /// <param name="instance">The saved instance.</param>
+    /// <param name="issues">The issues found.</param>
+    /// <returns>An unsuccessful result carrying the instance and the issues. Never null.</returns>
     public static UpdateProfileResult Invalid(Instance instance, IReadOnlyList<ConfigIssueDto> issues) =>
         new(false, instance, issues);
 
-    // Not saved: the instance or archetype could not be resolved, so there is
-    // nothing to persist. Distinct from Invalid - Instance stays null.
+    /// <summary>Creates the result for an update that saved nothing.</summary>
+    /// <remarks>The instance or its archetype could not be resolved, so there was nothing to persist. The instance stays null, unlike the invalid case.</remarks>
+    /// <param name="issues">The issues found.</param>
+    /// <returns>An unsuccessful result carrying no instance and the issues. Never null.</returns>
     public static UpdateProfileResult WithIssues(IReadOnlyList<ConfigIssueDto> issues) => new(false, null, issues);
 }
 
-// Stream config: one override event on the tape.
+/// <summary>One config override recorded on a stream's tape.</summary>
 public sealed record ConfigOverrideDto(
     long Seq,
     string Key,
     JsonElement? OldValue,
     JsonElement? NewValue);
 
-// Stream config: the effective state for a stream.
+/// <summary>The effective config state of a stream.</summary>
 public sealed record StreamConfigDto(
-    Profile BaseProfile,           // from the instance
-    IReadOnlyList<ConfigOverrideDto> Overrides,  // ConfigChanged events
-    Profile EffectiveProfile);     // base + overrides applied
+    Profile BaseProfile,
+    IReadOnlyList<ConfigOverrideDto> Overrides,
+    Profile EffectiveProfile);

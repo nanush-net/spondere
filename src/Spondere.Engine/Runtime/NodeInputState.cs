@@ -1,5 +1,10 @@
 namespace Spondere.Engine.Runtime;
 
+/// <summary>Tracks when one node has received every input it needs to start.</summary>
+/// <remarks>
+/// A node starts once every one of its input ports is satisfied, or immediately when it has no input port. A
+/// node is satisfied once per start: after it fires, the state waits for the next round.
+/// </remarks>
 internal sealed class NodeInputState
 {
     private readonly string _nodeId;
@@ -7,6 +12,7 @@ internal sealed class NodeInputState
     private readonly HashSet<string> _satisfiedPorts = [];
     private bool _satisfied;
 
+    /// <summary>Invoked with the node id when the node is ready to start.</summary>
     internal Action<string>? Satisfied;
 
     internal NodeInputState(string nodeId, IReadOnlyList<string> inputPorts)
@@ -15,6 +21,9 @@ internal sealed class NodeInputState
         _inputPorts = inputPorts;
     }
 
+    /// <summary>Records that one input port is satisfied.</summary>
+    /// <remarks>The node fires when every input port is satisfied. A node already satisfied in this round does not fire again.</remarks>
+    /// <param name="portName">Name of the satisfied port.</param>
     internal void OnBufferSatisfied(string portName)
     {
         _satisfiedPorts.Add(portName);
@@ -23,12 +32,14 @@ internal sealed class NodeInputState
         TryBecomeSatisfied(allPortsSatisfied);
     }
 
+    /// <summary>Starts the node from a trigger and begins a new round.</summary>
     internal void FireTrigger()
     {
         Satisfied?.Invoke(_nodeId);
         _satisfiedPorts.Clear();
     }
 
+    /// <summary>Clears the state for a new round.</summary>
     internal void Reset()
     {
         _satisfiedPorts.Clear();

@@ -15,7 +15,7 @@ interface ViewportHeaderProps {
 
 // Viewport header: the "Stream" title, then the stream and instance context,
 // each as an eyebrow over its name, followed by the stream's run status pill as
-// a further block. The stream name is editable in place (D-UI-052) and reads
+// a further block. The stream name is editable in place and reads
 // the live name from the roster cache.
 export function ViewportHeader({ stream, promoted, runStatus }: ViewportHeaderProps) {
   const { roster } = useHubs();

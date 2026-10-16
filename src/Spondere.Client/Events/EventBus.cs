@@ -3,9 +3,15 @@ using Spondere.Core.Events;
 
 namespace Spondere.Client.Events;
 
-// Per-stream event fan-out. Implements IEventSink for the engine (append to
-// server store, get seq back) and IEventBus for projections (notify subscribers
-// after server confirmation). Server-first preserved (D-ES-012). (D-ES-025)
+/// <summary>Appends a stream's events to the server and fans them out to subscribers.</summary>
+/// <remarks>
+/// One object, two views: the engine appends through the sink, and projections subscribe through the bus. The
+/// event is persisted first, so a subscriber is notified only after the server confirmed the append and
+/// assigned the sequence number.
+/// Subscribers are added and removed during activation and deactivation, not during notification, so
+/// notification reads the subscriber list without locking. That assumption breaks if a handler subscribes or
+/// unsubscribes from inside a callback.
+/// </remarks>
 internal sealed class EventBus : IEventBus
 {
     private readonly IEventStreamStore _store;
@@ -18,18 +24,23 @@ internal sealed class EventBus : IEventBus
         _eventStreamId = eventStreamId;
     }
 
+    /// <summary>Appends one event and notifies every subscriber.</summary>
+    /// <param name="envelope">The event to append.</param>
+    /// <param name="cancellationToken">Cancels the append.</param>
+    /// <returns>The appended event, carrying the sequence number the store assigned. Never null.</returns>
     public async ValueTask<EventEnvelope> AppendAsync(EventEnvelope envelope, CancellationToken cancellationToken)
     {
         EventEnvelope persisted = await _store.AppendAsync(_eventStreamId, envelope, cancellationToken);
 
-        // No lock + snapshot: subscribers are added/removed only during activate/deactivate,
-        // not during notification. Revisit if a handler ever subscribes/unsubscribes inside a callback.
         foreach (Action<string, EventEnvelope> handler in _subscribers)
             handler(_eventStreamId, persisted);
 
         return persisted;
     }
 
+    /// <summary>Subscribes to the stream's appended events.</summary>
+    /// <param name="handler">Handler called with the stream id and the appended envelope.</param>
+    /// <returns>A subscription. Dispose it to unsubscribe. Never null.</returns>
     public IDisposable Subscribe(Action<string, EventEnvelope> handler)
     {
         _subscribers.Add(handler);

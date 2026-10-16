@@ -12,9 +12,9 @@ interface FieldWidgetProps {
   onChange: (value: unknown) => void;
 }
 
-// The widget dispatch shared by ConfigField (step 7) and the node inspector
-// (step 10). Pool-only types render the pool picker; otherwise the type's
-// default widget (D-UI-019) decides - MdBox renders the markdown input with its
+// The widget dispatch shared by ConfigField and the node inspector.
+// Pool-only types render the pool picker; otherwise the type's
+// default widget decides - MdBox renders the markdown input with its
 // preview/edit toggle, CheckBox a checkbox, NumberFields a compound numeric
 // editor, and any other value (TextBox or the null CLR default) renders the
 // plain text input. Pure rendering - label, required marker, issues, override,

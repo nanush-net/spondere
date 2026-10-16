@@ -9,16 +9,16 @@ import type {
 import { edgeKey, generateNodeId } from "../lib/graphTranslate";
 
 // The editing copy of an archetype - one document per open editor, keyed by
-// editorKey (the archetype ID). This is the single writer of the editing copy
-// (D-UI-026): views emit intents by calling these mutations and never reshape
+// editorKey (the archetype ID). This is the single writer of the editing copy:
+// views emit intents by calling these mutations and never reshape
 // the graph by hand. Plain Zustand, no persist - positions travel with the
-// archetype; zoom/pan stay client-side (D-UI-031).
+// archetype; zoom/pan stay client-side.
 export interface EditorDocument {
   name: string;
   nodes: GraphNode[];
   edges: GraphEdge[];
   layout: ConfigPageLayout;
-  isDirty: boolean; // true for new/imported (D-UI-028), false after save or clean reopen
+  isDirty: boolean; // true for new/imported, false after save or clean reopen
   lastValidatedHash: string | null; // null = unvalidated/stale; set by validation
 }
 
@@ -29,7 +29,7 @@ interface EditorState {
   // open, so a refetch never clobbers the user's unsaved edits. validationHash
   // is the archetype's saved validation hash (null when unvalidated) - seeding
   // it lets a validated badge survive reload. dirty is true for a new/imported
-  // archetype (D-UI-028: opens dirty until first save) and false when reopening
+  // archetype (opens dirty until first save) and false when reopening
   // a persisted archetype (the editing copy already matches the persisted copy).
   openEditor: (
     editorKey: string,
@@ -68,7 +68,7 @@ interface EditorState {
   // config. Returns the new ID, or null when the source or editor is missing.
   duplicateNode: (editorKey: string, nodeId: string) => string | null;
 
-  // Update a node's config (L2 surfacing choices + fixed values). Null when the
+  // Update a node's config (surfacing choices + fixed values). Null when the
   // node has no graph-author choices, keeping the graph clean.
   updateNodeConfig: (editorKey: string, nodeId: string, config: NodeConfig | null) => void;
 }
@@ -84,12 +84,11 @@ function withDocument(
 
 // Apply a mutation to one editor document. Looks up the doc, bails if missing,
 // and calls the mutator to produce the next doc. Every mutation marks the
-// document dirty and clears the validated hash (D-UI-030 amended: a mutation
+// document dirty and clears the validated hash (a mutation
 // invalidates the badge, it never recomputes the hash) - except a
 // preserveValidated mutation (position, display name, or config), which leaves
-// the badge intact because none of those are part of the graph hash
-// (D-UI-030, D-UI-034). A
-// mutator that returns the same doc reference is a no-op and leaves the state
+// the badge intact because none of those are part of the graph hash.
+// A mutator that returns the same doc reference is a no-op and leaves the state
 // untouched.
 function updateDoc(
   set: (fn: (s: EditorState) => Partial<EditorState>) => void,
@@ -115,7 +114,7 @@ function updateDoc(
 export const useEditorStore = create<EditorState>()((set) => ({
   editors: {},
 
-  // Opens dirty for a new/imported archetype (D-UI-028); clean for a reopened
+  // Opens dirty for a new/imported archetype; clean for a reopened
   // persisted one (the editing copy already matches the persisted copy). The
   // caller knows which case it is.
   openEditor: (editorKey, name, graph, layout, validationHash, dirty) =>
@@ -160,7 +159,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
   renameEditor: (editorKey, name) =>
     updateDoc(set, editorKey, (doc) => ({ ...doc, name })),
 
-  // A new node gets its ID at creation and keeps it forever (D-GE-028). No
+  // A new node gets its ID at creation and keeps it forever. No
   // config yet - config authoring follows in the inspector.
   addNode: (editorKey, nodeType, x, y) => {
     const nodeId = generateNodeId();
@@ -172,7 +171,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
   },
 
   // Re-add a node under its original ID and full state. The undo/redo path
-  // restores a removed node (D-GE-028: the ID is immutable once minted).
+  // restores a removed node (the ID is immutable once minted).
   addNodeWithId: (editorKey, node) =>
     updateDoc(set, editorKey, (doc) => ({ ...doc, nodes: [...doc.nodes, node] })),
 
@@ -191,7 +190,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
     }),
 
   // Position only: marks dirty but keeps the validated badge. Node position is
-  // not part of the graph hash (D-UI-030, D-UI-034) - moving a node cannot
+  // not part of the graph hash - moving a node cannot
   // change graph validity, so the badge stays.
   moveNode: (editorKey, nodeId, x, y) =>
     updateDoc(
@@ -223,7 +222,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
     })),
 
   // Display name only: marks dirty but keeps the validated badge. The name is
-  // not part of the graph hash (D-UI-030) - renaming a node cannot change graph
+  // not part of the graph hash - renaming a node cannot change graph
   // validity, so the badge stays.
   renameNode: (editorKey, nodeId, displayName) =>
     updateDoc(
@@ -261,7 +260,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
   },
 
   // Config values only: marks dirty but keeps the validated badge. Config is
-  // profile data, not graph structure (D-UI-030) - a config edit cannot change
+  // profile data, not graph structure - a config edit cannot change
   // graph validity, so the badge stays.
   updateNodeConfig: (editorKey, nodeId, config) =>
     updateDoc(

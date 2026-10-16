@@ -3,15 +3,11 @@ using Spondere.Abstractions.Content;
 
 namespace Spondere.Client.Projections;
 
-// Stream binder: manages content stream channel subscriptions and applies
-// live tokens to projection state via GetOrCreate semantics. Owns the
-// channel binding lifecycle (subscribe on stream creation, unsubscribe on
-// deactivate). (D-ES-017 layer 2, D-GE-056)
-//
-// The engine owns the ProjectionState; the binder receives a reference to
-// the same mutable object and applies token updates to it. The engine
-// provides a state-changed callback so the binder can notify it after
-// token updates.
+/// <summary>Applies a content stream's live tokens to projection state.</summary>
+/// <remarks>
+/// Owns the channel binding lifecycle: it subscribes when a stream is created and unsubscribes on deactivation.
+/// The engine owns the state and the binder writes to that same object, then notifies the engine of the change.
+/// </remarks>
 internal sealed class StreamBinder
 {
     private readonly ProjectionDefinition _definition;
@@ -26,8 +22,9 @@ internal sealed class StreamBinder
         _onStateChanged = onStateChanged;
     }
 
-    // Called when GraphRuntime creates a new IContentStream. Checks stream
-    // bindings in the definition, subscribes to matching channels.
+    /// <summary>Subscribes to the channels of a newly created content stream.</summary>
+    /// <remarks>Every binding in the definition is checked, and the stream's node type must match a binding's node type filter when it sets one.</remarks>
+    /// <param name="contentStream">The stream that was created.</param>
     internal void BindStream(IContentStream contentStream)
     {
         foreach (StreamBinding binding in _definition.StreamBindings)
@@ -43,7 +40,7 @@ internal sealed class StreamBinder
         }
     }
 
-    // Unsubscribe from all channel token handlers.
+    /// <summary>Unsubscribes from every bound channel.</summary>
     internal void UnbindAll()
     {
         foreach ((IContentChannel channel, Action<string> handler) in _channelBindings)
@@ -52,10 +49,16 @@ internal sealed class StreamBinder
         _channelBindings.Clear();
     }
 
-    // Apply a live token from a content stream channel to state.
-    // GetOrCreate: find matching item, append token to content field.
-    // If no match, create item from CreateFields, then append.
-    // If matching item is not Streaming, ignore (stream is late).
+    /// <summary>Appends one live token to the item the binding targets.</summary>
+    /// <remarks>
+    /// Finds the item matching the binding's conditions and appends the token to its content field. When no item
+    /// matches, creates one from the binding's create fields and appends the token to it. A matching item whose
+    /// status is no longer Streaming is left alone, because the stream is late and its content is settled.
+    /// </remarks>
+    /// <param name="binding">The binding that matched the channel.</param>
+    /// <param name="nodeId">The stream's node id.</param>
+    /// <param name="runId">The stream's run id.</param>
+    /// <param name="token">The token to append.</param>
     private void ApplyLiveToken(StreamBinding binding, string nodeId, Guid runId, string token)
     {
         if (!_state.CollectionSlots.TryGetValue(binding.TargetSlot, out List<CollectionItem>? collection))
@@ -86,7 +89,6 @@ internal sealed class StreamBinder
             return;
         }
 
-        // No match: create new item from CreateFields, then append token.
         CollectionItem newItem = new();
         foreach (FieldMapping field in binding.CreateFields)
         {

@@ -1,38 +1,42 @@
 namespace Spondere.Client.Projections;
 
-// The projection definition (data artifact). Describes everything the
-// projection engine needs to run a projection: what state to maintain
-// (slots), which events to process and how (rules), which content streams
-// to bind (stream bindings), and which streams to subscribe to.
-// (D-ES-017 layers 1-2, D-ES-027)
-//
-// The definition is data, not code. The engine interprets it; the same
-// engine code runs every projection. The chat projection is a definition
-// written by hand; future projections are authored in the UI. (D-ES-021)
-//
-// Layers 3-5 (components, controls, layout) are not in this definition -
-// they are UI rendering concerns, code-defined as React components for alpha.
+/// <summary>Everything the projection engine needs to run one projection.</summary>
+/// <remarks>
+/// Describes the state to maintain, the events to process and how, the content streams to bind, and the streams
+/// to subscribe to.
+/// A definition is data, not code: the engine interprets it, so the same engine code runs every projection. The
+/// chat projection is written by hand; later projections are authored in the UI.
+/// The UI's rendering concerns, meaning components, controls, and layout, are not part of a definition.
+/// </remarks>
 internal sealed record ProjectionDefinition
 {
+    /// <summary>The projection's name.</summary>
     public string Name { get; }
 
-    // Hash of the definition's configuration. Used for cache invalidation
-    // (D-ES-018): mismatch = full rebuild. Alpha: constant per projection.
+    /// <summary>The hash of the definition's configuration.</summary>
+    /// <value>Used for cache invalidation: a mismatch triggers a full rebuild. A constant per projection.</value>
     public string ConfigHash { get; }
 
-    // Which event streams to subscribe to. Alpha: one event stream id. Future:
-    // multiple event stream ids, or instance id with live-join (D-ES-025
-    // SubscribeInstance).
+    /// <summary>The event streams the projection subscribes to.</summary>
+    /// <value>One stream id. Subscribing to several streams, or to every stream of an instance with live-join, is a future direction.</value>
     public IReadOnlyList<string> EventStreamIds { get; }
 
+    /// <summary>The state the projection maintains.</summary>
     public StateShape StateShape { get; }
 
-    // Reducer rules: ordered, evaluated per event.
+    /// <summary>The reducer rules, in evaluation order.</summary>
     public IReadOnlyList<ReducerRule> Rules { get; }
 
-    // Stream bindings: which content stream channels update state live.
+    /// <summary>The content stream channels that update state live.</summary>
     public IReadOnlyList<StreamBinding> StreamBindings { get; }
 
+    /// <summary>Creates a projection definition.</summary>
+    /// <param name="name">The projection's name.</param>
+    /// <param name="configHash">Hash of the definition's configuration.</param>
+    /// <param name="eventStreamIds">Event streams to subscribe to.</param>
+    /// <param name="stateShape">The state to maintain.</param>
+    /// <param name="rules">Reducer rules, in evaluation order.</param>
+    /// <param name="streamBindings">Content stream channels that update state live.</param>
     public ProjectionDefinition(
         string name,
         string configHash,

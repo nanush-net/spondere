@@ -1,14 +1,21 @@
 namespace Spondere.Core.Config;
 
-// Wraps a profile value with its source. The profile is a map of
-// <node-id>.<input-name> -> ConfigEntry (D-CS-017, D-GE-028).
-// Source decides which resolution path the resolver walks (D-GE-057).
+/// <summary>A profile value together with the source it resolves through.</summary>
+/// <remarks>
+/// A profile maps a config key to one of these entries. The entry's source decides which resolution path
+/// the resolver walks.
+/// </remarks>
 public sealed record ConfigEntry
 {
+    /// <summary>The source the value resolves through.</summary>
     public ConfigSource Source { get; }
 
+    /// <summary>The authored value.</summary>
     public object Value { get; }
 
+    /// <summary>Creates a config entry.</summary>
+    /// <param name="source">Source the value resolves through.</param>
+    /// <param name="value">Authored value.</param>
     public ConfigEntry(ConfigSource source, object value)
     {
         Source = source;

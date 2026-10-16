@@ -16,9 +16,9 @@ import type {
 // so the pane shell stays about layout and this file stays about a single
 // port's state and its editing affordances.
 
-// How an input port reads in the inspector (step 10). Connected inputs are
-// wired on the canvas; auto-surfaced types carry their own surfacing (L3,
-// D-GE-015); the rest are graph-author L2 choices (D-GE-011, D-GE-018). A port
+// How an input port reads in the inspector. Connected inputs are
+// wired on the canvas; auto-surfaced types carry their own surfacing;
+// the rest are graph-author choices. A port
 // whose type is not registered cannot be classified - shown read-only (matches
 // the extractor, which reports it as an issue and skips it).
 type PortState =
@@ -41,24 +41,24 @@ const VALUE_KIND_MEANING: Record<ValueKind, string> = {
   "pool/input": "Both - the value can come from a pool or be entered directly.",
 };
 
-// Convergence semantics (D-GE-040): how an input fires when several producers
+// Convergence semantics: how an input fires when several producers
 // feed it. Descriptor metadata - read-only in the inspector.
 const CONVERGENCE_MEANING: Record<string, string> = {
   And: "AND (default) - fires once after all connected producers have delivered.",
   Or: "OR - fires on the first arrival, once per batch of arrivals.",
 };
 
-// One L2 edit to a node's config. Surface starts clean (drops any fixed value);
-// fix drops the surfacing flag and stores the value; default stores a value on
-// an already-surfaced input; unsurface clears both.
+// One graph-author edit to a node's config. Surface starts clean (drops any
+// fixed value); fix drops the surfacing flag and stores the value; default
+// stores a value on an already-surfaced input; unsurface clears both.
 export type ConfigEdit =
   | { kind: "surface" }
   | { kind: "unsurface" }
   | { kind: "fix"; value: unknown }
   | { kind: "default"; value: unknown };
 
-// Applies an L2 edit, returning null when the config would be empty so the
-// graph stays clean (no NodeConfig with nothing in it).
+// Applies a graph-author edit, returning null when the config would be empty
+// so the graph stays clean (no NodeConfig with nothing in it).
 export function editConfig(
   current: NodeConfig | null,
   port: string,
@@ -122,7 +122,7 @@ function kindMeaningOf(valueKind: ValueKind | null): string {
 }
 
 // The port's state, in precedence order: a connection wins, then an
-// unregistered type, then auto-surfacing, then the author's L2 choice.
+// unregistered type, then auto-surfacing, then the author's choice.
 function portStateOf(facts: {
   connected: boolean;
   registered: boolean;
@@ -139,7 +139,7 @@ function portStateOf(facts: {
 }
 
 // Whether config can provide a value for this type: a pool reference, a
-// free-form value, or both (D-GE-057). Neither means the type is port-only
+// free-form value, or both. Neither means the type is port-only
 // (a runtime payload) - it stays a canvas port and is never surfaced, so the
 // inspector offers no surfacing controls for it.
 function configProvideable(typeDefinition: TypeDefinitionDto | null): boolean {
@@ -164,7 +164,7 @@ export function derivePortView(
   const hasValue = config != null && Object.prototype.hasOwnProperty.call(config.values, port.name);
 
   // Surfacing (Auto vs Authored) and defaultability (free-form vs pool) are
-  // separate axes (D-GE-019): a type that is both auto-surfaced and free-form
+  // separate axes: a type that is both auto-surfaced and free-form
   // holds a graph default and is editable here.
   const isAuto = typeDefinition?.surfacing === "Auto";
   const isFreeForm = typeDefinition?.supportsFreeForm === true;
@@ -186,7 +186,7 @@ export function derivePortView(
     fixing,
     valueKind,
     kindMeaning: kindMeaningOf(valueKind),
-    // The L2 surface toggle applies only to authored, unconnected,
+    // The surfacing toggle applies only to authored, unconnected,
     // config-provideable inputs.
     canToggle: configProvideable(typeDefinition) && !isAuto && !connected,
     value: config?.values[port.name],
@@ -233,8 +233,8 @@ interface PortControlsProps {
   onToggleEdit: () => void;
 }
 
-// The L2 edit affordances. Renders nothing when the port has no editable
-// choice (connected, auto-surfaced, or an unregistered type).
+// The graph-author edit affordances. Renders nothing when the port has no
+// editable choice (connected, auto-surfaced, or an unregistered type).
 function PortControls({ view, applyEdit, onSurface, onStartFix, onToggleEdit }: PortControlsProps) {
   const { port, state, canToggle, editingValue, editingThis, fixing } = view;
   const showEditToggle = editingValue && hasEditToggle(port.typeDefinition);

@@ -21,8 +21,8 @@ interface ArchetypeEditorViewportProps {
 
 // Archetype editor viewport (outer tab). Fixed flex layout: a header bar, a
 // docked palette (left), the canvas filling the rest, and a docked inspector
-// (right, step 10). Seeds the edit store from the fetched archetype and renders
-// from the store, not the query. (D-UI-004, D-UI-020, D-UI-026, D-UI-031.)
+// (right). Seeds the edit store from the fetched archetype and renders
+// from the store, not the query.
 export function ArchetypeEditorViewport({ archetypeId, onOpenEditor }: ArchetypeEditorViewportProps) {
   const [paletteVisible, setPaletteVisible] = useState(true);
   const [inspectorVisible, setInspectorVisible] = useState(true); // open by default
@@ -40,13 +40,13 @@ export function ArchetypeEditorViewport({ archetypeId, onOpenEditor }: Archetype
   const { data: archetype } = useArchetype(archetypeId);
 
   // Real-time checks: the one wiring point watches the document and fires the
-  // granular checks on structural changes (D-GE-029).
+  // granular checks on structural changes.
   useEditorChecks(archetypeId);
 
-  // Undo/redo shortcuts for the editor on screen (D-UI-026).
+  // Undo/redo shortcuts for the editor on screen.
   useEditorHistory(archetypeId);
 
-  // Crash draft: debounced local save while dirty (D-UI-024).
+  // Crash draft: debounced local save while dirty.
   useDraftAutosave(archetypeId);
 
   // Session-scoped cleanup on tab close: undo history and validation issues do

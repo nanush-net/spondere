@@ -4,7 +4,7 @@ import { GraphCanvas } from "./GraphCanvas";
 
 // Live canvas pane (stream viewport, read-only). Resolves the stream's instance,
 // then the instance's archetype, and renders the shared canvas in read-only mode
-// (D-UI-004, D-UI-015). No store - the graph is read straight from the fetch.
+// No store - the graph is read straight from the fetch.
 export function LiveCanvasPane({ instanceRef }: { instanceRef: string | null }) {
   const { data: instance, isLoading: instanceLoading } = useInstance(instanceRef ?? "");
   const { data: archetype, isLoading: archetypeLoading } = useArchetype(

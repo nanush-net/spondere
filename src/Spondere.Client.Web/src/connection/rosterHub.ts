@@ -99,7 +99,7 @@ export function createRosterConnection(
   });
 
   // Archetype save: invalidate the saved archetype's cache entry, the catalog
-  // list, and the derived config surface (D-CS-049 - the graph changed, so the
+  // list, and the derived config surface (the graph changed, so the
   // surface did too). The editor reads from the edit store, not the query, so
   // this never clobbers unsaved edits.
   connection.on("ArchetypeUpdated", (archetypeId: string) => {
@@ -121,7 +121,7 @@ export function createRosterConnection(
   });
 
   // Run lifecycle: merge the stream's status into the global status map. Global
-  // scope (D-UI-045) - the roster and status bar show status for streams whose
+  // scope - the roster and status bar show status for streams whose
   // viewport is not open, so it rides the roster hub, not the per-stream hub.
   connection.on("StreamStatusChanged", (streamId: string, status: string) => {
     queryClient.setQueryData<Record<string, string>>(

@@ -7,21 +7,27 @@ using Spondere.Core.Graphs;
 
 namespace Spondere.Config;
 
-// Walks an ArchetypeGraph and produces an ExtractionOutcome (D-GE-009):
-// the ConfigSurface for resolved inputs, keyed issues (D-CS-030) for states
-// the walk could not classify. Port wins over config (D-GE-010); unconnected
-// resource types are auto-surfaced (L3, D-GE-015); unconnected payload types
-// are surfaced if flagged in NodeConfig.SurfacedInputs (L2, D-GE-011). A
-// registered type that config cannot provide (neither pool nor free-form,
-// D-GE-057) is port-only - never config-surfaced. A port whose type has no
-// TypeDefinition is emitted as an issue ("port-type-not-registered") and
-// skipped as an input - the user must install the type provider; it is
-// never silently dropped.
-// An unregistered node type is surfaced as an issue so contract misuse
-// reports instead of crashing. Extraction is not gated by graph validation
-// (D-CS-043). (D-GE-059: takes ArchetypeGraph, not ValidatedGraph)
+/// <summary>Walks a graph and reads the config surface its nodes declare.</summary>
+/// <remarks>
+/// The walk produces the config surface for the inputs it can resolve, and a keyed issue for each state it
+/// cannot classify. An unregistered node type is reported as an issue so contract misuse reports instead of
+/// crashing. Extraction is not gated by graph validation.
+/// An input a graph edge targets is not config-surfaced: a port value wins over a config value. An
+/// unconnected input surfaces when its type surfaces itself, or when the graph author flagged it.
+/// A registered type that config cannot provide, because it supports neither a pool nor a free-form value,
+/// stays a canvas port and is never config-surfaced. A port whose type is not registered is reported as an
+/// issue and skipped as an input; the user installs the type provider, and the input is never dropped
+/// silently.
+/// The activation placeholder carries no data and is never registered, so it is skipped before the
+/// definition lookup.
+/// </remarks>
 internal static class ConfigSurfaceExtractor
 {
+    /// <summary>Extracts a graph's config surface.</summary>
+    /// <param name="graph">The graph to walk.</param>
+    /// <param name="nodeDescriptorLookup">Lookup for node descriptors and defaults.</param>
+    /// <param name="typeRegistry">Registry the port types resolve against.</param>
+    /// <returns>The extracted surface and every issue raised. Never null.</returns>
     public static ExtractionOutcome Extract(
         ArchetypeGraph graph,
         INodeDescriptorLookup nodeDescriptorLookup,
@@ -39,7 +45,6 @@ internal static class ConfigSurfaceExtractor
             NodeDescriptor? descriptor = nodeDescriptorLookup.ResolveDescriptor(node.NodeType);
             if (descriptor is null)
             {
-                // Only validated graphs reach Extract. Surfaced as an issue so contract misuse reports clearly instead of crashing.
                 issues.Add(new ConfigIssue(
                     node.NodeId,
                     "node-type-not-registered",
@@ -54,9 +59,6 @@ internal static class ConfigSurfaceExtractor
                 if (connectedInputs.Contains((node.NodeId, port.Name)))
                     continue;
 
-                // D-GE-033: the activation placeholder carries no data and is
-                // never registered - skip before the definition lookup, which
-                // would otherwise report it as port-type-not-registered.
                 if (port.TypeName == typeof(Abstractions.Types.Resources.ActivationSignal).Name)
                     continue;
 
@@ -71,11 +73,6 @@ internal static class ConfigSurfaceExtractor
 
                 TypeDefinition typeDefinition = typeRegistry.ResolveDefinition(port.TypeName);
 
-                // A type config cannot provide is port-only: neither pool nor
-                // free-form, so the profile has no way to supply a value. It
-                // stays a canvas port and is never config-surfaced, even when
-                // auto or flagged (D-GE-057: the two booleans are the type's
-                // config-capability).
                 if (!typeDefinition.SupportsPool && !typeDefinition.SupportsFreeForm)
                     continue;
 
@@ -104,8 +101,11 @@ internal static class ConfigSurfaceExtractor
             ResolveGraphDefault(node.Config?.Values, port.Name));
     }
 
-    // Node defaults are CLR objects (the authoring API). Convert to JsonElement
-    // at this boundary - the config pipeline speaks JSON from here on.
+    /// <summary>Reads a node's declared default for an input as JSON.</summary>
+    /// <remarks>A node default is a CLR object; it becomes JSON at this boundary, because the config pipeline speaks JSON from here on.</remarks>
+    /// <param name="values">The node's declared defaults, or null.</param>
+    /// <param name="name">Input name to read.</param>
+    /// <returns>The default as JSON, or null when the node declares none for the input.</returns>
     private static JsonElement? ResolveNodeDefault(IReadOnlyDictionary<string, object?>? values, string name)
     {
         if (values is not null && values.TryGetValue(name, out object? value))
@@ -114,7 +114,11 @@ internal static class ConfigSurfaceExtractor
         return null;
     }
 
-    // Graph defaults are already JsonElement (graph data, D-GE-001).
+    /// <summary>Reads the graph author's default for an input.</summary>
+    /// <remarks>A graph default is already JSON, because it is graph data.</remarks>
+    /// <param name="values">The graph author's values, or null.</param>
+    /// <param name="name">Input name to read.</param>
+    /// <returns>The graph default, or null when the author set none for the input.</returns>
     private static JsonElement? ResolveGraphDefault(IReadOnlyDictionary<string, JsonElement>? values, string name)
     {
         if (values is not null && values.TryGetValue(name, out JsonElement value))

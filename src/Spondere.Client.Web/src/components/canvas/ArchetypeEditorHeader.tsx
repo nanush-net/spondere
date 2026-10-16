@@ -68,8 +68,8 @@ export function ArchetypeEditorHeader({
       .getState()
       .openEditor(created.id, parsed.name ?? "Imported", parsed.graph, parsed.layout, null, true);
     onImported(created.id, parsed.name ?? "Imported");
-    // Validate to surface issues; a pass auto-saves so the hash persists
-    // (D-UI-024 amended) - the same behavior as the Validate button.
+    // Validate to surface issues; a pass auto-saves so the hash persists -
+    // the same behavior as the Validate button.
     void validateEditor(roster, created.id).then((passed) => {
       if (passed) saveArchetype.mutate(created.id);
     });

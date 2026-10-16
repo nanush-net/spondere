@@ -141,7 +141,7 @@ export function App() {
   }, []);
 
   // Open the archetype editor (outer tab). One tab per archetype; the entity
-  // already exists before the editor opens (D-UI-028).
+  // already exists before the editor opens.
   const openArchetypeEditor = useCallback(
     (archetypeId: string, name: string) => {
       openTab(modelRef.current, {
@@ -190,8 +190,8 @@ export function App() {
                   onRenderTab={(node: TabNode, renderValues: ITabRenderValues) => {
                     renderTabIcon(node, renderValues);
 
-                    // Unsaved-changes indicator on the config viewport tab
-                    // (D-CS-053). The dot subscribes to the store itself, so it
+                    // Unsaved-changes indicator on the config viewport tab.
+                    // The dot subscribes to the store itself, so it
                     // updates without re-rendering the layout.
                     const config = node.getConfig();
                     if (node.getComponent() === TabComponents.config && config?.instanceId) {
@@ -296,12 +296,12 @@ export function App() {
   );
 }
 
-// First-run auto-landing (D-UI-008, invariant 5). If the roster has no streams
+// First-run auto-landing. If the roster has no streams
 // yet and promoted entries exist, create a stream for the first promoted
 // instance and open its viewport. Streams are the durable signal: once any
 // stream exists this is not a first run. Lives inside HubProvider so it can
-// read the roster and reach the hub. Interim - replaced by layout save/load in
-// a future step. Renders nothing.
+// read the roster and reach the hub. Interim - replaced by layout save/load.
+// Renders nothing.
 function AutoLanding({
   openViewport,
 }: {

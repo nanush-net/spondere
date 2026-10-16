@@ -1,12 +1,14 @@
 namespace Spondere.Core.Persistence;
 
-// Filter criteria for Store<T>.ListAsync. v1: simple key-value pairs
-// matched as equality. The future extension is a richer query model
-// with visibility and access predicates.
+/// <summary>The filter criteria for a store list operation.</summary>
+/// <remarks>Key and value pairs are matched as equality. A richer query model with visibility and access predicates is not built yet.</remarks>
 public sealed record StoreFilter
 {
+    /// <summary>The predicates to match, keyed by property name.</summary>
     public IReadOnlyDictionary<string, string> Predicates { get; }
 
+    /// <summary>Creates a store filter.</summary>
+    /// <param name="predicates">Predicates to match, keyed by property name.</param>
     public StoreFilter(IReadOnlyDictionary<string, string> predicates)
     {
         Predicates = predicates;

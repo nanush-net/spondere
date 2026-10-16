@@ -1,13 +1,15 @@
 namespace Spondere.Abstractions.Types;
 
-// A type variable is a placeholder type declared on a port instead of a
-// concrete type. The validator infers the concrete type from the port's
-// connections at validation time, and all connections to the port must
-// resolve to the same concrete type. This extends name-based matching:
-// the matched name is a variable to be resolved rather than a fixed name.
-// Passthrough - the port accepts any type and passes it through unchanged.
+/// <summary>A placeholder type declared on a port instead of a concrete type.</summary>
+/// <remarks>
+/// Validation infers the concrete type from the port's connections, and every connection to the port must
+/// resolve to the same concrete type. Name-based matching is extended rather than replaced: the matched
+/// name is a variable to resolve.
+/// The port accepts any type and passes the value through unchanged.
+/// </remarks>
 public sealed record VariableType : IGraphType
 {
+    /// <summary>The type metadata for the placeholder.</summary>
     public static TypeDefinition TypeDefinition => new()
     {
         ClrType = typeof(VariableType),

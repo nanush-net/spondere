@@ -4,12 +4,13 @@ using Spondere.Core.Persistence;
 
 namespace Spondere.Client.Projections;
 
-// Serializes and deserializes ProjectionState to/from JSON for cache storage.
-// Pure functions - no state. Uses SpondereJson.Options for snake_case naming
-// consistency with the event stream format. (D-ES-018)
+/// <summary>Serializes projection state to JSON and back for cache storage.</summary>
+/// <remarks>Holds no state. Uses the shared serialization options, so the cache format matches the event stream format.</remarks>
 internal static class StateSerializer
 {
-    // Serialize projection state to a JSON string for cache storage.
+    /// <summary>Serializes projection state.</summary>
+    /// <param name="state">The state to serialize.</param>
+    /// <returns>The serialized state. Never null.</returns>
     internal static string Serialize(ProjectionState state)
     {
         Dictionary<string, object?> stateObj = new()
@@ -24,8 +25,11 @@ internal static class StateSerializer
         return JsonSerializer.Serialize(stateObj, SpondereJson.Options);
     }
 
-    // Deserialize projection state from a JSON string (cache file) into an
-    // existing ProjectionState. Clears and repopulates slots in place.
+    /// <summary>Deserializes projection state into an existing state.</summary>
+    /// <remarks>Clears and repopulates the declared slots in place. A slot the state does not declare is skipped, and a missing section leaves the state unchanged.</remarks>
+    /// <param name="state">The state to populate.</param>
+    /// <param name="serializedState">The serialized state to read.</param>
+    /// <exception cref="JsonException"><paramref name="serializedState"/> is not valid JSON.</exception>
     internal static void Deserialize(ProjectionState state, string serializedState)
     {
         using JsonDocument doc = JsonDocument.Parse(serializedState);

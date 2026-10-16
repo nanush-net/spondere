@@ -3,10 +3,12 @@ using Spondere.Server.Stores;
 
 namespace Spondere.Server.Endpoints;
 
-// Minimal HTTP endpoints for IContentStore. Raw bytes in/out.
-// User-scoped via User-Id header.
+/// <summary>The HTTP endpoints that serve a content store.</summary>
+/// <remarks>Content travels as raw bytes in and out. Every request is scoped to the user named by the User-Id header.</remarks>
 internal static class ContentStoreEndpoints
 {
+    /// <summary>Maps the content store endpoints.</summary>
+    /// <param name="app">The application to map onto.</param>
     internal static void MapContentStoreEndpoints(this WebApplication app)
     {
         app.MapPost("/content/{contentRef}", StoreAsync);
@@ -46,6 +48,9 @@ internal static class ContentStoreEndpoints
         return Results.File(content.Value.ToArray(), "application/octet-stream");
     }
 
+    /// <summary>Reads the user a request is scoped to.</summary>
+    /// <param name="context">The request context.</param>
+    /// <returns>The user id from the User-Id header, or "default" when the header is absent or empty.</returns>
     internal static string GetUserId(HttpContext context)
     {
         string userId = context.Request.Headers["User-Id"].ToString();

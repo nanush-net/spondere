@@ -4,24 +4,19 @@ using Spondere.Core.Config;
 
 namespace Spondere.Config;
 
-// Config resolver implementation. Two chains per ConfigInput:
-// - Free-form (ConfigEntry.Source == FreeForm):
-//     1. Profile value (CLR object, used directly)
-//     2. Graph default (JsonElement, deserialized to ClrType)
-//     3. Neither: if Required, issue; if not, absent from ResolvedConfig
-// - Pool (ConfigEntry.Source == Pool):
-//     1. Profile reference -> ITypeValidator.ValidateAsync(poolContext)
-//     2. Valid: resolved value is the reference itself
-//     3. Invalid: resolution issue
-//     4. No profile entry: issue (pool types always Required, D-GE-019)
-// Node default is NOT in the chain - it is node-internal fallback (D-GE-058).
-//
-// ConfigEntry.Value is object. When the profile is built in code, the value
-// is the CLR object. When the profile is deserialized from JSON (e.g. after
-// a Store<T> round-trip), the value is a JsonElement. The resolver
-// materializes JsonElement values to the target ClrType from
-// ConfigInput.TypeDefinition before passing them to validators or
-// returning them as resolved values.
+/// <summary>Resolves a graph's config-surfaced inputs to the values a run uses.</summary>
+/// <remarks>
+/// Two chains, one per config source.
+/// A free-form input resolves through the profile value first, then the graph default. When neither exists,
+/// a required input reports an issue and an optional input is absent from the resolved config.
+/// A pool input resolves by validating the profile reference against the pool. A valid reference resolves to
+/// the validator's resolved value; an invalid reference, a missing pool context, or a missing validator
+/// reports an issue. A pool type always requires a value.
+/// The node's own default is not part of either chain: it is the node's internal fallback, applied when the
+/// node reads an input that did not resolve.
+/// A profile value is a CLR object when the profile was built in code, and a JSON element when the profile
+/// was deserialized. A JSON element is materialized to the input's CLR type before validation or return.
+/// </remarks>
 internal sealed class ConfigResolver : IConfigResolver
 {
     private readonly TypeRegistry _typeRegistry;
@@ -31,6 +26,12 @@ internal sealed class ConfigResolver : IConfigResolver
         _typeRegistry = typeRegistry;
     }
 
+    /// <summary>Resolves every config-surfaced input of a graph.</summary>
+    /// <param name="surface">The graph's config surface.</param>
+    /// <param name="profile">The profile holding the authored values.</param>
+    /// <param name="poolContext">The pool entries to validate against, or null when the graph has no pool input.</param>
+    /// <param name="cancellationToken">Cancels the resolution.</param>
+    /// <returns>The resolved config and every issue raised. Never null.</returns>
     public async Task<ResolutionResult> ResolveAsync(
         ConfigSurface surface,
         Profile profile,
@@ -65,10 +66,11 @@ internal sealed class ConfigResolver : IConfigResolver
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
     };
 
-    // If the value is a JsonElement (from JSON deserialization after a
-    // Store<T> round-trip), deserialize it to the target CLR type using
-    // snake_case wire options. If it is already the target type (built
-    // in code), return as-is.
+    /// <summary>Materializes a profile value to the input's CLR type.</summary>
+    /// <remarks>A value that is already the target type is returned unchanged.</remarks>
+    /// <param name="value">The profile value.</param>
+    /// <param name="clrType">The CLR type to materialize to.</param>
+    /// <returns>The materialized value. Never null.</returns>
     private static object MaterializeValue(object value, Type clrType)
     {
         if (value is JsonElement element)
@@ -85,6 +87,14 @@ internal sealed class ConfigResolver : IConfigResolver
         resolved[input.Key] = value;
     }
 
+    /// <summary>Resolves an input that has no profile entry.</summary>
+    /// <remarks>
+    /// The graph default resolves the input when one exists. Otherwise a required input reports an issue, and
+    /// an optional input stays absent from the resolved config so the node's own default applies.
+    /// </remarks>
+    /// <param name="input">The input to resolve.</param>
+    /// <param name="resolved">The resolved values collected so far.</param>
+    /// <param name="issues">The issues collected so far.</param>
     private static void ResolveWithoutProfileEntry(
         ConfigInput input,
         Dictionary<string, object> resolved,
@@ -104,11 +114,15 @@ internal sealed class ConfigResolver : IConfigResolver
                 "missing-required-value",
                 $"Required input '{input.Key}' was not resolved. Config validation should have caught this; ensure Validate runs before Resolve."));
         }
-
-        // Not Required and no graph default: input is absent from resolved config.
-        // The node handles its own fallback via INode.Defaults (D-GE-058).
     }
 
+    /// <summary>Resolves a pool input by validating its reference against the pool.</summary>
+    /// <param name="input">The input to resolve.</param>
+    /// <param name="value">The profile reference, materialized to the input's CLR type.</param>
+    /// <param name="poolContext">The pool entries to validate against, or null.</param>
+    /// <param name="resolved">The resolved values collected so far.</param>
+    /// <param name="issues">The issues collected so far.</param>
+    /// <param name="cancellationToken">Cancels the validation.</param>
     private async Task ResolvePoolAsync(
         ConfigInput input,
         object value,

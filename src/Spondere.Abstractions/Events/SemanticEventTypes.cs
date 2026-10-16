@@ -1,33 +1,41 @@
 namespace Spondere.Abstractions.Events;
 
-// Platform semantic event type names (D-ES-016). Semantic events are node-emitted
-// via IEventEmitter and are the node author's choice (D-GE-008) - the engine
-// never enumerates or enforces them. This class collects the names Spondere's own
-// built-in nodes emit and their consumers match on, so emitters and consumers
-// share one source. A plugin node declares its own names under its own prefix.
-//
-// Sibling to StructuralEventTypes: structural names are engine-emitted, semantic
-// names are node-emitted, and both live here on the plugin boundary so a node can
-// name any event it may encounter on the tape.
+/// <summary>The semantic event type names Spondere's built-in nodes emit.</summary>
+/// <remarks>
+/// Semantic events are node-emitted and are the node author's choice; the engine never enumerates or
+/// enforces them. This class collects the names the built-in nodes emit and their consumers match on, so
+/// emitters and consumers share one source. A node declares its own names under its own prefix.
+/// Sibling to <see cref="StructuralEventTypes"/>: structural names are engine-emitted, semantic names are
+/// node-emitted.
+/// </remarks>
 public static class SemanticEventTypes
 {
+    /// <summary>Emitted when user input enters the graph.</summary>
     public const string UserInputReceived = "Spondere.UserInputReceived";
 
+    /// <summary>Emitted before inference is dispatched.</summary>
     public const string InferenceStarted = "Spondere.InferenceStarted";
 
+    /// <summary>Emitted when inference completes. Carries the response content reference.</summary>
     public const string InferenceCompleted = "Spondere.InferenceCompleted";
 
+    /// <summary>Emitted with the response content that streamed before an abort or a failure.</summary>
     public const string InferencePartial = "Spondere.InferencePartial";
 
+    /// <summary>Emitted when a thinking trace starts streaming.</summary>
     public const string ThinkingStarted = "Spondere.ThinkingStarted";
 
+    /// <summary>Emitted when a thinking trace is complete. Carries the reasoning content reference.</summary>
     public const string ThinkingCompleted = "Spondere.ThinkingCompleted";
 
+    /// <summary>Emitted with the thinking content that streamed before an abort or a failure.</summary>
     public const string ThinkingPartial = "Spondere.ThinkingPartial";
 
-    // Dormant: no tool nodes exist yet. Declared so the extractor's item mapping
-    // has one source when tool call/result extraction lands.
+    /// <summary>Emitted when a tool call is requested.</summary>
+    /// <remarks>Dormant: no tool nodes exist yet. Declared so the extractor's item mapping has one source when tool extraction lands.</remarks>
     public const string ToolCallRequested = "Spondere.ToolCallRequested";
 
+    /// <summary>Emitted when a tool call completes.</summary>
+    /// <remarks>Dormant: no tool nodes exist yet. Declared so the extractor's item mapping has one source when tool extraction lands.</remarks>
     public const string ToolCallCompleted = "Spondere.ToolCallCompleted";
 }

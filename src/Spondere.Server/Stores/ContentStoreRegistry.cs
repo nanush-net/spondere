@@ -3,8 +3,8 @@ using Spondere.Core.Content;
 
 namespace Spondere.Server.Stores;
 
-// Per-user FileContentStore registry. One store per user, cached.
-// User root: {root}/{userId}/content/
+/// <summary>Holds one content store per user.</summary>
+/// <remarks>A store is created on first access and cached. A user's content lives under the user's own content directory.</remarks>
 internal sealed class ContentStoreRegistry
 {
     private readonly string _root;
@@ -15,6 +15,9 @@ internal sealed class ContentStoreRegistry
         _root = root;
     }
 
+    /// <summary>Gets the content store for a user, creating it when it does not exist.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's content store. Never null.</returns>
     internal IContentStore GetOrAdd(string userId)
     {
         return _stores.GetOrAdd(userId, id =>

@@ -6,13 +6,13 @@ using Spondere.Abstractions.Inference;
 
 namespace Spondere.Client.Server;
 
-// IInferenceDispatcher over HTTP to the Spondere server. Sends LlmInferenceRequest
-// to POST /inference, reads newline-delimited JSON token stream, routes tokens
-// to IContentStream channels by kind. On disconnect: reconnects via GET
-// /inference/{requestId}/stream?from={cursor} and continues.
-//
-// Singleton-safe: holds only immutable config (_httpClient, _serverUrl,
-// _userId). All per-invocation state lives as locals inside InvokeAsync.
+/// <summary>Dispatches inference to the Spondere server over HTTP.</summary>
+/// <remarks>
+/// Sends the request to the server, reads the newline-delimited JSON token stream, and routes each token to a
+/// content stream channel by kind. A dropped connection reconnects from the cursor and continues.
+/// The instance holds immutable configuration only, so it is safe as a singleton; every per-invocation value
+/// lives inside the invocation.
+/// </remarks>
 internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
 {
     private static readonly JsonSerializerOptions RequestJsonOptions = new()
@@ -29,17 +29,21 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
     private readonly string _serverUrl;
     private readonly string _userId;
 
-    // Per-invocation cursor state. Survives across the disconnect/reconnect
-    // boundary so the client resumes from the correct position. One per
-    // InvokeAsync call - concurrency-safe.
+    /// <summary>The cursor position of one invocation.</summary>
+    /// <remarks>Survives across the disconnect and reconnect boundary, so the client resumes from the right position. One instance per invocation, so it needs no synchronization.</remarks>
     private sealed class StreamState
     {
+        /// <summary>Number of lines consumed so far.</summary>
         public int Cursor;
     }
 
+    /// <summary>How a read of the response stream ended.</summary>
     private enum StreamReadOutcome
     {
+        /// <summary>The result line was read.</summary>
         Result,
+
+        /// <summary>The stream ended or the connection dropped.</summary>
         Disconnected
     }
 
@@ -50,6 +54,14 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
         _userId = userId;
     }
 
+    /// <summary>Invokes inference and routes the streamed tokens to the content stream.</summary>
+    /// <param name="request">The composed inference request.</param>
+    /// <param name="contentStream">Stream to receive live tokens, or null when the caller wants no live content.</param>
+    /// <param name="cancellationToken">Cancels the invocation.</param>
+    /// <returns>The provider's result. Never null.</returns>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is signalled.</exception>
+    /// <exception cref="InvalidOperationException">The server returned no request id, reported an error, or could not be reconnected.</exception>
+    /// <exception cref="HttpRequestException">A request reports a failure status.</exception>
     public async Task<InferenceResult> InvokeAsync(LlmInferenceRequest request, IContentStream? contentStream, CancellationToken cancellationToken)
     {
         (string requestId, Stream responseStream) = await PostRequestAsync(request, cancellationToken);
@@ -61,12 +73,19 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
         if (outcome == StreamReadOutcome.Result)
             return result!;
 
-        // Disconnected - reconnect from where we left off.
         return await ReconnectAsync(requestId, contentStream, state, cancellationToken);
     }
 
-    // POST the LlmInferenceRequest to the server. Returns the request ID
-    // (for reconnect) and the response stream to read tokens from.
+    /// <summary>Posts the request and opens the response stream.</summary>
+    /// <remarks>
+    /// The response message is not disposed here, because the response stream stays open for the caller to
+    /// read. The caller disposes the message through the reader wrapping the stream.
+    /// </remarks>
+    /// <param name="request">The inference request to send.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The request id for a later reconnect, and the response stream to read tokens from.</returns>
+    /// <exception cref="InvalidOperationException">The server returned no request id header.</exception>
+    /// <exception cref="HttpRequestException">The response reports a failure status.</exception>
     private async Task<(string requestId, Stream responseStream)> PostRequestAsync(
         LlmInferenceRequest request,
         CancellationToken cancellationToken)
@@ -77,9 +96,6 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
         using HttpRequestMessage httpRequest = new(HttpMethod.Post, $"{_serverUrl}/inference") { Content = body };
         httpRequest.Headers.Add("User-Id", _userId);
 
-        // HttpResponseMessage is not disposed here because the response stream
-        // needs to stay open for the caller to read. The caller disposes via
-        // the StreamReader wrapping it.
         HttpResponseMessage response = await _httpClient.SendAsync(
             httpRequest,
             HttpCompletionOption.ResponseHeadersRead,
@@ -98,10 +114,17 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
         return (requestId, stream);
     }
 
-    // Read a stream line-by-line, routing tokens to IContentStream channels.
-    // Returns Disconnected on stream end or IOException (reconnect-worthy).
-    // Throws on internal errors (server error line, malformed JSON) - these
-    // are bugs, not disconnects, and propagate to LlmNode as NodeResult.Failed.
+    /// <summary>Reads the response stream line by line, routing tokens to the content stream.</summary>
+    /// <remarks>
+    /// A stream end or a read failure reports a disconnect, which the caller reconnects from. A server error line
+    /// or a malformed line throws: those are defects rather than disconnects, and they surface to the node that
+    /// dispatched inference.
+    /// </remarks>
+    /// <param name="stream">The response stream to read.</param>
+    /// <param name="contentStream">Stream to receive live tokens, or null.</param>
+    /// <param name="state">The invocation's cursor state, advanced as lines are consumed.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>Whether the result was read, and the result when it was.</returns>
     private static async Task<(StreamReadOutcome outcome, InferenceResult? result)> ReadStreamAsync(
         Stream stream,
         IContentStream? contentStream,
@@ -136,8 +159,15 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
         }
     }
 
-    // Reconnect with backoff after a stream drop. Each retry reads from
-    // the cursor position in state, advancing it as lines are consumed.
+    /// <summary>Reconnects after a dropped stream and continues reading.</summary>
+    /// <remarks>Waits between attempts, and reads from the invocation's cursor, which advances as lines are consumed.</remarks>
+    /// <param name="requestId">Id of the request to reconnect to.</param>
+    /// <param name="contentStream">Stream to receive live tokens, or null.</param>
+    /// <param name="state">The invocation's cursor state.</param>
+    /// <param name="cancellationToken">Cancels the reconnection.</param>
+    /// <returns>The provider's result. Never null.</returns>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is signalled.</exception>
+    /// <exception cref="InvalidOperationException">The session was not found, or every attempt failed.</exception>
     private async Task<InferenceResult> ReconnectAsync(
         string requestId,
         IContentStream? contentStream,
@@ -158,8 +188,6 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
 
                 if (outcome == StreamReadOutcome.Result)
                     return result!;
-
-                // Disconnected again - retry from updated cursor.
             }
             catch (OperationCanceledException)
             {
@@ -175,7 +203,13 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
         throw new InvalidOperationException("Reconnect failed after all retries.");
     }
 
-    // Open a GET reconnect stream from the given cursor position.
+    /// <summary>Opens a reconnect stream from a cursor position.</summary>
+    /// <param name="requestId">Id of the request to reconnect to.</param>
+    /// <param name="from">Cursor position to resume from.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The response stream to read from.</returns>
+    /// <exception cref="InvalidOperationException">The session is unknown or already completed.</exception>
+    /// <exception cref="HttpRequestException">The response reports a failure status other than not found.</exception>
     private async Task<Stream> OpenReconnectStreamAsync(string requestId, int from, CancellationToken cancellationToken)
     {
         using HttpRequestMessage httpRequest = new(HttpMethod.Get, $"{_serverUrl}/inference/{requestId}/stream?from={from}");
@@ -194,8 +228,12 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
         return await response.Content.ReadAsStreamAsync(cancellationToken);
     }
 
-    // Parse one wire-format line. Token lines route to IContentStream channels.
-    // Result lines return the InferenceResult. Error lines throw.
+    /// <summary>Parses one wire-format line.</summary>
+    /// <remarks>A token line routes the token to its content stream channel. A result line returns the result. An error line throws.</remarks>
+    /// <param name="line">The line to parse.</param>
+    /// <param name="contentStream">Stream to receive a live token, or null.</param>
+    /// <returns>The result when the line carries one; null otherwise.</returns>
+    /// <exception cref="InvalidOperationException">The line reports a server error.</exception>
     private static async Task<InferenceResult?> TryParseLineAsync(string line, IContentStream? contentStream)
     {
         using JsonDocument doc = JsonDocument.Parse(line);

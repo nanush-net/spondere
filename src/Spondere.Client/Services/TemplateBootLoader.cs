@@ -9,28 +9,34 @@ using Spondere.Engine.Validation;
 
 namespace Spondere.Client.Services;
 
-// First-run bootstrap. On a fresh install it loads the shipped templates from
-// disk and creates the entities through the regular code paths - validate the
-// archetype, extract its config surface, save the archetype and instance, then
-// promote. Nothing is bypassed: this is the same create pipeline the UI uses,
-// just driven from a template file instead of a user action.
-//
-// Templates live as authored JSON under templates/ (one directory per template,
-// an archetype.json + instance.json pair in the entity wire format). The
-// archetype carries no graph hash - the client computes it via GraphValidator
-// at load, so a template can never ship a stale hash.
-//
-// The model is intentionally absent from the template profile: the instance
-// saves and promotes unconfigured, and a missing model fails at stream start
-// (RunService), not here.
+/// <summary>Loads the shipped templates on a first run.</summary>
+/// <remarks>
+/// Creates the template entities through the same paths the UI uses: validate the archetype's graph, extract its
+/// config surface, save the archetype and its instance, then promote the instance. Nothing is bypassed; a
+/// template file drives the pipeline instead of a user action.
+/// A template is an archetype file and an instance file in the entity wire format. The archetype carries no
+/// graph hash, because the client computes it at load, so a template cannot ship a stale hash.
+/// A template's profile deliberately omits the model: the instance saves and promotes unconfigured, and a
+/// missing model fails at stream start rather than here.
+/// </remarks>
 internal static class TemplateBootLoader
 {
-    // Bounded wait for the server to accept connections. The client reaches the
-    // server over HTTP, and dev.sh starts the two processes together, so the
-    // first store call can race server startup. 20 x 500ms.
     private const int MaxServerAttempts = 20;
     private static readonly TimeSpan ServerRetryDelay = TimeSpan.FromMilliseconds(500);
 
+    /// <summary>Loads the templates when none are loaded yet.</summary>
+    /// <remarks>
+    /// Does nothing when the templates directory is absent or an archetype already exists. The client reaches the
+    /// server over HTTP and the two processes can start together, so the first store call waits for the server
+    /// within a bounded window; when the server stays unreachable the client keeps running and the templates
+    /// load on a later start.
+    /// </remarks>
+    /// <param name="entityService">The service that creates the entities.</param>
+    /// <param name="nodeRegistry">Registry the template graphs validate against.</param>
+    /// <param name="typeRegistry">Registry the config surfaces resolve against.</param>
+    /// <param name="templatesRoot">Directory the template files live under.</param>
+    /// <param name="logger">Logger for the bootstrap outcome.</param>
+    /// <param name="cancellationToken">Cancels the bootstrap.</param>
     internal static async Task EnsureTemplatesAsync(
         EntityService entityService,
         NodeRegistry nodeRegistry,
@@ -45,14 +51,9 @@ internal static class TemplateBootLoader
             return;
         }
 
-        // Idempotency: templates are already loaded if any archetype exists.
-        // The check is the store contents, not a flag file.
         bool? anyArchetypes = await AnyArchetypesAsync(entityService, logger, cancellationToken);
         if (anyArchetypes is null)
         {
-            // Server not reachable within the bounded window. Do not kill the
-            // client process - the UI can still serve; templates load on the
-            // next restart once the server is up.
             logger.LogError("Spondere server unreachable; skipping first-run template bootstrap");
             return;
         }
@@ -63,8 +64,6 @@ internal static class TemplateBootLoader
             return;
         }
 
-        // One template = a <base>-archetype.json + <base>-instance.json pair in
-        // templates/. Enumerate the archetype files; each names its instance pair.
         foreach (string archetypePath in Directory.EnumerateFiles(templatesRoot, "*-archetype.json")
                      .OrderBy(p => p, StringComparer.Ordinal))
         {
@@ -72,8 +71,12 @@ internal static class TemplateBootLoader
         }
     }
 
-    // Returns whether any archetype exists, or null when the server could not be
-    // reached within the bounded window.
+    /// <summary>Reports whether any archetype exists.</summary>
+    /// <remarks>Idempotency is decided by the store's contents, not by a flag file.</remarks>
+    /// <param name="entityService">The service to query.</param>
+    /// <param name="logger">Logger for the retry attempts.</param>
+    /// <param name="cancellationToken">Cancels the query.</param>
+    /// <returns>Whether an archetype exists, or null when the server stayed unreachable within the bounded window.</returns>
     private static async Task<bool?> AnyArchetypesAsync(
         EntityService entityService,
         ILogger logger,
@@ -97,6 +100,17 @@ internal static class TemplateBootLoader
         }
     }
 
+    /// <summary>Loads one template pair and creates its entities.</summary>
+    /// <remarks>
+    /// The archetype file names its instance file. A template whose files do not parse, whose graph does not
+    /// validate, or whose config surface raises an issue is skipped and logged; the other templates still load.
+    /// </remarks>
+    /// <param name="archetypePath">Path of the template's archetype file.</param>
+    /// <param name="entityService">The service that creates the entities.</param>
+    /// <param name="nodeRegistry">Registry the template graph validates against.</param>
+    /// <param name="typeRegistry">Registry the config surface resolves against.</param>
+    /// <param name="logger">Logger for the template outcome.</param>
+    /// <param name="cancellationToken">Cancels the load.</param>
     private static async Task LoadTemplateAsync(
         string archetypePath,
         EntityService entityService,
@@ -105,7 +119,6 @@ internal static class TemplateBootLoader
         ILogger logger,
         CancellationToken cancellationToken)
     {
-        // <base>-archetype.json -> <base>-instance.json.
         string baseName = Path.GetFileName(archetypePath)[..^"-archetype.json".Length];
         string instancePath = Path.Combine(Path.GetDirectoryName(archetypePath)!, $"{baseName}-instance.json");
 
@@ -126,8 +139,6 @@ internal static class TemplateBootLoader
             return;
         }
 
-        // Validate the archetype's graph (node types registered, edge endpoints
-        // resolve). The validated graph carries the computed hash.
         ValidationOutcome validation = GraphValidator.Validate(
             templateArchetype.Graph.Nodes, templateArchetype.Graph.Edges, nodeRegistry);
         if (validation.Graph is null)
@@ -139,8 +150,6 @@ internal static class TemplateBootLoader
 
         ValidatedGraph validated = validation.Graph;
 
-        // Extract the config surface - proves the graph's config types resolve
-        // on this machine. The surface itself is derived, not stored.
         ExtractionOutcome extraction = ConfigSurfaceExtractor.Extract(
             validated.ArchetypeGraph, nodeRegistry, typeRegistry);
         if (extraction.HasIssues)
@@ -156,8 +165,6 @@ internal static class TemplateBootLoader
         Instance instance = await entityService.CreateInstanceAsync(
             templateInstance.Name, archetype.Id, templateInstance.Profile, description: null, cancellationToken);
 
-        // No promoted display metadata - the instance's own Name (D-CS-051) is
-        // the single label every surface reads.
         await entityService.CreatePromotedAsync(instance.Id, cancellationToken);
 
         logger.LogInformation(
@@ -165,15 +172,27 @@ internal static class TemplateBootLoader
             baseName, archetype.Id, instance.Id, extraction.Surface.Inputs.Count);
     }
 
+    /// <summary>Describes a validation report as one line.</summary>
+    /// <param name="report">The report to describe.</param>
+    /// <returns>One entry per issue, joined into one line. Never null.</returns>
     private static string DescribeIssues(ValidationReport report) =>
         string.Join("; ", report.Issues.Select(i => $"[{i.Check}] {i.Key ?? "-"}: {i.Problem}"));
 
-    // The shipped template files, in the entity wire format (snake_case). The
-    // archetype has no id or graph hash - the client mints the id and computes
-    // the hash. The instance has no id or archetype ref - both are assigned here.
+    /// <summary>A template's archetype file, in the entity wire format.</summary>
+    /// <remarks>The file carries no id and no graph hash: the client mints the id and computes the hash.</remarks>
+    /// <param name="Name">The archetype's name, or null.</param>
+    /// <param name="Graph">The graph's nodes and edges.</param>
+    /// <param name="Layout">The config page layout.</param>
     private sealed record TemplateArchetype(string? Name, TemplateGraph Graph, ConfigPageLayout Layout);
 
+    /// <summary>A template's graph, in the entity wire format.</summary>
+    /// <param name="Nodes">The graph's nodes.</param>
+    /// <param name="Edges">The graph's edges.</param>
     private sealed record TemplateGraph(IReadOnlyList<GraphNode> Nodes, IReadOnlyList<GraphEdge> Edges);
 
+    /// <summary>A template's instance file, in the entity wire format.</summary>
+    /// <remarks>The file carries no id and no archetype reference: the loader assigns both.</remarks>
+    /// <param name="Name">The instance's name, or null.</param>
+    /// <param name="Profile">The instance's config values.</param>
     private sealed record TemplateInstance(string? Name, Profile Profile);
 }

@@ -4,9 +4,11 @@ using Spondere.Client.Services;
 
 namespace Spondere.Client.Hubs;
 
-// Per-stream scope hub. Group "stream-{streamId}" per open viewport.
-// Thin pass-through to ProjectionService and RunService.
-// (D-UI-045: per-stream scope - projection state, token streaming, run state.)
+/// <summary>The hub the browser holds for one stream's viewport.</summary>
+/// <remarks>
+/// The scope is per stream: projection state, token streaming, and run state belong to one open viewport, which
+/// joins a group named for its stream. The hub is a thin pass-through to the client services.
+/// </remarks>
 public sealed class StreamHub : Hub
 {
     private readonly ProjectionService _projectionService;
@@ -20,10 +22,10 @@ public sealed class StreamHub : Hub
         _streamConfigService = streamConfigService;
     }
 
-    // --- Projection ---
-
-    // Join group, activate engine, return initial state snapshot.
-    // One call: the browser gets subscription + initial state atomically.
+    /// <summary>Joins the stream's group, activates the projection, and returns the current state.</summary>
+    /// <remarks>One call subscribes the browser and hands it the initial state together.</remarks>
+    /// <param name="streamId">Id of the stream to subscribe to.</param>
+    /// <returns>The projection's current state, or null when the stream has no projection. Never fails on a missing stream.</returns>
     public async Task<ProjectionState?> SubscribeProjection(string streamId)
     {
         CancellationToken ct = Context.ConnectionAborted;
@@ -32,7 +34,9 @@ public sealed class StreamHub : Hub
         return _projectionService.GetState(streamId);
     }
 
-    // Leave group, deactivate engine.
+    /// <summary>Deactivates the projection and leaves the stream's group.</summary>
+    /// <param name="streamId">Id of the stream to unsubscribe from.</param>
+    /// <returns>A task that completes when the projection is deactivated and the group is left.</returns>
     public async Task UnsubscribeProjection(string streamId)
     {
         CancellationToken ct = Context.ConnectionAborted;
@@ -40,36 +44,54 @@ public sealed class StreamHub : Hub
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"stream-{streamId}", ct);
     }
 
+    /// <summary>Resolves a content reference to its bytes.</summary>
+    /// <param name="contentRef">Reference to resolve.</param>
+    /// <returns>The content as text, or null when the reference does not resolve.</returns>
     public Task<string?> ResolveContent(string contentRef)
         => _projectionService.ResolveContentAsync(contentRef, Context.ConnectionAborted);
 
-    // --- Run lifecycle ---
-
+    /// <summary>Starts a run of an instance on a stream.</summary>
+    /// <param name="streamId">Id of the stream to run on.</param>
+    /// <param name="instanceId">Id of the instance to run.</param>
+    /// <returns>The run start result. Never null.</returns>
     public Task<RunStartResult> StartRun(string streamId, string instanceId)
         => _runService.StartRunAsync(streamId, instanceId, Context.ConnectionAborted);
 
+    /// <summary>Invokes a trigger on a running stream.</summary>
+    /// <param name="streamId">Id of the stream.</param>
+    /// <param name="payload">Payload for the trigger, or null.</param>
+    /// <returns>The invocation result. Never null.</returns>
     public Task<RunInvokeResult> InvokeTrigger(string streamId, string? payload)
         => Task.FromResult(_runService.InvokeTrigger(streamId, payload));
 
+    /// <summary>Stops a stream's run.</summary>
+    /// <param name="streamId">Id of the stream to stop.</param>
+    /// <returns>A task that completes when the stop was requested.</returns>
     public Task StopRun(string streamId)
     {
         _runService.StopRun(streamId);
         return Task.CompletedTask;
     }
 
-    // --- Stream config (per-stream scope) ---
-
-    // Current stream config: base profile + overrides + effective profile.
+    /// <summary>Gets a stream's effective config.</summary>
+    /// <returns>The base profile, the recorded overrides, and the effective profile. Never null.</returns>
     public Task<StreamConfigDto> GetStreamConfig(string streamId)
         => _streamConfigService.GetStreamConfigAsync(streamId, Context.ConnectionAborted);
 
-    // Read-only structural validation of the stream's effective profile. Used by
-    // the stream header to warn when the config is invalid, mirroring the
-    // catalog's instance-row indicator.
+    /// <summary>Validates a stream's effective profile.</summary>
+    /// <remarks>Read-only, so the stream header can warn about an invalid config.</remarks>
+    /// <param name="streamId">Id of the stream.</param>
+    /// <returns>The issues found. Empty when the profile is valid. Never null.</returns>
     public Task<IReadOnlyList<ConfigIssueDto>> ValidateStreamConfig(string streamId)
         => _streamConfigService.ValidateEffectiveProfileAsync(streamId, Context.ConnectionAborted);
 
-    // Write a ConfigChanged override to the stream tape. Per-stream, run-independent.
+    /// <summary>Records a config override on the stream's tape.</summary>
+    /// <remarks>The override belongs to the stream and is independent of any run.</remarks>
+    /// <param name="streamId">Id of the stream.</param>
+    /// <param name="configKey">The config key the override applies to.</param>
+    /// <param name="oldValue">The previous value, or null.</param>
+    /// <param name="newValue">The new value, or null.</param>
+    /// <returns>A task that completes when the override is recorded.</returns>
     public Task ApplyConfigOverride(string streamId, string configKey, object? oldValue, object? newValue)
         => _streamConfigService.ApplyConfigOverrideAsync(
             streamId, configKey, oldValue, newValue, Context.ConnectionAborted);

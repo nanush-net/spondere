@@ -1,27 +1,52 @@
 namespace Spondere.Core.Config;
 
-// Archetype ref + Profile (D-CS-017). A Store<T> managed entity (D-CS-020).
-// Can be public or private (D-CS-009). Author metadata (description,
-// category, tags) is queryable. An instance can exist without promotion
-// metadata - usable via File/Open, just doesn't appear in any catalog.
+/// <summary>An archetype reference together with a profile.</summary>
+/// <remarks>
+/// An instance references the archetype it is built from and holds the values for that archetype's
+/// config-surfaced inputs.
+/// An instance can be public or private, and its author metadata is queryable. An instance can exist
+/// without promotion metadata: it is usable through the file surface, and does not appear in a
+/// catalog.
+/// </remarks>
 public sealed record Instance : ISpondereEntity
 {
-    public string Id { get; }                        // store-assigned entity ID
+    /// <summary>The store-assigned entity id.</summary>
+    public string Id { get; }
 
-    public string? Name { get; }                     // UX/organizational name (D-CS-051)
+    /// <summary>The instance's name.</summary>
+    /// <value>Null when no name was set. Used for display and organization.</value>
+    public string? Name { get; }
 
-    public string ArchetypeRef { get; }              // store-assigned archetype entity ID
+    /// <summary>The store-assigned id of the archetype the instance is built from.</summary>
+    public string ArchetypeRef { get; }
 
-    public Profile Profile { get; }                  // value map for config-surfaced inputs
+    /// <summary>The values for the archetype's config-surfaced inputs.</summary>
+    public Profile Profile { get; }
 
-    public bool IsPublic { get; }                    // visibility (D-CS-009)
+    /// <summary>Whether the instance is public.</summary>
+    public bool IsPublic { get; }
 
-    public string? Description { get; }              // author-set, queryable
+    /// <summary>The author-set description.</summary>
+    /// <value>Null when unset. Queryable.</value>
+    public string? Description { get; }
 
-    public string? Category { get; }                 // author-set, queryable
+    /// <summary>The author-set category.</summary>
+    /// <value>Null when unset. Queryable.</value>
+    public string? Category { get; }
 
-    public IReadOnlyList<string> Tags { get; }       // author-set, queryable
+    /// <summary>The author-set tags.</summary>
+    /// <value>Empty when the author set none. Queryable.</value>
+    public IReadOnlyList<string> Tags { get; }
 
+    /// <summary>Creates an instance.</summary>
+    /// <param name="id">Store-assigned entity id.</param>
+    /// <param name="name">Instance name, or null.</param>
+    /// <param name="archetypeRef">Id of the archetype the instance is built from.</param>
+    /// <param name="profile">Values for the archetype's config-surfaced inputs.</param>
+    /// <param name="isPublic">Whether the instance is public.</param>
+    /// <param name="description">Author-set description, or null.</param>
+    /// <param name="category">Author-set category, or null.</param>
+    /// <param name="tags">Author-set tags.</param>
     public Instance(
         string id,
         string? name,

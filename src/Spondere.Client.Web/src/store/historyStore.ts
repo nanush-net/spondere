@@ -4,7 +4,7 @@ import { create } from "zustand";
 // closures for one committed gesture - undo runs the inverse, redo re-applies.
 // The stack knows nothing about the document model: the closures call the
 // editorStore mutations. Session-scoped - not persisted, lost on close
-// (D-UI-026). (D-UI-049: UI-only state is Zustand; no sessionStorage - undo
+// (UI-only state is Zustand; no sessionStorage - undo
 // must not survive a refresh.)
 interface HistoryState {
   undoStacks: Record<string, UndoUnit[]>;

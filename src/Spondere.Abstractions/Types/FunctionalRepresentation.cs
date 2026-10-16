@@ -1,9 +1,13 @@
 namespace Spondere.Abstractions.Types;
 
-// D-CS-037: snapshot of a resolved resource's properties for cache hashing.
-// Hash computation lands with per-stream cache (CP3+); the method and its
-// implementation exist now so the foundation is in place.
+/// <summary>A snapshot of a resolved value's properties.</summary>
+/// <remarks>
+/// The snapshot feeds cache hashing. The hash itself is not computed yet; the type exists so the
+/// foundation is in place.
+/// </remarks>
 public sealed record FunctionalRepresentation
 {
+    /// <summary>The resolved value's functional properties.</summary>
+    /// <value>Key and value pairs that identify the value's function.</value>
     public required IReadOnlyDictionary<string, string> Properties { get; init; }
 }

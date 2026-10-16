@@ -1,6 +1,6 @@
 // Spondere client process - ASP.NET Core host. Serves the web UI assets and
 // hosts the SignalR hubs that bridge the browser to the client-side engine,
-// gate, tools, and projections. (D-UI-044, D-UI-045)
+// gate, tools, and projections.
 using System.Text.Json.Serialization;
 using Spondere.Client.Configuration;
 using Spondere.Client.Hubs;
@@ -9,7 +9,7 @@ using Spondere.Config;
 using Spondere.Engine.Registries;
 
 // The web root lives in the repo-level artifacts/ tree (git-ignored build
-// output), not in src/. Path is relative to the content root, which is
+// output), not in src/. The path is relative to the content root, which is
 // src/Spondere.Client when running via `dotnet run`.
 WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
@@ -61,7 +61,7 @@ app.Services.GetRequiredService<RosterNotifier>().Start();
 app.Services.GetRequiredService<RunNotifier>().Start();
 
 // First-run bootstrap: load the shipped templates from disk and create the
-// archetype + instance + promoted entry through the regular create paths, if
+// archetype, instance, and promoted entry through the regular create paths, if
 // none exist. Runs before the host accepts traffic so the first roster fetch
 // already sees the templates.
 string templatesRoot = Path.GetFullPath("../../templates", builder.Environment.ContentRootPath);

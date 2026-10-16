@@ -20,7 +20,7 @@ export type AssistantStepKind = "thinking" | "content" | "tool_call";
 export interface AssistantStep {
   kind: AssistantStepKind;
   item: CollectionItem;
-  // Reserved: loop iteration id (D-ES-020). Null until loop_context is mapped
+  // Reserved: loop iteration id. Null until loop_context is mapped
   // onto projection items.
   loopId: string | null;
 }

@@ -3,11 +3,16 @@ using Spondere.Server.Inference;
 
 namespace Spondere.Server.Endpoints;
 
-// Inference HTTP endpoints. Thin delegates to InferenceRequestHandler.
-// POST starts a new inference request and streams tokens. GET reconnects
-// from a cursor position. Both are user-scoped via User-Id header.
+/// <summary>The HTTP endpoints that serve inference.</summary>
+/// <remarks>
+/// Thin delegates to the inference request handler. A POST starts a request and streams its tokens; a GET
+/// reconnects to an existing request from a cursor position. Both are scoped to the user named by the User-Id
+/// header.
+/// </remarks>
 internal static class InferenceEndpoints
 {
+    /// <summary>Maps the inference endpoints.</summary>
+    /// <param name="app">The application to map onto.</param>
     internal static void MapInferenceEndpoints(this WebApplication app)
     {
         app.MapPost("/inference", PostAsync);

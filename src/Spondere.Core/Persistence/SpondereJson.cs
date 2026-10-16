@@ -3,12 +3,15 @@ using System.Text.Json.Serialization;
 
 namespace Spondere.Core.Persistence;
 
-// One shared JSON serialization profile for the whole system: snake_case
-// property naming, matching the event-schema field names and the wire format.
-// Every serializer uses this - event lines, entity stores, projection state,
-// remote stores - one settings object, not one per writer.
+/// <summary>The one JSON profile the whole system serializes with.</summary>
+/// <remarks>
+/// Snake-case property naming, matching the event schema field names and the wire format. Every writer uses
+/// this profile: event lines, entity stores, projection state, and remote stores.
+/// </remarks>
 public static class SpondereJson
 {
+    /// <summary>The shared serializer options.</summary>
+    /// <value>Snake-case property naming with string enum values. Never null.</value>
     public static JsonSerializerOptions Options { get; } = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
