@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Undo2, Pencil, TriangleAlert } from "lucide-react";
+import { Undo2, Pencil, TriangleAlert, X } from "lucide-react";
 import { Tooltip } from "../ui/Tooltip";
 import { FieldWidget, hasEditToggle } from "./FieldWidget";
+import { PoolEntryPicker } from "./PoolEntryPicker";
 import { humanizeName } from "./fieldLabels";
 import type { ConfigInputDto, ConfigIssueDto } from "../../types/wire";
 
@@ -9,37 +10,64 @@ interface ConfigFieldProps {
   input: ConfigInputDto;
   label: string | null;
   value: unknown;
+  // The source the stored entry resolves through, or null when the level holds
+  // no value for this key.
+  source: string | null;
   issues: ConfigIssueDto[];
   overridden: boolean;
   onRevert: () => void;
+  // Absent where the level has no inherited value to fall back to.
+  onUnset?: () => void;
   onChange: (key: string, value: unknown, source: string) => void;
 }
 
-// One config input. Dispatches to a widget by the input's type definition:
-// pool-only -> ModelRefPicker; free-form (including types that support both)
-// -> SystemPromptInput. The label row carries the label (layout override or
-// humanized input name), a required marker, the Edit/Done toggle for free-form
-// fields, and - when the field carries a stream override - a revert icon
-// button. Field-level issues render below.
+// One config input. A pool-only type renders the pool picker; a type that
+// supports both a pool and an embedded value carries a source switch, and the
+// widget follows the chosen source. A field carrying a stream override gets a
+// revert icon. The widget shows the value this level inherits until someone
+// sets one here, so the field reads as the value in force rather than blank.
+// An unset control drops the level's own value, so the field inherits again.
+// Field-level issues render below.
 export function ConfigField({
   input,
   label,
   value,
+  source,
   issues,
   overridden,
   onRevert,
+  onUnset,
   onChange,
 }: ConfigFieldProps) {
   const { typeDefinition } = input;
   const displayLabel = label ?? humanizeName(input.inputName);
   const [editing, setEditing] = useState(false);
 
-  const isPoolOnly = typeDefinition.supportsPool && !typeDefinition.supportsFreeForm;
+  const isSet = value !== undefined && value !== null;
+  const shown = isSet ? value : (input.graphDefaultValue ?? input.nodeDefaultValue);
+
+  const isPoolOnly = typeDefinition.supportsPool && !typeDefinition.supportsEmbedded;
+  const isBoth = typeDefinition.supportsPool && typeDefinition.supportsEmbedded;
+
+  // The source in force: the stored entry's source when this level records one,
+  // otherwise the type's default - a pool-only type resolves through a pool and
+  // every other type through an embedded value. The recorded source stands on
+  // its own: switching to the pool before picking an entry records the source
+  // with no value yet, and that state must read back as the pool choice.
+  const sourceInForce: string = source ?? (isPoolOnly ? "Pool" : "Embedded");
+  const usingPool = sourceInForce === "Pool";
+
   const handleChange = (next: unknown) => {
-    onChange(input.key, next, isPoolOnly ? "Pool" : "FreeForm");
+    onChange(input.key, next, sourceInForce);
   };
 
-  const hint = defaultHint(input);
+  // Switching source changes what the value means - a pool entry id or an
+  // embedded value - so the previous value is dropped and the field starts empty
+  // in the new source.
+  const handleSourceChange = (nextPool: boolean) => {
+    onChange(input.key, null, nextPool ? "Pool" : "Embedded");
+  };
+
   const hasError = issues.length > 0;
 
   return (
@@ -72,7 +100,7 @@ export function ConfigField({
           </Tooltip>
         )}
 
-        {hasEditToggle(typeDefinition) && (
+        {hasEditToggle(typeDefinition) && !usingPool && (
           <button
             type="button"
             className="config-field-edit"
@@ -82,35 +110,64 @@ export function ConfigField({
           </button>
         )}
 
-        {overridden && (
-          <Tooltip content="Revert override" side="top">
-            <button
-              type="button"
-              className="config-field-revert"
-              onClick={onRevert}
-              aria-label="Revert override"
-            >
-              <Undo2 size={12} />
-            </button>
+        {isBoth && (
+          <Tooltip
+            content="Choose where this value comes from: a pool entry, or a value entered here."
+            side="top"
+          >
+            <label className="config-field-source">
+              <input
+                type="checkbox"
+                checked={usingPool}
+                onChange={(event) => handleSourceChange(event.target.checked)}
+              />
+              <span>From pool</span>
+            </label>
           </Tooltip>
         )}
+
+        {/* The level's own actions sit at the far end of the row, apart from the
+            field controls that read left to right with the label. */}
+        <div className="config-field-actions">
+          {overridden && (
+            <Tooltip content="Revert override" side="top">
+              <button
+                type="button"
+                className="config-field-revert"
+                onClick={onRevert}
+                aria-label="Revert override"
+              >
+                <Undo2 size={12} />
+              </button>
+            </Tooltip>
+          )}
+
+          {isSet && onUnset && (
+            <Tooltip content="Unset - inherit from the level below" side="top">
+              <button
+                type="button"
+                className="config-field-unset"
+                onClick={onUnset}
+                aria-label="Unset value"
+              >
+                <X size={12} />
+              </button>
+            </Tooltip>
+          )}
+        </div>
       </div>
 
-      <FieldWidget
-        typeDefinition={typeDefinition}
-        value={value}
-        editing={editing}
-        onChange={handleChange}
-      />
-
-      {hint && <span className="config-field-default">{hint}</span>}
+      {isBoth && usingPool ? (
+        <PoolEntryPicker typeName={input.typeName} value={shown} onChange={handleChange} />
+      ) : (
+        <FieldWidget
+          typeDefinition={typeDefinition}
+          typeName={input.typeName}
+          value={shown}
+          editing={editing}
+          onChange={handleChange}
+        />
+      )}
     </div>
   );
-}
-
-// Default hint from the graph default, falling back to the node default.
-function defaultHint(input: ConfigInputDto): string | null {
-  const def = input.graphDefaultValue ?? input.nodeDefaultValue;
-  if (def === null || def === undefined) return null;
-  return `default: ${JSON.stringify(def)}`;
 }

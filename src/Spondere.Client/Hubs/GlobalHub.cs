@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.SignalR;
+using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types;
 using Spondere.Client.Services;
@@ -13,36 +15,37 @@ namespace Spondere.Client.Hubs;
 
 /// <summary>The hub the browser holds for the whole session.</summary>
 /// <remarks>
-/// The scope is global: roster updates, instance changes, and connection status reach one connection per
-/// browser, which lives for the session. The hub is a thin pass-through to the client services and manages no
-/// groups of its own.
+/// The scope is global: roster updates, instance changes, pool management, and connection status reach one
+/// connection per browser, which lives for the session. The hub is a thin pass-through to the client services
+/// and manages no groups of its own. Pool entry mutations return the affected entry; the UI invalidates its
+/// query cache.
 /// </remarks>
-public sealed class RosterHub : Hub
+public sealed class GlobalHub : Hub
 {
     private readonly EntityService _entityService;
     private readonly RunService _runService;
     private readonly ConfigService _configService;
-    private readonly PoolService _poolService;
     private readonly CrashDraftService _crashDraftService;
+    private readonly PoolService _poolService;
     private readonly NodeRegistry _nodeRegistry;
     private readonly TypeRegistry _typeRegistry;
-    private readonly ILogger<RosterHub> _logger;
+    private readonly ILogger<GlobalHub> _logger;
 
-    public RosterHub(
+    public GlobalHub(
         EntityService entityService,
         RunService runService,
         ConfigService configService,
-        PoolService poolService,
         CrashDraftService crashDraftService,
+        PoolService poolService,
         NodeRegistry nodeRegistry,
         TypeRegistry typeRegistry,
-        ILogger<RosterHub> logger)
+        ILogger<GlobalHub> logger)
     {
         _entityService = entityService;
         _runService = runService;
         _configService = configService;
-        _poolService = poolService;
         _crashDraftService = crashDraftService;
+        _poolService = poolService;
         _nodeRegistry = nodeRegistry;
         _typeRegistry = typeRegistry;
         _logger = logger;
@@ -118,7 +121,7 @@ public sealed class RosterHub : Hub
     /// <returns>The validation result, carrying the hash on a pass and the issues on a failure. Never null.</returns>
     public Task<ValidationResultDto> ValidateGraph(ArchetypeGraph graph)
     {
-        ValidationOutcome outcome = GraphValidator.Validate(graph.Nodes, graph.Edges, _nodeRegistry);
+        ValidationOutcome outcome = GraphValidator.Validate(graph.Nodes, graph.Edges, _nodeRegistry, _typeRegistry);
 
         if (outcome.Graph is not null)
             return Task.FromResult(new ValidationResultDto(true, outcome.Graph.GraphHash, []));
@@ -137,7 +140,7 @@ public sealed class RosterHub : Hub
     /// <exception cref="ArgumentException"><paramref name="checkName"/> names no check.</exception>
     public Task<ValidationIssueDto?> RunCheck(string checkName, ArchetypeGraph graph)
     {
-        ValidationIssue? issue = GraphValidator.RunCheck(checkName, graph.Nodes, graph.Edges, _nodeRegistry);
+        ValidationIssue? issue = GraphValidator.RunCheck(checkName, graph.Nodes, graph.Edges, _nodeRegistry, _typeRegistry);
         return Task.FromResult(issue is null ? null : ToValidationIssueDto(issue));
     }
 
@@ -187,7 +190,7 @@ public sealed class RosterHub : Hub
         => Task.FromResult(_crashDraftService.DeleteDraft(archetypeId));
 
     /// <summary>Gets every registered node type's descriptor.</summary>
-    /// <remarks>Feeds the canvas palette and drag-time connection validation.</remarks>
+    /// <remarks>Feeds the canvas palette, drag-time connection validation, and the node inspector's value rows.</remarks>
     /// <returns>The descriptors. Empty when no node is registered. Never null.</returns>
     public Task<NodeDescriptorListDto> GetNodeDescriptors()
     {
@@ -198,11 +201,41 @@ public sealed class RosterHub : Hub
                 d.Descriptor.Category,
                 d.Descriptor.Description,
                 d.Descriptor.InputPorts.Select(ToPortDto).ToList(),
-                d.Descriptor.OutputPorts.Select(ToPortDto).ToList()))
+                d.Descriptor.OutputPorts.Select(ToPortDto).ToList(),
+                (d.Descriptor.ValueFields ?? []).Select(ToValueFieldDto).ToList(),
+                ToDefaultsDto(_nodeRegistry.ResolveDefaults(d.NodeType))))
             .ToList();
 
         return Task.FromResult(new NodeDescriptorListDto(descriptors));
     }
+
+    /// <summary>Maps a value field descriptor onto its wire type.</summary>
+    /// <remarks>The type definition is resolved from the registry and is null when the field's type is not registered. The default becomes JSON here, because the inspector reads JSON.</remarks>
+    /// <param name="field">The value field to map.</param>
+    /// <returns>The wire type. Never null.</returns>
+    private ValueFieldDto ToValueFieldDto(ValueFieldDescriptor field)
+    {
+        TypeDefinitionDto? typeDefinition = null;
+        if (_typeRegistry.HasDefinition(field.TypeName))
+            typeDefinition = ConfigService.ToTypeDefinitionDto(_typeRegistry.ResolveDefinition(field.TypeName));
+
+        return new ValueFieldDto(
+            field.Name,
+            field.TypeName,
+            typeDefinition,
+            field.Default is null ? null : JsonSerializer.SerializeToElement(field.Default));
+    }
+
+    /// <summary>Maps a node type's declared defaults onto the wire.</summary>
+    /// <remarks>A node default is a CLR object; it becomes JSON at this boundary, the same way the config surface carries it.</remarks>
+    /// <param name="defaults">The node type's declared defaults, or null when it declares none.</param>
+    /// <returns>The defaults as JSON, keyed by input name. Empty when the node declares none. Never null.</returns>
+    private static IReadOnlyDictionary<string, JsonElement> ToDefaultsDto(NodeDefaults? defaults) =>
+        defaults is null
+            ? new Dictionary<string, JsonElement>()
+            : defaults.Values.ToDictionary(
+                kvp => kvp.Key,
+                kvp => JsonSerializer.SerializeToElement(kvp.Value));
 
     /// <summary>Maps a port descriptor onto its wire type.</summary>
     /// <remarks>Enum values become strings, so the browser reads them directly. The type definition is resolved from the registry and is null when the port's type is not registered.</remarks>
@@ -212,15 +245,7 @@ public sealed class RosterHub : Hub
     {
         TypeDefinitionDto? typeDefinition = null;
         if (_typeRegistry.HasDefinition(p.TypeName))
-        {
-            TypeDefinition definition = _typeRegistry.ResolveDefinition(p.TypeName);
-            typeDefinition = new TypeDefinitionDto(
-                definition.Surfacing.ToString(),
-                definition.SupportsPool,
-                definition.SupportsFreeForm,
-                definition.PoolName,
-                definition.Widget?.ToString());
-        }
+            typeDefinition = ConfigService.ToTypeDefinitionDto(_typeRegistry.ResolveDefinition(p.TypeName));
 
         return new PortDescriptorDto(
             p.Name,
@@ -321,48 +346,128 @@ public sealed class RosterHub : Hub
     public Task<IReadOnlyList<ConfigIssueDto>> ValidateInstanceProfile(string instanceId)
         => _configService.ValidateInstanceProfileAsync(instanceId, Context.ConnectionAborted);
 
-    /// <summary>Gets a pool's entries.</summary>
-    /// <param name="poolName">Name of the pool.</param>
-    /// <returns>The pool's entries. Empty when the pool holds none. Never null.</returns>
-    public async Task<IReadOnlyList<PoolEntryDto>> GetPoolEntries(string poolName)
+    /// <summary>Lists the types that can hold pools.</summary>
+    /// <remarks>The pool creation flow picks its type from this list, so a type that gains pool support appears without a UI change.</remarks>
+    /// <returns>The pool-eligible type names. Empty when no type supports pooling. Never null.</returns>
+    public Task<IReadOnlyList<PoolTypeSummaryDto>> GetPoolTypes()
     {
-        IReadOnlyList<PoolEntry> entries = await _poolService.GetPoolEntriesAsync(poolName, Context.ConnectionAborted);
+        IReadOnlyList<PoolTypeSummaryDto> types = _typeRegistry.GetPoolEligibleTypes()
+            .Select(definition => new PoolTypeSummaryDto(
+                definition.TypeName,
+                ToEntryFieldDtos(_typeRegistry.ResolvePoolTypeDefinition(definition.TypeName))))
+            .ToList();
+        return Task.FromResult(types);
+    }
+
+    private static IReadOnlyList<PoolEntryFieldDto> ToEntryFieldDtos(IPoolTypeDefinition? definition) =>
+        (definition?.PoolEntryFields ?? [])
+            .Select(field => new PoolEntryFieldDto(
+                field.Key,
+                field.Label,
+                field.Tooltip,
+                field.Placeholder,
+                field.Required,
+                field.Widget?.ToString()))
+            .ToList();
+
+    /// <summary>Lists the pools for a type.</summary>
+    /// <param name="typeName">The type name to filter by.</param>
+    /// <returns>The pools. Empty when none exist. Never null.</returns>
+    public async Task<IReadOnlyList<PoolDescriptorDto>> GetPools(string typeName)
+    {
+        IReadOnlyList<PoolDescriptor> pools = await _poolService.ListPoolsAsync(typeName, Context.ConnectionAborted);
+        return pools.Select(ToPoolDescriptorDto).ToList();
+    }
+
+    /// <summary>Creates a pool.</summary>
+    /// <param name="typeName">The type name the pool holds entries for.</param>
+    /// <param name="scope">The pool's scope.</param>
+    /// <param name="name">The pool's display name.</param>
+    /// <returns>The created pool descriptor. Never null.</returns>
+    public async Task<PoolDescriptorDto> CreatePool(string typeName, PoolType scope, string name)
+    {
+        PoolDescriptor descriptor = await _poolService.CreatePoolAsync(
+            typeName, scope, name, Context.ConnectionAborted);
+        return ToPoolDescriptorDto(descriptor);
+    }
+
+    /// <summary>Renames a pool.</summary>
+    /// <param name="poolId">The pool's immutable id.</param>
+    /// <param name="newName">The new display name.</param>
+    /// <returns>A task that completes when the rename is done.</returns>
+    public Task RenamePool(string poolId, string newName)
+        => _poolService.RenamePoolAsync(poolId, newName, Context.ConnectionAborted);
+
+    /// <summary>Deletes a pool.</summary>
+    /// <param name="poolId">The pool's immutable id.</param>
+    /// <returns>A task that completes when the deletion is done.</returns>
+    public Task DeletePool(string poolId)
+        => _poolService.DeletePoolAsync(poolId, Context.ConnectionAborted);
+
+    /// <summary>Gets a pool's entries.</summary>
+    /// <param name="poolId">The pool's immutable id.</param>
+    /// <returns>The pool's entries. Empty when the pool holds none. Never null.</returns>
+    public async Task<IReadOnlyList<PoolEntryDto>> GetPoolEntries(string poolId)
+    {
+        IReadOnlyList<PoolEntry> entries = await _poolService.GetPoolEntriesAsync(poolId, Context.ConnectionAborted);
         return entries.Select(ToPoolEntryDto).ToList();
+    }
+
+    /// <summary>Gets a single entry from a pool.</summary>
+    /// <param name="poolId">The pool's immutable id.</param>
+    /// <param name="entryId">The entry's id.</param>
+    /// <returns>The entry, or null when the pool or entry does not exist.</returns>
+    public async Task<PoolEntryDto?> GetPoolEntry(string poolId, string entryId)
+    {
+        PoolEntry? entry = await _poolService.GetEntryAsync(poolId, entryId, Context.ConnectionAborted);
+        return entry is null ? null : ToPoolEntryDto(entry);
     }
 
     /// <summary>Adds an entry to a pool.</summary>
-    /// <param name="poolName">Name of the pool.</param>
+    /// <param name="poolId">The pool's immutable id.</param>
     /// <param name="entry">The entry to add.</param>
-    /// <returns>The pool's entries after the addition. Never null.</returns>
-    /// <exception cref="InvalidOperationException">The pool already holds an entry with the id.</exception>
-    public async Task<IReadOnlyList<PoolEntryDto>> AddPoolEntry(string poolName, PoolEntryDto entry)
+    /// <returns>The added entry. Never null.</returns>
+    public async Task<PoolEntryDto> AddPoolEntry(string poolId, PoolEntryDto entry)
     {
         PoolEntry poolEntry = new() { Id = entry.Id, Properties = entry.Properties };
-        IReadOnlyList<PoolEntry> entries = await _poolService.AddPoolEntryAsync(poolName, poolEntry, Context.ConnectionAborted);
-        return entries.Select(ToPoolEntryDto).ToList();
+        await _poolService.AddEntryAsync(poolId, poolEntry, Context.ConnectionAborted);
+        return ToPoolEntryDto(poolEntry);
     }
 
     /// <summary>Updates an entry in a pool.</summary>
-    /// <param name="poolName">Name of the pool.</param>
-    /// <param name="originalId">The entry's current id.</param>
+    /// <param name="poolId">The pool's immutable id.</param>
     /// <param name="entry">The entry to store.</param>
-    /// <returns>The pool's entries after the update. Never null.</returns>
-    public async Task<IReadOnlyList<PoolEntryDto>> UpdatePoolEntry(string poolName, string originalId, PoolEntryDto entry)
+    /// <returns>The updated entry. Never null.</returns>
+    public async Task<PoolEntryDto> UpdatePoolEntry(string poolId, PoolEntryDto entry)
     {
         PoolEntry poolEntry = new() { Id = entry.Id, Properties = entry.Properties };
-        IReadOnlyList<PoolEntry> entries = await _poolService.UpdatePoolEntryAsync(poolName, originalId, poolEntry, Context.ConnectionAborted);
-        return entries.Select(ToPoolEntryDto).ToList();
+        await _poolService.UpdateEntryAsync(poolId, poolEntry, Context.ConnectionAborted);
+        return ToPoolEntryDto(poolEntry);
+    }
+
+    /// <summary>Replaces an entry in a pool, allowing its id to change.</summary>
+    /// <remarks>The store performs the replacement as one write, so a rename never leaves the pool short an entry.</remarks>
+    /// <param name="poolId">The pool's immutable id.</param>
+    /// <param name="originalId">The id of the entry being replaced.</param>
+    /// <param name="entry">The entry to store in its place.</param>
+    /// <returns>The updated entry. Never null.</returns>
+    public async Task<PoolEntryDto> RenamePoolEntry(string poolId, string originalId, PoolEntryDto entry)
+    {
+        PoolEntry poolEntry = new() { Id = entry.Id, Properties = entry.Properties };
+        await _poolService.RenameEntryAsync(poolId, originalId, poolEntry, Context.ConnectionAborted);
+        return ToPoolEntryDto(poolEntry);
     }
 
     /// <summary>Removes an entry from a pool.</summary>
-    /// <param name="poolName">Name of the pool.</param>
+    /// <param name="poolId">The pool's immutable id.</param>
     /// <param name="entryId">Id of the entry to remove.</param>
-    /// <returns>The pool's entries after the removal. Never null.</returns>
-    public async Task<IReadOnlyList<PoolEntryDto>> RemovePoolEntry(string poolName, string entryId)
-    {
-        IReadOnlyList<PoolEntry> entries = await _poolService.RemovePoolEntryAsync(poolName, entryId, Context.ConnectionAborted);
-        return entries.Select(ToPoolEntryDto).ToList();
-    }
+    /// <returns>A task that completes when the removal is done.</returns>
+    public Task RemovePoolEntry(string poolId, string entryId)
+        => _poolService.RemoveEntryAsync(poolId, entryId, Context.ConnectionAborted);
 
-    private static PoolEntryDto ToPoolEntryDto(PoolEntry entry) => new(entry.Id, entry.Properties);
+    private static PoolDescriptorDto ToPoolDescriptorDto(PoolDescriptor descriptor) =>
+        new(descriptor.Id, descriptor.Name, descriptor.TypeName, descriptor.PoolType);
+
+    private static PoolEntryDto ToPoolEntryDto(PoolEntry entry) =>
+        new(entry.Id, entry.Properties);
 }

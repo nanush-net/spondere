@@ -10,7 +10,7 @@ namespace Spondere.Server.Endpoints;
 /// Every request is scoped to the user named by the User-Id header. The HTTP JSON options are configured once
 /// at startup and use snake-case naming.
 /// </remarks>
-internal static class StoreEndpoints
+internal static class EntityStoreEndpoints
 {
     /// <summary>Maps the entity store endpoints.</summary>
     /// <param name="app">The application to map onto.</param>
@@ -40,7 +40,7 @@ internal static class StoreEndpoints
         {
             string userId = ContentStoreEndpoints.GetUserId(ctx);
             IEntityStore<T> entityStore = getStore(userId);
-            StoreFilter? filter = BuildFilter(ctx);
+            EntityStoreFilter? filter = BuildFilter(ctx);
             IReadOnlyList<T> entities = await entityStore.ListAsync(filter, ct);
             return Results.Json(entities);
         });
@@ -79,7 +79,7 @@ internal static class StoreEndpoints
     /// <remarks>Each query key and value pair becomes a predicate, matched as equality.</remarks>
     /// <param name="context">The request context.</param>
     /// <returns>A filter over the non-empty query parameters, or null when the request carries none.</returns>
-    private static StoreFilter? BuildFilter(HttpContext context)
+    private static EntityStoreFilter? BuildFilter(HttpContext context)
     {
         if (context.Request.Query.Count == 0)
             return null;
@@ -93,6 +93,6 @@ internal static class StoreEndpoints
                 predicates[key] = value!;
         }
 
-        return predicates.Count > 0 ? new StoreFilter(predicates) : null;
+        return predicates.Count > 0 ? new EntityStoreFilter(predicates) : null;
     }
 }

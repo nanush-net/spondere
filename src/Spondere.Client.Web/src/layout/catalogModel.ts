@@ -3,8 +3,9 @@ import { TabComponents } from './tabComponents';
 
 // =========================================================================
 // Catalog FlexLayout model: one per catalog viewport, mirroring the admin
-// viewport's inner model. Two tabs - Instances (all instances, promoted or
-// not) and Archetypes (all archetypes). Tabs are dockable/reorganizable.
+// viewport's inner model. Three tabs - Instances (all instances, promoted or
+// not), Archetypes (all archetypes), and Pools (every pool by type). Tabs are
+// dockable/reorganizable.
 // =========================================================================
 
 export function createCatalogModel(): Model {
@@ -37,6 +38,12 @@ export function createCatalogModel(): Model {
               name: 'Archetypes',
               component: TabComponents.catalogArchetypes,
               id: 'catalog-archetypes',
+            },
+            {
+              type: 'tab',
+              name: 'Pools',
+              component: TabComponents.catalogPools,
+              id: 'catalog-pools',
             },
           ],
         },

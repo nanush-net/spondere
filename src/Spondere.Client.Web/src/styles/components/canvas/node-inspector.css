@@ -146,6 +146,24 @@
   gap: var(--space-s);
 }
 
+/* The surfacing checkbox - the single graph-author control on an input. */
+.node-inspector__surface-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-s);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-muted);
+}
+
+.node-inspector__surface-toggle input[type="checkbox"] {
+  width: 13px;
+  height: 13px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
 .node-inspector__toggle,
 .node-inspector__remove,
 .node-inspector__edit {

@@ -42,6 +42,13 @@ public sealed record ConfigInput
     /// <value>Null when the graph author set no default.</value>
     public JsonElement? GraphDefaultValue { get; }
 
+    /// <summary>Whether the graph author pinned the input's value.</summary>
+    /// <value>
+    /// True when the author set a value on an input the author did not surface. A fixed input resolves from
+    /// its graph value only, so a profile entry can never override it.
+    /// </value>
+    public bool FixedValue { get; }
+
     /// <summary>Creates a config input.</summary>
     /// <param name="key">Config key: node id and input name joined by a dot.</param>
     /// <param name="nodeId">Id of the node the input belongs to.</param>
@@ -52,6 +59,7 @@ public sealed record ConfigInput
     /// <param name="required">Whether the node requires a value on the input.</param>
     /// <param name="nodeDefaultValue">Node's declared default, or null.</param>
     /// <param name="graphDefaultValue">Graph author's default, or null.</param>
+    /// <param name="fixedValue">Whether the graph author pinned the input's value.</param>
     public ConfigInput(
         string key,
         string nodeId,
@@ -61,7 +69,8 @@ public sealed record ConfigInput
         TypeDefinition typeDefinition,
         bool required,
         JsonElement? nodeDefaultValue,
-        JsonElement? graphDefaultValue)
+        JsonElement? graphDefaultValue,
+        bool fixedValue)
     {
         Key = key;
         NodeId = nodeId;
@@ -72,5 +81,6 @@ public sealed record ConfigInput
         Required = required;
         NodeDefaultValue = nodeDefaultValue;
         GraphDefaultValue = graphDefaultValue;
+        FixedValue = fixedValue;
     }
 }

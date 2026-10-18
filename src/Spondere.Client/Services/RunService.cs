@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types;
+using Spondere.Abstractions.Types.Resources;
 using Spondere.Client.Configuration;
 using Spondere.Client.Events;
 using Spondere.Client.Triggers;
@@ -15,6 +16,7 @@ using Spondere.Core.Graphs;
 using Spondere.Engine.Registries;
 using Spondere.Engine.Runtime;
 using Spondere.Engine.Validation;
+using Spondere.Nodes;
 
 namespace Spondere.Client.Services;
 
@@ -43,6 +45,7 @@ public sealed class RunService
     private readonly ILoggerFactory _loggerFactory;
 
     private readonly Dictionary<string, GraphRuntime> _runtimes = [];
+    private readonly Dictionary<string, List<string>> _triggerDefinitionsByStream = [];
 
     private readonly ConcurrentDictionary<string, string> _streamStatuses = [];
 
@@ -82,11 +85,11 @@ public sealed class RunService
     /// <remarks>
     /// A stream that already has a runtime is refused rather than started twice.
     /// The effective profile is the instance's profile with the stream's recorded config overrides applied, so a
-    /// stream override never mutates the instance. The pool context comes from the local pool store, and the
-    /// profile's model reference is validated against it.
-    /// The trigger node is the graph node whose descriptor declares no input port. It auto-binds to the stream,
-    /// because only a manual trigger is available. Binding a user-defined trigger through instance config, and
-    /// scoped routing for several triggers, are not built.
+    /// stream override never mutates the instance. Pool entries are resolved by the config resolver through the
+    /// pool service.
+    /// A trigger node is a graph node whose descriptor declares <c>IsTrigger</c>. Each one binds to the trigger
+    /// definition its resolved config names, so a graph with several trigger nodes binds each to its own
+    /// definition.
     /// </remarks>
     /// <param name="eventStreamId">Id of the stream to run on.</param>
     /// <param name="instanceId">Id of the instance to run.</param>
@@ -108,7 +111,7 @@ public sealed class RunService
         if (archetype is null)
             return RunStartResult.Failed($"Archetype {instance.ArchetypeRef} not found");
 
-        ValidationOutcome hashOutcome = GraphValidator.VerifyGraphHash(archetype.Graph, _nodeRegistry);
+        ValidationOutcome hashOutcome = GraphValidator.VerifyGraphHash(archetype.Graph, _nodeRegistry, _typeRegistry);
         if (hashOutcome.Graph is null)
         {
             _logger.LogError("Graph hash verification failed for archetype {ArchetypeId}", archetype.Id);
@@ -128,23 +131,18 @@ public sealed class RunService
         Profile effectiveProfile = await _streamConfigService.ReconstructEffectiveProfileAsync(
             eventStreamId, instance.Profile, cancellationToken);
 
-        ConfigValidationReport configReport = ConfigValidator.Validate(extraction.Surface, effectiveProfile);
+        ConfigValidator validator = new(_poolService);
+        ConfigValidationReport configReport = await validator.ValidateAsync(
+            extraction.Surface, effectiveProfile, cancellationToken);
         if (configReport.HasIssues)
         {
             _logger.LogError("Config validation failed for instance {InstanceId}", instance.Id);
             return RunStartResult.Failed("Config validation failed");
         }
 
-        IReadOnlyList<PoolEntry> modelEntries = await _poolService.GetPoolEntriesAsync("spondere.models", cancellationToken);
-        PoolContext poolContext = new()
-        {
-            PoolType = PoolType.Local,
-            Entries = modelEntries
-        };
-
-        ConfigResolver resolver = new(_typeRegistry);
+        ConfigResolver resolver = new(_typeRegistry, _poolService);
         ResolutionResult resolution = await resolver.ResolveAsync(
-            extraction.Surface, effectiveProfile, poolContext, cancellationToken);
+            extraction.Surface, effectiveProfile, cancellationToken);
         if (resolution.HasIssues)
         {
             _logger.LogError("Config resolution failed for instance {InstanceId}", instance.Id);
@@ -160,9 +158,8 @@ public sealed class RunService
 
         runtime.Init();
 
-        string triggerNodeId = FindTriggerNode(validatedGraph.ArchetypeGraph, _nodeRegistry);
-        string triggerKey = $"demo.manual:{eventStreamId}";
-        _triggerRouter.Bind(triggerKey, runtime, triggerNodeId);
+        _triggerDefinitionsByStream[eventStreamId] = BindTriggerNodes(
+            validatedGraph.ArchetypeGraph, resolution.Config, eventStreamId, runtime);
 
         _runtimes[eventStreamId] = runtime;
 
@@ -173,7 +170,11 @@ public sealed class RunService
         return RunStartResult.Started;
     }
 
-    /// <summary>Invokes the stream's trigger with a payload.</summary>
+    /// <summary>Invokes the trigger definitions a stream is bound to.</summary>
+    /// <remarks>
+    /// A projection input fires the stream rather than one named trigger definition, so the stream's bindings
+    /// resolve to the definitions to fire. The router routes each definition to its own stream and node.
+    /// </remarks>
     /// <param name="eventStreamId">Id of the stream.</param>
     /// <param name="payload">Payload for the trigger, or null.</param>
     /// <returns>An invoked result, or a not-running result when the stream has no runtime.</returns>
@@ -182,8 +183,12 @@ public sealed class RunService
         if (!_runtimes.ContainsKey(eventStreamId))
             return RunInvokeResult.NotRunning;
 
-        string triggerKey = $"demo.manual:{eventStreamId}";
-        _triggerRouter.InvokeTrigger(triggerKey, payload);
+        if (!_triggerDefinitionsByStream.TryGetValue(eventStreamId, out List<string>? triggerDefinitionIds))
+            return RunInvokeResult.NotRunning;
+
+        foreach (string triggerDefinitionId in triggerDefinitionIds)
+            _triggerRouter.InvokeTrigger(triggerDefinitionId, payload);
+
         return RunInvokeResult.Invoked;
     }
 
@@ -233,23 +238,54 @@ public sealed class RunService
     public IReadOnlyDictionary<string, string> GetStreamStatuses()
         => new Dictionary<string, string>(_streamStatuses);
 
-    /// <summary>Finds a graph's trigger node.</summary>
-    /// <remarks>A trigger node is an output-only shell, so it declares no input port. One trigger node per graph is supported.</remarks>
-    /// <param name="graph">The graph to search.</param>
-    /// <param name="nodeRegistry">Registry the node types resolve against.</param>
-    /// <returns>The trigger node's id. Never null.</returns>
-    /// <exception cref="InvalidOperationException">No node in the graph declares zero input ports, so the graph cannot be invoked externally.</exception>
-    private static string FindTriggerNode(ArchetypeGraph graph, NodeRegistry nodeRegistry)
+    /// <summary>Binds every trigger node of a graph to the trigger definition its config names.</summary>
+    /// <remarks>
+    /// A trigger node declares <c>IsTrigger</c> on its descriptor and names its trigger definition in a
+    /// <c>binding</c> value field. The resolved config carries that reference pool-validated and typed, so the
+    /// binding resolves from it rather than from the profile's raw value.
+    /// A trigger node with no binding is left unbound: nothing fires it, and the graph cannot be invoked
+    /// through that node.
+    /// </remarks>
+    /// <param name="graph">The graph whose trigger nodes to bind.</param>
+    /// <param name="resolvedConfig">The graph's resolved config.</param>
+    /// <param name="eventStreamId">Id of the stream the runtime runs on.</param>
+    /// <param name="runtime">The runtime that owns the graph's nodes.</param>
+    /// <returns>The ids of the trigger definitions the stream is bound to. Empty when no trigger node is bound. Never null.</returns>
+    private List<string> BindTriggerNodes(
+        ArchetypeGraph graph,
+        ResolvedConfig resolvedConfig,
+        string eventStreamId,
+        GraphRuntime runtime)
     {
+        List<string> triggerDefinitionIds = [];
+
         foreach (GraphNode node in graph.Nodes)
         {
-            NodeDescriptor? descriptor = nodeRegistry.ResolveDescriptor(node.NodeType);
-            if (descriptor is not null && descriptor.InputPorts.Count == 0)
-                return node.NodeId;
+            NodeDescriptor? descriptor = _nodeRegistry.ResolveDescriptor(node.NodeType);
+            if (descriptor is null || !descriptor.IsTrigger)
+                continue;
+
+            string bindingKey = $"{node.NodeId}.{TriggerNode.Binding.Name}";
+            if (!resolvedConfig.Values.TryGetValue(bindingKey, out object? resolvedValue)
+                || resolvedValue is not TriggerRef triggerDefinitionRef
+                || string.IsNullOrEmpty(triggerDefinitionRef.PoolEntryId))
+            {
+                _logger.LogWarning(
+                    "Trigger node {NodeId} has no trigger definition binding; nothing will fire it",
+                    node.NodeId);
+                continue;
+            }
+
+            _triggerRouter.Bind(
+                triggerDefinitionRef.PoolEntryId,
+                eventStreamId,
+                runtime,
+                node.NodeId);
+
+            if (!triggerDefinitionIds.Contains(triggerDefinitionRef.PoolEntryId))
+                triggerDefinitionIds.Add(triggerDefinitionRef.PoolEntryId);
         }
 
-        throw new InvalidOperationException(
-            "Graph has no trigger node (no node with zero input ports). " +
-            "Every graph must have at least one trigger node for external invocation.");
+        return triggerDefinitionIds;
     }
 }

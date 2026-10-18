@@ -11,7 +11,7 @@ namespace Spondere.Abstractions.Inference;
 public sealed record LlmInferenceRequest : IGraphType
 {
     /// <summary>The model to invoke.</summary>
-    /// <value>Never null. Carries the pool and the model id.</value>
+    /// <value>Never null. Carries the model id and the provider binding.</value>
     public required ModelRef Model { get; init; }
 
     /// <summary>The system prompt.</summary>
@@ -35,8 +35,7 @@ public sealed record LlmInferenceRequest : IGraphType
         new()
         {
             ClrType = typeof(LlmInferenceRequest),
-            Surfacing = Surfacing.Authored,
             SupportsPool = false,
-            SupportsFreeForm = false
+            SupportsEmbedded = false
         };
 }

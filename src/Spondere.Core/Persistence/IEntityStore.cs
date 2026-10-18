@@ -38,5 +38,5 @@ public interface IEntityStore<T> where T : class
     /// <param name="filter">Filter to apply, or null to list every entity.</param>
     /// <param name="cancellationToken">Cancels the list.</param>
     /// <returns>The matching entities. Empty when none match. Never null.</returns>
-    ValueTask<IReadOnlyList<T>> ListAsync(StoreFilter? filter, CancellationToken cancellationToken);
+    ValueTask<IReadOnlyList<T>> ListAsync(EntityStoreFilter? filter, CancellationToken cancellationToken);
 }

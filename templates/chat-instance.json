@@ -3,11 +3,11 @@
   "profile": {
     "values": {
       "request_builder.system_prompt": {
-        "source": "FreeForm",
+        "source": "Embedded",
         "value": { "text": "You are a helpful assistant. Keep responses concise." }
       },
       "request_builder.parameters": {
-        "source": "FreeForm",
+        "source": "Embedded",
         "value": { "temperature": 0.7 }
       }
     }

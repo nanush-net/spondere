@@ -17,7 +17,7 @@ internal sealed class ArchetypeTypeInfo : EntityTypeInfo<Archetype>
     /// <param name="entity">The archetype to test.</param>
     /// <param name="filter">The filter to match against.</param>
     /// <returns>True when the archetype matches every predicate; false otherwise.</returns>
-    public override bool MatchesFilter(Archetype entity, StoreFilter filter)
+    public override bool MatchesFilter(Archetype entity, EntityStoreFilter filter)
     {
         foreach (KeyValuePair<string, string> predicate in filter.Predicates)
         {

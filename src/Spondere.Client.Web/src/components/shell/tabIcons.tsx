@@ -29,9 +29,9 @@ export const TAB_ICONS: Partial<Record<TabComponent, ComponentType<{ size?: numb
   [TabComponents.chat]: MessageSquare,
   [TabComponents.liveGraph]: LayoutGrid,
   [TabComponents.configOverrides]: SlidersHorizontal,
-  [TabComponents.adminModels]: Boxes,
   [TabComponents.catalogInstances]: Layers,
   [TabComponents.catalogArchetypes]: Workflow,
+  [TabComponents.catalogPools]: Boxes,
 };
 
 // Render the tab icon for a FlexLayout tab node. Called from onRenderTab

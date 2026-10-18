@@ -24,6 +24,9 @@ export function valueEquals(a: unknown, b: unknown): boolean {
 // Whether the edit buffer holds unsaved changes against the stored profile.
 // Derived so there is no separate dirty flag to keep in sync. An absent stored
 // profile (still loading) or absent buffer is not dirty.
+// The source is compared alongside the value: a type that supports both a pool
+// and an embedded value can switch source without touching the value, and that
+// switch is a change worth saving.
 export function isDirty(
   draft: ConfigDraft | undefined,
   stored: Profile | undefined,
@@ -35,6 +38,11 @@ export function isDirty(
     if (!valueEquals(draft.values[key], stored.values[key]?.value)) {
       return true;
     }
+
+    const draftSource = key in draft.values ? draft.source[key] : undefined;
+    if (draftSource !== stored.values[key]?.source) {
+      return true;
+    }
   }
   return false;
 }
@@ -43,25 +51,35 @@ export function isDirty(
 export function buildProfile(draft: ConfigDraft): Profile {
   const values: Record<string, ConfigEntry> = {};
   for (const [key, value] of Object.entries(draft.values)) {
-    values[key] = { value, source: draft.source[key] ?? "FreeForm" };
+    values[key] = { value, source: draft.source[key] ?? "Embedded" };
   }
   return { values };
 }
 
 // Stream mode: one ConfigChanged override per changed field. Compare the buffer
 // against the base profile to find changed keys; the old value is the base
-// value, the new value is the buffer value. `apply` writes one override event.
+// value, the new value is the buffer value. A key whose source changed without
+// its value changing still overrides, because the source decides the resolution
+// path. `apply` writes one override event.
 export function saveStreamOverrides(
   draft: ConfigDraft,
   streamConfig: StreamConfigDto,
-  apply: (params: { key: string; oldValue: unknown; newValue: unknown }) => Promise<unknown>,
+  apply: (params: {
+    key: string;
+    oldValue: unknown;
+    newValue: unknown;
+    source: string;
+  }) => Promise<unknown>,
 ): Promise<unknown>[] {
   const applied: Promise<unknown>[] = [];
 
   for (const [key, value] of Object.entries(draft.values)) {
-    const oldValue = streamConfig.baseProfile.values[key]?.value ?? null;
-    if (valueEquals(oldValue, value)) continue;
-    applied.push(apply({ key, oldValue, newValue: value }));
+    const baseEntry = streamConfig.baseProfile.values[key];
+    const oldValue = baseEntry?.value ?? null;
+    const source = draft.source[key] ?? "Embedded";
+
+    if (valueEquals(oldValue, value) && baseEntry?.source === source) continue;
+    applied.push(apply({ key, oldValue, newValue: value, source }));
   }
 
   return applied;

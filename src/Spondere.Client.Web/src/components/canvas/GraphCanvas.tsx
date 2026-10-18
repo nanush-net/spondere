@@ -16,7 +16,13 @@ import {
 import "@xyflow/react/dist/style.css";
 import type { ArchetypeGraph, GraphEdge, GraphNode, NodeDescriptorDto, ValidationIssueDto } from "../../types/wire";
 import type { SpondereNodeData } from "../../lib/graphTranslate";
-import { canConnect, edgeKey, groupIssuesByNode, toReactFlow } from "../../lib/graphTranslate";
+import {
+  canConnect,
+  edgeKey,
+  groupIssuesByNode,
+  initialSurfacingOf,
+  toReactFlow,
+} from "../../lib/graphTranslate";
 import { useNodeDescriptors } from "../../queries/useNodeDescriptors";
 import { useEditorStore } from "../../store/editorStore";
 import { useValidationStore } from "../../store/validationStore";
@@ -239,9 +245,15 @@ function GraphCanvasInner(props: GraphCanvasProps) {
       if (!nodeType) return;
 
       const position = screenToFlowPosition({ x: event.clientX, y: event.clientY });
-      editorHistory.addNode(editorKey, nodeType, position.x, position.y);
+      editorHistory.beginTransaction(editorKey);
+      const nodeId = editorHistory.addNode(editorKey, nodeType, position.x, position.y);
+      const initialConfig = initialSurfacingOf(descriptorMap.get(nodeType) ?? null);
+      if (initialConfig) {
+        editorHistory.updateNodeConfig(editorKey, nodeId, initialConfig);
+      }
+      editorHistory.commitTransaction(editorKey);
     },
-    [editorKey, draggedNodeType, screenToFlowPosition],
+    [editorKey, draggedNodeType, screenToFlowPosition, descriptorMap],
   );
 
   if (!descriptorsReady || !documentReady) {

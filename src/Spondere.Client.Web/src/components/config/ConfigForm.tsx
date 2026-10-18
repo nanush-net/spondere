@@ -13,11 +13,17 @@ interface ConfigFormProps {
   surface: ConfigSurface;
   layout: ConfigPageLayout;
   values: Record<string, unknown>;
+  // The source each value resolves through, keyed by config key. Absent for a
+  // key the level does not set.
+  sources: Record<string, string>;
   issues: ConfigIssueDto[];
   // Stream config only: fields the stream overrides (revert affordance).
   // Absent for instance config, which has no overrides.
   overriddenKeys?: Set<string>;
   onRevert?: (key: string) => void;
+  // Instance config only: drop the level's own value so the field inherits.
+  // Absent for stream config, whose revert already returns to the base value.
+  onUnset?: (key: string) => void;
   onChange: (key: string, value: unknown, source: string) => void;
 }
 
@@ -55,14 +61,19 @@ export function ConfigForm({
   surface,
   layout,
   values,
+  sources,
   issues,
   overriddenKeys = EMPTY_KEYS,
   onRevert = noop,
+  onUnset,
   onChange,
 }: ConfigFormProps) {
-  const inputByKey = new Map(surface.inputs.map((input) => [input.key, input]));
+  // A fixed input is pinned on the graph, so no profile can set it: it is not
+  // user-configurable and never renders here.
+  const inputs = surface.inputs.filter((input) => !input.fixedValue);
+  const inputByKey = new Map(inputs.map((input) => [input.key, input]));
   const issuesByKey = buildIssuesByKey(issues);
-  const sections = buildSections(surface, layout, inputByKey);
+  const sections = buildSections({ ...surface, inputs }, layout, inputByKey);
 
   const renderItems = (items: RenderItem[]) =>
     items.map(({ input, label }) => (
@@ -71,9 +82,11 @@ export function ConfigForm({
         input={input}
         label={label}
         value={values[input.key]}
+        source={sources[input.key] ?? null}
         issues={issuesByKey.get(input.key) ?? []}
         overridden={overriddenKeys.has(input.key)}
         onRevert={() => onRevert(input.key)}
+        onUnset={onUnset ? () => onUnset(input.key) : undefined}
         onChange={onChange}
       />
     ));

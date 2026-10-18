@@ -35,6 +35,13 @@ export interface Archetype {
   graph: ArchetypeGraph;
   layout: ConfigPageLayout;
   validationHash: string;
+  // Structural authoring choice: projection input control id -> trigger node id.
+  // Absent or null when the archetype binds none.
+  triggerBindings?: TriggerBindings | null;
+}
+
+export interface TriggerBindings {
+  byControlId: Record<string, string>;
 }
 
 // --- Graph model (Archetype.graph) ---
@@ -74,6 +81,17 @@ export interface NodeDescriptorDto {
   description: string;
   inputPorts: PortDescriptorDto[];
   outputPorts: PortDescriptorDto[];
+  valueFields: ValueFieldDto[];
+  defaults: Record<string, unknown>; // the node's declared defaults, by input name
+}
+
+// A value field is not a port: it carries no direction and no edge, so it
+// travels beside the ports rather than among them.
+export interface ValueFieldDto {
+  name: string;
+  typeName: string;
+  typeDefinition: TypeDefinitionDto | null; // null when type not registered
+  defaultValue: unknown;
 }
 
 export interface PortDescriptorDto {
@@ -151,14 +169,16 @@ export interface ConfigInputDto {
   required: boolean;
   nodeDefaultValue: unknown;
   graphDefaultValue: unknown;
+  fixedValue: boolean; // the graph author pinned the value; the profile cannot override it
 }
 
+// Surfacing is derived from the two value-kind flags, not sent: a pool type
+// always surfaces, an embedded type surfaces when the author flags it, and a
+// type with neither never surfaces.
 export interface TypeDefinitionDto {
-  surfacing: string; // "Auto" | "Authored"
   supportsPool: boolean;
-  supportsFreeForm: boolean;
-  poolName: string | null;
-  widget: string | null; // "TextBox" | "MdBox" | null (CLR default)
+  supportsEmbedded: boolean;
+  widget: string | null; // "TextBox" | "MdBox" | "CheckBox" | "NumberFields" | null (CLR default)
 }
 
 export interface ConfigIssueDto {
@@ -167,11 +187,39 @@ export interface ConfigIssueDto {
   message: string;
 }
 
-// --- Local pool (RosterHub.GetPoolEntries) ---
+// --- Pools (GlobalHub.GetPools / GetPoolEntries / GetPoolTypes) ---
 
 export interface PoolEntryDto {
   id: string;
   properties: Record<string, string> | null;
+}
+
+// A pool's identity and metadata. The id is immutable and is what the entry
+// reads address; the name is a mutable display label.
+export interface PoolDescriptorDto {
+  id: string;
+  name: string;
+  typeName: string;
+  poolType: string; // "Local" | "Server"
+}
+
+// One editable property of a pool entry. The type declares these, so the entry
+// editor renders labelled inputs and a user never enters a raw property key.
+export interface PoolEntryFieldDto {
+  key: string;
+  label: string;
+  tooltip: string | null;
+  placeholder: string | null;
+  required: boolean;
+  widget: string | null; // "TextBox" | "MdBox" | "CheckBox" | "NumberFields"
+}
+
+// A graph type that can hold pools, with the entry fields it declares. The pool
+// creation flow picks from these, so a type that gains pool support appears
+// without a UI change.
+export interface PoolTypeSummaryDto {
+  typeName: string;
+  fields: PoolEntryFieldDto[];
 }
 
 // --- Instance profile update (RosterHub.UpdateInstanceProfile) ---
@@ -215,10 +263,12 @@ export interface StreamConfigDto {
   effectiveProfile: Profile;
 }
 
-// Serialized C# ModelRef - the value stored in a profile entry for model
-// reference fields. Snake_case because the server serializes verbatim.
-export interface ModelRef {
-  model_id: string;
+// Serialized C# pool reference - the value stored in a profile entry for any
+// pool-typed field. Every pool type carries its entry id on the same member
+// (the C# IPoolReference.PoolEntryId contract), so one shape covers them all.
+// Snake_case because the server serializes verbatim.
+export interface PoolReference {
+  pool_entry_id: string;
 }
 
 // Serialized C# SystemPrompt - the value stored in a profile entry for the

@@ -9,12 +9,12 @@ namespace Spondere.Abstractions.Ports;
 /// <param name="TypeName">The port's wire type name.</param>
 /// <param name="Direction">The port's direction.</param>
 /// <param name="Convergence">How the port converges values from multiple connected sources. Applies to an input port.</param>
-/// <param name="PersistContent">Whether the port's buffered value survives a completed run. Applies to an input port.</param>
+/// <param name="PersistAcrossRuns">Whether the port's buffered value survives a completed run. Applies to an input port.</param>
 /// <param name="Required">Whether the node requires a value on the port. Applies to an input port.</param>
 public sealed record PortDescriptor(
     string Name,
     string TypeName,
     PortDirection Direction,
     ConvergenceSemantics Convergence = ConvergenceSemantics.And,
-    bool PersistContent = false,
+    bool PersistAcrossRuns = false,
     bool Required = true);

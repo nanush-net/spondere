@@ -120,7 +120,7 @@ internal sealed class EventStreamService
     /// <param name="filter">Filter to apply, or null to list every stream.</param>
     /// <param name="cancellationToken">Cancels the list.</param>
     /// <returns>The matching streams. Empty when none match. Never null.</returns>
-    internal ValueTask<IReadOnlyList<EventStream>> ListAsync(string userId, StoreFilter? filter, CancellationToken cancellationToken)
+    internal ValueTask<IReadOnlyList<EventStream>> ListAsync(string userId, EntityStoreFilter? filter, CancellationToken cancellationToken)
     {
         return _storeRegistry.GetEventStreamStore(userId).ListAsync(filter, cancellationToken);
     }

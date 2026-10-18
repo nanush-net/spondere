@@ -14,7 +14,7 @@ import { valueEquals } from "../lib/configUtils";
 // stored here. (UI-only state is Zustand + sessionStorage.)
 export interface ConfigDraft {
   values: Record<string, unknown>;
-  source: Record<string, string>; // "FreeForm" | "Pool" per key
+  source: Record<string, string>; // "Embedded" | "Pool" per key
   // The profile values the buffer was last synced against. A key whose buffer
   // value differs from its baseline is a user edit; a key that only moved
   // because the profile changed upstream still equals its baseline. See
@@ -40,6 +40,7 @@ interface ConfigStore {
     value: unknown,
     source: string,
   ) => void;
+  unsetValue: (scope: DraftScope, scopeId: string, key: string) => void;
   clearInstanceDraft: (instanceId: string) => void;
   clearStreamDraft: (streamId: string) => void;
 }
@@ -117,6 +118,15 @@ function applyValue(
   };
 }
 
+// Drop a key from the buffer, so the level holds no value and inherits again.
+function removeValue(draft: ConfigDraft, key: string): ConfigDraft {
+  const values = { ...draft.values };
+  const source = { ...draft.source };
+  delete values[key];
+  delete source[key];
+  return { values, source, baseline: draft.baseline };
+}
+
 // Backfill the baseline for buffers persisted before it existed. Without it a
 // reloaded buffer has no reference to tell an edit from an upstream change, so
 // the current values become the baseline - the pre-existing "keep the edits"
@@ -188,6 +198,30 @@ export const useConfigStore = create<ConfigStore>()(
             streamDrafts: {
               ...s.streamDrafts,
               [scopeId]: applyValue(draft, key, value, source),
+            },
+          };
+        });
+      },
+
+      unsetValue: (scope, scopeId, key) => {
+        set((s) => {
+          if (scope === "instance") {
+            const draft = s.instanceDrafts[scopeId];
+            if (!draft) return s;
+            return {
+              instanceDrafts: {
+                ...s.instanceDrafts,
+                [scopeId]: removeValue(draft, key),
+              },
+            };
+          }
+
+          const draft = s.streamDrafts[scopeId];
+          if (!draft) return s;
+          return {
+            streamDrafts: {
+              ...s.streamDrafts,
+              [scopeId]: removeValue(draft, key),
             },
           };
         });

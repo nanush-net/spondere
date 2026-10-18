@@ -11,7 +11,11 @@ export const queryKeys = {
   content: (ref: string) => ["content", ref] as const,
   configSurface: (archetypeId: string) =>
     ["configSurface", archetypeId] as const,
-  poolEntries: (poolName: string) => ["poolEntries", poolName] as const,
+  // Pool reads. Every key sits under one root, so a pool write invalidates
+  // every pool view with a single prefix invalidation.
+  poolsRoot: () => ["pools"] as const,
+  poolTypes: () => ["pools", "types"] as const,
+  poolGroups: (typeName: string) => ["pools", "groups", typeName] as const,
   archetype: (archetypeId: string) => ["archetype", archetypeId] as const,
   streamConfig: (streamId: string) => ["stream", streamId, "config"] as const,
   streamConfigIssues: (streamId: string) =>

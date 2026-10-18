@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Spondere.Core.Config;
 using Spondere.Core.Events;
 
@@ -19,13 +20,24 @@ public sealed record PortDescriptorDto(
     bool Required,
     TypeDefinitionDto? TypeDefinition);
 
+/// <summary>A value field on the wire.</summary>
+/// <remarks>A value field is not a port: it carries no direction and no edge, so it travels beside the ports rather than among them.</remarks>
+public sealed record ValueFieldDto(
+    string Name,
+    string TypeName,
+    TypeDefinitionDto? TypeDefinition,
+    JsonElement? DefaultValue);
+
 /// <summary>A node type's descriptor on the wire.</summary>
+/// <remarks>The declared defaults ride along so the inspector can show the value a node inherits before the graph author sets one.</remarks>
 public sealed record NodeDescriptorDto(
     string NodeType,
     string Category,
     string Description,
     IReadOnlyList<PortDescriptorDto> InputPorts,
-    IReadOnlyList<PortDescriptorDto> OutputPorts);
+    IReadOnlyList<PortDescriptorDto> OutputPorts,
+    IReadOnlyList<ValueFieldDto> ValueFields,
+    IReadOnlyDictionary<string, JsonElement> Defaults);
 
 /// <summary>Every node type's descriptor on the wire.</summary>
 public sealed record NodeDescriptorListDto(

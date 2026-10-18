@@ -140,7 +140,7 @@ internal static class TemplateBootLoader
         }
 
         ValidationOutcome validation = GraphValidator.Validate(
-            templateArchetype.Graph.Nodes, templateArchetype.Graph.Edges, nodeRegistry);
+            templateArchetype.Graph.Nodes, templateArchetype.Graph.Edges, nodeRegistry, typeRegistry);
         if (validation.Graph is null)
         {
             logger.LogError("Template {BaseName} failed graph validation: {Issues}",

@@ -17,7 +17,7 @@ internal sealed class EventStreamTypeInfo : EntityTypeInfo<EventStream>
     /// <param name="entity">The stream to test.</param>
     /// <param name="filter">The filter to match against.</param>
     /// <returns>True when the stream matches every predicate; false otherwise.</returns>
-    public override bool MatchesFilter(EventStream entity, StoreFilter filter)
+    public override bool MatchesFilter(EventStream entity, EntityStoreFilter filter)
     {
         foreach (KeyValuePair<string, string> predicate in filter.Predicates)
         {

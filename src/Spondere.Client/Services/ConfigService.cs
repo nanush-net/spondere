@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Spondere.Abstractions.Types;
 using Spondere.Client.Hubs;
 using Spondere.Config;
 using Spondere.Core.Config;
@@ -16,17 +17,20 @@ public sealed class ConfigService
     private readonly EntityService _entityService;
     private readonly NodeRegistry _nodeRegistry;
     private readonly TypeRegistry _typeRegistry;
+    private readonly PoolService _poolService;
     private readonly ILogger<ConfigService> _logger;
 
     internal ConfigService(
         EntityService entityService,
         NodeRegistry nodeRegistry,
         TypeRegistry typeRegistry,
+        PoolService poolService,
         ILogger<ConfigService> logger)
     {
         _entityService = entityService;
         _nodeRegistry = nodeRegistry;
         _typeRegistry = typeRegistry;
+        _poolService = poolService;
         _logger = logger;
     }
 
@@ -64,7 +68,11 @@ public sealed class ConfigService
         if (!context.IsResolved)
             return UpdateProfileResult.WithIssues(context.Issues);
 
-        ConfigValidationReport report = ConfigValidator.Validate(context.Extraction!.Surface, profile);
+        ConfigValidator validator = new(_poolService);
+        ConfigValidationReport report = await validator.ValidateAsync(
+            context.Extraction!.Surface,
+            profile,
+            cancellationToken);
 
         Instance instance = context.Instance!;
         Instance updatedInstance = new(
@@ -96,7 +104,7 @@ public sealed class ConfigService
     {
         ProfileContext context = await ResolveProfileContextAsync(instanceId, cancellationToken);
         return context.IsResolved
-            ? ValidateResolved(context, context.Instance!.Profile)
+            ? await ValidateResolvedAsync(context, context.Instance!.Profile, cancellationToken)
             : context.Issues;
     }
 
@@ -113,7 +121,7 @@ public sealed class ConfigService
     {
         ProfileContext context = await ResolveProfileContextAsync(instanceId, cancellationToken);
         return context.IsResolved
-            ? ValidateResolved(context, profile)
+            ? await ValidateResolvedAsync(context, profile, cancellationToken)
             : context.Issues;
     }
 
@@ -121,9 +129,16 @@ public sealed class ConfigService
     /// <param name="context">The resolved context.</param>
     /// <param name="profile">The profile to validate.</param>
     /// <returns>The issues found. Empty when the profile is valid. Never null.</returns>
-    private static IReadOnlyList<ConfigIssueDto> ValidateResolved(ProfileContext context, Profile profile)
+    private async Task<IReadOnlyList<ConfigIssueDto>> ValidateResolvedAsync(
+        ProfileContext context,
+        Profile profile,
+        CancellationToken cancellationToken)
     {
-        ConfigValidationReport report = ConfigValidator.Validate(context.Extraction!.Surface, profile);
+        ConfigValidator validator = new(_poolService);
+        ConfigValidationReport report = await validator.ValidateAsync(
+            context.Extraction!.Surface,
+            profile,
+            cancellationToken);
         return ToIssueDtos(report.Issues);
     }
 
@@ -186,15 +201,19 @@ public sealed class ConfigService
         input.NodeDisplayName,
         input.InputName,
         input.TypeName,
-        new TypeDefinitionDto(
-            input.TypeDefinition.Surfacing.ToString(),
-            input.TypeDefinition.SupportsPool,
-            input.TypeDefinition.SupportsFreeForm,
-            input.TypeDefinition.PoolName,
-            input.TypeDefinition.Widget?.ToString()),
+        ToTypeDefinitionDto(input.TypeDefinition),
         input.Required,
         input.NodeDefaultValue,
-        input.GraphDefaultValue);
+        input.GraphDefaultValue,
+        input.FixedValue);
+
+    /// <summary>Maps a type definition onto its wire type.</summary>
+    /// <param name="definition">The type definition to map.</param>
+    /// <returns>The wire type. Never null.</returns>
+    internal static TypeDefinitionDto ToTypeDefinitionDto(TypeDefinition definition) => new(
+        definition.SupportsPool,
+        definition.SupportsEmbedded,
+        definition.Widget?.ToString());
 
     private static IReadOnlyList<ConfigIssueDto> ToIssueDtos(IReadOnlyList<ConfigIssue> issues) =>
         issues.Select(issue => new ConfigIssueDto(issue.Key, issue.IssueType, issue.Message)).ToList();

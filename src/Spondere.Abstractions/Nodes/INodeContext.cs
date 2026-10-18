@@ -4,8 +4,8 @@ namespace Spondere.Abstractions.Nodes;
 
 /// <summary>Everything a node reaches the engine through during one execution.</summary>
 /// <remarks>
-/// The engine builds the context for each node start. It carries the node's inputs, the node's trigger
-/// payload, the event emitter, and the capabilities granted to the run.
+/// The engine builds the context for each node start. It carries the node's inputs, the node's value
+/// fields, the node's trigger payload, the event emitter, and the capabilities granted to the run.
 /// The event emitter is present on every context. A capability is present only when the run granted it,
 /// which happens when the node's descriptor declares it.
 /// </remarks>
@@ -17,6 +17,10 @@ public interface INodeContext
     /// <summary>The node's inputs, keyed by port name.</summary>
     /// <value>One entry per port that received a value. Each entry holds the values delivered to the port.</value>
     IReadOnlyDictionary<string, IReadOnlyList<object?>> Inputs { get; }
+
+    /// <summary>The node's value fields, keyed by field name.</summary>
+    /// <value>One entry per value field the node declares that resolved to a value. Empty when the node declares none.</value>
+    IReadOnlyDictionary<string, object> ValueFields { get; }
 
     /// <summary>The payload that triggered the node.</summary>
     /// <value>The trigger payload, or null when the node was not started by a trigger.</value>

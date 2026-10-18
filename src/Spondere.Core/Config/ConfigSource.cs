@@ -4,7 +4,7 @@ namespace Spondere.Core.Config;
 public enum ConfigSource
 {
     /// <summary>The value is supplied directly in the profile.</summary>
-    FreeForm,
+    Embedded,
 
     /// <summary>The value is a reference into a pool.</summary>
     Pool

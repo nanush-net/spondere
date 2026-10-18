@@ -5,6 +5,7 @@ import { renderTabIcon } from '../shell/tabIcons';
 import { TabComponents } from '../../layout/tabComponents';
 import { CatalogInstances } from './CatalogInstances';
 import { CatalogArchetypes } from './CatalogArchetypes';
+import { CatalogPools } from './CatalogPools';
 import type { EventStream, Promoted } from '../../types/wire';
 
 interface CatalogViewportProps {
@@ -102,6 +103,14 @@ export function CatalogViewport({
                     highlightedArchetypeId={highlightedArchetypeId}
                     onOpenArchetypeEditor={onOpenArchetypeEditor}
                   />
+                </div>
+              );
+            }
+
+            if (component === TabComponents.catalogPools) {
+              return (
+                <div className="catalog-pane">
+                  <CatalogPools />
                 </div>
               );
             }

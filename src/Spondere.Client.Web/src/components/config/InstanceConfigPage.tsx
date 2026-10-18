@@ -39,6 +39,7 @@ export function InstanceConfigPage({
 
   const initInstanceDraft = useConfigStore((s) => s.initInstanceDraft);
   const updateValue = useConfigStore((s) => s.updateValue);
+  const unsetValue = useConfigStore((s) => s.unsetValue);
   const setUnsaved = useConfigStore((s) => s.setUnsaved);
   const draft = useConfigStore((s) => s.instanceDrafts[instanceId]);
 
@@ -55,6 +56,7 @@ export function InstanceConfigPage({
   // After a successful save the instance cache catches up, so this clears itself.
   const dirty = isDirty(draft, instance?.profile);
   const values = draft?.values ?? {};
+  const sources = draft?.source ?? {};
 
   // Publish the derived flag for the viewport tab's unsaved indicator. Computed
   // before the loading return so the hook order stays stable.
@@ -75,6 +77,10 @@ export function InstanceConfigPage({
 
   const handleChange = (key: string, value: unknown, source: string) =>
     updateValue("instance", instanceId, key, value, source);
+
+  // Clearing a field drops the key from the buffer, so on save the instance
+  // profile drops it and the field inherits the graph value again.
+  const handleUnset = (key: string) => unsetValue("instance", instanceId, key);
 
   // Save persists the profile whether or not it validates. No success
   // bookkeeping: the mutation updates the stored profile, against which the
@@ -100,7 +106,9 @@ export function InstanceConfigPage({
         surface={surface}
         layout={layout}
         values={values}
+        sources={sources}
         issues={[...surface.issues, ...(profileIssues ?? [])]}
+        onUnset={handleUnset}
         onChange={handleChange}
       />
     </div>

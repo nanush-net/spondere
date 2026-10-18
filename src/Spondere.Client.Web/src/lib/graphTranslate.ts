@@ -97,6 +97,26 @@ export function generateNodeId(): string {
   return crypto.randomUUID();
 }
 
+// The config a freshly placed node starts with: every input whose type leaves
+// surfacing to the author starts surfaced, so a new node needs no authoring
+// before its values reach the config surface. A type that surfaces itself or
+// never surfaces contributes nothing, so a node with no author-decided input
+// starts with no config at all. Returns null in that case.
+export function initialSurfacingOf(descriptor: NodeDescriptorDto | null): NodeConfig | null {
+  if (!descriptor) return null;
+
+  const surfacedInputs = descriptor.inputPorts
+    .filter(
+      (port) =>
+        port.typeDefinition != null &&
+        !port.typeDefinition.supportsPool &&
+        port.typeDefinition.supportsEmbedded,
+    )
+    .map((port) => port.name);
+
+  return surfacedInputs.length === 0 ? null : { surfacedInputs, values: {} };
+}
+
 // Group validation issues by the node they point at, for canvas markers and the
 // inspector. Node checks key on the node id; edge checks key on the edge
 // ("source.port->target.port"), so the source node is the id before the first

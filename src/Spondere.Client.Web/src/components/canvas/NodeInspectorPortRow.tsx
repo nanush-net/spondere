@@ -17,10 +17,10 @@ import type {
 // port's state and its editing affordances.
 
 // How an input port reads in the inspector. Connected inputs are
-// wired on the canvas; auto-surfaced types carry their own surfacing;
-// the rest are graph-author choices. A port
-// whose type is not registered cannot be classified - shown read-only (matches
-// the extractor, which reports it as an issue and skips it).
+// wired on the canvas; pool-backed types surface unconditionally; the rest are
+// graph-author choices. A port whose type is not registered cannot be
+// classified - shown read-only (matches the extractor, which reports it as an
+// issue and skips it).
 type PortState =
   | "Connected"
   | "Unregistered"
@@ -29,15 +29,15 @@ type PortState =
   | "Fixed"
   | "NotSurfaced";
 
-// The type's value kind, from its two booleans: a pool-backed reference, a
-// free-form input, or both.
+// The type's value kind, from its two booleans: a pool-backed reference, an
+// embedded input, or both.
 type ValueKind = "pool" | "input" | "pool/input";
 
 // Value-kind badges, driven by the type's two booleans. This is what the two
 // flags actually mean to an author.
 const VALUE_KIND_MEANING: Record<ValueKind, string> = {
   pool: "Pool-backed - the value is a reference to an entry in a pool.",
-  input: "Free-form input - the value is entered directly.",
+  input: "Embedded input - the value is entered directly.",
   "pool/input": "Both - the value can come from a pool or be entered directly.",
 };
 
@@ -48,9 +48,14 @@ const CONVERGENCE_MEANING: Record<string, string> = {
   Or: "OR - fires on the first arrival, once per batch of arrivals.",
 };
 
+// The surfacing checkbox's explanation. One sentence on what checking it does
+// and what unchecking it means instead.
+const SURFACE_HINT =
+  "Adds this input to the config page, where each instance sets its own value. Uncheck to pin a value on the graph instead - a fixed value that no instance can change.";
+
 // One graph-author edit to a node's config. Surface starts clean (drops any
-// fixed value); fix drops the surfacing flag and stores the value; default
-// stores a value on an already-surfaced input; unsurface clears both.
+// fixed value); unsurface drops the surfacing flag and the value; fix stores a
+// value on an unsurfaced input; default stores a value on a surfaced input.
 export type ConfigEdit =
   | { kind: "surface" }
   | { kind: "unsurface" }
@@ -96,24 +101,23 @@ export interface PortView {
   port: PortDescriptorDto;
   state: PortState;
   connected: boolean;
-  isFreeForm: boolean;
-  fixing: boolean;
+  isEmbedded: boolean;
   valueKind: ValueKind | null;
   kindMeaning: string;
   canToggle: boolean;
   value: unknown;
   editingThis: boolean;
-  editingValue: boolean;
+  showValue: boolean;
 }
 
 // The value kind from the type's two booleans. Null when neither is set, and
 // for an unregistered type (no flags to read).
 function valueKindOf(typeDefinition: TypeDefinitionDto | null): ValueKind | null {
   if (!typeDefinition) return null;
-  const { supportsPool, supportsFreeForm } = typeDefinition;
-  if (supportsPool && supportsFreeForm) return "pool/input";
+  const { supportsPool, supportsEmbedded } = typeDefinition;
+  if (supportsPool && supportsEmbedded) return "pool/input";
   if (supportsPool) return "pool";
-  if (supportsFreeForm) return "input";
+  if (supportsEmbedded) return "input";
   return null;
 }
 
@@ -122,57 +126,57 @@ function kindMeaningOf(valueKind: ValueKind | null): string {
 }
 
 // The port's state, in precedence order: a connection wins, then an
-// unregistered type, then auto-surfacing, then the author's choice.
+// unregistered type, then a type that surfaces itself, then the author's
+// choice.
 function portStateOf(facts: {
   connected: boolean;
   registered: boolean;
-  isAuto: boolean;
+  selfSurfaced: boolean;
   surfaced: boolean;
   hasValue: boolean;
 }): PortState {
   if (facts.connected) return "Connected";
   if (!facts.registered) return "Unregistered";
-  if (facts.isAuto) return "AutoSurfaced";
+  if (facts.selfSurfaced) return "AutoSurfaced";
   if (facts.surfaced) return "Surfaced";
   if (facts.hasValue) return "Fixed";
   return "NotSurfaced";
 }
 
-// Whether config can provide a value for this type: a pool reference, a
-// free-form value, or both. Neither means the type is port-only
-// (a runtime payload) - it stays a canvas port and is never surfaced, so the
-// inspector offers no surfacing controls for it.
-function configProvideable(typeDefinition: TypeDefinitionDto | null): boolean {
+// Whether the graph author decides this type's surfacing. A pool type always
+// surfaces, so the author has no choice; a type with neither value kind never
+// surfaces, so the author has none either.
+function isAuthorSurfaced(typeDefinition: TypeDefinitionDto | null): boolean {
   if (!typeDefinition) return false;
-  return typeDefinition.supportsPool || typeDefinition.supportsFreeForm;
+  return !typeDefinition.supportsPool && typeDefinition.supportsEmbedded;
 }
 
 // Derives every fact the row needs. Pure: same inputs, same view. `editingThis`
-// and `fixing` are the row's local edit state, passed in so the derivation
-// stays free of the pane's state hooks.
+// is the row's local edit state, passed in so the derivation stays free of the
+// pane's state hooks.
 export function derivePortView(
   port: PortDescriptorDto,
   nodeId: string,
   config: NodeConfig | null,
   edges: GraphEdge[],
+  defaults: Record<string, unknown>,
   editingThis: boolean,
-  fixing: boolean,
 ): PortView {
   const connected = edges.some((e) => e.targetNodeId === nodeId && e.targetPort === port.name);
   const typeDefinition = port.typeDefinition;
   const surfaced = config?.surfacedInputs.includes(port.name) ?? false;
   const hasValue = config != null && Object.prototype.hasOwnProperty.call(config.values, port.name);
 
-  // Surfacing (Auto vs Authored) and defaultability (free-form vs pool) are
-  // separate axes: a type that is both auto-surfaced and free-form
-  // holds a graph default and is editable here.
-  const isAuto = typeDefinition?.surfacing === "Auto";
-  const isFreeForm = typeDefinition?.supportsFreeForm === true;
+  // Surfacing and defaultability are two axes read from the same two flags: a
+  // pool type surfaces itself and holds no author value, an embedded type leaves
+  // both to the author.
+  const selfSurfaced = typeDefinition?.supportsPool === true;
+  const isEmbedded = typeDefinition?.supportsEmbedded === true;
 
   const state = portStateOf({
     connected,
     registered: typeDefinition != null,
-    isAuto,
+    selfSurfaced,
     surfaced,
     hasValue,
   });
@@ -182,20 +186,21 @@ export function derivePortView(
     port,
     state,
     connected,
-    isFreeForm,
-    fixing,
+    isEmbedded,
     valueKind,
     kindMeaning: kindMeaningOf(valueKind),
-    // The surfacing toggle applies only to authored, unconnected,
-    // config-provideable inputs.
-    canToggle: configProvideable(typeDefinition) && !isAuto && !connected,
-    value: config?.values[port.name],
+    // The surfacing checkbox applies only to an embedded, unconnected input: the
+    // author decides whether it surfaces. A pool input always surfaces, so it
+    // has no choice to offer.
+    canToggle: isAuthorSurfaced(typeDefinition) && !connected,
+    // The graph value, falling back to the node default. An unset input shows
+    // the value it inherits, so the author sees what the node would use.
+    value: hasValue ? config?.values[port.name] : defaults[port.name],
     editingThis,
-    editingValue:
-      (state === "AutoSurfaced" && isFreeForm) ||
-      state === "Fixed" ||
-      state === "Surfaced" ||
-      (state === "NotSurfaced" && fixing),
+    // The value field shows whenever the input can carry a value and is not
+    // wired on the canvas. A connected input takes its value from the edge, and
+    // an unregistered type has no widget to render.
+    showValue: typeDefinition != null && valueKind != null && !connected,
   };
 }
 
@@ -228,47 +233,33 @@ function PortBadges({ view }: { view: PortView }) {
 interface PortControlsProps {
   view: PortView;
   applyEdit: (edit: ConfigEdit) => void;
-  onSurface: () => void;
-  onStartFix: () => void;
   onToggleEdit: () => void;
 }
 
-// The graph-author edit affordances. Renders nothing when the port has no
-// editable choice (connected, auto-surfaced, or an unregistered type).
-function PortControls({ view, applyEdit, onSurface, onStartFix, onToggleEdit }: PortControlsProps) {
-  const { port, state, canToggle, editingValue, editingThis, fixing } = view;
-  const showEditToggle = editingValue && hasEditToggle(port.typeDefinition);
+// The graph-author edit affordances. The surfacing checkbox is the single
+// control: checked surfaces the input to the config page, unchecked pins a
+// value on the graph. Renders nothing when the port offers no choice
+// (connected, pool-backed, or an unregistered type).
+function PortControls({ view, applyEdit, onToggleEdit }: PortControlsProps) {
+  const { port, state, canToggle, editingThis } = view;
+  const showEditToggle = hasEditToggle(port.typeDefinition);
   if (!(canToggle || showEditToggle)) return null;
 
   return (
     <div className="node-inspector__port-controls">
-      {canToggle && state === "Surfaced" && (
-        <button
-          type="button"
-          className="node-inspector__toggle"
-          onClick={() => applyEdit({ kind: "unsurface" })}
-        >
-          Unsurface
-        </button>
-      )}
-      {canToggle && state !== "Surfaced" && (
-        <button type="button" className="node-inspector__toggle" onClick={onSurface}>
-          Surface to config
-        </button>
-      )}
-      {canToggle && state === "Fixed" && (
-        <button
-          type="button"
-          className="node-inspector__remove"
-          onClick={() => applyEdit({ kind: "unsurface" })}
-        >
-          Remove
-        </button>
-      )}
-      {canToggle && state === "NotSurfaced" && !fixing && (
-        <button type="button" className="node-inspector__toggle" onClick={onStartFix}>
-          Set fixed value
-        </button>
+      {canToggle && (
+        <Tooltip content={SURFACE_HINT} side="right">
+          <label className="node-inspector__surface-toggle">
+            <input
+              type="checkbox"
+              checked={state === "Surfaced"}
+              onChange={(event) =>
+                applyEdit({ kind: event.target.checked ? "surface" : "unsurface" })
+              }
+            />
+            <span>Surface input to config</span>
+          </label>
+        </Tooltip>
       )}
       {showEditToggle && (
         <button type="button" className="node-inspector__edit" onClick={onToggleEdit}>
@@ -282,15 +273,13 @@ function PortControls({ view, applyEdit, onSurface, onStartFix, onToggleEdit }: 
 interface PortRowProps {
   view: PortView;
   applyEdit: (edit: ConfigEdit) => void;
-  onSurface: () => void;
-  onStartFix: () => void;
   onToggleEdit: () => void;
 }
 
 // One input port - a foldout. The header (label + badges) is always visible;
-// the body holds the notes, controls, and value editor.
-export function PortRow({ view, applyEdit, onSurface, onStartFix, onToggleEdit }: PortRowProps) {
-  const { port, state, isFreeForm, editingValue, editingThis } = view;
+// the body holds the notes, the surfacing control, and the value editor.
+export function PortRow({ view, applyEdit, onToggleEdit }: PortRowProps) {
+  const { port, state, editingThis, showValue } = view;
 
   return (
     <Collapsible.Root className="node-inspector__port" defaultOpen>
@@ -306,27 +295,19 @@ export function PortRow({ view, applyEdit, onSurface, onStartFix, onToggleEdit }
       </Collapsible.Trigger>
 
       <Collapsible.Content className="node-inspector__port-body">
-        {/* Pool-backed auto types have no default - configured in settings.
-            Types that also support free-form hold a graph default and are
-            editable here. */}
-        {state === "AutoSurfaced" && !isFreeForm && (
-          <span className="node-inspector__note">Configured in settings</span>
+        {state === "Connected" && (
+          <span className="node-inspector__note">Value comes from the connected output</span>
         )}
         {state === "Unregistered" && (
           <span className="node-inspector__note">Type is not registered</span>
         )}
 
-        <PortControls
-          view={view}
-          applyEdit={applyEdit}
-          onSurface={onSurface}
-          onStartFix={onStartFix}
-          onToggleEdit={onToggleEdit}
-        />
+        <PortControls view={view} applyEdit={applyEdit} onToggleEdit={onToggleEdit} />
 
-        {port.typeDefinition && editingValue && (
+        {port.typeDefinition && showValue && (
           <FieldWidget
             typeDefinition={port.typeDefinition}
+            typeName={port.typeName}
             value={view.value}
             editing={editingThis}
             onChange={(next) =>

@@ -69,12 +69,14 @@ public sealed class EntityService
     /// <param name="graph">The graph topology.</param>
     /// <param name="layout">The config page layout.</param>
     /// <param name="cancellationToken">Cancels the create.</param>
+    /// <param name="triggerBindings">Trigger bindings, or null when the archetype binds none.</param>
     /// <returns>The created archetype. Never null.</returns>
     public async Task<Archetype> CreateArchetypeAsync(
         string? name,
         ArchetypeGraph graph,
         ConfigPageLayout layout,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        TriggerBindings? triggerBindings = null)
     {
         string id = Guid.NewGuid().ToString("N");
         Archetype archetype = new(
@@ -82,7 +84,8 @@ public sealed class EntityService
             name,
             graph,
             layout,
-            validationHash: graph.GraphHash);
+            validationHash: graph.GraphHash,
+            triggerBindings: triggerBindings);
 
         archetype = await _archetypes.CreateAsync(archetype, cancellationToken).AsTask();
         OnEntityCreated?.Invoke(archetype);

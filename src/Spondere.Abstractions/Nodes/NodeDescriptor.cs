@@ -13,10 +13,14 @@ namespace Spondere.Abstractions.Nodes;
 /// <param name="InputPorts">The node's input ports.</param>
 /// <param name="OutputPorts">The node's output ports.</param>
 /// <param name="Capabilities">The capabilities the node requires, or null when it requires none.</param>
+/// <param name="IsTrigger">Whether the node is a trigger. Default false.</param>
+/// <param name="ValueFields">The node's value fields, or null when it declares none.</param>
 public sealed record NodeDescriptor(
     int NodeVersion,
     string Category,
     string Description,
     IReadOnlyList<PortDescriptor> InputPorts,
     IReadOnlyList<PortDescriptor> OutputPorts,
-    IReadOnlyList<Type>? Capabilities = null);
+    IReadOnlyList<Type>? Capabilities = null,
+    bool IsTrigger = false,
+    IReadOnlyList<ValueFieldDescriptor>? ValueFields = null);

@@ -23,21 +23,21 @@ public sealed class InputPort<T> where T : Types.IGraphType
 
     /// <summary>Whether the port's buffered value survives a completed run.</summary>
     /// <value>Set at construction, default false. When true the buffered value is kept across a completed run; a stopped run resets it with every other buffer.</value>
-    public bool PersistContent { get; }
+    public bool PersistAcrossRuns { get; }
 
     /// <summary>Creates an input port handle.</summary>
     /// <param name="name">Port name. Matches the target port name used by graph edges.</param>
     /// <param name="Required">Whether the node requires a value on the port. Default true.</param>
     /// <param name="Convergence">Convergence semantics for multiple connected sources. Default <see cref="ConvergenceSemantics.And"/>.</param>
-    /// <param name="PersistContent">Whether the port's buffered value survives a completed run. Default false.</param>
+    /// <param name="PersistAcrossRuns">Whether the port's buffered value survives a completed run. Default false.</param>
     public InputPort(string name, bool Required = true,
         ConvergenceSemantics Convergence = ConvergenceSemantics.And,
-        bool PersistContent = false)
+        bool PersistAcrossRuns = false)
     {
         Name = name;
         this.Required = Required;
         this.Convergence = Convergence;
-        this.PersistContent = PersistContent;
+        this.PersistAcrossRuns = PersistAcrossRuns;
     }
 
     /// <summary>The wire type name for the port.</summary>
@@ -47,5 +47,5 @@ public sealed class InputPort<T> where T : Types.IGraphType
     /// <summary>Produces the port's data-model descriptor.</summary>
     /// <returns>A descriptor for the port with <see cref="PortDirection.Input"/>. Never null.</returns>
     public PortDescriptor ToDescriptor() => new(
-        Name, TypeName, PortDirection.Input, Convergence, PersistContent, Required);
+        Name, TypeName, PortDirection.Input, Convergence, PersistAcrossRuns, Required);
 }

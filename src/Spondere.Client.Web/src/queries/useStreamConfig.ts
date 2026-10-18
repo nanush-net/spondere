@@ -35,6 +35,7 @@ export function useApplyConfigOverride() {
       key: string;
       oldValue: unknown;
       newValue: unknown;
+      source: string;
     }) =>
       await stream.invoke(
         "ApplyConfigOverride",
@@ -42,6 +43,7 @@ export function useApplyConfigOverride() {
         params.key,
         params.oldValue,
         params.newValue,
+        params.source,
       ),
     onSuccess: (_data, params) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.streamConfig(params.streamId) });

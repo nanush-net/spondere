@@ -77,7 +77,7 @@ internal sealed class RemoteEntityStore<T> : IEntityStore<T> where T : class
     /// <param name="cancellationToken">Cancels the list.</param>
     /// <returns>The matching entities. Empty when none match. Never null.</returns>
     /// <exception cref="System.Net.Http.HttpRequestException">The response reports a failure status.</exception>
-    public async ValueTask<IReadOnlyList<T>> ListAsync(StoreFilter? filter, CancellationToken cancellationToken)
+    public async ValueTask<IReadOnlyList<T>> ListAsync(EntityStoreFilter? filter, CancellationToken cancellationToken)
     {
         string path = BuildListPath(filter);
         string response = await _transport.GetAsync(path, cancellationToken);
@@ -87,7 +87,7 @@ internal sealed class RemoteEntityStore<T> : IEntityStore<T> where T : class
     /// <summary>Builds the list path from a filter.</summary>
     /// <param name="filter">Filter to encode, or null.</param>
     /// <returns>The route, with each predicate as a query parameter. The route alone when the filter holds no predicate.</returns>
-    private string BuildListPath(StoreFilter? filter)
+    private string BuildListPath(EntityStoreFilter? filter)
     {
         if (filter is null || filter.Predicates.Count == 0)
             return $"/{_routePrefix}";

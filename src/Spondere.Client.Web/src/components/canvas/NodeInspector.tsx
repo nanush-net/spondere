@@ -6,7 +6,14 @@ import { groupIssuesByNode } from "../../lib/graphTranslate";
 import { editorHistory } from "../../lib/editorHistory";
 import { EditableName } from "../ui/EditableName";
 import { derivePortView, editConfig, PortRow, type ConfigEdit } from "./NodeInspectorPortRow";
-import type { NodeDescriptorDto, ValidationIssueDto } from "../../types/wire";
+import { FieldWidget } from "../config/FieldWidget";
+import { humanizeName } from "../config/fieldLabels";
+import type {
+  NodeConfig,
+  NodeDescriptorDto,
+  ValidationIssueDto,
+  ValueFieldDto,
+} from "../../types/wire";
 
 const EMPTY_ISSUES: ValidationIssueDto[] = [];
 
@@ -46,7 +53,6 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
   const displayName = node?.displayName ?? null;
 
   const [editingPort, setEditingPort] = useState<string | null>(null);
-  const [fixingPort, setFixingPort] = useState<string | null>(null);
   const [width, setWidth] = useState(INSPECTOR_DEFAULT_WIDTH);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
 
@@ -54,7 +60,6 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
   // its own edit state (EditableName); renameFocusToken drives it directly.
   useEffect(() => {
     setEditingPort(null);
-    setFixingPort(null);
   }, [nodeId]);
 
   // Remove any in-flight resize listeners on unmount (tab switch mid-drag).
@@ -116,6 +121,8 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
   };
 
   const inputPorts = descriptor?.inputPorts ?? [];
+  const valueFields = descriptor?.valueFields ?? [];
+  const defaults = descriptor?.defaults ?? {};
 
   return (
     <div className="node-inspector" style={{ width }}>
@@ -156,7 +163,7 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
           </div>
         )}
         {!descriptor && <div className="node-inspector__empty">Node type is not registered.</div>}
-        {descriptor && inputPorts.length === 0 && (
+        {descriptor && inputPorts.length === 0 && valueFields.length === 0 && (
           <div className="node-inspector__empty">This node has no inputs.</div>
         )}
 
@@ -166,23 +173,65 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
             node.nodeId,
             config,
             edges,
+            defaults,
             editingPort === port.name,
-            fixingPort === port.name,
           );
           return (
             <PortRow
               key={port.name}
               view={view}
               applyEdit={(edit) => applyConfigEdit(port.name, edit)}
-              onSurface={() => {
-                setFixingPort(null);
-                applyConfigEdit(port.name, { kind: "surface" });
-              }}
-              onStartFix={() => setFixingPort(port.name)}
               onToggleEdit={() => setEditingPort(editingPort === port.name ? null : port.name)}
             />
           );
         })}
+
+        {/* A value field is not a port, so it has no edge and no surfacing
+            choice: its row is always editable, and an edit writes the graph
+            value. */}
+        {valueFields.map((field) => (
+          <ValueFieldRow
+            key={field.name}
+            field={field}
+            config={config}
+            applyEdit={(edit) => applyConfigEdit(field.name, edit)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+interface ValueFieldRowProps {
+  field: ValueFieldDto;
+  config: NodeConfig | null;
+  applyEdit: (edit: ConfigEdit) => void;
+}
+
+// One value field row. Shows the graph value, falling back to the field's own
+// default, and writes the graph value on edit.
+function ValueFieldRow({ field, config, applyEdit }: ValueFieldRowProps) {
+  const value = Object.prototype.hasOwnProperty.call(config?.values ?? {}, field.name)
+    ? config?.values[field.name]
+    : field.defaultValue;
+
+  return (
+    <div className="node-inspector__port">
+      <div className="node-inspector__port-head">
+        <span className="node-inspector__port-name">{humanizeName(field.name)}</span>
+      </div>
+      <div className="node-inspector__port-body">
+        {field.typeDefinition ? (
+          <FieldWidget
+            typeDefinition={field.typeDefinition}
+            typeName={field.typeName}
+            value={value}
+            editing
+            onChange={(next) => applyEdit({ kind: "default", value: next })}
+          />
+        ) : (
+          <span className="node-inspector__note">Type is not registered</span>
+        )}
       </div>
     </div>
   );

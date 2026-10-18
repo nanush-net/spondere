@@ -2,7 +2,7 @@ namespace Spondere.Core.Config;
 
 /// <summary>The values for a graph's config-surfaced inputs.</summary>
 /// <remarks>
-/// Keyed by the node id and the input name joined by a dot. A free-form value is a direct CLR object; a
+/// Keyed by the node id and the input name joined by a dot. An embedded value is a direct CLR object; a
 /// pool value is a reference that carries intent and is not resolved here.
 /// A profile is nested in an instance and never stands alone.
 /// </remarks>

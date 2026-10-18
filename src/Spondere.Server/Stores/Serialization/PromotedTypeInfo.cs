@@ -17,7 +17,7 @@ internal sealed class PromotedTypeInfo : EntityTypeInfo<Promoted>
     /// <param name="entity">The record to test.</param>
     /// <param name="filter">The filter to match against.</param>
     /// <returns>True when the record matches every predicate; false otherwise.</returns>
-    public override bool MatchesFilter(Promoted entity, StoreFilter filter)
+    public override bool MatchesFilter(Promoted entity, EntityStoreFilter filter)
     {
         foreach (KeyValuePair<string, string> predicate in filter.Predicates)
         {

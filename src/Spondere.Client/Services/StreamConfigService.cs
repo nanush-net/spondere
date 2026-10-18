@@ -36,17 +36,23 @@ public sealed class StreamConfigService
     }
 
     /// <summary>Records a config override on a stream's tape.</summary>
-    /// <remarks>The override is stream-level, so it applies to every run on the stream rather than to one run.</remarks>
+    /// <remarks>
+    /// The override is stream-level, so it applies to every run on the stream rather than to one run.
+    /// The source travels with the value because a type that supports both a pool and an embedded value
+    /// resolves through the source the override names, and a stream can switch that choice.
+    /// </remarks>
     /// <param name="eventStreamId">Id of the stream.</param>
     /// <param name="configKey">The config key the override applies to.</param>
     /// <param name="oldValue">The previous value, or null.</param>
     /// <param name="newValue">The new value, or null.</param>
+    /// <param name="source">The source the override resolves through, or null to keep the existing entry's source.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     public async Task ApplyConfigOverrideAsync(
         string eventStreamId,
         string configKey,
         object? oldValue,
         object? newValue,
+        ConfigSource? source,
         CancellationToken cancellationToken)
     {
         EventEnvelope envelope = new(
@@ -59,7 +65,13 @@ public sealed class StreamConfigService
             nodeType: null,
             loopContext: null,
             seq: null,
-            data: new { config_key = configKey, old_value = oldValue, new_value = newValue });
+            data: new
+            {
+                config_key = configKey,
+                old_value = oldValue,
+                new_value = newValue,
+                source = source?.ToString()
+            });
 
         await _eventStreamStore.AppendAsync(eventStreamId, envelope, cancellationToken);
         _logger.LogInformation("Applied config override {ConfigKey} to stream {EventStreamId}", configKey, eventStreamId);
@@ -156,14 +168,28 @@ public sealed class StreamConfigService
                 continue;
             }
 
-            ConfigSource source = values.TryGetValue(overrideDto.Key, out ConfigEntry? existing)
-                ? existing.Source
-                : ConfigSource.FreeForm;
+            ConfigSource source = overrideDto.Source
+                ?? (values.TryGetValue(overrideDto.Key, out ConfigEntry? existing)
+                    ? existing.Source
+                    : ConfigSource.Embedded);
 
             values[overrideDto.Key] = new ConfigEntry(source, newValue);
         }
 
         return new Profile(values);
+    }
+
+    /// <summary>Reads the source an override resolves through.</summary>
+    /// <remarks>An override recorded before the source travelled with the event carries none, so the entry keeps the source it already had.</remarks>
+    /// <param name="data">The event's data payload.</param>
+    /// <returns>The named source, or null when the event names none or names an unknown one.</returns>
+    private static ConfigSource? ReadSource(JsonElement data)
+    {
+        if (!data.TryGetProperty("source", out JsonElement element)
+            || element.ValueKind != JsonValueKind.String)
+            return null;
+
+        return Enum.TryParse(element.GetString(), out ConfigSource source) ? source : null;
     }
 
     /// <summary>Reads a stream's recorded config overrides.</summary>
@@ -193,8 +219,9 @@ public sealed class StreamConfigService
 
             JsonElement? oldValue = data.TryGetProperty("old_value", out JsonElement oldElement) ? oldElement : null;
             JsonElement? newValue = data.TryGetProperty("new_value", out JsonElement newElement) ? newElement : null;
+            ConfigSource? source = ReadSource(data);
 
-            overrides.Add(new ConfigOverrideDto(envelope.Seq ?? 0, key, oldValue, newValue));
+            overrides.Add(new ConfigOverrideDto(envelope.Seq ?? 0, key, oldValue, newValue, source));
         }
 
         return overrides;

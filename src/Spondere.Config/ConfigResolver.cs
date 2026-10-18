@@ -6,36 +6,39 @@ namespace Spondere.Config;
 
 /// <summary>Resolves a graph's config-surfaced inputs to the values a run uses.</summary>
 /// <remarks>
-/// Two chains, one per config source.
-/// A free-form input resolves through the profile value first, then the graph default. When neither exists,
-/// a required input reports an issue and an optional input is absent from the resolved config.
-/// A pool input resolves by validating the profile reference against the pool. A valid reference resolves to
-/// the validator's resolved value; an invalid reference, a missing pool context, or a missing validator
-/// reports an issue. A pool type always requires a value.
-/// The node's own default is not part of either chain: it is the node's internal fallback, applied when the
-/// node reads an input that did not resolve.
+/// The chain runs profile value, then graph value, then node default. A level that sets a value shadows every
+/// level below it, and a level that sets none inherits from the one below.
+/// Two paths, one per config source.
+/// An embedded input resolves through the profile value first, then the graph default, then the node default.
+/// When none exists, a required input reports an issue and an optional input is absent from the resolved
+/// config.
+/// A pool input resolves by validating the profile reference against the pool entries. A valid reference
+/// resolves to the validator's resolved value; an invalid reference or a missing validator reports an issue.
+/// A pool type always requires a value.
+/// A fixed input resolves from its graph value alone: the profile is never consulted for its key, so no
+/// instance value and no stream override can displace the author's pin.
 /// A profile value is a CLR object when the profile was built in code, and a JSON element when the profile
-/// was deserialized. A JSON element is materialized to the input's CLR type before validation or return.
+/// was deserialized. A JSON element is deserialized to the input's CLR type before validation or return.
 /// </remarks>
 internal sealed class ConfigResolver : IConfigResolver
 {
     private readonly TypeRegistry _typeRegistry;
+    private readonly IPoolEntryProvider _poolEntryProvider;
 
-    public ConfigResolver(TypeRegistry typeRegistry)
+    public ConfigResolver(TypeRegistry typeRegistry, IPoolEntryProvider poolEntryProvider)
     {
         _typeRegistry = typeRegistry;
+        _poolEntryProvider = poolEntryProvider;
     }
 
     /// <summary>Resolves every config-surfaced input of a graph.</summary>
     /// <param name="surface">The graph's config surface.</param>
     /// <param name="profile">The profile holding the authored values.</param>
-    /// <param name="poolContext">The pool entries to validate against, or null when the graph has no pool input.</param>
     /// <param name="cancellationToken">Cancels the resolution.</param>
     /// <returns>The resolved config and every issue raised. Never null.</returns>
     public async Task<ResolutionResult> ResolveAsync(
         ConfigSurface surface,
         Profile profile,
-        PoolContext? poolContext,
         CancellationToken cancellationToken)
     {
         Dictionary<string, object> resolved = [];
@@ -43,14 +46,29 @@ internal sealed class ConfigResolver : IConfigResolver
 
         foreach (ConfigInput input in surface.Inputs)
         {
+            if (input.FixedValue)
+            {
+                ResolveFixed(input, resolved, issues);
+                continue;
+            }
+
             if (profile.Values.TryGetValue(input.Key, out ConfigEntry? entry))
             {
-                object value = MaterializeValue(entry.Value, input.TypeDefinition.ClrType);
+                object? graphValue = DeserializeToInputType(entry.Value, input.TypeDefinition.ClrType);
 
-                if (entry.Source == ConfigSource.FreeForm)
-                    ResolveFreeForm(input, value, resolved);
+                // A profile entry can name a source without carrying a value yet,
+                // as a pool reference does before an entry is picked. The level
+                // has then set nothing, so it resolves as if it held no entry.
+                if (graphValue is null)
+                {
+                    ResolveWithoutProfileEntry(input, resolved, issues);
+                    continue;
+                }
+
+                if (entry.Source == ConfigSource.Embedded)
+                    ResolveEmbedded(input, graphValue, resolved);
                 else
-                    await ResolvePoolAsync(input, value, poolContext, resolved, issues, cancellationToken);
+                    await ResolvePoolAsync(input, graphValue, resolved, issues, cancellationToken);
             }
             else
             {
@@ -66,31 +84,72 @@ internal sealed class ConfigResolver : IConfigResolver
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
     };
 
-    /// <summary>Materializes a profile value to the input's CLR type.</summary>
-    /// <remarks>A value that is already the target type is returned unchanged.</remarks>
-    /// <param name="value">The profile value.</param>
-    /// <param name="clrType">The CLR type to materialize to.</param>
-    /// <returns>The materialized value. Never null.</returns>
-    private static object MaterializeValue(object value, Type clrType)
+    /// <summary>Deserializes a profile entry's stored value to the input's graph type.</summary>
+    /// <remarks>
+    /// A profile entry stores JSON. This turns it into an instance of the input's CLR type, which for a pool
+    /// input is the reference: the graph type carrying the pool entry id and nothing else. A value that is
+    /// already the target type is returned unchanged, and a JSON null deserializes to null, which the caller
+    /// treats as no value.
+    /// </remarks>
+    /// <param name="storedValue">The profile entry's stored value.</param>
+    /// <param name="inputType">The input's graph type to deserialize to.</param>
+    /// <returns>The input-typed value, or null when the stored value is a JSON null.</returns>
+    private static object? DeserializeToInputType(object storedValue, Type inputType)
     {
-        if (value is JsonElement element)
-            return JsonSerializer.Deserialize(element.GetRawText(), clrType, s_wireOptions)!;
+        if (storedValue is JsonElement element)
+        {
+            return element.ValueKind == JsonValueKind.Null
+                ? null
+                : JsonSerializer.Deserialize(element.GetRawText(), inputType, s_wireOptions);
+        }
 
-        return value;
+        return storedValue;
     }
 
-    private static void ResolveFreeForm(
+    /// <summary>Resolves an embedded input from its graph value.</summary>
+    /// <param name="input">The input to resolve.</param>
+    /// <param name="graphValue">The profile value, deserialized to the input's graph type.</param>
+    /// <param name="resolved">The resolved values collected so far.</param>
+    private static void ResolveEmbedded(
         ConfigInput input,
-        object value,
+        object graphValue,
         Dictionary<string, object> resolved)
     {
-        resolved[input.Key] = value;
+        resolved[input.Key] = graphValue;
+    }
+
+    /// <summary>Resolves a fixed input from its graph value.</summary>
+    /// <remarks>
+    /// A fixed input's value is the author's pin, so the profile is not consulted. The extractor emits a fixed
+    /// input only when the author set a value, so the graph value is present; a missing one still reports
+    /// rather than resolving silently.
+    /// </remarks>
+    /// <param name="input">The input to resolve.</param>
+    /// <param name="resolved">The resolved values collected so far.</param>
+    /// <param name="issues">The issues collected so far.</param>
+    private static void ResolveFixed(
+        ConfigInput input,
+        Dictionary<string, object> resolved,
+        List<ConfigIssue> issues)
+    {
+        if (input.GraphDefaultValue is JsonElement fixedValue)
+        {
+            object value = JsonSerializer.Deserialize(fixedValue, input.TypeDefinition.ClrType, s_wireOptions)!;
+            resolved[input.Key] = value;
+            return;
+        }
+
+        issues.Add(new ConfigIssue(
+            input.Key,
+            "missing-fixed-value",
+            $"Input '{input.Key}' is fixed, but the node carries no value for it. Set a value on the input in the graph, or surface it."));
     }
 
     /// <summary>Resolves an input that has no profile entry.</summary>
     /// <remarks>
-    /// The graph default resolves the input when one exists. Otherwise a required input reports an issue, and
-    /// an optional input stays absent from the resolved config so the node's own default applies.
+    /// The graph default resolves the input when one exists, then the node default. Otherwise a required input
+    /// reports an issue, and an optional input stays absent from the resolved config so the node's own
+    /// fallback applies.
     /// </remarks>
     /// <param name="input">The input to resolve.</param>
     /// <param name="resolved">The resolved values collected so far.</param>
@@ -107,6 +166,13 @@ internal sealed class ConfigResolver : IConfigResolver
             return;
         }
 
+        if (input.NodeDefaultValue is JsonElement nodeDefault)
+        {
+            object value = JsonSerializer.Deserialize(nodeDefault, input.TypeDefinition.ClrType, s_wireOptions)!;
+            resolved[input.Key] = value;
+            return;
+        }
+
         if (input.Required)
         {
             issues.Add(new ConfigIssue(
@@ -116,41 +182,32 @@ internal sealed class ConfigResolver : IConfigResolver
         }
     }
 
-    /// <summary>Resolves a pool input by validating its reference against the pool.</summary>
+    /// <summary>Resolves a pool input by validating its reference against the pool entries.</summary>
     /// <param name="input">The input to resolve.</param>
-    /// <param name="value">The profile reference, materialized to the input's CLR type.</param>
-    /// <param name="poolContext">The pool entries to validate against, or null.</param>
+    /// <param name="reference">The profile's reference: the graph type carrying the pool entry id and every pool-derived member empty.</param>
     /// <param name="resolved">The resolved values collected so far.</param>
     /// <param name="issues">The issues collected so far.</param>
     /// <param name="cancellationToken">Cancels the validation.</param>
     private async Task ResolvePoolAsync(
         ConfigInput input,
-        object value,
-        PoolContext? poolContext,
+        object reference,
         Dictionary<string, object> resolved,
         List<ConfigIssue> issues,
         CancellationToken cancellationToken)
     {
-        if (poolContext is null)
+        string typeName = input.TypeDefinition.TypeName;
+        IPoolTypeDefinition? poolTypeDefinition = _typeRegistry.ResolvePoolTypeDefinition(typeName);
+        if (poolTypeDefinition is null)
         {
             issues.Add(new ConfigIssue(
                 input.Key,
-                "missing-pool-context",
-                $"Pool data for '{input.TypeDefinition.PoolName}' is not available. Ensure the pool is loaded before running the graph."));
+                "no-pool-definition",
+                $"No pool definition registered for type '{typeName}'. Install the type provider that defines this pool."));
             return;
         }
 
-        ITypeValidator? validator = _typeRegistry.ResolveValidator(input.TypeDefinition.PoolName!);
-        if (validator is null)
-        {
-            issues.Add(new ConfigIssue(
-                input.Key,
-                "no-pool-validator",
-                $"No validator registered for pool '{input.TypeDefinition.PoolName}'. Install the type provider that registers this pool."));
-            return;
-        }
-
-        PoolValidationResult result = await validator.ValidateAsync(value, poolContext, cancellationToken);
+        IReadOnlyList<PoolEntry> entries = await _poolEntryProvider.GetEntriesAsync(typeName, cancellationToken);
+        PoolValidationResult result = await poolTypeDefinition.ValidateAsync(reference, entries, cancellationToken);
         if (result.IsValid)
             resolved[input.Key] = result.ResolvedValue!;
         else

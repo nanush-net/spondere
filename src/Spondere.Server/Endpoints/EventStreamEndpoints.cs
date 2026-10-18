@@ -46,7 +46,7 @@ internal static class EventStreamEndpoints
         CancellationToken cancellationToken)
     {
         string userId = ContentStoreEndpoints.GetUserId(context);
-        StoreFilter? filter = BuildFilter(context);
+        EntityStoreFilter? filter = BuildFilter(context);
         IReadOnlyList<EventStream> eventStreams = await service.ListAsync(userId, filter, cancellationToken);
         return Results.Json(eventStreams);
     }
@@ -120,7 +120,7 @@ internal static class EventStreamEndpoints
         return deleted ? Results.Ok() : Results.NotFound();
     }
 
-    private static StoreFilter? BuildFilter(HttpContext context)
+    private static EntityStoreFilter? BuildFilter(HttpContext context)
     {
         if (context.Request.Query.Count == 0)
             return null;
@@ -134,7 +134,7 @@ internal static class EventStreamEndpoints
                 predicates[key] = value!;
         }
 
-        return predicates.Count > 0 ? new StoreFilter(predicates) : null;
+        return predicates.Count > 0 ? new EntityStoreFilter(predicates) : null;
     }
 
     /// <summary>The request body for stream creation.</summary>

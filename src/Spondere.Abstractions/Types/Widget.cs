@@ -8,7 +8,7 @@ namespace Spondere.Abstractions.Types;
 /// </remarks>
 public enum Widget
 {
-    /// <summary>A single-line text field.</summary>
+    /// <summary>A single-line text box.</summary>
     TextBox,
 
     /// <summary>A markdown text field.</summary>
@@ -18,5 +18,5 @@ public enum Widget
     CheckBox,
 
     /// <summary>A set of numeric fields.</summary>
-    NumberFields
+    NumberFields,
 }

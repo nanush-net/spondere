@@ -14,6 +14,7 @@ using Spondere.Client.Events;
 using Spondere.Client.Hubs;
 using Spondere.Client.Projections;
 using Spondere.Client.Server;
+using Spondere.Client.Stores;
 using Spondere.Client.Triggers;
 using Spondere.Config;
 using Spondere.Core.Config;
@@ -44,6 +45,7 @@ public static class ClientServiceCollectionExtensions
 
         AddTransport(services, settings);
         AddEntityStores(services, settings);
+        AddPoolServices(services);
         AddLocalFileServices(services);
         AddConfigServices(services);
         AddProjectionInfrastructure(services, settings);
@@ -82,15 +84,35 @@ public static class ClientServiceCollectionExtensions
         });
     }
 
+    /// <summary>Registers the pool stores and facade.</summary>
+    /// <remarks>
+    /// The local pool store lives per device under the user's home directory. The server pool store lives in
+    /// the server data path, mirroring the server's own data root. The facade merges across both stores.
+    /// </remarks>
+    /// <param name="services">The service collection to add to.</param>
+    private static void AddPoolServices(IServiceCollection services)
+    {
+        services.AddSingleton(sp => new LocalPoolStore(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".spondere", "pools"),
+            sp.GetRequiredService<ILogger<LocalPoolStore>>()));
+
+        services.AddSingleton(sp => new ServerPoolStore(
+            Path.Combine(AppContext.BaseDirectory, "../../artifacts/server-data/pools"),
+            sp.GetRequiredService<ILogger<ServerPoolStore>>()));
+
+        services.AddSingleton<IPoolEntryProvider>(sp => sp.GetRequiredService<PoolService>());
+        services.AddSingleton(sp => new PoolService(
+            sp.GetRequiredService<LocalPoolStore>(),
+            sp.GetRequiredService<ServerPoolStore>(),
+            sp.GetRequiredService<TypeRegistry>(),
+            sp.GetRequiredService<ILogger<PoolService>>()));
+    }
+
     /// <summary>Registers the services that own local files.</summary>
-    /// <remarks>The pool store and the crash draft files live per device under the user's home directory.</remarks>
+    /// <remarks>The crash draft files live per device under the user's home directory.</remarks>
     /// <param name="services">The service collection to add to.</param>
     private static void AddLocalFileServices(IServiceCollection services)
     {
-        services.AddSingleton(sp => new PoolService(
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".spondere", "pools"),
-            sp.GetRequiredService<ILogger<PoolService>>()));
-
         services.AddSingleton(sp =>
         {
             string spondereDir = Path.Combine(
@@ -111,6 +133,7 @@ public static class ClientServiceCollectionExtensions
             sp.GetRequiredService<EntityService>(),
             sp.GetRequiredService<NodeRegistry>(),
             sp.GetRequiredService<TypeRegistry>(),
+            sp.GetRequiredService<PoolService>(),
             sp.GetRequiredService<ILogger<ConfigService>>()));
 
         services.AddSingleton(sp => new StreamConfigService(
@@ -164,6 +187,8 @@ public static class ClientServiceCollectionExtensions
         services.AddSingleton(sp =>
         {
             NodeRegistry nodeRegistry = new();
+            nodeRegistry.Register(new TriggerNode());
+            nodeRegistry.Register(new StringPayloadParserNode());
             nodeRegistry.Register(new ChatEntryNode());
             nodeRegistry.Register(new LlmNode());
             nodeRegistry.Register(new ChatExtractorNode());
@@ -183,8 +208,14 @@ public static class ClientServiceCollectionExtensions
             typeRegistry.Register<LlmInferenceRequest>();
             typeRegistry.Register<InferenceParameters>();
             typeRegistry.Register<BoolFlag>();
+            typeRegistry.Register<Payload>();
+            typeRegistry.Register<TriggerRef>();
+            typeRegistry.Register<StringValue>();
 
-            typeRegistry.RegisterValidator(new ModelPoolValidator());
+            typeRegistry.RegisterValidator<ModelRef>(new ModelPoolTypeDefinition());
+            typeRegistry.RegisterValidator<TriggerRef>(new TriggerRefPoolTypeDefinition());
+            typeRegistry.RegisterValidator<StringValue>(new StringValuePoolTypeDefinition());
+            typeRegistry.RegisterValidator<SystemPrompt>(new SystemPromptPoolTypeDefinition());
             return typeRegistry;
         });
 
@@ -209,12 +240,7 @@ public static class ClientServiceCollectionExtensions
             return capabilityRegistry;
         });
 
-        services.AddSingleton(sp =>
-        {
-            TriggerRouter triggerRouter = new(new TriggerRegistry());
-            triggerRouter.Register(new ManualTrigger());
-            return triggerRouter;
-        });
+        services.AddSingleton(_ => new TriggerRouter());
     }
 
     /// <summary>Registers the notifiers that bridge service events to hub push.</summary>

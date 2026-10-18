@@ -1,35 +1,31 @@
-import { ModelRefPicker } from "./ModelRefPicker";
 import { SystemPromptInput } from "./SystemPromptInput";
 import { TextBoxInput } from "./TextBoxInput";
 import { CheckBoxInput } from "./CheckBoxInput";
 import { NumberFieldsInput } from "./NumberFieldsInput";
+import { PoolEntryPicker } from "./PoolEntryPicker";
 import type { TypeDefinitionDto } from "../../types/wire";
 
 interface FieldWidgetProps {
   typeDefinition: TypeDefinitionDto;
+  typeName: string;
   value: unknown;
   editing: boolean;
   onChange: (value: unknown) => void;
 }
 
 // The widget dispatch shared by ConfigField and the node inspector.
-// Pool-only types render the pool picker; otherwise the type's
-// default widget decides - MdBox renders the markdown input with its
-// preview/edit toggle, CheckBox a checkbox, NumberFields a compound numeric
-// editor, and any other value (TextBox or the null CLR default) renders the
-// plain text input. Pure rendering - label, required marker, issues, override,
-// and surfacing concerns stay on the consumer.
-export function FieldWidget({ typeDefinition, value, editing, onChange }: FieldWidgetProps) {
-  const isPoolOnly = typeDefinition.supportsPool && !typeDefinition.supportsFreeForm;
-
-  if (isPoolOnly) {
-    return (
-      <ModelRefPicker
-        poolName={typeDefinition.poolName ?? "spondere.models"}
-        value={value}
-        onChange={onChange}
-      />
-    );
+// A pool-backed type renders the pool picker; otherwise the type's default
+// widget decides - MdBox renders the markdown input with its preview/edit
+// toggle, CheckBox a checkbox, NumberFields a compound numeric editor, and
+// TextBox (or the null CLR default) renders the plain text input. Pure
+// rendering - label, required marker, issues, override, and unset concerns
+// stay on the consumer.
+export function FieldWidget({ typeDefinition, typeName, value, editing, onChange }: FieldWidgetProps) {
+  // A pool-only type has no embedded value to enter, so the picker is its only
+  // widget. A type that supports both keeps its value widget: the author enters
+  // a value directly, and the profile entry's source decides the resolution path.
+  if (typeDefinition.supportsPool && !typeDefinition.supportsEmbedded) {
+    return <PoolEntryPicker typeName={typeName} value={value} onChange={onChange} />;
   }
 
   switch (typeDefinition.widget) {

@@ -1,22 +1,22 @@
-using System.Text;
-using Spondere.Abstractions.Content;
-using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
-using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Client.Demo.Nodes;
 
-/// <summary>Emits the user's message to start a run.</summary>
+/// <summary>Carries the user's message into the conversation.</summary>
 /// <remarks>
-/// Fires on a trigger and emits the user's message. The message comes from the trigger payload, or from the
-/// value given at construction when no payload is supplied.
+/// A processing node: the message arrives already parsed on its input port and the node emits it onward.
+/// Recording the message as the run's entry content belongs to the payload parser that produced it, so this
+/// node emits no event and writes no content.
 /// The system prompt and the model are config-surfaced inputs on the request builder, not outputs of this
 /// node; the config profile supplies them.
 /// </remarks>
 public sealed class ChatEntryNode : INode
 {
+    /// <summary>The input port carrying the parsed user message.</summary>
+    public static readonly InputPort<StringValue> MessageInput = new("string");
+
     /// <summary>The output port carrying the user's message.</summary>
     public static readonly OutputPort<UserMessage> UserMessagePort = new("user_message");
 
@@ -24,43 +24,29 @@ public sealed class ChatEntryNode : INode
     /// <value>Always null. The node takes no free-form input.</value>
     public NodeDefaults? Defaults => null;
 
-    private readonly string _userMessage;
-
-    /// <summary>Creates the entry node.</summary>
-    /// <param name="userMessage">The message to emit when the trigger supplies no payload.</param>
-    public ChatEntryNode(string userMessage = "What is 2+2?")
-    {
-        _userMessage = userMessage;
-    }
-
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares no input port, one output port, and no capability. Never null.</value>
+    /// <value>Declares one input port, one output port, and no capability. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Spondere",
-        Description: "Entry point that emits the user's message to start a run.",
-        InputPorts: [],
+        Description: "Carries the user's message into the conversation.",
+        InputPorts: [MessageInput.ToDescriptor()],
         OutputPorts: [UserMessagePort.ToDescriptor()]);
 
-    /// <summary>Emits the user's message and produces it on the output port.</summary>
-    /// <returns>A completed result carrying the message on <see cref="UserMessagePort"/>. Never fails.</returns>
+    /// <summary>Emits the message it received on the output port.</summary>
+    /// <returns>A completed result carrying the message on <see cref="UserMessagePort"/>, or a failed result when the message did not arrive.</returns>
     /// <exception cref="OperationCanceledException">The run is cancelled before the node emits.</exception>
-    public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
+    public Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        string userMessage = context.TriggerPayload as string ?? _userMessage;
+        var inputReader = this.ReadInputs(context)
+            .Get(MessageInput, out StringValue text);
 
-        byte[] userMessageBytes = Encoding.UTF8.GetBytes(userMessage);
-        string contentRef = ContentHasher.ComputeHash(userMessageBytes);
+        if (inputReader.Fail is { } fail) return Task.FromResult(fail);
 
-        await context.EventEmitter.EmitAsync(
-            SemanticEventTypes.UserInputReceived,
-            new { content_ref = contentRef },
-            contentRef,
-            userMessageBytes,
-            cancellationToken);
+        UserMessage message = new() { Text = text.Text };
 
-        return NodeResult.SetOutputPort(UserMessagePort, new UserMessage { Text = userMessage }).Complete();
+        return Task.FromResult(NodeResult.SetOutputPort(UserMessagePort, message).Complete());
     }
 }

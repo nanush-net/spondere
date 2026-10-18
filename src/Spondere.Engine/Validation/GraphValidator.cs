@@ -3,6 +3,7 @@ using System.Text.Json;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types;
+using Spondere.Config;
 using Spondere.Core.Graphs;
 using Spondere.Engine.Registries;
 
@@ -10,9 +11,9 @@ namespace Spondere.Engine.Validation;
 
 /// <summary>Checks a graph's structure and produces the graph the runtime accepts.</summary>
 /// <remarks>
-/// The checks cover node type registration, edge endpoint existence, edge port existence, and port type
-/// matching. A graph that passes every check is wrapped in a validated graph together with its computed
-/// hash.
+/// The checks cover node type registration, edge endpoint existence, edge port existence, port type
+/// matching, and whether a node's config choices fit the value kinds its input types and value fields
+/// carry. A graph that passes every check is wrapped in a validated graph together with its computed hash.
 /// </remarks>
 internal static class GraphValidator
 {
@@ -20,8 +21,13 @@ internal static class GraphValidator
     /// <param name="nodes">The graph's nodes.</param>
     /// <param name="edges">The graph's edges.</param>
     /// <param name="nodeRegistry">The registry the node types resolve against.</param>
+    /// <param name="typeRegistry">The registry the port types resolve against.</param>
     /// <returns>A passing outcome carrying the validated graph, or a failing outcome carrying every issue found.</returns>
-    public static ValidationOutcome Validate(IReadOnlyList<GraphNode> nodes, IReadOnlyList<GraphEdge> edges, NodeRegistry nodeRegistry)
+    public static ValidationOutcome Validate(
+        IReadOnlyList<GraphNode> nodes,
+        IReadOnlyList<GraphEdge> edges,
+        NodeRegistry nodeRegistry,
+        TypeRegistry typeRegistry)
     {
         List<ValidationIssue> issues = [];
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId = ResolveNodeDescriptors(nodes, nodeRegistry);
@@ -30,7 +36,12 @@ internal static class GraphValidator
         {
             ValidationIssue? issue = CheckNodeTypeRegistered(node, nodeDescriptorsByNodeId[node.NodeId]);
             if (issue is not null)
+            {
                 issues.Add(issue);
+                continue;
+            }
+
+            issues.AddRange(CheckConfigValueKinds(node, nodeDescriptorsByNodeId[node.NodeId]!, typeRegistry));
         }
 
         foreach (GraphEdge edge in edges)
@@ -73,8 +84,9 @@ internal static class GraphValidator
     /// </remarks>
     /// <param name="graph">The stored graph.</param>
     /// <param name="nodeRegistry">The registry the node types resolve against.</param>
+    /// <param name="typeRegistry">The registry the port types resolve against.</param>
     /// <returns>A passing outcome carrying the validated graph, or a failing outcome carrying the issues.</returns>
-    internal static ValidationOutcome VerifyGraphHash(ArchetypeGraph graph, NodeRegistry nodeRegistry)
+    internal static ValidationOutcome VerifyGraphHash(ArchetypeGraph graph, NodeRegistry nodeRegistry, TypeRegistry typeRegistry)
     {
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId = ResolveNodeDescriptors(graph.Nodes, nodeRegistry);
 
@@ -83,7 +95,7 @@ internal static class GraphValidator
         if (computedHash == graph.GraphHash)
             return ValidationOutcome.Passed(new ValidatedGraph(graph));
 
-        return Validate(graph.Nodes, graph.Edges, nodeRegistry);
+        return Validate(graph.Nodes, graph.Edges, nodeRegistry, typeRegistry);
     }
 
     /// <summary>Runs one named check across the whole graph.</summary>
@@ -95,9 +107,15 @@ internal static class GraphValidator
     /// <param name="nodes">The graph's nodes.</param>
     /// <param name="edges">The graph's edges.</param>
     /// <param name="nodeRegistry">The registry the node types resolve against.</param>
+    /// <param name="typeRegistry">The registry the port types resolve against.</param>
     /// <returns>The first issue the check found, or null when the check passed.</returns>
     /// <exception cref="ArgumentException"><paramref name="checkName"/> names no check.</exception>
-    internal static ValidationIssue? RunCheck(string checkName, IReadOnlyList<GraphNode> nodes, IReadOnlyList<GraphEdge> edges, NodeRegistry nodeRegistry)
+    internal static ValidationIssue? RunCheck(
+        string checkName,
+        IReadOnlyList<GraphNode> nodes,
+        IReadOnlyList<GraphEdge> edges,
+        NodeRegistry nodeRegistry,
+        TypeRegistry typeRegistry)
     {
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId = ResolveNodeDescriptors(nodes, nodeRegistry);
 
@@ -107,6 +125,7 @@ internal static class GraphValidator
             "edge-node-exists" => RunEdgeNodeExists(edges, nodeDescriptorsByNodeId),
             "edge-port-exists" => RunEdgePortExists(edges, nodeDescriptorsByNodeId),
             "edge-type-match" => RunEdgeTypeMatch(edges, nodeDescriptorsByNodeId),
+            "config-value-kind" => RunConfigValueKind(nodes, nodeDescriptorsByNodeId, typeRegistry),
             _ => throw new ArgumentException($"Unknown check '{checkName}'.", nameof(checkName)),
         };
     }
@@ -123,6 +142,116 @@ internal static class GraphValidator
             node.NodeId,
             $"node type '{node.NodeType}' is not registered",
             "Register/Install the node type or remove the node from the graph.");
+    }
+
+    /// <summary>Checks every input of a node against the value kind its type carries.</summary>
+    /// <remarks>A type that is not registered belongs to the config extractor's issue, so it is skipped here rather than reported twice.</remarks>
+    /// <param name="node">The node to check.</param>
+    /// <param name="descriptor">The node type's descriptor.</param>
+    /// <param name="typeRegistry">The registry the port types resolve against.</param>
+    /// <returns>One issue per input whose config choices do not fit its type. Empty when every input fits.</returns>
+    private static IReadOnlyList<ValidationIssue> CheckConfigValueKinds(
+        GraphNode node,
+        NodeDescriptor descriptor,
+        TypeRegistry typeRegistry)
+    {
+        List<ValidationIssue> issues = [];
+
+        foreach (PortDescriptor port in descriptor.InputPorts)
+        {
+            if (!typeRegistry.HasDefinition(port.TypeName))
+                continue;
+
+            ValidationIssue? issue = CheckConfigValueKind(node, port, typeRegistry.ResolveDefinition(port.TypeName));
+            if (issue is not null)
+                issues.Add(issue);
+        }
+
+        foreach (ValueFieldDescriptor field in descriptor.ValueFields ?? [])
+        {
+            if (!typeRegistry.HasDefinition(field.TypeName))
+                continue;
+
+            ValidationIssue? issue = CheckValueFieldConfigValueKind(node, field, typeRegistry.ResolveDefinition(field.TypeName));
+            if (issue is not null)
+                issues.Add(issue);
+        }
+
+        return issues;
+    }
+
+    /// <summary>Checks one value field against the value kind its type carries.</summary>
+    /// <remarks>
+    /// A value field surfaces unconditionally - it is not a port, so no edge can supply it, and the extractor
+    /// emits it without consulting the node's surfacing list. Two authoring mistakes follow from that and are
+    /// reported here. A field whose type carries no value kind cannot be supplied by config at all, so
+    /// declaring it promises a value the pipeline can never deliver. A field name in the node's surfaced
+    /// inputs is a no-op flag, because the field surfaces whether or not it is listed.
+    /// </remarks>
+    /// <param name="node">The node the field belongs to.</param>
+    /// <param name="field">The value field to check.</param>
+    /// <param name="typeDefinition">The field type's metadata.</param>
+    /// <returns>An issue naming the mismatched choice, or null when the field fits its type.</returns>
+    internal static ValidationIssue? CheckValueFieldConfigValueKind(
+        GraphNode node,
+        ValueFieldDescriptor field,
+        TypeDefinition typeDefinition)
+    {
+        if (!typeDefinition.IsSurfaced)
+        {
+            return new ValidationIssue(
+                "config-value-kind",
+                $"{node.NodeId}.{field.Name}",
+                $"value field '{field.Name}' carries type '{field.TypeName}', which takes no config value",
+                "Remove the value field, or use a type that carries a pool reference or an embedded value.");
+        }
+
+        if (node.Config?.SurfacedInputs.Contains(field.Name) == true)
+        {
+            return new ValidationIssue(
+                "config-value-kind",
+                $"{node.NodeId}.{field.Name}",
+                $"value field '{field.Name}' always surfaces, but the node lists it in its surfaced inputs",
+                "Remove the field name from the node's surfaced inputs; a value field surfaces without being flagged.");
+        }
+
+        return null;
+    }
+
+    /// <summary>Checks one input's config choices against the value kind its type carries.</summary>
+    /// <remarks>
+    /// A type that carries no value kind never surfaces, so an author value on it has nowhere to be read. A
+    /// pool type always surfaces, so a surfacing choice on it is redundant and reports instead of silently
+    /// doing nothing. An embedded type leaves the choice to the author, so either shape is valid.
+    /// </remarks>
+    /// <param name="node">The node the input belongs to.</param>
+    /// <param name="port">The input port to check.</param>
+    /// <param name="typeDefinition">The port type's metadata.</param>
+    /// <returns>An issue naming the mismatched choice, or null when the choice fits the type.</returns>
+    internal static ValidationIssue? CheckConfigValueKind(GraphNode node, PortDescriptor port, TypeDefinition typeDefinition)
+    {
+        bool hasAuthorValue = node.Config?.Values.ContainsKey(port.Name) == true;
+        bool authorSurfaced = node.Config?.SurfacedInputs.Contains(port.Name) == true;
+
+        if (!typeDefinition.IsSurfaced && hasAuthorValue)
+        {
+            return new ValidationIssue(
+                "config-value-kind",
+                $"{node.NodeId}.{port.Name}",
+                $"input '{port.Name}' carries type '{port.TypeName}', which takes no config value, but the node sets one",
+                "Remove the value from the node config; this input is supplied by its port.");
+        }
+
+        if (typeDefinition.SupportsPool && authorSurfaced)
+        {
+            return new ValidationIssue(
+                "config-value-kind",
+                $"{node.NodeId}.{port.Name}",
+                $"input '{port.Name}' carries pool type '{port.TypeName}', which always surfaces, but the node sets a surfacing choice",
+                "Remove the input from the node's surfaced inputs; a pool input surfaces without being flagged.");
+        }
+
+        return null;
     }
 
     /// <summary>Checks that an edge's endpoint nodes exist in the graph.</summary>
@@ -186,6 +315,29 @@ internal static class GraphValidator
                 IssueKey(edge),
                 $"port type mismatch: '{sourcePort.TypeName}' cannot feed '{targetPort.TypeName}'",
                 "Wire ports carrying the same type name.");
+    }
+
+    /// <summary>Runs the config value kind check across a graph.</summary>
+    /// <remarks>An unregistered node type belongs to the registration check, so it is skipped here.</remarks>
+    /// <param name="nodes">The graph's nodes.</param>
+    /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
+    /// <param name="typeRegistry">The registry the port types resolve against.</param>
+    /// <returns>The first issue found, or null when the check passed.</returns>
+    private static ValidationIssue? RunConfigValueKind(
+        IReadOnlyList<GraphNode> nodes,
+        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
+        TypeRegistry typeRegistry)
+    {
+        foreach (GraphNode node in nodes)
+        {
+            if (nodeDescriptorsByNodeId[node.NodeId] is not { } descriptor)
+                continue;
+
+            ValidationIssue? issue = CheckConfigValueKinds(node, descriptor, typeRegistry).FirstOrDefault();
+            if (issue is not null)
+                return issue;
+        }
+        return null;
     }
 
     private static ValidationIssue? RunNodeTypeRegistered(IReadOnlyList<GraphNode> nodes, Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId)
@@ -318,6 +470,10 @@ internal static class GraphValidator
     /// The hash covers the ordered node and edge data and the resolved node descriptors. Node type names come
     /// from the graph data; the descriptor does not carry its own type name. Nodes and edges are ordered so
     /// the hash does not depend on the order they were authored in.
+    /// The descriptor half covers everything about a node type that a validated graph depends on: its ports,
+    /// its value fields, whether it is a trigger, and its version. A node type that gains a value field, or
+    /// changes version, changes what the graph means, so a stored graph carrying the old fingerprint is
+    /// revalidated instead of running against a surface validation never saw.
     /// </remarks>
     /// <param name="nodes">The graph's nodes.</param>
     /// <param name="edges">The graph's edges.</param>
@@ -343,12 +499,17 @@ internal static class GraphValidator
                 .Select(kvp => new
                 {
                     NodeType = nodeTypeByNodeId.GetValueOrDefault(kvp.Key),
+                    kvp.Value!.NodeVersion,
+                    kvp.Value!.IsTrigger,
                     Ports = kvp.Value!.InputPorts
                         .Select(p => new { p.Name, p.TypeName, p.Direction, p.Required })
                         .OrderBy(p => p.Name),
                     OutputPorts = kvp.Value!.OutputPorts
                         .Select(p => new { p.Name, p.TypeName })
                         .OrderBy(p => p.Name),
+                    ValueFields = (kvp.Value!.ValueFields ?? [])
+                        .Select(f => new { f.Name, f.TypeName })
+                        .OrderBy(f => f.Name),
                 })
                 .Where(x => x.NodeType is not null)
                 .DistinctBy(x => x.NodeType)

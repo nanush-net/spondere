@@ -24,7 +24,7 @@ ClientSettings settings = builder.Configuration
 
 // SignalR. The hub protocol keeps its own JsonSerializerOptions (camelCase for
 // the JS boundary, distinct from SpondereJson's snake_case storage format);
-// string enums are added on top so the browser sees "FreeForm"/"Pool", not 0/1.
+// string enums are added on top so the browser sees "Embedded"/"Pool", not 0/1.
 builder.Services.AddSignalR(options =>
 {
     options.EnableDetailedErrors = true;
@@ -52,7 +52,7 @@ app.UseStaticFiles();
 app.MapFallbackToFile("index.html");
 
 // Hub endpoints.
-app.MapHub<RosterHub>("/hubs/roster");
+app.MapHub<GlobalHub>("/hubs/roster");
 app.MapHub<StreamHub>("/hubs/stream");
 
 // Start the projection push bridge.

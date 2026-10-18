@@ -4,7 +4,7 @@ namespace Spondere.Abstractions.Inference;
 
 /// <summary>The sampling parameters for an inference request.</summary>
 /// <remarks>
-/// Config-surfaced as one free-form field, so a profile supplies the whole parameter set. A null field
+/// Config-surfaced as one embedded field, so a profile supplies the whole parameter set. A null field
 /// leaves the choice to the provider.
 /// </remarks>
 public sealed record InferenceParameters : IGraphType
@@ -22,9 +22,8 @@ public sealed record InferenceParameters : IGraphType
         new()
         {
             ClrType = typeof(InferenceParameters),
-            Surfacing = Surfacing.Auto,
             SupportsPool = false,
-            SupportsFreeForm = true,
+            SupportsEmbedded = true,
             Widget = Widget.NumberFields
         };
 }

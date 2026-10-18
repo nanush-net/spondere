@@ -10,12 +10,12 @@ namespace Spondere.Client.Hubs;
 /// </remarks>
 internal sealed class RunNotifier
 {
-    private readonly IHubContext<RosterHub> _hubContext;
+    private readonly IHubContext<GlobalHub> _hubContext;
     private readonly RunService _runService;
     private readonly ILogger<RunNotifier> _logger;
 
     public RunNotifier(
-        IHubContext<RosterHub> hubContext,
+        IHubContext<GlobalHub> hubContext,
         RunService runService,
         ILogger<RunNotifier> logger)
     {

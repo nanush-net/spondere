@@ -28,6 +28,7 @@ export interface TabSaveActions {
     key: string;
     oldValue: unknown;
     newValue: unknown;
+    source: string;
   }) => Promise<unknown>;
   readStreamConfig: (streamId: string) => StreamConfigDto | null | undefined;
 }

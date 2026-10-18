@@ -22,5 +22,5 @@ internal abstract class EntityTypeInfo<T> where T : class
     /// <param name="entity">The entity to test.</param>
     /// <param name="filter">The filter to match against.</param>
     /// <returns>True when the entity matches every predicate; false otherwise.</returns>
-    public abstract bool MatchesFilter(T entity, StoreFilter filter);
+    public abstract bool MatchesFilter(T entity, EntityStoreFilter filter);
 }

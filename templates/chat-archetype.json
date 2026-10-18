@@ -2,12 +2,16 @@
   "name": "Chat Template",
   "graph": {
     "nodes": [
-      { "node_id": "entry", "node_type": "ChatEntryNode", "x": 100, "y": 100, "config": null },
-      { "node_id": "extractor", "node_type": "ChatExtractorNode", "x": 300, "y": 100, "config": null },
-      { "node_id": "request_builder", "node_type": "RequestBuilderNode", "x": 500, "y": 100, "config": null },
-      { "node_id": "llm", "node_type": "LlmNode", "x": 700, "y": 100, "config": null }
+      { "node_id": "trigger", "node_type": "TriggerNode", "x": 0, "y": 100, "config": null },
+      { "node_id": "parser", "node_type": "StringPayloadParserNode", "x": 200, "y": 100, "config": null },
+      { "node_id": "entry", "node_type": "ChatEntryNode", "x": 400, "y": 100, "config": null },
+      { "node_id": "extractor", "node_type": "ChatExtractorNode", "x": 600, "y": 100, "config": null },
+      { "node_id": "request_builder", "node_type": "RequestBuilderNode", "x": 800, "y": 100, "config": null },
+      { "node_id": "llm", "node_type": "LlmNode", "x": 1000, "y": 100, "config": null }
     ],
     "edges": [
+      { "source_node_id": "trigger", "source_port": "payload", "target_node_id": "parser", "target_port": "payload" },
+      { "source_node_id": "parser", "source_port": "string", "target_node_id": "entry", "target_port": "string" },
       { "source_node_id": "entry", "source_port": "user_message", "target_node_id": "extractor", "target_port": "activation" },
       { "source_node_id": "extractor", "source_port": "context", "target_node_id": "request_builder", "target_port": "context" },
       { "source_node_id": "request_builder", "source_port": "request", "target_node_id": "llm", "target_port": "llm_inference_request" }
@@ -15,6 +19,14 @@
   },
   "layout": {
     "sections": [
+      {
+        "id": "trigger",
+        "label_override": null,
+        "collapsible": true,
+        "items": [
+          { "key": "trigger.binding", "label_override": null }
+        ]
+      },
       {
         "id": "request_builder",
         "label_override": null,

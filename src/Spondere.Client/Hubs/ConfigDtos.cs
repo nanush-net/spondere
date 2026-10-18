@@ -14,14 +14,14 @@ public sealed record ConfigInputDto(
     TypeDefinitionDto TypeDefinition,
     bool Required,
     JsonElement? NodeDefaultValue,
-    JsonElement? GraphDefaultValue);
+    JsonElement? GraphDefaultValue,
+    bool FixedValue);
 
 /// <summary>A graph type's metadata on the wire.</summary>
+/// <remarks>Surfacing is derived on the server from the two value-kind flags, so the browser reads the flags and never a separate surfacing choice.</remarks>
 public sealed record TypeDefinitionDto(
-    string Surfacing,
     bool SupportsPool,
-    bool SupportsFreeForm,
-    string? PoolName,
+    bool SupportsEmbedded,
     string? Widget);
 
 /// <summary>A graph's config surface on the wire.</summary>
@@ -34,11 +34,6 @@ public sealed record ConfigIssueDto(
     string Key,
     string IssueType,
     string Message);
-
-/// <summary>One pool entry on the wire.</summary>
-public sealed record PoolEntryDto(
-    string Id,
-    IReadOnlyDictionary<string, string>? Properties);
 
 /// <summary>The outcome of updating an instance's profile.</summary>
 public sealed record UpdateProfileResult(
@@ -71,7 +66,8 @@ public sealed record ConfigOverrideDto(
     long Seq,
     string Key,
     JsonElement? OldValue,
-    JsonElement? NewValue);
+    JsonElement? NewValue,
+    ConfigSource? Source);
 
 /// <summary>The effective config state of a stream.</summary>
 public sealed record StreamConfigDto(

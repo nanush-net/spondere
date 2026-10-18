@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
 using Spondere.Client.Projections;
 using Spondere.Client.Services;
+using Spondere.Core.Config;
 
 namespace Spondere.Client.Hubs;
 
@@ -91,8 +92,14 @@ public sealed class StreamHub : Hub
     /// <param name="configKey">The config key the override applies to.</param>
     /// <param name="oldValue">The previous value, or null.</param>
     /// <param name="newValue">The new value, or null.</param>
+    /// <param name="source">The source the override resolves through, or null to keep the existing entry's source.</param>
     /// <returns>A task that completes when the override is recorded.</returns>
-    public Task ApplyConfigOverride(string streamId, string configKey, object? oldValue, object? newValue)
+    public Task ApplyConfigOverride(
+        string streamId,
+        string configKey,
+        object? oldValue,
+        object? newValue,
+        ConfigSource? source)
         => _streamConfigService.ApplyConfigOverrideAsync(
-            streamId, configKey, oldValue, newValue, Context.ConnectionAborted);
+            streamId, configKey, oldValue, newValue, source, Context.ConnectionAborted);
 }

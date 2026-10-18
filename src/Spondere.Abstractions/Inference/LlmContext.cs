@@ -19,9 +19,8 @@ public sealed record LlmContext : IGraphType
         new()
         {
             ClrType = typeof(LlmContext),
-            Surfacing = Surfacing.Authored,
             SupportsPool = false,
-            SupportsFreeForm = false
+            SupportsEmbedded = false
         };
 }
 

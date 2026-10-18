@@ -2,7 +2,7 @@ namespace Spondere.Config;
 
 /// <summary>The resolved values for a graph's config-surfaced inputs.</summary>
 /// <remarks>
-/// Keyed by the node id and input name joined by a dot. A value is a deserialized CLR object for a free-form
+/// Keyed by the node id and input name joined by a dot. A value is a deserialized CLR object for an embedded
 /// input, or a validated reference for a pool input.
 /// The runtime injects these values into a node's context for the inputs the node did not receive on a port.
 /// </remarks>

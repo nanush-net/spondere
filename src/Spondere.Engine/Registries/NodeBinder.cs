@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Spondere.Abstractions;
 using Spondere.Abstractions.Nodes;
-using Spondere.Abstractions.Ports;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
 
@@ -9,8 +8,8 @@ namespace Spondere.Engine.Registries;
 
 /// <summary>Binds a graph's nodes to live node implementations and caches what each node needs at walk time.</summary>
 /// <remarks>
-/// Each node type is resolved once. The binder caches, per node, the implementation, the declared input ports,
-/// and the granted capabilities.
+/// Each node type is resolved once. The binder caches, per node, the implementation, the descriptor, the
+/// declared defaults, and the granted capabilities.
 /// </remarks>
 internal sealed class NodeBinder
 {
@@ -23,7 +22,8 @@ internal sealed class NodeBinder
 
     private readonly Dictionary<string, GraphNode> _nodesById = [];
     private readonly Dictionary<string, INode> _nodeImplementations = [];
-    private readonly Dictionary<string, IReadOnlyList<PortDescriptor>> _inputPortsByNode = [];
+    private readonly Dictionary<string, NodeDescriptor> _descriptorsByNode = [];
+    private readonly Dictionary<string, NodeDefaults?> _defaultsByNode = [];
     private readonly Dictionary<string, List<CapabilityEntry>> _grantedCapabilities = [];
 
     internal NodeBinder(
@@ -46,9 +46,10 @@ internal sealed class NodeBinder
     internal ILoggerFactory LoggerFactory => _loggerFactory;
 
     internal IReadOnlyDictionary<string, GraphNode> NodesById => _nodesById;
-    internal IReadOnlyDictionary<string, IReadOnlyList<PortDescriptor>> InputPortsByNode => _inputPortsByNode;
+    internal IReadOnlyDictionary<string, NodeDescriptor> DescriptorsByNode => _descriptorsByNode;
+    internal IReadOnlyDictionary<string, NodeDefaults?> DefaultsByNode => _defaultsByNode;
 
-    /// <summary>Resolves every node in the graph and caches its implementation, input ports, and granted capabilities.</summary>
+    /// <summary>Resolves every node in the graph and caches its implementation, descriptor, defaults, and granted capabilities.</summary>
     /// <exception cref="InvalidOperationException">A node type is not registered, or a capability a node requires has no registered provider.</exception>
     internal void Bind()
     {
@@ -58,7 +59,8 @@ internal sealed class NodeBinder
 
             INode nodeImplementation = _nodeRegistry.Resolve(node.NodeType);
             _nodeImplementations[node.NodeId] = nodeImplementation;
-            _inputPortsByNode[node.NodeId] = nodeImplementation.Descriptor.InputPorts;
+            _descriptorsByNode[node.NodeId] = nodeImplementation.Descriptor;
+            _defaultsByNode[node.NodeId] = nodeImplementation.Defaults;
 
             List<CapabilityEntry> granted = [];
             foreach (Type capabilityType in nodeImplementation.Descriptor.Capabilities ?? [])

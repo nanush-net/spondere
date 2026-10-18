@@ -13,9 +13,9 @@ export const TabComponents = {
   chat: 'chat',
   liveGraph: 'live-graph',
   configOverrides: 'config-overrides',
-  adminModels: 'admin-models',
   catalogInstances: 'catalog-instances',
   catalogArchetypes: 'catalog-archetypes',
+  catalogPools: 'catalog-pools',
 } as const;
 
 export type TabComponent = (typeof TabComponents)[keyof typeof TabComponents];

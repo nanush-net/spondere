@@ -13,8 +13,7 @@ public sealed record VariableType : IGraphType
     public static TypeDefinition TypeDefinition => new()
     {
         ClrType = typeof(VariableType),
-        Surfacing = Surfacing.None,
         SupportsPool = false,
-        SupportsFreeForm = false
+        SupportsEmbedded = false
     };
 }

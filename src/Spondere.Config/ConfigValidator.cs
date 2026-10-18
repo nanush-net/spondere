@@ -1,33 +1,50 @@
+using Spondere.Abstractions.Types;
 using Spondere.Core.Config;
 
 namespace Spondere.Config;
 
 /// <summary>Checks a profile's shape against a graph's config surface.</summary>
 /// <remarks>
-/// The checks cover profile keys that match no input, and required inputs with no profile entry. Pool
-/// validation is not part of this check: it needs runtime pool data and belongs to resolution.
+/// The checks cover profile keys that match no input, profile keys that name an input the graph author fixed,
+/// required inputs with no value at any level of the chain, and pool-typed inputs with no pool. Pool
+/// membership validation is not part of this check: it needs resolved pool entries and belongs to
+/// resolution.
 /// Validation is separate from resolution so a projection can check completeness without resolving.
 /// </remarks>
-internal static class ConfigValidator
+internal sealed class ConfigValidator
 {
+    private readonly IPoolEntryProvider _poolEntryProvider;
+
+    internal ConfigValidator(IPoolEntryProvider poolEntryProvider)
+    {
+        _poolEntryProvider = poolEntryProvider;
+    }
+
     /// <summary>Validates a profile against a config surface.</summary>
     /// <param name="surface">The graph's config surface.</param>
     /// <param name="profile">The profile to check.</param>
+    /// <param name="cancellationToken">Cancels the pool existence check.</param>
     /// <returns>The issues found. A report with no issue when the profile is complete. Never null.</returns>
-    public static ConfigValidationReport Validate(
+    public async Task<ConfigValidationReport> ValidateAsync(
         ConfigSurface surface,
-        Profile profile)
+        Profile profile,
+        CancellationToken cancellationToken)
     {
         List<ConfigIssue> issues = [];
 
         CheckUnknownProfileKeys(surface, profile, issues);
         CheckRequiredInputsCovered(surface, profile, issues);
+        await CheckPoolsExistAsync(surface, profile, issues, cancellationToken);
 
         return new ConfigValidationReport(issues);
     }
 
-    /// <summary>Checks for profile keys that match no config-surfaced input.</summary>
-    /// <remarks>A key with no matching input means the graph changed and the input was removed, so the profile is stale.</remarks>
+    /// <summary>Checks for profile keys that match no config-surfaced input, and keys that name a fixed input.</summary>
+    /// <remarks>
+    /// A key with no matching input means the graph changed and the input was removed, so the profile is stale.
+    /// A key naming a fixed input is a different defect: the input exists, but the graph author pinned its
+    /// value, so the key can never take effect.
+    /// </remarks>
     /// <param name="surface">The graph's config surface.</param>
     /// <param name="profile">The profile to check.</param>
     /// <param name="issues">The issues collected so far.</param>
@@ -36,22 +53,34 @@ internal static class ConfigValidator
         Profile profile,
         List<ConfigIssue> issues)
     {
-        HashSet<string> surfaceKeys = surface.Inputs.Select(i => i.Key).ToHashSet();
+        Dictionary<string, ConfigInput> inputsByKey = surface.Inputs.ToDictionary(i => i.Key);
 
         foreach (string profileKey in profile.Values.Keys)
         {
-            if (!surfaceKeys.Contains(profileKey))
+            if (!inputsByKey.TryGetValue(profileKey, out ConfigInput? input))
             {
                 issues.Add(new ConfigIssue(
                     profileKey,
                     "unknown-config-key",
                     $"Profile key '{profileKey}' does not match any input on this graph. The input was likely removed; remove this key from the profile."));
+                continue;
+            }
+
+            if (input.FixedValue)
+            {
+                issues.Add(new ConfigIssue(
+                    profileKey,
+                    "fixed-input-key",
+                    $"Profile key '{profileKey}' names an input the graph author fixed. The value is set on the graph, so remove this key from the profile."));
             }
         }
     }
 
-    /// <summary>Checks that every required input has a profile entry.</summary>
-    /// <remarks>An optional input may be absent from the profile.</remarks>
+    /// <summary>Checks that every required input resolves from some level of the chain.</summary>
+    /// <remarks>
+    /// An input is covered by a profile entry, a graph value, or a node default. An optional input may be absent
+    /// from every level.
+    /// </remarks>
     /// <param name="surface">The graph's config surface.</param>
     /// <param name="profile">The profile to check.</param>
     /// <param name="issues">The issues collected so far.</param>
@@ -62,13 +91,61 @@ internal static class ConfigValidator
     {
         foreach (ConfigInput input in surface.Inputs)
         {
-            if (input.Required && !profile.Values.ContainsKey(input.Key))
+            if (!input.Required)
+                continue;
+
+            if (profile.Values.ContainsKey(input.Key)
+                || input.GraphDefaultValue is not null
+                || input.NodeDefaultValue is not null)
+                continue;
+
+            issues.Add(new ConfigIssue(
+                input.Key,
+                "missing-required-input",
+                $"Node '{input.NodeDisplayName}' has no value for required input '{input.InputName}'. Set a value for this input in the config profile. (node id {input.NodeId})"));
+        }
+    }
+
+    /// <summary>Checks that at least one pool exists for each input that resolves through a pool.</summary>
+    /// <remarks>
+    /// A pool-only type always resolves through a pool, so it needs one to be configurable. A type that also
+    /// accepts an embedded value resolves through a pool only when the profile entry names that source, so an
+    /// input set as an embedded value needs no pool and reports nothing.
+    /// </remarks>
+    /// <param name="surface">The graph's config surface.</param>
+    /// <param name="profile">The profile whose entries select each input's source.</param>
+    /// <param name="issues">The issues collected so far.</param>
+    /// <param name="cancellationToken">Cancels the pool lookup.</param>
+    private async Task CheckPoolsExistAsync(
+        ConfigSurface surface,
+        Profile profile,
+        List<ConfigIssue> issues,
+        CancellationToken cancellationToken)
+    {
+        foreach (ConfigInput input in surface.Inputs.Where(i => i.TypeDefinition.SupportsPool))
+        {
+            bool resolvesThroughPool =
+                !input.TypeDefinition.SupportsEmbedded || SourceOf(profile, input.Key) == ConfigSource.Pool;
+
+            if (!resolvesThroughPool)
+                continue;
+
+            IReadOnlyList<PoolDescriptor> pools = await _poolEntryProvider.ListPoolsAsync(
+                input.TypeDefinition.TypeName, cancellationToken);
+            if (pools.Count == 0)
             {
                 issues.Add(new ConfigIssue(
                     input.Key,
-                    "missing-required-input",
-                    $"Node '{input.NodeDisplayName}' has no value for required input '{input.InputName}'. Set a value for this input in the config profile. (node id {input.NodeId})"));
+                    "no-pool-for-type",
+                    $"No pool exists for {input.TypeDefinition.TypeName}. Create a {input.TypeDefinition.TypeName} pool to configure this input."));
             }
         }
     }
+
+    /// <summary>Reads the source a profile entry resolves through.</summary>
+    /// <param name="profile">The profile to read.</param>
+    /// <param name="key">The config key.</param>
+    /// <returns>The entry's source, or null when the profile holds no entry for the key.</returns>
+    private static ConfigSource? SourceOf(Profile profile, string key) =>
+        profile.Values.TryGetValue(key, out ConfigEntry? entry) ? entry.Source : null;
 }

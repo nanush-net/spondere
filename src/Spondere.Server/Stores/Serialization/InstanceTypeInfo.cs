@@ -17,7 +17,7 @@ internal sealed class InstanceTypeInfo : EntityTypeInfo<Instance>
     /// <param name="entity">The instance to test.</param>
     /// <param name="filter">The filter to match against.</param>
     /// <returns>True when the instance matches every predicate; false otherwise.</returns>
-    public override bool MatchesFilter(Instance entity, StoreFilter filter)
+    public override bool MatchesFilter(Instance entity, EntityStoreFilter filter)
     {
         foreach (KeyValuePair<string, string> predicate in filter.Predicates)
         {

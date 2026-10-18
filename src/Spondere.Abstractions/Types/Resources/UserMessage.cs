@@ -2,7 +2,7 @@ namespace Spondere.Abstractions.Types.Resources;
 
 /// <summary>A user message carried on a port.</summary>
 /// <remarks>
-/// A runtime payload rather than config: the type is neither pooled nor free-form, so it never surfaces in
+/// A runtime payload rather than config: the type is neither pooled nor embedded, so it never surfaces in
 /// the configuration surface. The type is registered so config resolution does not report it as missing.
 /// </remarks>
 public sealed record UserMessage : IGraphType
@@ -15,8 +15,7 @@ public sealed record UserMessage : IGraphType
         new()
         {
             ClrType = typeof(UserMessage),
-            Surfacing = Surfacing.Authored,
             SupportsPool = false,
-            SupportsFreeForm = false
+            SupportsEmbedded = false
         };
 }

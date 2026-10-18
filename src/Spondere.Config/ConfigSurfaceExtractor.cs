@@ -7,17 +7,23 @@ using Spondere.Core.Graphs;
 
 namespace Spondere.Config;
 
-/// <summary>Walks a graph and reads the config surface its nodes declare.</summary>
+/// <summary>Walks a graph and reads the config surface each node declare.</summary>
 /// <remarks>
 /// The walk produces the config surface for the inputs it can resolve, and a keyed issue for each state it
 /// cannot classify. An unregistered node type is reported as an issue so contract misuse reports instead of
 /// crashing. Extraction is not gated by graph validation.
 /// An input a graph edge targets is not config-surfaced: a port value wins over a config value. An
-/// unconnected input surfaces when its type surfaces itself, or when the graph author flagged it.
-/// A registered type that config cannot provide, because it supports neither a pool nor a free-form value,
+/// unconnected input surfaces when its type always surfaces, or when the graph author flagged it.
+/// A registered type that config cannot provide, because it supports neither a pool nor an embedded value,
 /// stays a canvas port and is never config-surfaced. A port whose type is not registered is reported as an
 /// issue and skipped as an input; the user installs the type provider, and the input is never dropped
 /// silently.
+/// An input the author flagged but whose type always surfaces is not surfaced twice: the type decides.
+/// An embedded input the author did not flag still surfaces when the author set a value on it, because a set
+/// value that no profile may override is a fixed value, and it needs a delivery route to reach the node.
+/// A value field is not a port, so it has no edge and always surfaces; its graph value, then its default,
+/// covers it when the profile holds no entry. A value field whose type is not registered is reported as an
+/// issue and skipped.
 /// The activation placeholder carries no data and is never registered, so it is skipped before the
 /// definition lookup.
 /// </remarks>
@@ -73,21 +79,62 @@ internal static class ConfigSurfaceExtractor
 
                 TypeDefinition typeDefinition = typeRegistry.ResolveDefinition(port.TypeName);
 
-                if (!typeDefinition.SupportsPool && !typeDefinition.SupportsFreeForm)
+                if (!typeDefinition.IsSurfaced)
                     continue;
 
-                if (typeDefinition.Surfacing == Surfacing.Auto
-                    || node.Config?.SurfacedInputs.Contains(port.Name) == true)
+                // An author-decided input surfaces when the author flagged it. When the
+                // author left it unflagged, the input still surfaces if the author set a
+                // value, and that value is fixed; otherwise there is nothing to emit.
+                bool authorSurfaced = node.Config?.SurfacedInputs.Contains(port.Name) == true;
+                bool hasAuthorValue = node.Config?.Values.ContainsKey(port.Name) == true;
+                bool authorDecided = typeDefinition.IsAuthorSurfaced && !authorSurfaced;
+
+                if (authorDecided && !hasAuthorValue)
+                    continue;
+
+                inputs.Add(CreateConfigInput(
+                    node,
+                    port,
+                    typeDefinition,
+                    nodeDefaults,
+                    node.DisplayName ?? node.NodeType,
+                    fixedValue: authorDecided));
+            }
+
+            foreach (ValueFieldDescriptor field in descriptor.ValueFields ?? [])
+            {
+                if (!typeRegistry.HasDefinition(field.TypeName))
                 {
-                    inputs.Add(CreateConfigInput(node, port, typeDefinition, nodeDefaults, node.DisplayName ?? node.NodeType));
+                    issues.Add(new ConfigIssue(
+                        $"{node.NodeId}.{field.Name}",
+                        "field-type-not-registered",
+                        $"Value field type '{field.TypeName}' is not registered. Install the plugin providing it."));
+                    continue;
                 }
+
+                TypeDefinition typeDefinition = typeRegistry.ResolveDefinition(field.TypeName);
+                inputs.Add(CreateValueFieldConfigInput(node, field, typeDefinition));
             }
         }
 
         return new ExtractionOutcome(new ConfigSurface(inputs), issues);
     }
 
-    private static ConfigInput CreateConfigInput(GraphNode node, PortDescriptor port, TypeDefinition typeDefinition, NodeDefaults? nodeDefaults, string nodeDisplayName)
+    /// <summary>Creates the config input for a node's input port.</summary>
+    /// <param name="node">The node the port belongs to.</param>
+    /// <param name="port">The input port.</param>
+    /// <param name="typeDefinition">The port type's metadata.</param>
+    /// <param name="nodeDefaults">The node's declared defaults, or null.</param>
+    /// <param name="nodeDisplayName">The node's display name, falling back to the node type.</param>
+    /// <param name="fixedValue">Whether the author set a value on an input the author did not surface.</param>
+    /// <returns>The config input for the port. Never null.</returns>
+    private static ConfigInput CreateConfigInput(
+        GraphNode node,
+        PortDescriptor port,
+        TypeDefinition typeDefinition,
+        NodeDefaults? nodeDefaults,
+        string nodeDisplayName,
+        bool fixedValue)
     {
         return new ConfigInput(
             $"{node.NodeId}.{port.Name}",
@@ -98,7 +145,33 @@ internal static class ConfigSurfaceExtractor
             typeDefinition,
             port.Required,
             ResolveNodeDefault(nodeDefaults?.Values, port.Name),
-            ResolveGraphDefault(node.Config?.Values, port.Name));
+            ResolveGraphDefault(node.Config?.Values, port.Name),
+            fixedValue);
+    }
+
+    /// <summary>Creates the config input for a node's value field.</summary>
+    /// <remarks>
+    /// A value field is not port-connected, so it always surfaces and is always present: its graph value, then
+    /// its default, covers it when the profile holds no entry. A value field is never a fixed value, because
+    /// the author has a row for it and can always surface it.
+    /// </remarks>
+    /// <param name="node">The node the field belongs to.</param>
+    /// <param name="field">The value field's descriptor.</param>
+    /// <param name="typeDefinition">The value field type's metadata.</param>
+    /// <returns>The config input for the value field. Never null.</returns>
+    private static ConfigInput CreateValueFieldConfigInput(GraphNode node, ValueFieldDescriptor field, TypeDefinition typeDefinition)
+    {
+        return new ConfigInput(
+            $"{node.NodeId}.{field.Name}",
+            node.NodeId,
+            node.DisplayName ?? node.NodeType,
+            field.Name,
+            field.TypeName,
+            typeDefinition,
+            required: true,
+            ResolveValueFieldDefault(field.Default),
+            ResolveGraphDefault(node.Config?.Values, field.Name),
+            fixedValue: false);
     }
 
     /// <summary>Reads a node's declared default for an input as JSON.</summary>
@@ -112,6 +185,18 @@ internal static class ConfigSurfaceExtractor
             return JsonSerializer.SerializeToElement(value);
 
         return null;
+    }
+
+    /// <summary>Reads a value field's default as JSON.</summary>
+    /// <remarks>A value field default is a CLR object; it becomes JSON at this boundary, same as a node default.</remarks>
+    /// <param name="value">The value field's default.</param>
+    /// <returns>The default as JSON, or null when the field declares no default.</returns>
+    private static JsonElement? ResolveValueFieldDefault(object? value)
+    {
+        if (value is null)
+            return null;
+
+        return JsonSerializer.SerializeToElement(value);
     }
 
     /// <summary>Reads the graph author's default for an input.</summary>

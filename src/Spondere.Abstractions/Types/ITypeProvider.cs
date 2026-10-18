@@ -10,7 +10,7 @@ public interface ITypeProvider
     /// <summary>The type's metadata.</summary>
     TypeDefinition Definition { get; }
 
-    /// <summary>The type's pool validator.</summary>
-    /// <value>The validator for a pool type, or null for a free-form type, which needs no validation.</value>
-    ITypeValidator? Validator { get; }
+    /// <summary>The type's pool definition.</summary>
+    /// <value>The definition for a pool type, or null for a free-form type, which needs no validation.</value>
+    IPoolTypeDefinition? Validator { get; }
 }

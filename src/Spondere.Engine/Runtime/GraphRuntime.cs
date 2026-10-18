@@ -42,6 +42,7 @@ internal sealed class GraphRuntime
     private readonly Queue<(string NodeId, object? Payload)> _pendingTriggers = new();
     private Dictionary<string, object?> _triggerPayloads = [];
     private CapabilityProviders? _capabilityProviders;
+    private readonly HashSet<string> _selfSatisfiedNodes = [];
 
     /// <summary>The task that completes when the current run finishes.</summary>
     /// <value>Null when no run has started.</value>
@@ -92,7 +93,7 @@ internal sealed class GraphRuntime
             _buffersByNode[buffer.NodeId].Add(buffer);
 
         foreach (InputBuffer buffer in _buffers.Values)
-            buffer.Satisfied = (nodeId, portName) => _nodeInputStates[nodeId].OnBufferSatisfied(portName);
+            buffer.Satisfied = (nodeId, portName, sticky) => _nodeInputStates[nodeId].OnBufferSatisfied(portName, sticky);
 
         _edgesBySource = _edges
             .GroupBy(e => e.SourceNodeId)
@@ -127,8 +128,67 @@ internal sealed class GraphRuntime
         GraphRunState run = new(Guid.NewGuid(), _eventStreamId);
         _capabilityProviders = new CapabilityProviders(run, _nodeBinder);
         _run = run;
+        SeedSourceNodes();
         _ = RunUntilCompletedAsync(run);
         return run;
+    }
+
+    /// <summary>Seeds every source-eligible node at run start.</summary>
+    /// <remarks>
+    /// A node is seed-eligible when it has no incoming edge, is not a trigger, and every required input port is
+    /// satisfiable without an edge. A seeded node is marked self-satisfied, so its output buffers stay available
+    /// for re-reads.
+    /// </remarks>
+    private void SeedSourceNodes()
+    {
+        foreach (GraphNode node in _nodes)
+        {
+            NodeDescriptor descriptor = _nodeBinder.DescriptorsByNode[node.NodeId];
+
+            if (descriptor.IsTrigger)
+                continue;
+
+            if (_edges.Any(e => e.TargetNodeId == node.NodeId))
+                continue;
+
+            if (!AllRequiredInputsSatisfiable(node.NodeId, descriptor))
+                continue;
+
+            SeedNode(node.NodeId);
+        }
+    }
+
+    /// <summary>Reports whether every required input port of a node is satisfiable without an edge.</summary>
+    /// <remarks>A required port is satisfiable when the node declares a default for it, or the resolved config carries a value for it. An optional port never blocks seeding.</remarks>
+    /// <param name="nodeId">Id of the node to check.</param>
+    /// <param name="descriptor">The node's descriptor.</param>
+    /// <returns>True when every required input port is satisfiable; false otherwise.</returns>
+    private bool AllRequiredInputsSatisfiable(string nodeId, NodeDescriptor descriptor)
+    {
+        NodeDefaults? defaults = _nodeBinder.DefaultsByNode[nodeId];
+
+        foreach (PortDescriptor port in descriptor.InputPorts)
+        {
+            if (!port.Required)
+                continue;
+
+            bool hasDefault = defaults is not null && defaults.Values.ContainsKey(port.Name);
+            bool isSurfaced = _resolvedConfig is not null && _resolvedConfig.Values.ContainsKey($"{nodeId}.{port.Name}");
+
+            if (!hasDefault && !isSurfaced)
+                return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>Seeds one source-eligible node.</summary>
+    /// <remarks>The node is marked self-satisfied, so its output buffers stay available, then started without waiting for input on a port.</remarks>
+    /// <param name="nodeId">Id of the node to seed.</param>
+    private void SeedNode(string nodeId)
+    {
+        _selfSatisfiedNodes.Add(nodeId);
+        _nodeInputStates[nodeId].Seed();
     }
 
     /// <summary>Stops the current run.</summary>
@@ -206,27 +266,39 @@ internal sealed class GraphRuntime
     /// <remarks>
     /// Input values come from the node's buffers first. A resolved config value then fills in any input the
     /// node did not receive on a port, so a port value takes precedence over config.
+    /// A resolved value field is a non-port config value, so it reaches the node through <c>ValueFields</c>
+    /// and never through <c>Inputs</c>.
     /// </remarks>
     /// <param name="node">The node about to start.</param>
     /// <param name="run">The active run.</param>
     /// <returns>The node's context. Never null.</returns>
     private NodeContext CreateNodeContext(GraphNode node, GraphRunState run)
     {
+        NodeDescriptor descriptor = _nodeBinder.DescriptorsByNode[node.NodeId];
+        HashSet<string> valueFieldNames = (descriptor.ValueFields ?? [])
+            .Select(field => field.Name)
+            .ToHashSet();
+
         Dictionary<string, IReadOnlyList<object?>> inputs = [];
         foreach (InputBuffer buffer in _buffersByNode[node.NodeId])
             inputs[buffer.PortName] = buffer.Consume();
+
+        Dictionary<string, object> valueFields = [];
 
         if (_resolvedConfig is not null)
         {
             string prefix = $"{node.NodeId}.";
             foreach (KeyValuePair<string, object> kvp in _resolvedConfig.Values)
             {
-                if (kvp.Key.StartsWith(prefix))
-                {
-                    string inputName = kvp.Key[prefix.Length..];
-                    if (!inputs.ContainsKey(inputName))
-                        inputs[inputName] = [kvp.Value];
-                }
+                if (!kvp.Key.StartsWith(prefix))
+                    continue;
+
+                string inputName = kvp.Key[prefix.Length..]; // Grab everything after the prefix = the input name
+
+                if (valueFieldNames.Contains(inputName))
+                    valueFields[inputName] = kvp.Value;
+                else if (!inputs.ContainsKey(inputName))
+                    inputs[inputName] = [kvp.Value];
             }
         }
 
@@ -235,6 +307,7 @@ internal sealed class GraphRuntime
         return new NodeContext(
             node.NodeId,
             inputs,
+            valueFields,
             _triggerPayloads.GetValueOrDefault(node.NodeId),
             eventEmitter,
             _capabilityProviders!.ProvidersSnapshot(node));
@@ -267,7 +340,10 @@ internal sealed class GraphRuntime
             buffer.Reset(includePersistent: !resetPersistent);
 
         foreach (NodeInputState state in _nodeInputStates.Values)
+        {
             state.Reset();
+            state.ClearStickyPorts();
+        }
 
         _triggerPayloads.Clear();
     }
@@ -284,13 +360,15 @@ internal sealed class GraphRuntime
         if (!_edgesBySource.TryGetValue(node.NodeId, out List<GraphEdge>? outEdges))
             return;
 
+        bool sticky = _selfSatisfiedNodes.Contains(node.NodeId);
+
         foreach (GraphEdge edge in outEdges)
         {
             if (!result.Outputs.TryGetValue(edge.SourcePort, out object? value))
                 continue;
 
             InputBuffer buffer = _buffers[$"{edge.TargetNodeId}.{edge.TargetPort}"];
-            buffer.Append(node.NodeId, value);
+            buffer.Append(node.NodeId, value, sticky: sticky);
         }
     }
 
@@ -321,7 +399,7 @@ internal sealed class GraphRuntime
             if (buffers.ContainsKey(bufferKey))
                 continue;
 
-            PortDescriptor portDescriptor = _nodeBinder.InputPortsByNode[edge.TargetNodeId]
+            PortDescriptor portDescriptor = _nodeBinder.DescriptorsByNode[edge.TargetNodeId].InputPorts
                 .First(p => p.Name == edge.TargetPort);
 
             int connectedSourceCount = _edges
@@ -334,7 +412,7 @@ internal sealed class GraphRuntime
                 edge.TargetPort,
                 portDescriptor.Convergence,
                 connectedSourceCount,
-                portDescriptor.PersistContent);
+                portDescriptor.PersistAcrossRuns);
 
             buffers[bufferKey] = buffer;
         }

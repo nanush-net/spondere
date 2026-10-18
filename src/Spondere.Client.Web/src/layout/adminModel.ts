@@ -1,10 +1,9 @@
 import { Model, type IJsonModel } from 'flexlayout-react';
-import { TabComponents } from './tabComponents';
 
 // =========================================================================
 // Admin FlexLayout model: one per admin viewport, mirroring the stream
-// viewport's inner model. Tabs are dockable/reorganizable by the user.
-// "Local Models" is the first tab; more admin surfaces are added here.
+// viewport's inner model. The shell holds no admin surfaces yet - the tabset
+// starts empty and dockable, ready for the first admin pane.
 // =========================================================================
 
 export function createAdminModel(): Model {
@@ -25,13 +24,7 @@ export function createAdminModel(): Model {
         {
           type: 'tabset',
           weight: 100,
-          children: [
-            {
-              type: 'tab',
-              name: 'Local Models',
-              component: TabComponents.adminModels,
-            },
-          ],
+          children: [],
         },
       ],
     },

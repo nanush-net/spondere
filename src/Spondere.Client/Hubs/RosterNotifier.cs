@@ -13,12 +13,12 @@ namespace Spondere.Client.Hubs;
 /// </remarks>
 internal sealed class RosterNotifier
 {
-    private readonly IHubContext<RosterHub> _hubContext;
+    private readonly IHubContext<GlobalHub> _hubContext;
     private readonly EntityService _entityService;
     private readonly ILogger<RosterNotifier> _logger;
 
     public RosterNotifier(
-        IHubContext<RosterHub> hubContext,
+        IHubContext<GlobalHub> hubContext,
         EntityService entityService,
         ILogger<RosterNotifier> logger)
     {

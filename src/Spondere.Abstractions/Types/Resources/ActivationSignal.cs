@@ -12,8 +12,7 @@ public sealed record ActivationSignal : IGraphType
     public static TypeDefinition TypeDefinition => new()
     {
         ClrType = typeof(ActivationSignal),
-        Surfacing = Surfacing.None,
         SupportsPool = false,
-        SupportsFreeForm = false
+        SupportsEmbedded = false
     };
 }

@@ -1,51 +1,51 @@
-using Spondere.Abstractions.Triggers;
 using Spondere.Engine.Runtime;
 
 namespace Spondere.Client.Triggers;
 
-/// <summary>Routes a fired trigger to the node it starts.</summary>
+/// <summary>Routes a fired trigger definition to the nodes bound to it.</summary>
+/// <remarks>
+/// A trigger definition can be bound by several streams, and one stream can bind several trigger nodes, so a
+/// definition resolves to a set of routes rather than one. A route names the stream, the runtime that owns
+/// the node, and the node itself.
+/// </remarks>
 internal sealed class TriggerRouter
 {
-    private readonly ITriggerRegistry _triggerRegistry;
-    private readonly Dictionary<string, (GraphRuntime Runtime, string NodeId)> _routes = [];
+    private readonly Dictionary<string, List<RouteEntry>> _routes = [];
 
-    public TriggerRouter(ITriggerRegistry triggerRegistry)
-    {
-        _triggerRegistry = triggerRegistry;
-    }
-
-    /// <summary>Registers a trigger with the underlying registry.</summary>
-    /// <param name="trigger">The trigger to register.</param>
-    public void Register(ITriggerDefinition trigger)
-    {
-        _triggerRegistry.Register(trigger);
-    }
-
-    /// <summary>Binds a trigger to the node it starts.</summary>
-    /// <param name="triggerId">The trigger's identity.</param>
+    /// <summary>Binds a trigger definition to the node it starts.</summary>
+    /// <remarks>
+    /// A definition bound again for the same stream and node replaces its previous route, so a binding changed
+    /// through stream config stops firing into the node under the old definition.
+    /// </remarks>
+    /// <param name="triggerDefinitionId">Id of the trigger definition.</param>
+    /// <param name="streamId">Id of the stream the node runs on.</param>
     /// <param name="runtime">The runtime that owns the node.</param>
-    /// <param name="nodeId">Id of the node the trigger starts.</param>
-    /// <exception cref="ArgumentException">The trigger is already bound.</exception>
-    public void Bind(string triggerId, GraphRuntime runtime, string nodeId)
+    /// <param name="nodeId">Id of the node the trigger definition starts.</param>
+    public void Bind(string triggerDefinitionId, string streamId, GraphRuntime runtime, string nodeId)
     {
-        _routes.Add(triggerId, (runtime, nodeId));
+        if (!_routes.TryGetValue(triggerDefinitionId, out List<RouteEntry>? entries))
+        {
+            entries = [];
+            _routes[triggerDefinitionId] = entries;
+        }
+
+        entries.RemoveAll(entry => entry.StreamId == streamId && entry.NodeId == nodeId);
+        entries.Add(new RouteEntry(streamId, runtime, nodeId));
     }
 
-    /// <summary>Fires a trigger and starts its node.</summary>
-    /// <param name="triggerId">The trigger's identity.</param>
+    /// <summary>Fires a trigger definition into every node bound to it.</summary>
+    /// <param name="triggerDefinitionId">Id of the trigger definition.</param>
     /// <param name="payload">Payload for the trigger, or null.</param>
-    /// <exception cref="InvalidOperationException">The trigger has no binding.</exception>
-    public void InvokeTrigger(string triggerId, object? payload = null)
+    /// <exception cref="InvalidOperationException">The trigger definition has no binding.</exception>
+    public void InvokeTrigger(string triggerDefinitionId, object? payload)
     {
-        (GraphRuntime runtime, string nodeId) = ResolveBinding(triggerId);
-        runtime.InvokeTriggerNode(nodeId, payload);
+        if (!_routes.TryGetValue(triggerDefinitionId, out List<RouteEntry>? entries) || entries.Count == 0)
+            throw new InvalidOperationException(
+                $"No binding for trigger definition '{triggerDefinitionId}'.");
+
+        foreach (RouteEntry entry in entries)
+            entry.Runtime.InvokeTriggerNode(entry.NodeId, payload);
     }
 
-    private (GraphRuntime, string) ResolveBinding(string triggerId)
-    {
-        if (!_routes.TryGetValue(triggerId, out (GraphRuntime, string) route))
-            throw new InvalidOperationException($"Trigger '{triggerId}' has no binding.");
-
-        return route;
-    }
+    private sealed record RouteEntry(string StreamId, GraphRuntime Runtime, string NodeId);
 }

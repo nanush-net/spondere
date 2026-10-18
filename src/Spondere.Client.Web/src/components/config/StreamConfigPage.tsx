@@ -7,7 +7,7 @@ import { ConfigHeader } from "./ConfigHeader";
 import { ConfigForm } from "./ConfigForm";
 import { isDirty, saveStreamOverrides, valueEquals } from "../../lib/configUtils";
 import { scopeKey } from "../../lib/scopeKey";
-import type { ConfigPageLayout, StreamConfigDto } from "../../types/wire";
+import type { ConfigPageLayout, ConfigSurface, StreamConfigDto } from "../../types/wire";
 
 interface StreamConfigPageProps {
   streamId: string;
@@ -42,6 +42,7 @@ export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigP
   // profile. After a save the stream config refetches, so this clears itself.
   const dirty = isDirty(draft, streamConfig?.effectiveProfile);
   const values = draft?.values ?? {};
+  const sources = draft?.source ?? {};
 
   // Publish the derived flag for the viewport tab's unsaved indicator. Computed
   // before the loading return so the hook order stays stable.
@@ -58,7 +59,7 @@ export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigP
   // Fields the stream overrides - the effective value differs from the instance
   // base. Value-based, so a field reverted to its base value stops showing the
   // revert button (the revert is itself another event).
-  const overriddenKeys = streamConfig ? overriddenKeysOf(streamConfig) : new Set<string>();
+  const overriddenKeys = streamConfig ? overriddenKeysOf(streamConfig, surface) : new Set<string>();
 
   const handleChange = (key: string, value: unknown, source: string) =>
     updateValue("stream", streamId, key, value, source);
@@ -74,13 +75,14 @@ export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigP
 
     const baseEntry = streamConfig.baseProfile.values[key];
     const baseValue = baseEntry?.value ?? null;
+    const baseSource = baseEntry?.source ?? "Embedded";
     applyOverride.mutate(
-      { streamId, key, oldValue: currentValueOf(streamConfig, key), newValue: baseValue },
+      { streamId, key, oldValue: currentValueOf(streamConfig, key), newValue: baseValue, source: baseSource },
       {
         onSuccess: () => {
           // Sync the buffer to the reverted value: the revert already wrote the
           // event, so once the stored value matches, the buffer reads clean.
-          updateValue("stream", streamId, key, baseValue, baseEntry?.source ?? "FreeForm");
+          updateValue("stream", streamId, key, baseValue, baseSource);
         },
       },
     );
@@ -110,6 +112,7 @@ export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigP
         surface={surface}
         layout={layout}
         values={values}
+        sources={sources}
         issues={[...surface.issues]}
         overriddenKeys={overriddenKeys}
         onRevert={handleRevert}
@@ -119,14 +122,20 @@ export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigP
   );
 }
 
-// Fields whose effective value differs from the instance base value.
-function overriddenKeysOf(streamConfig: StreamConfigDto): Set<string> {
+// Fields whose effective value differs from the instance base value. A fixed
+// input is pinned on the graph, so it never renders and never carries an
+// override badge.
+function overriddenKeysOf(streamConfig: StreamConfigDto, surface: ConfigSurface): Set<string> {
+  const fixedKeys = new Set(
+    surface.inputs.filter((input) => input.fixedValue).map((input) => input.key),
+  );
   const base = streamConfig.baseProfile.values;
   const effective = streamConfig.effectiveProfile.values;
   const keys = new Set([...Object.keys(base), ...Object.keys(effective)]);
 
   const overridden = new Set<string>();
   for (const key of keys) {
+    if (fixedKeys.has(key)) continue;
     const baseValue = base[key]?.value ?? null;
     const effectiveValue = effective[key]?.value ?? null;
     if (!valueEquals(baseValue, effectiveValue)) {
