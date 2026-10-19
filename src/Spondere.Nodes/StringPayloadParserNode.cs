@@ -65,7 +65,7 @@ public sealed class StringPayloadParserNode : PayloadParserNode<StringValue>
         string contentRef = ContentHasher.ComputeHash(contentBytes);
 
         await context.EventEmitter.EmitAsync(
-            SemanticEventTypes.UserInputReceived,
+            SemanticEventTypes.TriggerInputReceived,
             new { content_ref = contentRef },
             contentRef,
             contentBytes,

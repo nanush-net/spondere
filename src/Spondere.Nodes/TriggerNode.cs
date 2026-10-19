@@ -18,7 +18,7 @@ public sealed class TriggerNode : INode
         new("binding", Default: new TriggerRef { PoolEntryId = "" });
 
     /// <summary>The output port carrying the trigger's payload.</summary>
-    public static readonly OutputPort<Payload> TriggerPayload = new("payload");
+    public static readonly OutputPort<ActivationSignal> ActivationSignalOut = new("activation");
 
     /// <summary>The node's descriptor.</summary>
     /// <value>Declares no input port, one output port, the trigger mark, and one value field. Never null.</value>
@@ -27,7 +27,7 @@ public sealed class TriggerNode : INode
         Category: "Spondere",
         Description: "Trigger shell - fires on invocation and emits the trigger's payload.",
         InputPorts: [],
-        OutputPorts: [TriggerPayload.ToDescriptor()],
+        OutputPorts: [ActivationSignalOut.ToDescriptor()],
         IsTrigger: true,
         ValueFields: [Binding.ToDescriptor()]);
 
@@ -37,14 +37,14 @@ public sealed class TriggerNode : INode
 
     /// <summary>Emits the trigger's payload on the output port.</summary>
     /// <remarks>The node reads the payload the engine received with the invocation. It performs no processing.</remarks>
-    /// <returns>A completed result carrying the payload on <see cref="TriggerPayload"/>. Never fails.</returns>
+    /// <returns>A completed result carrying the payload on <see cref="ActivationSignalOut"/>. Never fails.</returns>
     /// <exception cref="OperationCanceledException">The run is cancelled before the node emits.</exception>
     public Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        Payload payload = new() { Data = context.TriggerPayload };
-
-        return Task.FromResult(NodeResult.SetOutputPort(TriggerPayload, payload).Complete());
+        //Payload payload = new() { Data = context.TriggerPayload };
+        ActivationSignal signal = new ActivationSignal();
+        return Task.FromResult(NodeResult.SetOutputPort(ActivationSignalOut, signal).Complete());
     }
 }

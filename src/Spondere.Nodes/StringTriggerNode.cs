@@ -1,0 +1,50 @@
+using System.Text;
+using Spondere.Abstractions.Content;
+using Spondere.Abstractions.Events;
+using Spondere.Abstractions.Nodes;
+using Spondere.Abstractions.Ports;
+using Spondere.Abstractions.Types.Resources;
+
+namespace Spondere.Nodes;
+
+public sealed class StringTriggerNode : INode
+{
+    public static readonly OutputPort<StringValue> StringOut = new("string");
+
+    public static readonly ValueField<TriggerRef> Binding =
+        new("binding", Default: new TriggerRef { PoolEntryId = "" });
+
+    public NodeDescriptor Descriptor { get; } =
+        new(
+            NodeVersion: 1,
+            Category: "Triggers",
+            Description: "A trigger that receives a string as payload and parses it into StringValue",
+            InputPorts:[],
+            OutputPorts: [StringOut.ToDescriptor()],
+            IsTrigger: true,
+            ValueFields: [Binding.ToDescriptor()]
+            );
+
+    public NodeDefaults? Defaults => null;
+
+    public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
+    {
+        string stringText = context.TriggerPayload?.ToString() is { Length: > 0 } text
+            ? text
+            : string.Empty;
+
+        StringValue stringValue = new() { Text = stringText };
+
+        byte[] contentBytes = Encoding.UTF8.GetBytes(stringValue.Text);
+        string contentRef = ContentHasher.ComputeHash(contentBytes);
+
+        await context.EventEmitter.EmitAsync(
+            SemanticEventTypes.TriggerInputReceived,
+            new { content_ref = contentRef },
+            contentRef,
+            contentBytes,
+            cancellationToken);
+
+        return NodeResult.SetOutputPort(StringOut, stringValue).Complete();
+    }
+}

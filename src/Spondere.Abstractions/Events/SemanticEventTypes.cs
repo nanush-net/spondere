@@ -10,8 +10,8 @@ namespace Spondere.Abstractions.Events;
 /// </remarks>
 public static class SemanticEventTypes
 {
-    /// <summary>Emitted when user input enters the graph.</summary>
-    public const string UserInputReceived = "Spondere.UserInputReceived";
+    /// <summary>Emitted when trigger input enters the graph.</summary>
+    public const string TriggerInputReceived = "Spondere.TriggerInputReceived";
 
     /// <summary>Emitted before inference is dispatched.</summary>
     public const string InferenceStarted = "Spondere.InferenceStarted";

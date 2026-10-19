@@ -188,6 +188,7 @@ public static class ClientServiceCollectionExtensions
         {
             NodeRegistry nodeRegistry = new();
             nodeRegistry.Register(new TriggerNode());
+            nodeRegistry.Register(new StringTriggerNode());
             nodeRegistry.Register(new StringPayloadParserNode());
             nodeRegistry.Register(new ChatEntryNode());
             nodeRegistry.Register(new LlmNode());

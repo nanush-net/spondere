@@ -67,7 +67,7 @@ public sealed class ChatExtractorNode : ExtractorBaseNode
 
         List<string> eventTypes =
         [
-            SemanticEventTypes.UserInputReceived,
+            SemanticEventTypes.TriggerInputReceived,
             SemanticEventTypes.InferenceCompleted,
             SemanticEventTypes.InferencePartial
         ];
@@ -123,7 +123,7 @@ public sealed class ChatExtractorNode : ExtractorBaseNode
     /// <returns>The conventional item type, or null when the event type contributes nothing to the context window.</returns>
     private static string? ItemTypeFor(string eventType) => eventType switch
     {
-        SemanticEventTypes.UserInputReceived => LlmContextItemTypes.UserInput,
+        SemanticEventTypes.TriggerInputReceived => LlmContextItemTypes.UserInput,
 
         SemanticEventTypes.InferenceCompleted or SemanticEventTypes.InferencePartial => LlmContextItemTypes.AssistantResponse,
 

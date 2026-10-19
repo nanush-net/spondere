@@ -88,7 +88,7 @@ internal static class ChatProjectionDefinition
                     setFields: [new FieldMapping("run_status", literalValue: "Aborted")])),
 
             new ReducerRule(
-                filters: [new FilterCondition(FilterType.EventType, SemanticEventTypes.UserInputReceived)],
+                filters: [new FilterCondition(FilterType.EventType, SemanticEventTypes.TriggerInputReceived)],
                 action: new RuleAction(
                     RuleActionType.Append,
                     targetSlot: "user_messages",
