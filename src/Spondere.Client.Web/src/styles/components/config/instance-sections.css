@@ -1,0 +1,95 @@
+/* Spondere UI - Instance config sections */
+
+/* The instance config page is two sections: the description (what the instance
+   is) and the profile (how it runs). Each saves independently, so they are
+   visually separate blocks rather than one form. */
+
+.instance-description {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  padding: var(--space-m) var(--space-l);
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  margin-bottom: var(--space-xxl);
+}
+
+.instance-description-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.instance-description-title,
+.instance-profile-title {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  letter-spacing: var(--letter-spacing-l);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+/* The description's own save pair, sitting left with its label - the label
+   names the section, the action belongs to it, and both read from the same
+   edge. */
+.instance-description-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.instance-description-save {
+  padding: var(--space-xs) var(--space-xl);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+}
+
+.instance-description-save:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.instance-description-reset {
+  padding: var(--space-xs) var(--space-xl);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.instance-description-input {
+  width: 100%;
+  padding: var(--space-m);
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+  line-height: 1.6;
+  resize: vertical;
+  min-height: 4.5rem;
+}
+
+.instance-description-input:focus {
+  outline: none;
+  border-color: var(--color-info);
+}
+
+/* The profile section: a header naming it, then the form. */
+.instance-profile-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+
+.instance-profile-header {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-xs);
+}

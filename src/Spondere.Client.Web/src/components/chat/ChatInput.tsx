@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 import { useHubs } from "../../connection/HubContext";
+import { Button } from "../ui/Button";
 
 interface ChatInputProps {
   streamId: string;
@@ -53,17 +54,13 @@ export function ChatInput({ streamId, instanceRef, runStatus, onSend }: ChatInpu
         rows={1}
       />
       {isRunning ? (
-        <button className="chat-input-button chat-input-button--stop" onClick={handleStop}>
+        <Button variant="ghost" tone="danger" onClick={handleStop}>
           Stop
-        </button>
+        </Button>
       ) : (
-        <button
-          className="chat-input-button"
-          disabled={!canSend}
-          onClick={handleSend}
-        >
+        <Button variant="solid" tone="primary" disabled={!canSend} onClick={handleSend}>
           Send
-        </button>
+        </Button>
       )}
     </div>
   );

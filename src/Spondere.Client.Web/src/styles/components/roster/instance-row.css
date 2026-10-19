@@ -90,33 +90,9 @@
   gap: 0.1rem;
 }
 
-/* -----------------------------------------------------------------------
-   Catalog variant: the same element, framed, with a promoted badge.
-   ----------------------------------------------------------------------- */
-
-.instance-row--catalog {
-  border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-s);
-  margin-bottom: 0;
-  overflow: hidden;
-}
-
-.instance-row--catalog .instance-row-card {
-  padding: 0.5rem 0.6rem;
-}
-
-/* Keep the actions visible in the catalog (a browse surface, not a hover
-   list) so the promote / new-stream / settings buttons are discoverable. */
-.instance-row--catalog .instance-row-actions {
-  opacity: 1;
-}
-
 /* Navigation highlight: a quick blink that fades out (cleared by the timer in
-   CatalogViewport). Two thin pulses over ~0.7s, then the ring is gone. */
-.instance-row--highlighted {
-  animation: nav-highlight 0.35s ease-in-out 2;
-}
-
+   catalogNavStore). Two thin pulses over ~0.7s, then the ring is gone. Shared
+   by every surface a cross-pane jump can land on. */
 @keyframes nav-highlight {
   0%,
   100% {
@@ -125,18 +101,6 @@
   50% {
     box-shadow: 0 0 0 2px var(--color-info-wash);
   }
-}
-
-/* Catalog: the archetype-name and promoted badges, right of the instance name.
-   Shrunk from the shared Badge default and capped so a long name truncates
-   rather than stretching the row. */
-.instance-row-badge {
-  font-size: var(--font-size-xxxs);
-  padding: 0 var(--space-xs);
-  max-width: 8rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 

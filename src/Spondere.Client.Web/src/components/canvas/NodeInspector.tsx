@@ -25,9 +25,13 @@ interface NodeInspectorProps {
 
 // Docked width bounds. The pane drags by its left edge (the resize handle sits
 // on the border, so dragging right shrinks and left grows).
-const INSPECTOR_DEFAULT_WIDTH = 280;
-const INSPECTOR_MIN_WIDTH = 220;
-const INSPECTOR_MAX_WIDTH = 560;
+//
+// The default is sized for the port cards: a header band holds the name, the
+// surfacing control, and three badges on one line. At 280px they did not fit and
+// the name was the first thing to be squeezed out.
+const INSPECTOR_DEFAULT_WIDTH = 380;
+const INSPECTOR_MIN_WIDTH = 300;
+const INSPECTOR_MAX_WIDTH = 720;
 
 // Node inspector: the archetype authoring surface, docked in the
 // editor viewport. Shows the selected node's full input set with its current

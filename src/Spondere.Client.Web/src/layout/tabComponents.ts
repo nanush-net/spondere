@@ -7,15 +7,15 @@ export const TabComponents = {
   viewport: 'viewport',
   config: 'config',
   admin: 'admin',
-  catalog: 'catalog',
   archetypeEditor: 'archetype-editor',
+  // Catalog entity viewports. One per entity, each its own outer tab.
+  catalogArchetypes: 'catalog-archetypes',
+  catalogInstances: 'catalog-instances',
+  catalogPools: 'catalog-pools',
   // Inner pane tabs.
   chat: 'chat',
   liveGraph: 'live-graph',
   configOverrides: 'config-overrides',
-  catalogInstances: 'catalog-instances',
-  catalogArchetypes: 'catalog-archetypes',
-  catalogPools: 'catalog-pools',
 } as const;
 
 export type TabComponent = (typeof TabComponents)[keyof typeof TabComponents];

@@ -183,6 +183,34 @@ public sealed class EntityService
         return await UpdateInstanceAsync(renamed, cancellationToken);
     }
 
+    /// <summary>Sets an instance's description, preserving every other field.</summary>
+    /// <remarks>The description is descriptive text about the instance - not part of its profile, so it never affects resolution or validation.</remarks>
+    /// <param name="instanceId">Id of the instance to update.</param>
+    /// <param name="description">The new description, or null to clear it.</param>
+    /// <param name="cancellationToken">Cancels the read and write.</param>
+    /// <returns>The updated instance, or null when the instance no longer exists, as a concurrent archive leaves it.</returns>
+    public async Task<Instance?> UpdateInstanceDescriptionAsync(
+        string instanceId,
+        string? description,
+        CancellationToken cancellationToken)
+    {
+        Instance? existing = await _instances.ReadAsync(instanceId, cancellationToken).AsTask();
+        if (existing is null)
+            return null;
+
+        Instance updated = new(
+            existing.Id,
+            existing.Name,
+            existing.ArchetypeRef,
+            existing.Profile,
+            existing.IsPublic,
+            description,
+            existing.Category,
+            existing.Tags);
+
+        return await UpdateInstanceAsync(updated, cancellationToken);
+    }
+
     /// <summary>Updates an archetype in place.</summary>
     /// <remarks>The single archetype-mutation path, which editor saves route through. Raises the archetype-updated event so the catalog cache reflects the change.</remarks>
     /// <param name="archetype">The archetype to persist.</param>

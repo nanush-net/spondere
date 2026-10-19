@@ -15,6 +15,7 @@
 @import './components/ui/editable-name.css';
 @import './components/ui/badge.css';
 @import './components/ui/icon-button.css';
+@import './components/ui/button.css';
 @import './components/ui/config-issue-badge.css';
 @import './components/ui/inputs.css';
 @import './components/shell.css';
@@ -28,7 +29,12 @@
 @import './components/chat/thinking-traces.css';
 @import './components/chat/chat-input.css';
 @import './components/config.css';
+@import './components/config/instance-sections.css';
 @import './components/catalog.css';
+@import './components/catalog/instance-table.css';
+@import './components/catalog/archetype-table.css';
+@import './components/catalog/search-bar.css';
+@import './components/catalog/pools.css';
 @import './components/canvas/canvas.css';
 @import './components/canvas/node.css';
 @import './components/canvas/archetype-editor.css';

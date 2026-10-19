@@ -34,7 +34,9 @@
   color: var(--color-text-subtle);
 }
 
-.chat-input-button {
+/* Chat's send/stop use the shared Button primitive - the input owns only their
+   placement in the row. */
+.chat-input-button-legacy {
   padding: 0.4rem 0.9rem;
   border-radius: var(--radius-m);
   border: 1px solid var(--color-primary);

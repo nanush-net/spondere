@@ -74,6 +74,9 @@
   padding: var(--space-m);
   display: flex;
   flex-direction: column;
+  /* The port cards are siblings, so they are separated by a gap rather than by
+     sharing one frame. */
+  gap: var(--space-s);
 }
 
 .node-inspector__empty {
@@ -82,20 +85,58 @@
   color: var(--color-text-subtle);
 }
 
-/* One input port row - a foldout. The header (label + badges) is always
-   visible; the body holds the controls and value editor. */
+/* -----------------------------------------------------------------------
+   Port card
+
+   One card per port, following the pool-group anatomy: a tinted header band
+   that is the fold trigger, closed by a hairline, with the port's contents in a
+   body beneath it. Collapsed, the band closes its own bottom edge and takes a
+   full radius - with nothing below it, a missing corner would read as a bug.
+
+   Elevation: the pane is bg-1, so a port card's body sits at bg-1 and its header
+   band one step up at bg-2. The cards are separated by a gap rather than by a
+   divider, because they are siblings, not one list.
+   ----------------------------------------------------------------------- */
+
 .node-inspector__port {
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  background: var(--color-bg-1);
+  overflow: hidden;
+  flex: none;
+}
+
+/* The header band: the fold trigger, the surfacing control, and the badges on
+   one line. The band is a flex row whose trigger takes the spare width, so the
+   control and the badges stay at the right edge at any pane width. */
+.node-inspector__port-head-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  padding: var(--space-xs) var(--space-s);
+  background: var(--color-bg-2);
   border-bottom: 1px solid var(--color-hairline);
+  min-width: 0;
+  transition: background 0.12s;
+}
+
+.node-inspector__port-head-row:hover {
+  background: var(--color-bg-3);
+}
+
+/* A collapsed card has no body, so its band is the whole card and the hairline
+   under it would separate it from nothing. Radix puts the state on the root. */
+.node-inspector__port[data-state="closed"] .node-inspector__port-head-row {
+  border-bottom: none;
 }
 
 .node-inspector__port-head {
   display: flex;
   align-items: center;
-  gap: var(--space-xs);
-  width: 100%;
-  padding: var(--space-xs) 0;
+  gap: var(--space-s);
+  flex: 1;
+  min-width: 0;
   text-align: left;
-  background:  var(--color-bg-2);
 }
 
 .node-inspector__port-caret {
@@ -111,14 +152,31 @@
 .node-inspector__port-body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xs);
-  padding: 0 0 var(--space-m) var(--space-4xl);
+  gap: var(--space-s);
+  padding: var(--space-m);
+  background: var(--color-bg-1);
 }
 
+/* A closed collapsible marks its content `hidden`. That attribute's `display:
+   none` comes from the browser's own stylesheet, which any author `display` rule
+   overrides - so the body's `display: flex` was resurrecting an empty padded box
+   under every collapsed card. Stated here so the rule wins. */
+.node-inspector__port-body[hidden] {
+  display: none;
+}
+
+/* The port name is the card's heading, so it outranks the labels inside it: the
+   body face at 14px bold, the same treatment the pool type headings use. A
+   humanized port name is a name, not a machine label. */
 .node-inspector__port-name {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-s);
-  color: var(--color-text-muted);
+  font-family: var(--font-body);
+  font-size: var(--font-size-m);
+  font-weight: 700;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .node-inspector__required {
@@ -146,22 +204,31 @@
   gap: var(--space-s);
 }
 
-/* The surfacing checkbox - the single graph-author control on an input. */
+/* The surfacing checkbox, sitting at the right edge of the port header. Small
+   and quiet: it is a per-input choice, not a primary action. */
 .node-inspector__surface-toggle {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-s);
+  gap: var(--space-xs);
+  flex: none;
   cursor: pointer;
   font-family: var(--font-mono);
-  font-size: var(--font-size-xxs);
+  font-size: var(--font-size-xxxs);
+  letter-spacing: var(--letter-spacing-m);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.node-inspector__surface-toggle:hover {
   color: var(--color-text-muted);
 }
 
 .node-inspector__surface-toggle input[type="checkbox"] {
-  width: 13px;
-  height: 13px;
+  width: 12px;
+  height: 12px;
   accent-color: var(--color-primary);
   cursor: pointer;
+  margin: 0;
 }
 
 .node-inspector__toggle,

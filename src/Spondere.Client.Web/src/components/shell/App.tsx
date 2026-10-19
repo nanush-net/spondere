@@ -12,6 +12,7 @@ import { TooltipProvider } from '@radix-ui/react-tooltip';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TopBar } from './TopBar';
 import { IconBar } from './IconBar';
+import { CATALOG_ENTITIES, type CatalogEntity } from './catalogEntities';
 import { RosterPanel } from '../roster/RosterPanel';
 import { StatusBar } from './StatusBar';
 import { ViewportContent } from '../viewport/ViewportContent';
@@ -19,13 +20,16 @@ import { ViewportTabSync } from '../viewport/ViewportTabSync';
 import { InstanceConfigPage } from '../config/InstanceConfigPage';
 import { ConfigUnsavedDot, ArchetypeUnsavedDot } from '../ui/UnsavedDot';
 import { AdminViewport } from '../admin/AdminViewport';
-import { CatalogViewport } from '../catalog/CatalogViewport';
+import { ArchetypesViewport } from '../catalog/ArchetypesViewport';
+import { InstancesViewport } from '../catalog/InstancesViewport';
+import { PoolsViewport } from '../catalog/PoolsViewport';
 import { ArchetypeEditorViewport } from '../canvas/ArchetypeEditorViewport';
 import { renderTabIcon } from './tabIcons';
 import { CloseGuardHost } from './CloseGuardHost';
 import { CrashDraftRecovery } from '../canvas/CrashDraftRecovery';
 import { createOuterModel } from '../../layout/outerModel';
 import { TabComponents } from '../../layout/tabComponents';
+import { useCatalogNavStore } from '../../store/catalogNavStore';
 import { scopeKey } from '../../lib/scopeKey';
 import { HubProvider, useHubs } from '../../connection/HubContext';
 import { useRoster } from '../../queries/useRoster';
@@ -60,6 +64,17 @@ function isRosterVisible(model: Model): boolean {
   return node instanceof TabNode && node.isSelected();
 }
 
+// Tab id of the admin viewport. One tab, stable id.
+const ADMIN_TAB_ID = 'admin';
+
+// The selected outer tab's id. Every destination in the icon strip is an outer
+// tab, so one value drives all of their active states - and it follows every
+// path in: icon click, tab click, or a cross-pane jump. Derived from the model,
+// never stored as its own flag.
+function selectedTabId(model: Model): string | null {
+  return model.getActiveTabset()?.getSelectedNode()?.getId() ?? null;
+}
+
 export function App() {
   const [model] = useState<Model>(() => createOuterModel());
   const modelRef = useRef(model);
@@ -69,6 +84,7 @@ export function App() {
   const closeRequestRef = useRef<((tabId: string) => void) | null>(null);
   const getModel = useCallback(() => modelRef.current, []);
   const [rosterVisible, setRosterVisible] = useState(() => isRosterVisible(model));
+  const [selectedTab, setSelectedTab] = useState<string | null>(() => selectedTabId(model));
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -87,10 +103,12 @@ export function App() {
     modelRef.current.doAction(Actions.selectTab('roster-tab'));
   }, []);
 
-  // Re-derive roster visibility after every layout action (selectTab toggles the
-  // border). setState bails when the value is unchanged, so this stays cheap.
+  // Re-derive roster visibility and the selected tab after every layout action
+  // (selectTab toggles the border). setState bails when the value is unchanged,
+  // so this stays cheap.
   const handleModelChange = useCallback(() => {
     setRosterVisible(isRosterVisible(modelRef.current));
+    setSelectedTab(selectedTabId(modelRef.current));
   }, []);
 
   // Open a viewport tab for a stream. If the tab already exists, select it.
@@ -126,19 +144,49 @@ export function App() {
       type: 'tab',
       name: 'Admin',
       component: TabComponents.admin,
-      id: 'admin',
+      id: ADMIN_TAB_ID,
     });
   }, []);
 
-  // Open the catalog viewport (outer tab). Single tab. Same pattern as admin.
-  const openCatalogViewport = useCallback(() => {
+  // Open a catalog entity's viewport (outer tab). One tab per entity; the tab
+  // id is stable, so a second click selects the open tab rather than adding a
+  // duplicate. The catalog itself is not a tab - the entity is the surface.
+  const openCatalogEntity = useCallback((entity: CatalogEntity) => {
     openTab(modelRef.current, {
       type: 'tab',
-      name: 'Catalog',
-      component: TabComponents.catalog,
-      id: 'catalog',
+      name: entity.label,
+      component: entity.component,
+      id: entity.tabId,
     });
   }, []);
+
+  // Cross-pane navigation: from an instance to its archetype. Switches to the
+  // Archetypes viewport and blinks the row, so the destination is findable.
+  const showArchetype = useCallback((archetypeId: string) => {
+    const entity = CATALOG_ENTITIES.find(
+      (candidate) => candidate.component === TabComponents.catalogArchetypes,
+    );
+    if (!entity) return;
+
+    openCatalogEntity(entity);
+    useCatalogNavStore.getState().highlightArchetype(archetypeId);
+  }, [openCatalogEntity]);
+
+  // Switch to the Instances viewport scoped to one archetype. The filter is
+  // set before the tab opens, so the destination renders already scoped rather
+  // than flashing the full list first.
+  const showInstancesOfArchetype = useCallback(
+    (archetypeId: string) => {
+      const entity = CATALOG_ENTITIES.find(
+        (candidate) => candidate.component === TabComponents.catalogInstances,
+      );
+      if (!entity) return;
+
+      useCatalogNavStore.getState().setInstanceFilters([archetypeId]);
+      openCatalogEntity(entity);
+    },
+    [openCatalogEntity],
+  );
 
   // Open the archetype editor (outer tab). One tab per archetype; the entity
   // already exists before the editor opens.
@@ -170,7 +218,8 @@ export function App() {
               <IconBar
                 rosterVisible={rosterVisible}
                 onToggleRoster={toggleRoster}
-                onOpenCatalog={openCatalogViewport}
+                selectedTabId={selectedTab}
+                onOpenCatalogEntity={openCatalogEntity}
                 onOpenAdmin={openAdminViewport}
                 avatarInitials="MT"
               />
@@ -211,8 +260,8 @@ export function App() {
                   onAuxMouseClick={(node, event) => {
                     // Middle-click closes a viewport tab (the same as the X).
                     // Only the outer layout wires this - pane tabs inside a
-                    // viewport are untouched. Non-closeable tabs (the roster
-                    // border) are skipped.
+                    // stream viewport are untouched. Non-closeable tabs (the
+                    // roster border) are skipped.
                     if (event.button !== 1) return;
                     if (node instanceof TabNode && node.isCloseable()) {
                       closeRequestRef.current?.(node.getId());
@@ -260,14 +309,27 @@ export function App() {
                       return <AdminViewport />;
                     }
 
-                    if (component === TabComponents.catalog) {
+                    if (component === TabComponents.catalogArchetypes) {
                       return (
-                        <CatalogViewport
-                          onOpenStream={openViewport}
-                          onOpenConfig={openConfigViewport}
+                        <ArchetypesViewport
+                          onShowInstancesOfArchetype={showInstancesOfArchetype}
                           onOpenArchetypeEditor={openArchetypeEditor}
                         />
                       );
+                    }
+
+                    if (component === TabComponents.catalogInstances) {
+                      return (
+                        <InstancesViewport
+                          onOpenStream={openViewport}
+                          onOpenConfig={openConfigViewport}
+                          onOpenArchetype={showArchetype}
+                        />
+                      );
+                    }
+
+                    if (component === TabComponents.catalogPools) {
+                      return <PoolsViewport />;
                     }
 
                     if (component === TabComponents.archetypeEditor) {

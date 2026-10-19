@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Undo2, Pencil, TriangleAlert, X } from "lucide-react";
 import { Tooltip } from "../ui/Tooltip";
+import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 import { FieldWidget, hasEditToggle } from "./FieldWidget";
 import { PoolEntryPicker } from "./PoolEntryPicker";
 import { humanizeName } from "./fieldLabels";
@@ -101,13 +103,14 @@ export function ConfigField({
         )}
 
         {hasEditToggle(typeDefinition) && !usingPool && (
-          <button
-            type="button"
-            className="config-field-edit"
+          <Button
+            size="s"
+            variant="ghost"
+            icon={editing ? undefined : Pencil}
             onClick={() => setEditing((e) => !e)}
           >
-            {editing ? "Done" : <><Pencil size={11} /> Edit</>}
-          </button>
+            {editing ? "Done" : "Edit"}
+          </Button>
         )}
 
         {isBoth && (
@@ -131,27 +134,27 @@ export function ConfigField({
         <div className="config-field-actions">
           {overridden && (
             <Tooltip content="Revert override" side="top">
-              <button
-                type="button"
-                className="config-field-revert"
+              <IconButton
+                icon={Undo2}
+                tooltip="Revert override"
+                framed
+                size={22}
+                iconSize={12}
                 onClick={onRevert}
-                aria-label="Revert override"
-              >
-                <Undo2 size={12} />
-              </button>
+              />
             </Tooltip>
           )}
 
           {isSet && onUnset && (
             <Tooltip content="Unset - inherit from the level below" side="top">
-              <button
-                type="button"
-                className="config-field-unset"
+              <IconButton
+                icon={X}
+                tooltip="Unset value"
+                framed
+                size={22}
+                iconSize={12}
                 onClick={onUnset}
-                aria-label="Unset value"
-              >
-                <X size={12} />
-              </button>
+              />
             </Tooltip>
           )}
         </div>

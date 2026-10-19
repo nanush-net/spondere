@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { IconButton } from '../ui/IconButton';
 import type { EventStream } from '../../types/wire';
 import { useHubs } from '../../connection/HubContext';
@@ -35,7 +35,7 @@ export function StreamRow({ stream, onOpen }: StreamRowProps) {
         />
       </div>
       <div className="stream-row-actions">
-        <IconButton icon={X} tooltip="Archive stream" size={20} iconSize={12} onClick={handleDelete} />
+        <IconButton icon={Trash2} tooltip="Archive stream" size={20} iconSize={12} onClick={handleDelete} />
       </div>
     </div>
   );

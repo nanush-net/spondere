@@ -1,5 +1,6 @@
 import { PromotedBadge } from "../ui/PromotedBadge";
 import { EditableName } from "../ui/EditableName";
+import { Button } from "../ui/Button";
 
 interface ConfigHeaderProps {
   // Leftmost title naming the config scope ("Instance"). Omitted when the
@@ -60,17 +61,18 @@ export function ConfigHeader({
       {promoted && <PromotedBadge />}
       <span className="config-header-divider" />
       {onOpenArchetype && (
-        <button className="config-header-open" onClick={onOpenArchetype}>
+        <Button variant="ghost" onClick={onOpenArchetype}>
           Open Archetype
-        </button>
+        </Button>
       )}
-      <button
-        className={`config-header-save${dirty ? " config-header-save--dirty" : ""}`}
+      <Button
+        variant="solid"
+        tone={dirty ? "primary" : "neutral"}
         onClick={onSave}
         disabled={saving || !dirty}
       >
         {saving ? "Saving…" : "Save"}
-      </button>
+      </Button>
     </div>
   );
 }

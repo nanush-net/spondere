@@ -9,6 +9,13 @@
   background: var(--color-bg-0);
 }
 
+/* A pane whose content manages its own scrolling: the surface fills the pane and
+   each region inside it scrolls separately, so a header never leaves the screen
+   because a list below it is long. The pane itself does not scroll. */
+.catalog-pane--fill {
+  overflow: hidden;
+}
+
 .catalog-list {
   display: flex;
   flex-direction: column;
@@ -37,96 +44,6 @@
   background: var(--color-primary-wash);
   color: var(--color-text);
   border-color: var(--color-primary-deep);
-}
-
-/* -----------------------------------------------------------------------
-   Archetype row (mirrors the framed instance row)
-   ----------------------------------------------------------------------- */
-
-.catalog-archetype-row-wrap {
-  border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-s);
-  overflow: hidden;
-  transition: box-shadow 0.12s;
-}
-
-/* Navigation highlight: a quick blink that fades out (cleared by the timer in
-   CatalogViewport). Two thin pulses over ~0.7s, then the ring is gone. */
-.catalog-archetype-row-wrap--highlighted {
-  animation: nav-highlight 0.35s ease-in-out 2;
-}
-
-.catalog-archetype-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-s);
-  padding: 0.5rem 0.6rem;
-  background: transparent;
-  transition: background 0.12s;
-}
-
-.catalog-archetype-row:hover {
-  background: var(--color-info-wash);
-}
-
-.catalog-archetype-caret {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 0.8rem;
-  background: transparent;
-  border: none;
-  color: var(--color-text-subtle);
-  cursor: pointer;
-  padding: 0;
-  flex: none;
-}
-
-.catalog-archetype-instances {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  padding: 0 var(--space-m) var(--space-m) var(--space-5xl);
-}
-
-.catalog-archetype-instance {
-  font-family: var(--font-body);
-  font-size: var(--font-size-s);
-  color: var(--color-text-muted);
-  text-align: left;
-  padding: 0;
-  cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.catalog-archetype-instance:hover {
-  color: var(--color-text);
-}
-
-.catalog-archetype-main {
-  display: flex;
-  align-items: center;
-  gap: var(--space-s);
-  flex: 1;
-  min-width: 0;
-}
-
-.catalog-archetype-name {
-  font-family: var(--font-body);
-  font-size: 0.82rem;
-  color: var(--color-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.catalog-archetype-meta {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xxs);
-  color: var(--color-text-subtle);
-  flex: none;
 }
 
 /* -----------------------------------------------------------------------
@@ -277,31 +194,7 @@
   gap: var(--space-xs);
 }
 
-.pool-manager-save-btn {
-  padding: var(--space-xs) var(--space-xl);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  border-radius: var(--radius-s);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-}
-
-.pool-manager-save-btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.pool-manager-cancel-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-  padding: var(--space-xs) var(--space-xl);
-  border: 1px solid var(--color-hairline-strong);
-  border-radius: var(--radius-s);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-}
+/* Pool action rows use the shared Button primitive - this only arranges them. */
 
 .pool-manager-entry-name {
   font-family: var(--font-body);

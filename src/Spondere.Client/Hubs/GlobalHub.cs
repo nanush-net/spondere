@@ -294,6 +294,14 @@ public sealed class GlobalHub : Hub
     public Task<Instance?> RenameInstance(string instanceId, string name)
         => _entityService.RenameInstanceAsync(instanceId, name, Context.ConnectionAborted);
 
+    /// <summary>Sets an instance's description.</summary>
+    /// <remarks>Read-modify-writes the description, preserving every other field.</remarks>
+    /// <param name="instanceId">Id of the instance to update.</param>
+    /// <param name="description">The new description, or null to clear it.</param>
+    /// <returns>The updated instance, or null when it does not exist.</returns>
+    public Task<Instance?> UpdateInstanceDescription(string instanceId, string? description)
+        => _entityService.UpdateInstanceDescriptionAsync(instanceId, description, Context.ConnectionAborted);
+
     /// <summary>Adds an instance to the current user's roster.</summary>
     /// <param name="instanceRef">Id of the instance to add.</param>
     /// <returns>The created promotion record. Never null.</returns>

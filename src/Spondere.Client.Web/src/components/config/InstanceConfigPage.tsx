@@ -9,6 +9,7 @@ import { useRenameInstance } from "../../queries/useRenameInstance";
 import { useConfigStore } from "../../store/configStore";
 import { ConfigHeader } from "./ConfigHeader";
 import { ConfigForm } from "./ConfigForm";
+import { InstanceDescriptionSection } from "./InstanceDescriptionSection";
 import { isDirty, buildProfile } from "../../lib/configUtils";
 import { scopeKey } from "../../lib/scopeKey";
 import type { ConfigPageLayout } from "../../types/wire";
@@ -102,15 +103,24 @@ export function InstanceConfigPage({
         onOpenArchetype={() => onOpenArchetype(archetypeId, archetype?.name ?? "Untitled")}
         onRenameTitle={(next) => renameInstance.mutate({ instanceId, name: next })}
       />
-      <ConfigForm
-        surface={surface}
-        layout={layout}
-        values={values}
-        sources={sources}
-        issues={[...surface.issues, ...(profileIssues ?? [])]}
-        onUnset={handleUnset}
-        onChange={handleChange}
-      />
+      {/* Two sections: what the instance is (description), then how it runs
+          (profile). Each saves independently. */}
+      <InstanceDescriptionSection instanceId={instanceId} description={instance?.description} />
+
+      <section className="instance-profile-section">
+        <header className="instance-profile-header">
+          <span className="instance-profile-title">Profile</span>
+        </header>
+        <ConfigForm
+          surface={surface}
+          layout={layout}
+          values={values}
+          sources={sources}
+          issues={[...surface.issues, ...(profileIssues ?? [])]}
+          onUnset={handleUnset}
+          onChange={handleChange}
+        />
+      </section>
     </div>
   );
 }

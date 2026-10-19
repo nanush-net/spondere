@@ -1,0 +1,384 @@
+/* Spondere UI - Catalog instance table */
+
+/* Instances carry enough honest attributes to hold columns: name, archetype,
+   stream count, promoted and profile state. One instance per row, aligned to a
+   column header, so the surface reads as a table rather than a list of names.
+
+   Width is capped: a full-bleed row on a wide screen strands its right-hand
+   columns far from the names they belong to. Past the cap the surface centres
+   its content column instead of stretching.
+
+   Elevation ladder: the page sits at bg-0, each card one step up at bg-2, hover
+   one step higher at bg-3, and an expanded card's streams at bg-1 - recessed
+   beneath the card but still above the page. */
+
+/* The pane's content column: capped, centred, and the whole surface (create
+   section + table) shares it. */
+.instance-surface {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxl);
+  width: 100%;
+  max-width: 1120px;
+}
+
+/* -----------------------------------------------------------------------
+   Create section
+   ----------------------------------------------------------------------- */
+
+/* One step below the table container: the create section is a peer of the list
+   section, not a raised card sitting above it. */
+.instance-create {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  padding: var(--space-m) var(--space-l);
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+}
+
+.instance-create-header {
+  display: flex;
+  align-items: center;
+}
+
+.instance-create-title {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  letter-spacing: var(--letter-spacing-l);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.instance-create-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-m);
+}
+
+.instance-create-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 12rem;
+}
+
+/* The name takes the spare width; archetype stays at its natural size. */
+.instance-create-field--grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.instance-create-label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  letter-spacing: var(--letter-spacing-m);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.instance-create-input {
+  width: 100%;
+  padding: var(--space-s) var(--space-m);
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+}
+
+.instance-create-input:focus {
+  outline: none;
+  border-color: var(--color-info);
+}
+
+.instance-create-input:disabled {
+  color: var(--color-text-subtle);
+  cursor: default;
+}
+
+.instance-create-submit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-s) var(--space-xl);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-m);
+  white-space: nowrap;
+  flex: none;
+  transition: opacity 0.12s;
+}
+
+.instance-create-submit:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* -----------------------------------------------------------------------
+   Table
+   ----------------------------------------------------------------------- */
+
+/* The list's own section: a header naming it, then the table inside a container
+   one step below the raised create card. Without that step the create card and
+   the rows share an elevation and read as one undifferentiated block. */
+.instance-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+/* Section header: the name and the count, matching the create section's label
+   treatment so both read as sections rather than stray headings. */
+.instance-section-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  padding: 0 var(--space-xs);
+}
+
+.instance-section-title {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  letter-spacing: var(--letter-spacing-l);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.instance-section-count {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-text-subtle);
+}
+
+
+
+/* One grid definition shared by the column header and every card header, so the
+   columns line up down the whole list. Custom properties inherit, so this is set
+   once on the table. */
+.instance-table {
+  /* The name column takes the spare width but is capped, so the archetype
+     column stays near it instead of being pushed to the far side of a wide
+     row. A uniform gutter separates every column. */
+  /* The description takes every spare pixel. The name is sized for a label, and
+     the badge and icon columns are sized for their contents rather than for
+     their headings - a badge and four icons need far less room than a column
+     label suggests. */
+  --instance-row-grid:
+    1.1rem                  /* expand caret */
+    minmax(7rem, 10rem)     /* instance */
+    minmax(0, 1fr)          /* description */
+    minmax(4.5rem, 7rem)    /* archetype */
+    minmax(4.5rem, 6rem)    /* visibility */
+    5.5rem;                 /* actions */
+
+  --instance-row-gap: var(--space-m);
+
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-s);
+  background: var(--color-bg-0);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-m);
+}
+
+/* Column labels. Mono eyebrow treatment - the same language the viewport
+   headers use - so the surface reads as an interface rather than a list. */
+.instance-table-head {
+  display: grid;
+  grid-template-columns: var(--instance-row-grid);
+  align-items: center;
+  gap: var(--instance-row-gap);
+  padding: 0.45rem 0.7rem;
+  margin: calc(var(--space-s) * -1) calc(var(--space-s) * -1) 0;
+  background: var(--color-bg-1);
+  border-bottom: 1px solid var(--color-hairline);
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  letter-spacing: var(--letter-spacing-l);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+/* One instance per row, one card per instance. */
+.instance-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  padding-top: var(--space-s);
+}
+
+/* One instance and its streams. The card is the raised part; the streams below
+   it are recessed one step, still above the page. */
+.instance-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+  transition: background 0.12s;
+}
+
+/* Hover takes the info wash - the app's affordance hue - rather than another
+   elevation step, so a row reads as actionable instead of raised. */
+.instance-card:hover {
+  background: var(--color-info-wash);
+}
+
+/* Navigation highlight: the shared blink (keyframes live in instance-row.css). */
+.instance-card--highlighted {
+  animation: nav-highlight 0.35s ease-in-out 2;
+}
+
+/* The card's header is the whole click target: anywhere on it expands or
+   collapses the streams. Interactive children stop propagation so they do
+   their own job instead. */
+.instance-card-header {
+  display: grid;
+  grid-template-columns: var(--instance-row-grid);
+  align-items: center;
+  gap: var(--instance-row-gap);
+  padding: 0.55rem 0.7rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.instance-card-caret {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--color-text-subtle);
+  cursor: pointer;
+  flex: none;
+}
+
+.instance-card-caret:hover {
+  color: var(--color-text);
+}
+
+/* The name cell holds the editable name. It sizes to the name rather than
+   filling its column, so the empty space to its right still belongs to the
+   header and toggles the row - only the text itself opts out of the toggle, so
+   a double-click there starts a rename. */
+.instance-card-name-cell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.instance-card-name {
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  color: var(--color-text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.instance-card-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+/* The description truncates to one line with an ellipsis. It is text, not a
+   control: clicking it belongs to the header and opens the streams. */
+.instance-card-description {
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  color: var(--color-text-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+  line-height: 1.4;
+}
+
+/* Pinned to the right edge of its column, so the icons line up down the list.
+   Always visible: this is a browse surface, so actions are part of the card. */
+/* Right-aligned as a group. The icons' own boxes carry no trailing margin, so
+   the group's last icon lands flush with the column's right edge. */
+.instance-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+/* The archetype badge shrinks from the shared default and truncates rather than
+   widening its column. */
+.instance-card-badge {
+  font-size: var(--font-size-xxxs);
+  padding: 0 var(--space-xs);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* -----------------------------------------------------------------------
+   Expanded: the streams section
+   ----------------------------------------------------------------------- */
+
+/* One step above the table container it sits in, and level with the row header
+   it belongs to - the streams are the row's own body, not part of the list's
+   background. */
+.instance-card-detail {
+  padding: 0.5rem 0.7rem 0.65rem;
+  background: var(--color-bg-1);
+  border-top: 1px solid var(--color-hairline);
+}
+
+/* The section is named, and its header holds the count and the action at
+   opposite ends - so the width works here too. */
+.instance-streams-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.4rem;
+  margin-bottom: 0.4rem;
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.instance-streams-title {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  letter-spacing: var(--letter-spacing-l);
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+/* The button primitive owns the look; this only places it at the section's
+   right edge. */
+.instance-streams-new {
+  margin-left: auto;
+}
+
+.instance-streams-empty {
+  display: block;
+  padding: 0.2rem 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-subtle);
+}
+
+/* A stream row inside a card sits on the recessed detail, so its hover takes it
+   back up one step rather than washing it with the info hue. */
+.instance-card-detail .stream-row-card:hover {
+  background: var(--color-bg-2);
+}

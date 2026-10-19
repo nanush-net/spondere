@@ -1,0 +1,240 @@
+/* Spondere UI - Catalog archetype table */
+
+/* An archetype carries real attributes - node count, instance count, validation
+   state - so it holds columns the way the instance table does. One archetype per
+   row, aligned to a column header.
+
+   The scaffolding here mirrors instance-table.css deliberately: both surfaces are
+   the same kind of thing, so they read the same. Folding the two into one shared
+   table primitive is the obvious next step, and is left for when the instance
+   table is next opened.
+
+   Width is capped for the same reason: a full-bleed row on a wide screen strands
+   its count columns far from the names they belong to.
+
+   Elevation ladder: page at bg-0, table container at bg-0, rows one step up at
+   bg-2, hover washes with the info hue rather than another elevation step. */
+
+.archetype-surface {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxl);
+  width: 100%;
+  max-width: 1120px;
+}
+
+/* -----------------------------------------------------------------------
+   Section
+   ----------------------------------------------------------------------- */
+
+.archetype-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+/* The section header names the surface and carries its one action. An
+   archetype needs no create form - its name and graph both belong to the
+   editor - so the action lives here rather than in a card of its own. */
+.archetype-section-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  padding: 0 var(--space-xs);
+}
+
+.archetype-section-title {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  letter-spacing: var(--letter-spacing-l);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.archetype-section-count {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-text-subtle);
+}
+
+/* The buttons own their look; this places the pair at the right edge. */
+.archetype-section-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-left: auto;
+}
+
+/* -----------------------------------------------------------------------
+   Table
+   ----------------------------------------------------------------------- */
+
+/* The row splits into three regions: the main block (name, node count, status),
+   the instance count, and the action. The main block carries its own sub-grid so
+   the name can take every spare pixel while the counts and the badge stay near
+   it, instead of being spread across a wide row.
+
+   The sub-grid is a custom property too, set once here, so the column header and
+   every row agree on it without repeating the definition. */
+.archetype-table {
+  --archetype-main-grid:
+    minmax(0, 1fr)          /* archetype name */
+    5rem                    /* nodes */
+    8rem;                   /* status */
+
+  --archetype-main-gap: var(--space-m);
+
+  /* Instances and the action column are fixed widths, not `auto`: the column
+     header and every row are separate grid containers, so an `auto` column
+     would resolve against each one's own contents and the header's empty cell
+     would collapse to nothing - which is exactly what pushes the header out of
+     line with the rows beneath it. */
+  --archetype-row-grid:
+    minmax(0, 1fr)          /* main block */
+    6rem                    /* instances */
+    4.5rem;                 /* actions */
+
+  --archetype-row-gap: var(--space-l);
+
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-s);
+  background: var(--color-bg-0);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-m);
+}
+
+/* Column labels: the same mono eyebrow treatment the instance table uses. */
+.archetype-table-head {
+  display: grid;
+  grid-template-columns: var(--archetype-row-grid);
+  align-items: center;
+  gap: var(--archetype-row-gap);
+  padding: 0.45rem 0.7rem;
+  margin: calc(var(--space-s) * -1) calc(var(--space-s) * -1) 0;
+  background: var(--color-bg-1);
+  border-bottom: 1px solid var(--color-hairline);
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  letter-spacing: var(--letter-spacing-l);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.archetype-table-head-main {
+  display: grid;
+  grid-template-columns: var(--archetype-main-grid);
+  align-items: center;
+  gap: var(--archetype-main-gap);
+}
+
+.archetype-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  padding-top: var(--space-s);
+}
+
+/* -----------------------------------------------------------------------
+   Row
+   ----------------------------------------------------------------------- */
+
+.archetype-row {
+  display: grid;
+  grid-template-columns: var(--archetype-row-grid);
+  align-items: center;
+  gap: var(--archetype-row-gap);
+  padding: 0.4rem 0.7rem;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.archetype-row:hover {
+  background: var(--color-info-wash);
+}
+
+/* Keyboard focus is the same affordance as hover, so a row reached by Tab reads
+   as reachable. */
+.archetype-row:focus-visible {
+  outline: none;
+  border-color: var(--color-info);
+}
+
+/* Navigation highlight: the shared blink (keyframes live in instance-row.css). */
+.archetype-row--highlighted {
+  animation: nav-highlight 0.35s ease-in-out 2;
+}
+
+/* The row's main block. It is the row's click target and carries the tooltip, so
+   it fills its column - the name truncates inside it rather than sizing to its
+   text, because the whole block opens the editor. */
+.archetype-row-main {
+  display: grid;
+  grid-template-columns: var(--archetype-main-grid);
+  align-items: center;
+  gap: var(--archetype-main-gap);
+  min-width: 0;
+}
+
+.archetype-row-name {
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  color: var(--color-text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.12s;
+}
+
+.archetype-row:hover .archetype-row-name {
+  color: var(--color-info);
+}
+
+.archetype-row-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+/* Counts are figures, so they sit in mono and stay tabular down the column. */
+.archetype-row-count {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.archetype-row-count--zero {
+  color: var(--color-text-subtle);
+}
+
+/* The instance count is the way to the instances themselves - the relationship
+   is navigation, not a nested list. Only a non-zero count is a control. */
+.archetype-row-instances {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+  transition: color 0.12s;
+}
+
+.archetype-row-instances:hover {
+  color: var(--color-info);
+}
+
+.archetype-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}

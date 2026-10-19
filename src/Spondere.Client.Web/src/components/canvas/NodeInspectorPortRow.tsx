@@ -48,10 +48,8 @@ const CONVERGENCE_MEANING: Record<string, string> = {
   Or: "OR - fires on the first arrival, once per batch of arrivals.",
 };
 
-// The surfacing checkbox's explanation. One sentence on what checking it does
-// and what unchecking it means instead.
-const SURFACE_HINT =
-  "Adds this input to the config page, where each instance sets its own value. Uncheck to pin a value on the graph instead - a fixed value that no instance can change.";
+// The surfacing checkbox's explanation, shown on hover beside its label.
+const SURFACE_HINT = "Surface input to instance config profile";
 
 // One graph-author edit to a node's config. Surface starts clean (drops any
 // fixed value); unsurface drops the surfacing flag and the value; fix stores a
@@ -236,36 +234,19 @@ interface PortControlsProps {
   onToggleEdit: () => void;
 }
 
-// The graph-author edit affordances. The surfacing checkbox is the single
-// control: checked surfaces the input to the config page, unchecked pins a
-// value on the graph. Renders nothing when the port offers no choice
-// (connected, pool-backed, or an unregistered type).
-function PortControls({ view, applyEdit, onToggleEdit }: PortControlsProps) {
-  const { port, state, canToggle, editingThis } = view;
+// The graph-author edit affordance for a value that can be edited in place.
+// The surfacing control lives in the port header, not here. Renders nothing
+// when the port has no editable value.
+function PortControls({ view, onToggleEdit }: PortControlsProps) {
+  const { port, editingThis } = view;
   const showEditToggle = hasEditToggle(port.typeDefinition);
-  if (!(canToggle || showEditToggle)) return null;
+  if (!showEditToggle) return null;
 
   return (
     <div className="node-inspector__port-controls">
-      {canToggle && (
-        <Tooltip content={SURFACE_HINT} side="right">
-          <label className="node-inspector__surface-toggle">
-            <input
-              type="checkbox"
-              checked={state === "Surfaced"}
-              onChange={(event) =>
-                applyEdit({ kind: event.target.checked ? "surface" : "unsurface" })
-              }
-            />
-            <span>Surface input to config</span>
-          </label>
-        </Tooltip>
-      )}
-      {showEditToggle && (
-        <button type="button" className="node-inspector__edit" onClick={onToggleEdit}>
-          {editingThis ? "Done" : "Edit"}
-        </button>
-      )}
+      <button type="button" className="node-inspector__edit" onClick={onToggleEdit}>
+        {editingThis ? "Done" : "Edit"}
+      </button>
     </div>
   );
 }
@@ -283,16 +264,39 @@ export function PortRow({ view, applyEdit, onToggleEdit }: PortRowProps) {
 
   return (
     <Collapsible.Root className="node-inspector__port" defaultOpen>
-      <Collapsible.Trigger className="node-inspector__port-head">
-        <ChevronRight className="node-inspector__port-caret" size={12} />
-        <Tooltip content={port.typeName} side="right">
-          <span className="node-inspector__port-name">
-            {humanizeName(port.name)}
-            {port.required && <span className="node-inspector__required"> *</span>}
-          </span>
-        </Tooltip>
+      {/* The header row holds the foldout trigger and, beside it, the surfacing
+          control. The control sits outside the trigger: it is a checkbox, and a
+          click on it must not also collapse the port. */}
+      <div className="node-inspector__port-head-row">
+        <Collapsible.Trigger className="node-inspector__port-head">
+          <ChevronRight className="node-inspector__port-caret" size={13} />
+          <Tooltip content={port.typeName} side="right">
+            <span className="node-inspector__port-name">
+              {humanizeName(port.name)}
+              {port.required && <span className="node-inspector__required"> *</span>}
+            </span>
+          </Tooltip>
+        </Collapsible.Trigger>
+
+        {/* Reading order across the header: name, then the surfacing choice,
+            then the port's state badges at the right edge. */}
+        {view.canToggle && (
+          <Tooltip content={SURFACE_HINT} side="top">
+            <label className="node-inspector__surface-toggle">
+              <input
+                type="checkbox"
+                checked={view.state === "Surfaced"}
+                onChange={(event) =>
+                  applyEdit({ kind: event.target.checked ? "surface" : "unsurface" })
+                }
+              />
+              <span>To Config</span>
+            </label>
+          </Tooltip>
+        )}
+
         <PortBadges view={view} />
-      </Collapsible.Trigger>
+      </div>
 
       <Collapsible.Content className="node-inspector__port-body">
         {state === "Connected" && (

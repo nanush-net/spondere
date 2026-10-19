@@ -1,0 +1,607 @@
+/* Spondere UI - Catalog pools */
+
+/* Pools are a collection of collections: a type owns pools, a pool owns entries.
+   A single flat surface cannot show two levels without nesting an expander
+   inside an expander, so this surface splits instead - the inventory on the
+   left, the selected pool's entries on the right.
+
+   Two panels, each with its own header band and its own scroll. The bands are
+   what make the split legible: without them the two halves are the same dark
+   field separated by a gap, and the eye has no edge to hold on to.
+
+   Elevation: page at bg-0, panels at bg-1, header bands and rows at bg-2, hover
+   washes with the info hue. */
+
+.pools-surface {
+  display: grid;
+  grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr);
+  gap: var(--space-xl);
+  align-items: stretch;
+  /* Fills the pane so each panel scrolls on its own instead of the whole
+     surface scrolling and taking both headers out of view. */
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 1400px;
+}
+
+/* -----------------------------------------------------------------------
+   Panels (both halves)
+   ----------------------------------------------------------------------- */
+
+/* One panel: a border, a header band, and a scrolling body. The inventory and
+   the detail share this shape, so the split reads as two of the same thing
+   rather than two different inventions. */
+.pools-inventory,
+.pools-detail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+}
+
+/* The header band: a step above the panel, closed by a hairline. This is the
+   edge that tells the eye where one region ends and the next begins. */
+.pools-inventory-header,
+.pools-detail-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  flex: none;
+  padding: var(--space-s) var(--space-m);
+  background: var(--color-bg-2);
+  border-bottom: 1px solid var(--color-hairline);
+  min-width: 0;
+}
+
+.pools-inventory-body,
+.pools-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-m);
+}
+
+/* -----------------------------------------------------------------------
+   Inventory header
+   ----------------------------------------------------------------------- */
+
+.pools-inventory-title {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  letter-spacing: var(--letter-spacing-l);
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.pools-inventory-count {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-subtle);
+}
+
+.pools-inventory-action {
+  margin-left: auto;
+}
+
+/* -----------------------------------------------------------------------
+   Inventory list
+   ----------------------------------------------------------------------- */
+
+.pools-inventory-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+}
+
+/* A type and its pools. The gap between groups is what separates one type's
+   pools from the next; inside a group the rows are divided by hairlines. */
+.pool-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* The type label sits on its own tinted band, so a group of pools is a visible
+   block rather than a heading followed by loose rows. The whole band is the
+   collapse control, so it is a button: full width, left-aligned, and it keeps
+   its shape when the group below it folds away. */
+.pool-group-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  width: 100%;
+  padding: var(--space-xs) var(--space-s);
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+  border-bottom: none;
+  text-align: left;
+  transition: background 0.12s;
+}
+
+.pool-group-header:hover {
+  background: var(--color-bg-3);
+}
+
+/* A collapsed group closes its own bottom edge: with nothing beneath it, the
+   band is the whole block and a missing corner would read as a rendering bug. */
+.pool-group--collapsed .pool-group-header {
+  border-bottom: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+}
+
+.pool-group-caret {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--color-text-subtle);
+}
+
+.pool-group-header:hover .pool-group-caret {
+  color: var(--color-text);
+}
+
+/* The type heading is the largest label in the panel: it names a group of pools,
+   so it has to outrank the pool names beneath it rather than match them. Set in
+   the body face, because a humanized name is a name - the mono uppercase eyebrow
+   belongs to machine labels, and this one was machine text until it was read. */
+.pool-group-name {
+  font-family: var(--font-body);
+  font-size: var(--font-size-m);
+  font-weight: 700;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pool-group-count {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-subtle);
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.pool-group-empty {
+  padding: var(--space-s);
+  border: 1px solid var(--color-hairline);
+  border-radius: 0 0 var(--radius-s) var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+}
+
+/* One pool card. Rows are divided by hairlines inside one bordered block, so the
+   list reads as a list - a column of separate cards would give every pool the
+   same weight as its type heading. */
+.pool-card {
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-hairline);
+  border-top: none;
+  transition: background 0.12s;
+}
+
+.pool-card:last-child {
+  border-radius: 0 0 var(--radius-s) var(--radius-s);
+}
+
+.pool-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 1.5rem 1.25rem;
+  align-items: center;
+  gap: var(--space-s);
+  padding: var(--space-s) var(--space-s) var(--space-s) var(--space-m);
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.pool-row:hover {
+  background: var(--color-bg-2);
+}
+
+/* The selected pool carries the info wash and a solid accent bar on its left
+   edge. The bar is the mark that survives a glance - a wash alone is easy to
+   mistake for hover. */
+.pool-card--selected {
+  background: var(--color-info-wash);
+  box-shadow: inset 2px 0 0 var(--color-info);
+}
+
+.pool-card--selected .pool-row:hover {
+  background: transparent;
+}
+
+.pool-row:focus-visible {
+  outline: none;
+  border-color: var(--color-info);
+}
+
+
+
+/* The name cell sizes to its text so a double-click starts a rename; the rest of
+   the row still selects. */
+.pool-row-name {
+  min-width: 0;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.pool-row-name-text {
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+
+.pool-row-scope {
+  font-size: var(--font-size-xxxs);
+}
+
+/* Entry counts are figures, so they sit in mono and stay tabular down the
+   column. */
+.pool-row-count {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-subtle);
+  text-align: right;
+}
+
+/* The pool's own actions, kept at the row's right edge. The delete control is
+   quiet until the row is hovered or selected: it is destructive and a pool list
+   should not read as a wall of trash cans. */
+.pool-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.pool-row:hover .pool-row-actions,
+.pool-row--selected .pool-row-actions,
+.pool-row-actions:focus-within {
+  opacity: 1;
+}
+
+/* -----------------------------------------------------------------------
+   Create pool
+   ----------------------------------------------------------------------- */
+
+.pool-create {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  padding: var(--space-m);
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+}
+
+.pool-create-actions {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+/* -----------------------------------------------------------------------
+   Fields (shared by the create form and every entry form)
+   ----------------------------------------------------------------------- */
+
+.pool-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.pool-field-label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  letter-spacing: var(--letter-spacing-m);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.pool-field-label-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.pool-field-info {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-text-subtle);
+}
+
+.pool-field-info:hover {
+  color: var(--color-text);
+}
+
+/* Info tooltips carry a sentence of explanation - wider than a plain label. */
+.pool-field-tooltip {
+  max-width: 300px;
+  line-height: 1.5;
+}
+
+.pool-input {
+  width: 100%;
+  padding: var(--space-s) var(--space-m);
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+}
+
+.pool-input:focus {
+  outline: none;
+  border-color: var(--color-info);
+}
+
+/* Multi-line property values (a prompt body, a markdown field). */
+.pool-textarea {
+  resize: vertical;
+  min-height: 5rem;
+  font-family: var(--font-mono);
+  line-height: 1.5;
+}
+
+/* Entry fields sit two to a row; a long-form field takes the whole width. */
+.pool-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-m);
+}
+
+.pool-field--wide {
+  grid-column: 1 / -1;
+}
+
+/* -----------------------------------------------------------------------
+   Detail header
+   ----------------------------------------------------------------------- */
+
+/* The pool's identity stacks: its name, then its scope, type, and entry count
+   as one line of metadata. Side by side they ran out of room and started
+   truncating each other. */
+.pools-detail-identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+.pools-detail-title {
+  font-family: var(--font-body);
+  font-size: var(--font-size-m);
+  font-weight: 700;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.pools-detail-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-width: 0;
+}
+
+.pools-detail-type {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pools-detail-count {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-subtle);
+  white-space: nowrap;
+}
+
+.pools-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-left: auto;
+  flex: none;
+}
+
+/* -----------------------------------------------------------------------
+   Entry table
+   ----------------------------------------------------------------------- */
+
+/* The entry columns: caret, name, id, actions. One definition shared by the
+   header and every row, so the columns line up down the list. */
+.pool-entry-table {
+  /* The id sits beside the name rather than in half of the row: it is a short
+     machine token, so a `1fr` column strands it far from the name it belongs to.
+     Both columns are definite widths - not `1fr`, not `auto` - because the header
+     and every row are separate grid containers, and a content-sized track
+     resolves differently in each one and pulls the header out of line. The name
+     truncates at its cap; the spare width goes to a spacer, so the actions stay
+     at the row's right edge. */
+  --pool-entry-grid:
+    1.1rem                  /* expand caret */
+    minmax(10rem, 22rem)    /* entry (display name) */
+    9rem                    /* id */
+    minmax(0, 1fr)          /* spacer */
+    2rem;                   /* actions */
+
+  --pool-entry-gap: var(--space-m);
+
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-s);
+  /* Recessed beneath the panel it sits in: the entries are the panel's content,
+     not another panel. */
+  background: var(--color-bg-0);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-m);
+}
+
+.pool-entry-table-head {
+  display: grid;
+  grid-template-columns: var(--pool-entry-grid);
+  align-items: center;
+  gap: var(--pool-entry-gap);
+  padding: 0.45rem 0.7rem;
+  margin: calc(var(--space-s) * -1) calc(var(--space-s) * -1) 0;
+  background: var(--color-bg-1);
+  border-bottom: 1px solid var(--color-hairline);
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  letter-spacing: var(--letter-spacing-l);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.pool-entry-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  padding-top: var(--space-s);
+}
+
+/* One entry and, expanded, its form. */
+.pool-entry {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+  transition: background 0.12s;
+}
+
+.pool-entry:hover {
+  background: var(--color-info-wash);
+}
+
+.pool-entry--expanded {
+  border-color: var(--color-hairline-strong);
+}
+
+.pool-entry-header {
+  display: grid;
+  grid-template-columns: var(--pool-entry-grid);
+  align-items: center;
+  gap: var(--pool-entry-gap);
+  padding: 0.55rem 0.7rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.pool-entry-caret {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-subtle);
+}
+
+/* The name is text, not a control: clicking it belongs to the row and expands
+   the entry. The form is the entry's one editing surface. */
+.pool-entry-name {
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* The id is the binding target, so it reads as machine text rather than as a
+   name. An entry with no display name leaves its first column empty instead of
+   repeating itself. */
+.pool-entry-id {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.pool-entry-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+/* The expanded form, recessed beneath the row it belongs to. */
+.pool-entry-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  padding: var(--space-m);
+  background: var(--color-bg-1);
+  border-top: 1px solid var(--color-hairline);
+}
+
+.pool-entry-body-actions {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+/* -----------------------------------------------------------------------
+   Add entry
+   ----------------------------------------------------------------------- */
+
+/* Opens from the New entry button and stays open after an add, so several
+   entries can be entered in a row. It costs nothing when closed. */
+.pool-entry-create {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  padding: var(--space-m);
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+}
+
+.pool-entry-create-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.pool-entry-create-title {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  letter-spacing: var(--letter-spacing-l);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.pool-entry-create-header .icon-button {
+  margin-left: auto;
+}

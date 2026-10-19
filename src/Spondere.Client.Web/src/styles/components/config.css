@@ -71,47 +71,8 @@
   color: var(--color-text);
 }
 
-.config-header-save {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-  letter-spacing: var(--letter-spacing-m);
-  text-transform: uppercase;
-  padding: var(--space-xs) var(--space-xl);
-  border: 1px solid var(--color-hairline-strong);
-  border-radius: var(--radius-s);
-  color: var(--color-text-muted);
-  background: var(--color-bg-3);
-}
-
-/* "Open Archetype" - a ghost button with a frame: hairline border, no fill.
-   Sits with Save after the fields. */
-.config-header-open {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-  letter-spacing: var(--letter-spacing-m);
-  text-transform: uppercase;
-  padding: var(--space-xs) var(--space-m);
-  border: 1px solid var(--color-hairline-strong);
-  border-radius: var(--radius-s);
-  color: var(--color-text-muted);
-  background: transparent;
-}
-
-.config-header-open:hover {
-  color: var(--color-text);
-  border-color: var(--color-info);
-}
-
-.config-header-save:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.config-header-save--dirty {
-  color: var(--color-on-primary);
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-}
+/* The header's actions use the shared Button primitive - the header owns only
+   their arrangement, not their look. */
 
 /* -----------------------------------------------------------------------
    Form + sections
@@ -275,65 +236,8 @@
   padding-left: var(--space-m);
 }
 
-/* Edit/Done toggle in the label row - a small framed control. */
-.config-field-edit {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-  padding: var(--space-xxs) var(--space-s);
-  border: 1px solid var(--color-hairline-strong);
-  border-radius: var(--radius-s);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xxs);
-  letter-spacing: var(--letter-spacing-m);
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-  background: var(--color-bg-3);
-}
-
-.config-field-edit:hover {
-  color: var(--color-text);
-}
-
-/* Revert override - framed icon button, same look as the other framed
-   controls (Edit, stream name): hairline-strong border on bg-3. */
-.config-field-revert {
-  width: 22px;
-  height: 22px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  background: var(--color-bg-3);
-  border: 1px solid var(--color-hairline-strong);
-  border-radius: var(--radius-s);
-  color: var(--color-text-muted);
-  cursor: pointer;
-}
-
-.config-field-revert:hover {
-  color: var(--color-text);
-  border-color: var(--color-info);
-}
-
-/* Unset - drop this level's value so the field inherits again. Same framed
-   icon shape as the revert control, because it plays the same role here. */
-.config-field-unset {
-  width: 22px;
-  height: 22px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  background: var(--color-bg-3);
-  border: 1px solid var(--color-hairline-strong);
-  border-radius: var(--radius-s);
-  color: var(--color-text-muted);
-  cursor: pointer;
-}
-
-.config-field-unset:hover {
-  color: var(--color-text);
-  border-color: var(--color-info);
-}
+/* The field's Edit toggle is the shared Button; Revert and Unset are the shared
+   IconButton. The label row owns only their arrangement. */
 
 .config-field-required {
   color: var(--color-danger);

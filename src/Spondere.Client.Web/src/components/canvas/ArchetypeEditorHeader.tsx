@@ -5,10 +5,11 @@ import { EditableName } from "../ui/EditableName";
 import { useHubs } from "../../connection/HubContext";
 import { useEditorStore } from "../../store/editorStore";
 import { useSaveArchetype } from "../../queries/useSaveArchetype";
-import { useValidateGraph, validateEditor } from "../../queries/useValidateGraph";
+import { useValidateGraph } from "../../queries/useValidateGraph";
 import { useCreateArchetype } from "../../queries/useCreateArchetype";
 import { editorHistory } from "../../lib/editorHistory";
-import { exportArchetypeDocument, parseImportedArchetype } from "../../lib/exportImport";
+import { exportArchetypeDocument } from "../../lib/exportImport";
+import { importArchetypeFile } from "../../lib/importArchetype";
 import { ValidationBadge } from "./ValidationBadge";
 
 interface ArchetypeEditorHeaderProps {
@@ -55,24 +56,22 @@ export function ArchetypeEditorHeader({
 
   // Import: parse the file, create a new archetype (server-minted id), seed its
   // editor with the imported graph, then validate to surface issues. A parse
-  // failure (corrupted JSON) opens nothing.
+  // failure (corrupted JSON) opens nothing. Shared with the catalog's import
+  // action so both land the same way.
   const handleImportFile = async (file: File) => {
-    const parsed = parseImportedArchetype(await file.text());
-    if (!parsed) {
+    const imported = await importArchetypeFile(
+      file,
+      roster,
+      (name) => createArchetype.mutateAsync(name),
+      (archetypeId) => saveArchetype.mutate(archetypeId),
+    );
+
+    if (!imported) {
       window.alert("Could not import: the file is not a valid archetype.");
       return;
     }
 
-    const created = await createArchetype.mutateAsync(parsed.name ?? "Imported");
-    useEditorStore
-      .getState()
-      .openEditor(created.id, parsed.name ?? "Imported", parsed.graph, parsed.layout, null, true);
-    onImported(created.id, parsed.name ?? "Imported");
-    // Validate to surface issues; a pass auto-saves so the hash persists -
-    // the same behavior as the Validate button.
-    void validateEditor(roster, created.id).then((passed) => {
-      if (passed) saveArchetype.mutate(created.id);
-    });
+    onImported(imported.archetypeId, imported.name);
   };
 
   return (

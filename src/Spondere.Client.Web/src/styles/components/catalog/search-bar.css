@@ -1,0 +1,205 @@
+/* Spondere UI - Search bar (catalog surfaces) */
+
+/* One field that carries both halves of a query: free text and the filters
+   already applied. A filter is not a banner - it is part of what you searched
+   for - so a tag rides inside the field, and removing it widens the result set
+   the same way editing the text does.
+
+   Elevation: the field sits at bg-2, one step above the surface it filters, so
+   it reads as a control rather than a container. Focus lights the hairline in
+   the info hue - the app's affordance colour - and never moves the layout. */
+
+.search-bar-root {
+  position: relative;
+  width: 100%;
+}
+
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  padding: var(--space-xs) var(--space-s);
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  transition: border-color 0.12s;
+}
+
+.search-bar:focus-within {
+  border-color: var(--color-info);
+}
+
+.search-bar-icon {
+  flex: none;
+  color: var(--color-text-subtle);
+}
+
+/* The applied filter, as a tag. Sized to its content, never to the field. */
+.search-bar-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex: none;
+  max-width: 16rem;
+  padding: 1px var(--space-xs) 1px var(--space-s);
+  background: var(--color-info-wash);
+  border: 1px solid var(--color-info-deep);
+  border-radius: var(--radius-s);
+}
+
+.search-bar-tag-label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  letter-spacing: var(--letter-spacing-l);
+  text-transform: uppercase;
+  color: var(--color-info);
+  flex: none;
+}
+
+.search-bar-tag-value {
+  font-family: var(--font-body);
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.search-bar-tag-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 0;
+  color: var(--color-info);
+  transition: color 0.12s;
+}
+
+.search-bar-tag-clear:hover {
+  color: var(--color-text);
+}
+
+/* The text input owns every spare pixel, so the field never jumps as a tag
+   appears or clears. */
+.search-bar-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+}
+
+.search-bar-input::placeholder {
+  color: var(--color-text-subtle);
+}
+
+.search-bar-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 0;
+  color: var(--color-text-subtle);
+  transition: color 0.12s;
+}
+
+.search-bar-clear:hover {
+  color: var(--color-text);
+}
+
+/* -----------------------------------------------------------------------
+   Autocomplete
+   ----------------------------------------------------------------------- */
+
+/* The list hangs off the field rather than pushing the table down: it is a
+   transient overlay over the results, not another band of the surface. */
+.search-suggestions {
+  position: absolute;
+  top: calc(100% + var(--space-xs));
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: var(--space-xxs);
+  background: var(--color-bg-3);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  list-style: none;
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
+/* One suggestion: the instance's name, then its archetype as a badge. The name
+   takes the spare width and truncates; the badge stays at its natural size, so
+   the two never fight for room. */
+.search-suggestion {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  width: 100%;
+  padding: var(--space-xs) var(--space-s);
+  border-radius: var(--radius-s);
+  text-align: left;
+  transition: background 0.1s;
+}
+
+/* Hover and keyboard navigation share one state: an arrow-key selection and a
+   mouse hover should look identical, or the list appears to have two cursors. */
+.search-suggestion--active,
+.search-suggestion:hover {
+  background: var(--color-info-wash);
+}
+
+.search-suggestion-name {
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A suggestion's badge. Both kinds start at the left edge: an archetype row
+   leads with its badge, an instance row leads with its name and puts the badge
+   after it. Only the trailing badge is pushed right, so the instance names read
+   as one column. */
+.search-suggestion-tag {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-suggestion-tag--trailing {
+  margin-left: auto;
+}
+
+/* An archetype suggestion leads with its badge, so the badge sits at the left
+   and the count follows it rather than being pushed to the edge. */
+.search-suggestion-meta {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+  flex: none;
+}
+
+/* The two groups are named, because the two kinds of result do different
+   things - one scopes, one fills - and an unlabeled mixed list would hide that. */
+.search-suggestions-group {
+  padding: var(--space-xs) var(--space-s) var(--space-xxs);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  letter-spacing: var(--letter-spacing-l);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}

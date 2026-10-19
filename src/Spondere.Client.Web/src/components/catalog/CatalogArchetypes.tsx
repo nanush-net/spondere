@@ -1,37 +1,50 @@
-import { ChevronRight, ChevronDown, Plus, Pencil } from 'lucide-react';
-import { useState } from 'react';
+import { useRef } from 'react';
+import { ArrowRight, Download, Pencil, Plus, Upload } from 'lucide-react';
+import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
+import { Badge } from '../ui/Badge';
+import { Tooltip } from '../ui/Tooltip';
+import { cx } from '../../lib/cx';
 import { useHubs } from '../../connection/HubContext';
 import { useArchetypes } from '../../queries/useArchetypes';
 import { useCreateArchetype } from '../../queries/useCreateArchetype';
+import { useSaveArchetype } from '../../queries/useSaveArchetype';
 import { useInstances } from '../../queries/useInstances';
+import { exportArchetypeDocument } from '../../lib/exportImport';
+import { importArchetypeFile } from '../../lib/importArchetype';
 import type { Archetype, Instance } from '../../types/wire';
 
 interface CatalogArchetypesProps {
-  // Called after a new instance is created, to switch the pane to Instances.
-  onInstanceCreated: () => void;
-  // Called when an instance in the expanded list is clicked: switch to the
-  // Instances pane and highlight it.
-  onOpenInstance: (instanceId: string) => void;
-  highlightedArchetypeId: string | null;
   // Open the graph editor for an archetype. The entity always exists first -
-  // "New Archetype" creates it before calling this.
+  // "New archetype" creates it before calling this.
   onOpenArchetypeEditor: (archetypeId: string, name: string) => void;
+  // Switch to the Instances viewport scoped to this archetype.
+  onShowInstancesOfArchetype: (archetypeId: string) => void;
+  highlightedArchetypeId: string | null;
 }
 
-// Catalog archetypes tab: every archetype, from the catalog query. Mirrors the
-// instances pane - framed rows. Each row is collapsible and expands to the list
-// of instances using that archetype; clicking one navigates to the Instances
-// pane. A "+" button creates a new instance from the archetype.
+// Archetypes viewport body: every archetype as a table row.
+//
+// An archetype carries real attributes - node count, how many instances it
+// backs, and whether it has been validated - so it holds columns the same way
+// the instance table does. Creating one needs no form: the name and the graph
+// both belong to the editor, so the section header carries the actions instead
+// of a create card.
+//
+// The instance count is a link, not an expander: the instances themselves are
+// the Instances viewport's content, and duplicating a name-only list of them
+// here would be a worse copy of that table.
 export function CatalogArchetypes({
-  onInstanceCreated,
-  onOpenInstance,
-  highlightedArchetypeId,
   onOpenArchetypeEditor,
+  onShowInstancesOfArchetype,
+  highlightedArchetypeId,
 }: CatalogArchetypesProps) {
   const { data: archetypes, isLoading } = useArchetypes();
   const { data: instances } = useInstances();
   const createArchetype = useCreateArchetype();
+  const saveArchetype = useSaveArchetype();
+  const { roster } = useHubs();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Create the entity first (the client process mints the ID), then
   // open its editor with the real ID. No browser-minted IDs.
@@ -40,9 +53,23 @@ export function CatalogArchetypes({
     onOpenArchetypeEditor(archetype.id, archetype.name ?? 'New Archetype');
   };
 
-  if (isLoading) {
-    return <span className="catalog-empty">Loading…</span>;
-  }
+  // Import lands the same way the editor header's import does: create, seed the
+  // editor, validate, and open. Shared path, so the two never drift.
+  const handleImportFile = async (file: File) => {
+    const imported = await importArchetypeFile(
+      file,
+      roster,
+      (name) => createArchetype.mutateAsync(name),
+      (archetypeId) => saveArchetype.mutate(archetypeId),
+    );
+
+    if (!imported) {
+      window.alert('Could not import: the file is not a valid archetype.');
+      return;
+    }
+
+    onOpenArchetypeEditor(imported.archetypeId, imported.name);
+  };
 
   const instancesByArchetypeRef = new Map<string, Instance[]>();
   for (const instance of instances ?? []) {
@@ -51,31 +78,82 @@ export function CatalogArchetypes({
     else instancesByArchetypeRef.set(instance.archetypeRef, [instance]);
   }
 
+  const rows = archetypes ?? [];
+
   return (
-    <div className="catalog-list">
-      <button
-        className="catalog-new-archetype"
-        onClick={() => void handleNewArchetype()}
-      >
-        <Plus size={14} />
-        New Archetype
-      </button>
+    <div className="archetype-surface">
+      <section className="archetype-section">
+        <header className="archetype-section-header">
+          <span className="archetype-section-title">Archetypes</span>
+          <span className="archetype-section-count">{rows.length}</span>
 
-      {(!archetypes || archetypes.length === 0) && (
-        <span className="catalog-empty">No archetypes.</span>
-      )}
+          <div className="archetype-section-actions">
+            <Button
+              size="s"
+              variant="ghost"
+              icon={Download}
+              onClick={() => fileInputRef.current?.click()}
+              disabled={createArchetype.isPending}
+            >
+              Import
+            </Button>
+            <Button
+              size="s"
+              variant="ghost"
+              icon={Plus}
+              onClick={() => void handleNewArchetype()}
+              disabled={createArchetype.isPending}
+            >
+              New archetype
+            </Button>
+          </div>
 
-      {(archetypes ?? []).map((archetype) => (
-        <CatalogArchetypeRow
-          key={archetype.id}
-          archetype={archetype}
-          instances={instancesByArchetypeRef.get(archetype.id) ?? []}
-          onInstanceCreated={onInstanceCreated}
-          onOpenInstance={onOpenInstance}
-          onOpenArchetypeEditor={onOpenArchetypeEditor}
-          highlighted={highlightedArchetypeId === archetype.id}
-        />
-      ))}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) void handleImportFile(file);
+            }}
+          />
+        </header>
+
+        {isLoading && <span className="catalog-empty">Loading…</span>}
+
+        {!isLoading && rows.length === 0 && (
+          <span className="catalog-empty">No archetypes yet.</span>
+        )}
+
+        {!isLoading && rows.length > 0 && (
+          <div className="archetype-table">
+            <div className="archetype-table-head">
+              <div className="archetype-table-head-main">
+                <span>Archetype</span>
+                <span>Nodes</span>
+                <span>Status</span>
+              </div>
+              <span>Instances</span>
+              <span />
+            </div>
+
+            <div className="archetype-list">
+              {rows.map((archetype) => (
+                <CatalogArchetypeRow
+                  key={archetype.id}
+                  archetype={archetype}
+                  instances={instancesByArchetypeRef.get(archetype.id) ?? []}
+                  onOpenArchetypeEditor={onOpenArchetypeEditor}
+                  onShowInstancesOfArchetype={onShowInstancesOfArchetype}
+                  highlighted={highlightedArchetypeId === archetype.id}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 }
@@ -83,68 +161,98 @@ export function CatalogArchetypes({
 interface CatalogArchetypeRowProps {
   archetype: Archetype;
   instances: Instance[];
-  onInstanceCreated: () => void;
-  onOpenInstance: (instanceId: string) => void;
   onOpenArchetypeEditor: (archetypeId: string, name: string) => void;
+  onShowInstancesOfArchetype: (archetypeId: string) => void;
   highlighted: boolean;
 }
 
+// One archetype. The row itself opens the editor - that is the thing you do
+// with an archetype - and its tooltip says so, because a bare row gives no sign
+// it is clickable. The controls in the row do their own job instead.
 function CatalogArchetypeRow({
   archetype,
   instances,
-  onInstanceCreated,
-  onOpenInstance,
   onOpenArchetypeEditor,
+  onShowInstancesOfArchetype,
   highlighted,
 }: CatalogArchetypeRowProps) {
-  const { roster } = useHubs();
-  const [expanded, setExpanded] = useState(false);
-
   const displayName = archetype.name ?? archetype.id.slice(0, 8);
+  const nodeCount = archetype.graph?.nodes.length ?? 0;
+  const instanceCount = instances.length;
+  // The stored validation hash is the one honest signal of state the entity
+  // carries: empty means it has never passed validation, or was edited since.
+  const validated = archetype.validationHash.length > 0;
 
-  // Empty profile: the user configures the model before running.
-  const handleCreateInstance = async () => {
-    const name = window.prompt('Instance name', 'New Instance');
-    if (!name) return;
-    await roster.invoke('CreateInstance', archetype.id, { values: {} }, name);
-    onInstanceCreated();
+  const openEditor = () => onOpenArchetypeEditor(archetype.id, displayName);
+  const openInstances = () => onShowInstancesOfArchetype(archetype.id);
+
+  // Export the stored document as-is: the catalog holds the persisted graph, so
+  // no hub call is needed to write it out.
+  const handleExport = () => {
+    exportArchetypeDocument(archetype.id, {
+      name: displayName,
+      nodes: archetype.graph?.nodes ?? [],
+      edges: archetype.graph?.edges ?? [],
+      layout: archetype.layout,
+    });
   };
 
+  // Controls own their own gesture; the row opens the editor.
+  const stopRowClick = (event: { stopPropagation: () => void }) => event.stopPropagation();
+
   return (
-    <div className={`catalog-archetype-row-wrap${highlighted ? ' catalog-archetype-row-wrap--highlighted' : ''}`}>
-      <div className="catalog-archetype-row">
-        <button
-          className="catalog-archetype-caret"
-          onClick={() => setExpanded(!expanded)}
-          aria-label={expanded ? 'Collapse' : 'Expand'}
-        >
-          {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-        </button>
-        <div className="catalog-archetype-main">
-          <span className="catalog-archetype-name">{displayName}</span>
-          <span className="catalog-archetype-meta">
-            {instances.length} {instances.length === 1 ? 'instance' : 'instances'}
-          </span>
+    <div
+      className={cx('archetype-row', highlighted && 'archetype-row--highlighted')}
+      onClick={openEditor}
+      role="button"
+      tabIndex={0}
+      aria-label={`Open ${displayName} in the archetype editor`}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          openEditor();
+        }
+      }}
+    >
+      {/* The tooltip rides the row's main region rather than the whole row: the
+          controls to its right do something else, and a tooltip promising the
+          editor over a control that does not open it would be a lie. */}
+      <Tooltip content="Open Archetype Editor" side="top">
+        <div className="archetype-row-main">
+          <span className="archetype-row-name">{displayName}</span>
+          <span className="archetype-row-count">{nodeCount}</span>
+          <div className="archetype-row-cell">
+            {validated ? (
+              <Badge tone="primary" shape="tag" tooltip="The graph passed validation and has not changed since.">
+                Validated
+              </Badge>
+            ) : (
+              <Badge tone="neutral" shape="tag" tooltip="The graph has not passed validation, or was edited since it last did.">
+                Unvalidated
+              </Badge>
+            )}
+          </div>
         </div>
-        <IconButton icon={Pencil} tooltip="Edit graph" framed size={20} iconSize={14} onClick={() => onOpenArchetypeEditor(archetype.id, displayName)} />
-        <IconButton icon={Plus} tooltip="New instance" framed size={20} iconSize={14} onClick={() => void handleCreateInstance()} />
-      </div>
-      {expanded && (
-        <div className="catalog-archetype-instances">
-          {instances.length === 0 && (
-            <span className="catalog-empty catalog-empty--inline">No instances.</span>
-          )}
-          {instances.map((instance) => (
-            <button
-              key={instance.id}
-              className="catalog-archetype-instance"
-              onClick={() => onOpenInstance(instance.id)}
-            >
-              {instance.name ?? 'Unnamed instance'}
+      </Tooltip>
+
+      <div className="archetype-row-cell" onClick={stopRowClick}>
+        {instanceCount > 0 ? (
+          <Tooltip content={`Show ${instanceCount} ${instanceCount === 1 ? 'instance' : 'instances'}`} side="top">
+            <button className="archetype-row-instances" onClick={openInstances}>
+              {instanceCount}
+              <ArrowRight size={10} />
             </button>
-          ))}
-        </div>
-      )}
+          </Tooltip>
+        ) : (
+          <span className="archetype-row-count archetype-row-count--zero">0</span>
+        )}
+      </div>
+
+      <div className="archetype-row-actions" onClick={stopRowClick}>
+        <IconButton icon={Plus} tooltip="New instance" size={22} iconSize={13} onClick={openInstances} />
+        <IconButton icon={Pencil} tooltip="Edit graph" size={22} iconSize={13} onClick={openEditor} />
+        <IconButton icon={Upload} tooltip="Export JSON" size={22} iconSize={13} onClick={handleExport} />
+      </div>
     </div>
   );
 }

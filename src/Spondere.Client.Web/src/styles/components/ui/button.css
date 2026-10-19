@@ -1,0 +1,132 @@
+/* Spondere UI - Button (shared primitive) */
+
+/* Two shapes: solid commits, ghost supports. Two sizes. A tone picks the accent,
+   and the accent is the only thing a tone sets - the shapes read those three
+   tokens and nothing else, so adding a tone never touches the shape rules.
+
+   Each tone defines:
+     --button-accent       the fill (solid) and the text (ghost)
+     --button-accent-line  the border (ghost), and the solid's own border
+     --button-on-accent    text on a solid fill
+     --button-accent-wash  the ghost's hover fill */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  border-radius: var(--radius-s);
+  border: 1px solid var(--button-accent-line);
+  font-family: var(--font-mono);
+  letter-spacing: var(--letter-spacing-m);
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex: none;
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s, border-color 0.12s, opacity 0.12s;
+}
+
+/* -----------------------------------------------------------------------
+   Sizes
+   ----------------------------------------------------------------------- */
+
+.button--s {
+  padding: var(--space-xxs) var(--space-l);
+  font-size: var(--font-size-xxs);
+  line-height: 1.5;
+}
+
+.button--m {
+  padding: var(--space-s) var(--space-xl);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+}
+
+/* -----------------------------------------------------------------------
+   Shapes
+   ----------------------------------------------------------------------- */
+
+/* Solid: filled with the accent. Hover brightens by layering a light wash over
+   the accent, so every tone brightens the same way without a second colour
+   token per tone. */
+.button--solid {
+  background-color: var(--button-accent);
+  color: var(--button-on-accent);
+}
+
+.button--solid:hover:not(:disabled) {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.12));
+}
+
+/* Ghost: framed, unfilled. Hover takes the accent's wash. */
+.button--ghost {
+  background-color: transparent;
+  color: var(--button-accent);
+}
+
+.button--ghost:hover:not(:disabled) {
+  background-color: var(--button-accent-wash);
+  color: var(--button-on-accent);
+}
+
+/* Disabled reads as unavailable, never as broken. */
+.button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* -----------------------------------------------------------------------
+   Tones - the accent only
+   ----------------------------------------------------------------------- */
+
+/* Neutral: the app's default supporting accent. */
+.button--tone-neutral {
+  --button-accent: var(--color-text-muted);
+  --button-accent-line: var(--color-hairline-strong);
+  --button-on-accent: var(--color-text);
+  --button-accent-wash: var(--color-info-wash);
+}
+
+/* Neutral solid is a raised surface rather than a filled accent: the app's
+   convention for a quiet confirm. */
+.button--tone-neutral.button--solid {
+  --button-accent: var(--color-bg-3);
+  --button-accent-line: var(--color-hairline-strong);
+  --button-on-accent: var(--color-text);
+}
+
+.button--tone-neutral.button--solid:hover:not(:disabled) {
+  --button-accent: var(--color-bg-4);
+}
+
+/* Primary: the committing accent (green). */
+.button--tone-primary {
+  --button-accent: var(--color-primary);
+  --button-accent-line: var(--color-primary-deep);
+  --button-on-accent: var(--color-on-primary);
+  --button-accent-wash: var(--color-primary-wash);
+}
+
+/* Info: the affordance accent (steel blue). */
+.button--tone-info {
+  --button-accent: var(--color-info);
+  --button-accent-line: var(--color-info-deep);
+  --button-on-accent: var(--color-on-primary);
+  --button-accent-wash: var(--color-info-wash);
+}
+
+/* Danger: destructive. */
+.button--tone-danger {
+  --button-accent: var(--color-danger);
+  --button-accent-line: var(--color-danger);
+  --button-on-accent: var(--color-on-primary);
+  --button-accent-wash: var(--color-danger-wash);
+}
+
+/* Warning: cautionary. */
+.button--tone-warning {
+  --button-accent: var(--color-warning);
+  --button-accent-line: var(--color-warning);
+  --button-on-accent: var(--color-on-primary);
+  --button-accent-wash: rgba(199, 128, 33, 0.14);
+}

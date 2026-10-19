@@ -15,10 +15,10 @@
   /* -----------------------------------------------------------------------
      Color - Backgrounds (warm brown-black ladder, higher = more raised)
      ----------------------------------------------------------------------- */
-  --color-bg-0: #14100B;
-  --color-bg-1: #17130f;
-  --color-bg-2: #1c1711;
-  --color-bg-3: #211b14;
+  --color-bg-0: #0f0c08;
+  --color-bg-1: #14100d;
+  --color-bg-2: #1a1510;
+  --color-bg-3: #1f1913;
   --color-bg-4: #261f17;
 
   --color-scrim: rgba(0, 0, 0, 0.5);            /* #80000000 */
