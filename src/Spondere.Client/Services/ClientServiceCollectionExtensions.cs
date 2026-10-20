@@ -19,6 +19,7 @@ using Spondere.Client.Triggers;
 using Spondere.Config;
 using Spondere.Core.Config;
 using Spondere.Core.Content;
+using Spondere.Core.Entities;
 using Spondere.Core.Events;
 using Spondere.Core.Persistence;
 using Spondere.Engine.Registries;

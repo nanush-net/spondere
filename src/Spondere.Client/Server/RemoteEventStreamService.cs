@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Spondere.Core;
+using Spondere.Core.Entities;
 using Spondere.Core.Events;
 using Spondere.Core.Persistence;
 

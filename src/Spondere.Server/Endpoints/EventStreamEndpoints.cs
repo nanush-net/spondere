@@ -1,5 +1,6 @@
 using Spondere.Core;
 using Spondere.Abstractions.Events;
+using Spondere.Core.Entities;
 using Spondere.Core.Events;
 using Spondere.Core.Persistence;
 using Spondere.Server.Stores;

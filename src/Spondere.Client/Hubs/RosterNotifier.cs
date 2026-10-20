@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
 using Spondere.Client.Services;
 using Spondere.Core.Config;
+using Spondere.Core.Entities;
 using Spondere.Core.Events;
 
 namespace Spondere.Client.Hubs;

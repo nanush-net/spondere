@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Spondere.Client.Projections;
 using Spondere.Config;
 using Spondere.Core.Config;
+using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
 using Spondere.Core.Persistence;
 using Spondere.Engine.Registries;

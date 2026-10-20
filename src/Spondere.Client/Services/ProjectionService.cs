@@ -3,6 +3,7 @@ using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Client.Events;
 using Spondere.Client.Projections;
 using Spondere.Core.Config;
+using Spondere.Core.Entities;
 using Spondere.Core.Events;
 
 namespace Spondere.Client.Services;

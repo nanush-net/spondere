@@ -1,5 +1,6 @@
 using Spondere.Client.Server;
 using Spondere.Core.Config;
+using Spondere.Core.Entities;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
 using Spondere.Core.Persistence;

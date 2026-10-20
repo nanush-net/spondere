@@ -8,6 +8,7 @@ using Spondere.Client.Projections;
 using Spondere.Client.Services;
 using Spondere.Config;
 using Spondere.Core.Config;
+using Spondere.Core.Entities;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
 using Spondere.Engine.Registries;

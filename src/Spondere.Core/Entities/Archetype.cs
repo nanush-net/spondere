@@ -1,6 +1,7 @@
+using Spondere.Core.Config;
 using Spondere.Core.Graphs;
 
-namespace Spondere.Core.Config;
+namespace Spondere.Core.Entities;
 
 /// <summary>The topology definition of a graph.</summary>
 /// <remarks>

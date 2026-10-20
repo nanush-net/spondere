@@ -1,4 +1,5 @@
 using Spondere.Core.Config;
+using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
 
 namespace Spondere.Client.Hubs;

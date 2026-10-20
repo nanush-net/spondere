@@ -4,6 +4,7 @@ using Spondere.Client.Hubs;
 using Spondere.Client.Projections;
 using Spondere.Config;
 using Spondere.Core.Config;
+using Spondere.Core.Entities;
 using Spondere.Engine.Registries;
 
 namespace Spondere.Client.Services;

@@ -1,4 +1,5 @@
 using Spondere.Core.Config;
+using Spondere.Core.Entities;
 using Spondere.Core.Persistence;
 
 namespace Spondere.Server.Stores;

@@ -1,6 +1,6 @@
 using Spondere.Core.Config;
 
-namespace Spondere.Core.Events;
+namespace Spondere.Core.Entities;
 
 /// <summary>An event stream: the record that owns a stream's identity and metadata.</summary>
 public sealed record EventStream : ISpondereEntity

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Spondere.Core.Config;
+using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
 using Spondere.Core.Persistence;
 

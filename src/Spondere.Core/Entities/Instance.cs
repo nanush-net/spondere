@@ -1,4 +1,6 @@
-namespace Spondere.Core.Config;
+using Spondere.Core.Config;
+
+namespace Spondere.Core.Entities;
 
 /// <summary>An archetype reference together with a profile.</summary>
 /// <remarks>

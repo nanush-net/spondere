@@ -14,6 +14,7 @@ using Spondere.Core.Content;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Projections;
+using Spondere.Core.Entities;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
 using Spondere.Engine.Registries;

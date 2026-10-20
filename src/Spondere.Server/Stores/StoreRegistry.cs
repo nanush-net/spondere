@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Spondere.Core.Config;
+using Spondere.Core.Entities;
 using Spondere.Core.Events;
 using Spondere.Core.Persistence;
 

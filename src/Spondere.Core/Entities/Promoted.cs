@@ -1,4 +1,6 @@
-namespace Spondere.Core.Config;
+using Spondere.Core.Config;
+
+namespace Spondere.Core.Entities;
 
 /// <summary>A per-user record that references an instance.</summary>
 /// <remarks>

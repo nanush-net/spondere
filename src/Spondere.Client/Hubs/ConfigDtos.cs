@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Spondere.Core.Config;
+using Spondere.Core.Entities;
 
 namespace Spondere.Client.Hubs;
 
