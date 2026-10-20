@@ -31,6 +31,35 @@
 **/obj/
 **/appsettings.local.json
 
+# TypeScript build info. Both tsconfigs redirect this into node_modules/.tmp;
+# this guards a tsconfig that does not.
+**/*.tsbuildinfo
+
+# Editor and OS junk
+**/.vs/
+**/.vscode/
+**/launchSettings.json
+**/*.orig
+**/*.rej
+**/*.bak
+**/*.swp
+**/*.swo
+**/Thumbs.db
+**/.DS_Store
+**/desktop.ini
+
+# Test output
+**/coverage/
+**/*.trx
+**/lcov.info
+
+# Credentials and local data
+**/*.pfx
+**/*.pem
+**/*.key
+**/*.sqlite
+**/*.sqlite3
+
 # Web project (Vite/Node)
 **/node_modules/
 **/dist/

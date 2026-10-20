@@ -8,8 +8,6 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Triggers;
 using Spondere.Abstractions.Types.Resources;
 using Spondere.Client.Configuration;
-using Spondere.Client.Demo;
-using Spondere.Client.Demo.Nodes;
 using Spondere.Client.Events;
 using Spondere.Client.Hubs;
 using Spondere.Client.Projections;
@@ -203,7 +201,6 @@ public static class ClientServiceCollectionExtensions
             NodeRegistry nodeRegistry = new();
             nodeRegistry.Register(new TriggerNode());
             nodeRegistry.Register(new StringTriggerNode());
-            nodeRegistry.Register(new ChatEntryNode());
             nodeRegistry.Register(new LlmNode());
             nodeRegistry.Register(new ChatExtractorNode());
             nodeRegistry.Register(new RequestBuilderNode());

@@ -12,6 +12,7 @@
 | `Spondere.Inference` | Abstractions | Shared inference adapter stack: `InferenceDispatcher`, `OpenAIAdapter`. Used by both client (local pool) and server (server pool). |
 | `Spondere.Nodes` | Abstractions | Built-in node implementations. Dogfoods the plugin API - references Abstractions only. |
 | `Spondere.Client` (exe) | Core, Abstractions, Config, Engine, Inference, Nodes | Client composition point: engine, gate, `ServerTransport` + `RemoteEventStore` (seam interfaces over HTTP). ASP.NET Core host (`Microsoft.NET.Sdk.Web`) serving the web UI assets + SignalR hub. |
+| `Spondere.Client.Web` | - | Browser UI: React + TypeScript, built with Vite. SignalR transport (two hubs), TanStack Query + Zustand, FlexLayout, React Flow, Radix UI. Builds to `artifacts/wwwroot`, which the client host serves as static files. Not a .NET assembly. |
 
 ## Process shape
 

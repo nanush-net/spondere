@@ -297,7 +297,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
                 }
 
                 // Reasoning models stream thinking tokens before content:
-                // reasoning_content (DeepSeek/Ollama), falling back to reasoning.
+                // reasoning_content (Ollama), falling back to reasoning.
                 if (TryReadDeltaText(delta, "reasoning_content", out string reasoningToken) ||
                     TryReadDeltaText(delta, "reasoning", out reasoningToken))
                 {

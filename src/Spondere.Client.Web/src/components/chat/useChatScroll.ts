@@ -48,7 +48,7 @@ export interface ChatScroll {
 // the view while the answer streams, and follow the stream only from the
 // bottom. The reserved blank area is the `chat-run--filling` class on the last
 // run (ChatView) - this hook only measures the pane, detects new runs, and owns
-// the scroll position. See Specs/Plans/step5-chat-scroll.md.
+// the scroll position.
 export function useChatScroll(timeline: RunTimeline[]): ChatScroll {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const [following, setFollowing] = useState(true);
