@@ -46,12 +46,7 @@ public sealed class StringTriggerNode : INode
         if (context.TriggerKey is { } triggerKey)
             eventData[EventDataFields.TriggerKey] = triggerKey;
 
-        await context.EventEmitter.EmitAsync(
-            SemanticEventTypes.TriggerInputReceived,
-            eventData,
-            contentRef,
-            contentBytes,
-            cancellationToken);
+        await context.EventEmitter.EmitAsync(SemanticEventTypes.TriggerInputReceived, eventData, contentRef, contentBytes, cancellationToken);
 
         return NodeResult.SetOutputPort(StringOut, stringValue).Complete();
     }

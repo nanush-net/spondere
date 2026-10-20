@@ -1,3 +1,4 @@
+using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
@@ -39,12 +40,19 @@ public sealed class TriggerNode : INode
     /// <remarks>The node reads the payload the engine received with the invocation. It performs no processing.</remarks>
     /// <returns>A completed result carrying the payload on <see cref="ActivationSignalOut"/>. Never fails.</returns>
     /// <exception cref="OperationCanceledException">The run is cancelled before the node emits.</exception>
-    public Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
+    public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
+        Dictionary<string, object?> eventData = new();
+
+        if (context.TriggerKey is { } triggerKey)
+            eventData[EventDataFields.TriggerKey] = triggerKey;
+
+        await context.EventEmitter.EmitAsync(SemanticEventTypes.TriggerInputReceived, eventData, null, null, cancellationToken);
+
         //Payload payload = new() { Data = context.TriggerPayload };
         ActivationSignal signal = new ActivationSignal();
-        return Task.FromResult(NodeResult.SetOutputPort(ActivationSignalOut, signal).Complete());
+        return NodeResult.SetOutputPort(ActivationSignalOut, signal).Complete();
     }
 }
