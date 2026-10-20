@@ -21,6 +21,7 @@ import {
   edgeKey,
   groupIssuesByNode,
   initialSurfacingOf,
+  reconcileNodes,
   toReactFlow,
 } from "../../lib/graphTranslate";
 import { useNodeDescriptors } from "../../queries/useNodeDescriptors";
@@ -136,6 +137,13 @@ function GraphCanvasInner(props: GraphCanvasProps) {
   // Source -> React Flow. Re-derive whenever the source changes for reasons
   // other than a drag (add/remove/connect). Skipped mid-drag so the local
   // visual state is not overwritten by the store's pre-drag position.
+  //
+  // Reconciled, not replaced: React Flow keeps a node's measured size on the
+  // node object and only preserves its internals while that object is the same
+  // reference. Handing it a fresh list every derive would drop every
+  // measurement, and an unmeasured node renders hidden - the whole canvas
+  // blanks until something resizes it. reconcileNodes reuses the previous
+  // object where the content did not change.
   useEffect(() => {
     if (draggingRef.current) return;
     const { rfNodes: nextNodes, rfEdges: nextEdges } = toReactFlow(
@@ -145,7 +153,7 @@ function GraphCanvasInner(props: GraphCanvasProps) {
       selectedNodeId,
       issuesByNodeId,
     );
-    setRfNodes(nextNodes);
+    setRfNodes((previous) => reconcileNodes(previous, nextNodes));
     setRfEdges(nextEdges);
   }, [sourceNodes, sourceEdges, descriptorMap, selectedNodeId, issuesByNodeId, setRfNodes, setRfEdges]);
 

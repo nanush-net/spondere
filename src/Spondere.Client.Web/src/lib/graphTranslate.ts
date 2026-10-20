@@ -22,6 +22,11 @@ export interface SpondereNodeData {
   [key: string]: unknown; // RF requires an index signature
 }
 
+// Shared empty issue list. Every derive builds a fresh node payload, so a node
+// with no issues must not get a fresh array here - it would read as a content
+// change on every derive and defeat the identity reuse in reconcileNodes.
+const NO_ISSUES: ValidationIssueDto[] = [];
+
 // Spondere graph -> React Flow. Nodes carry position from the graph; edges map
 // ports to RF handles so React Flow can route and validate connections.
 // selectedNodeId drives RF selection styling from the viewport, so programmatic
@@ -43,7 +48,7 @@ export function toReactFlow(
       displayName: node.displayName ?? null,
       descriptor: descriptors.get(node.nodeType) ?? null,
       config: node.config,
-      issues: issuesByNodeId?.get(node.nodeId) ?? [],
+      issues: issuesByNodeId?.get(node.nodeId) ?? NO_ISSUES,
     },
   }));
 
@@ -56,6 +61,53 @@ export function toReactFlow(
   }));
 
   return { rfNodes, rfEdges };
+}
+
+// Whether two derived nodes carry the same content. A node whose content did not
+// change can keep its previous object, so React Flow's identity check keeps the
+// internals it measured. Compared by value where the derive always builds a
+// fresh value (position, data), by reference where the source is already stable
+// (descriptor, config, issues).
+function sameNodeContent(
+  a: Node<SpondereNodeData>,
+  b: Node<SpondereNodeData>,
+): boolean {
+  return (
+    a.type === b.type &&
+    a.selected === b.selected &&
+    a.position.x === b.position.x &&
+    a.position.y === b.position.y &&
+    a.data.nodeType === b.data.nodeType &&
+    a.data.displayName === b.data.displayName &&
+    a.data.descriptor === b.data.descriptor &&
+    a.data.config === b.data.config &&
+    a.data.issues === b.data.issues
+  );
+}
+
+// Reconcile a freshly derived node list against the rendered one. React Flow
+// stores each node's measured size on the node object itself and only keeps its
+// internals when the object identity is unchanged; a wholesale replacement
+// therefore drops every measurement, and a node without a measurement renders
+// hidden (its edges cannot be positioned either). Reusing the previous object
+// when the content is unchanged keeps the measurements, and carrying `measured`
+// onto a changed node keeps the node visible until it is re-measured. Order
+// follows the derived list; a node it no longer names drops out.
+export function reconcileNodes(
+  previous: Node<SpondereNodeData>[],
+  derived: Node<SpondereNodeData>[],
+): Node<SpondereNodeData>[] {
+  const previousById = new Map(previous.map((node) => [node.id, node]));
+
+  return derived.map((next) => {
+    const current = previousById.get(next.id);
+    if (!current) return next;
+    if (sameNodeContent(current, next)) return current;
+
+    // Copied, not aliased: React Flow mutates the measured size on the node it
+    // is handed, so a shared object would leak across nodes.
+    return current.measured ? { ...next, measured: { ...current.measured } } : next;
+  });
 }
 
 // Stable edge identity: one string per connection, used as the RF edge id and
