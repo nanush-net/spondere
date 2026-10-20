@@ -285,3 +285,121 @@
   font-size: var(--font-size-xxxs);
   color: var(--color-text-subtle);
 }
+
+/* -----------------------------------------------------------------------
+   Projection association
+
+   Belongs to the archetype, not to a node, so it renders in the inspector's
+   empty state. One card per associated projection, following the port card's
+   anatomy: a header band carrying the name, with the controls beneath it.
+   ----------------------------------------------------------------------- */
+
+.node-inspector__association {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  margin-top: var(--space-m);
+  padding-top: var(--space-m);
+  border-top: 1px solid var(--color-hairline);
+}
+
+.node-inspector__section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+
+.node-inspector__section-title {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  letter-spacing: var(--letter-spacing-m);
+  text-transform: uppercase;
+  color: var(--color-text-subtle);
+}
+
+.node-inspector__projection {
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+  flex: none;
+}
+
+.node-inspector__projection-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+  padding: var(--space-xs) var(--space-s);
+  background: var(--color-bg-2);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.node-inspector__projection-name {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+}
+
+.node-inspector__binding {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-s);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.node-inspector__binding:last-child {
+  border-bottom: none;
+}
+
+.node-inspector__binding-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+
+.node-inspector__binding-name {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+}
+
+.node-inspector__binding-kind {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-text-subtle);
+}
+
+.node-inspector__select {
+  width: 100%;
+  padding: var(--space-xs) var(--space-s);
+  background: var(--color-bg-3);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+}
+
+.node-inspector__select:focus {
+  outline: none;
+  border-color: var(--color-info);
+}
+
+.node-inspector__select:disabled {
+  color: var(--color-text-subtle);
+  cursor: default;
+}
+
+.node-inspector__select--compact {
+  width: auto;
+  max-width: 60%;
+}
+
+.node-inspector__note {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-text-subtle);
+}

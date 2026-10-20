@@ -16,6 +16,7 @@
 .viewport-header {
   display: flex;
   align-items: center;
+  position: relative;
   gap: 1.5rem;
   padding: var(--pad-viewport-header);
   background: var(--color-bg-2);

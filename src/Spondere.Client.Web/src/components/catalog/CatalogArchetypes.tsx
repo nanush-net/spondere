@@ -1,14 +1,16 @@
-import { useRef } from 'react';
-import { ArrowRight, Download, Pencil, Plus, Upload } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ArrowRight, Download, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
 import { Badge } from '../ui/Badge';
 import { Tooltip } from '../ui/Tooltip';
+import { Modal } from '../ui/Modal';
 import { cx } from '../../lib/cx';
 import { useHubs } from '../../connection/HubContext';
 import { useArchetypes } from '../../queries/useArchetypes';
 import { useCreateArchetype } from '../../queries/useCreateArchetype';
 import { useSaveArchetype } from '../../queries/useSaveArchetype';
+import { useDeleteArchetype } from '../../queries/useDeleteArchetype';
 import { useInstances } from '../../queries/useInstances';
 import { exportArchetypeDocument } from '../../lib/exportImport';
 import { importArchetypeFile } from '../../lib/importArchetype';
@@ -183,17 +185,40 @@ function CatalogArchetypeRow({
   // carries: empty means it has never passed validation, or was edited since.
   const validated = archetype.validationHash.length > 0;
 
+  const deleteArchetype = useDeleteArchetype();
+  // The confirmation is open, and the outcome of a refused delete. A refusal is
+  // not a dialog failure: the archetype is still there and the user has to act
+  // on the instances first, so it reports in place of the confirmation body.
+  const [confirming, setConfirming] = useState(false);
+  const [refusal, setRefusal] = useState<string[] | null>(null);
+
   const openEditor = () => onOpenArchetypeEditor(archetype.id, displayName);
   const openInstances = () => onShowInstancesOfArchetype(archetype.id);
 
-  // Export the stored document as-is: the catalog holds the persisted graph, so
-  // no hub call is needed to write it out.
+  const closeConfirm = () => {
+    setConfirming(false);
+    setRefusal(null);
+  };
+
+  const handleConfirmDelete = async () => {
+    const result = await deleteArchetype.mutateAsync(archetype.id);
+    if (result.status === "Referenced") {
+      setRefusal(result.referencingInstanceIds);
+      return;
+    }
+    closeConfirm();
+  };
+
+  // Export the stored document as-is: the catalog holds the persisted archetype,
+  // projections and bindings included, so no hub call is needed to write it out.
   const handleExport = () => {
     exportArchetypeDocument(archetype.id, {
       name: displayName,
       nodes: archetype.graph?.nodes ?? [],
       edges: archetype.graph?.edges ?? [],
       layout: archetype.layout,
+      projections: archetype.projections ?? [],
+      controlTriggerBindings: archetype.controlTriggerBindings?.bindings ?? [],
     });
   };
 
@@ -252,7 +277,52 @@ function CatalogArchetypeRow({
         <IconButton icon={Plus} tooltip="New instance" size={22} iconSize={13} onClick={openInstances} />
         <IconButton icon={Pencil} tooltip="Edit graph" size={22} iconSize={13} onClick={openEditor} />
         <IconButton icon={Upload} tooltip="Export JSON" size={22} iconSize={13} onClick={handleExport} />
+        <IconButton
+          icon={Trash2}
+          tooltip="Delete archetype"
+          size={22}
+          iconSize={13}
+          onClick={() => setConfirming(true)}
+        />
       </div>
+
+      <Modal
+        open={confirming}
+        onClose={closeConfirm}
+        title={refusal === null ? "Delete archetype" : "Cannot delete archetype"}
+        buttons={
+          refusal === null
+            ? [
+                { label: "Cancel", onClick: closeConfirm },
+                {
+                  label: deleteArchetype.isPending ? "Deleting…" : "Delete",
+                  tone: "danger",
+                  onClick: () => void handleConfirmDelete(),
+                },
+              ]
+            : [{ label: "Close", onClick: closeConfirm }]
+        }
+      >
+        {refusal === null ? (
+          <p className="modal-message">
+            Delete &ldquo;{displayName}&rdquo;? Its graph, projections, and control bindings are removed. This
+            cannot be undone.
+          </p>
+        ) : (
+          <div className="archetype-delete-refusal">
+            <p className="modal-message">
+              &ldquo;{displayName}&rdquo; is still used by{" "}
+              {refusal.length === 1 ? "an instance" : `${refusal.length} instances`}. Remove or repoint{" "}
+              {refusal.length === 1 ? "it" : "them"} first, then delete the archetype.
+            </p>
+            <ul className="archetype-delete-refusal-list">
+              {refusal.map((instanceId) => (
+                <li key={instanceId}>{instanceId}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

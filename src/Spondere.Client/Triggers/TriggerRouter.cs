@@ -33,6 +33,18 @@ internal sealed class TriggerRouter
         entries.Add(new RouteEntry(streamId, runtime, nodeId));
     }
 
+    /// <summary>Drops every route that names a stream.</summary>
+    /// <remarks>
+    /// Called when a stream's runtime is released, so the router holds no route to a disposed runtime. A route
+    /// left behind would fire into a runtime that no longer runs.
+    /// </remarks>
+    /// <param name="streamId">Id of the stream whose routes are dropped.</param>
+    public void Unbind(string streamId)
+    {
+        foreach (KeyValuePair<string, List<RouteEntry>> entry in _routes)
+            entry.Value.RemoveAll(route => route.StreamId == streamId);
+    }
+
     /// <summary>Fires a trigger definition into every node bound to it.</summary>
     /// <param name="triggerDefinitionId">Id of the trigger definition.</param>
     /// <param name="payload">Payload for the trigger, or null.</param>

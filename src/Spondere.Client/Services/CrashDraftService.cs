@@ -131,6 +131,8 @@ public sealed class CrashDraftService
 /// <param name="Graph">The graph as edited.</param>
 /// <param name="Layout">The config page layout as edited.</param>
 /// <param name="LastValidatedHash">Hash of the graph's last valid state, or null.</param>
+/// <param name="Projections">Projection ids the archetype uses, or null when it declares none.</param>
+/// <param name="ControlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
 /// <param name="SavedAt">Time the service stamped the draft on write.</param>
 public sealed record CrashDraft(
     string ArchetypeId,
@@ -138,4 +140,6 @@ public sealed record CrashDraft(
     ArchetypeGraph Graph,
     ConfigPageLayout Layout,
     string? LastValidatedHash,
+    IReadOnlyList<string>? Projections,
+    ControlTriggerBindings? ControlTriggerBindings,
     DateTime SavedAt);

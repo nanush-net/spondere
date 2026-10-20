@@ -37,6 +37,8 @@ export function CrashDraftRecovery({
         draft.graph,
         draft.layout,
         draft.lastValidatedHash,
+        draft.projections,
+        draft.controlTriggerBindings,
         true,
       );
     onOpenEditor(entry.archetypeId, draft.name);

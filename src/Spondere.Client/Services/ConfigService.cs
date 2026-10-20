@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Types;
 using Spondere.Client.Hubs;
+using Spondere.Client.Projections;
 using Spondere.Config;
 using Spondere.Core.Config;
 using Spondere.Engine.Registries;
@@ -18,6 +19,7 @@ public sealed class ConfigService
     private readonly NodeRegistry _nodeRegistry;
     private readonly TypeRegistry _typeRegistry;
     private readonly PoolService _poolService;
+    private readonly ProjectionDefinitionRegistry _projectionDefinitionRegistry;
     private readonly ILogger<ConfigService> _logger;
 
     internal ConfigService(
@@ -25,12 +27,14 @@ public sealed class ConfigService
         NodeRegistry nodeRegistry,
         TypeRegistry typeRegistry,
         PoolService poolService,
+        ProjectionDefinitionRegistry projectionDefinitionRegistry,
         ILogger<ConfigService> logger)
     {
         _entityService = entityService;
         _nodeRegistry = nodeRegistry;
         _typeRegistry = typeRegistry;
         _poolService = poolService;
+        _projectionDefinitionRegistry = projectionDefinitionRegistry;
         _logger = logger;
     }
 
@@ -45,7 +49,7 @@ public sealed class ConfigService
         if (archetype is null)
             return new ConfigSurfaceDto([], [ArchetypeNotFoundIssue(archetypeId)]);
 
-        ExtractionOutcome outcome = ConfigSurfaceExtractor.Extract(archetype.Graph, _nodeRegistry, _typeRegistry);
+        ExtractionOutcome outcome = ExtractSurface(archetype);
         return ToSurfaceDto(outcome);
     }
 
@@ -159,7 +163,7 @@ public sealed class ConfigService
         if (archetype is null)
             return ProfileContext.Failed([ArchetypeNotFoundIssue(instance.ArchetypeRef)]);
 
-        ExtractionOutcome extraction = ConfigSurfaceExtractor.Extract(archetype.Graph, _nodeRegistry, _typeRegistry);
+        ExtractionOutcome extraction = ExtractSurface(archetype);
         if (extraction.HasIssues)
             return ProfileContext.Failed(ToIssueDtos(extraction.Issues));
 
@@ -189,6 +193,17 @@ public sealed class ConfigService
             new(null, null, issues);
     }
 
+    // The surface depends on the archetype, not only on its graph: a control trigger
+    // binding claims a node's inputs, which changes what needs a value. Every path
+    // extracts through here so none of them reads the graph alone.
+    private ExtractionOutcome ExtractSurface(Archetype archetype) => ConfigSurfaceExtractor.Extract(
+        archetype.Graph,
+        _nodeRegistry,
+        _typeRegistry,
+        archetype.ControlTriggerBindings,
+        _projectionDefinitionRegistry.GetControlsByProjectionId(),
+        archetype.Projections);
+
     private static ConfigSurfaceDto ToSurfaceDto(ExtractionOutcome outcome)
     {
         List<ConfigInputDto> inputs = outcome.Surface.Inputs.Select(ToInputDto).ToList();
@@ -205,7 +220,12 @@ public sealed class ConfigService
         input.Required,
         input.NodeDefaultValue,
         input.GraphDefaultValue,
-        input.FixedValue);
+        input.FixedValue,
+        input.ControlBinding is null
+            ? null
+            : new ControlBindingClaimDto(
+                input.ControlBinding.ProjectionId,
+                input.ControlBinding.ControlId));
 
     /// <summary>Maps a type definition onto its wire type.</summary>
     /// <param name="definition">The type definition to map.</param>

@@ -9,6 +9,8 @@ namespace Spondere.Config;
 /// required inputs with no value at any level of the chain, and pool-typed inputs with no pool. Pool
 /// membership validation is not part of this check: it needs resolved pool entries and belongs to
 /// resolution.
+/// An input a projection input control claims takes no profile value, because the control fires its node
+/// directly, so it is skipped by every check.
 /// Validation is separate from resolution so a projection can check completeness without resolving.
 /// </remarks>
 internal sealed class ConfigValidator
@@ -91,7 +93,7 @@ internal sealed class ConfigValidator
     {
         foreach (ConfigInput input in surface.Inputs)
         {
-            if (!input.Required)
+            if (!input.Required || input.ControlBinding is not null)
                 continue;
 
             if (profile.Values.ContainsKey(input.Key)
@@ -124,6 +126,10 @@ internal sealed class ConfigValidator
     {
         foreach (ConfigInput input in surface.Inputs.Where(i => i.TypeDefinition.SupportsPool))
         {
+            // A claimed input is never configured, so its pool is never consulted.
+            if (input.ControlBinding is not null)
+                continue;
+
             bool resolvesThroughPool =
                 !input.TypeDefinition.SupportsEmbedded || SourceOf(profile, input.Key) == ConfigSource.Pool;
 

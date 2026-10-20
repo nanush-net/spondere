@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Spondere.Abstractions.Capabilities;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Events;
@@ -125,16 +126,27 @@ public abstract class ExtractorBaseNode : INode
     {
         contentRef = string.Empty;
 
-        if (envelope.Data is not System.Text.Json.JsonElement data || data.ValueKind != System.Text.Json.JsonValueKind.Object)
+        if (envelope.Data is not JsonElement data || data.ValueKind != JsonValueKind.Object)
             return false;
 
-        if (!data.TryGetProperty("content_ref", out System.Text.Json.JsonElement element)
-            || element.ValueKind != System.Text.Json.JsonValueKind.String)
+        if (!data.TryGetProperty(EventDataFields.ContentRef, out JsonElement element)
+            || element.ValueKind != JsonValueKind.String)
             return false;
 
         contentRef = element.GetString() ?? string.Empty;
         return contentRef.Length > 0;
     }
+
+    /// <summary>Reads the trigger key off an event's payload.</summary>
+    /// <remarks>A non-trigger event, or a trigger fired without a control, carries no key.</remarks>
+    /// <param name="envelope">The event to read.</param>
+    /// <returns>The trigger key, or null when the event carries none.</returns>
+    protected static string? ReadTriggerKey(EventEnvelope envelope) =>
+        envelope.Data is JsonElement { ValueKind: JsonValueKind.Object } data
+            && data.TryGetProperty(EventDataFields.TriggerKey, out JsonElement key)
+            && key.ValueKind == JsonValueKind.String
+                ? key.GetString()
+                : null;
 
     /// <summary>Reads the innermost iteration from an event's nested loop context.</summary>
     /// <remarks>An item flattens to a single iteration, the last one entered. Inert for alpha - loops do not exist.</remarks>

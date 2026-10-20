@@ -1,5 +1,6 @@
 import { useConnectionState } from '../../queries/useConnectionState';
 import { useStreamStatuses, isActiveStatus } from '../../queries/useStreamStatus';
+import { useRuntimeStreams } from '../../queries/useRuntimeStreams';
 
 const APP_VERSION = '0.1.0';
 
@@ -9,6 +10,9 @@ const APP_VERSION = '0.1.0';
 export function StatusBar() {
   const connection = useConnectionState();
   const statuses = useStreamStatuses();
+  // The always-mounted owner of the runtime snapshot, so every row's indicator
+  // reads a cache the status bar keeps filled.
+  useRuntimeStreams();
 
   const runningCount = Object.values(statuses).filter(isActiveStatus).length;
   const isConnected = connection === 'Connected';

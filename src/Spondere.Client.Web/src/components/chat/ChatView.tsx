@@ -12,8 +12,13 @@ import { useChatScroll } from "./useChatScroll";
 import { timestampOf, seqOf } from "../../domain/timelineModel";
 import { cx } from "../../lib/cx";
 
+// The chat projection's input control. The control id is definition data, and
+// the browser names the control rather than the node it fires.
+const CHAT_CONTROL_ID = 'message-input';
+
 interface ChatViewProps {
   streamId: string;
+  projectionId: string;
   instanceRef: string | null;
   assistantName: string;
 }
@@ -29,9 +34,9 @@ interface ChatViewProps {
 // Scroll behavior is view-layer only (useChatScroll): the last run carries a
 // reserved blank area, a user send repositions the new message to half the
 // pane, and the view follows the stream only from the bottom.
-export function ChatView({ streamId, instanceRef, assistantName }: ChatViewProps) {
-  const timeline = useChatTimeline(streamId);
-  const runStatus = useRunStatus(streamId);
+export function ChatView({ streamId, projectionId, assistantName }: ChatViewProps) {
+  const timeline = useChatTimeline(streamId, projectionId);
+  const runStatus = useRunStatus(streamId, projectionId);
   const { scrollerRef, following, hasOverflow, onScroll, jumpToBottom, requestYank } =
     useChatScroll(timeline);
 
@@ -89,7 +94,7 @@ export function ChatView({ streamId, instanceRef, assistantName }: ChatViewProps
       </div>
       <ChatInput
         streamId={streamId}
-        instanceRef={instanceRef}
+        controlId={CHAT_CONTROL_ID}
         runStatus={runStatus}
         onSend={requestYank}
       />

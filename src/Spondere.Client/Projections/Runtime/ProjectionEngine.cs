@@ -22,6 +22,7 @@ namespace Spondere.Client.Projections;
 internal sealed class ProjectionEngine
 {
     private readonly ProjectionDefinition _definition;
+    private readonly string _owner;
     private readonly IEventStreamStore _eventStreamStore;
     private readonly EventBusRegistry _busRegistry;
     private readonly StateCache _cache;
@@ -40,14 +41,23 @@ internal sealed class ProjectionEngine
     /// <summary>The projection's current state.</summary>
     internal ProjectionState CurrentState => _state;
 
+    /// <summary>Creates an engine for one projection on one stream.</summary>
+    /// <param name="definition">The projection definition to run.</param>
+    /// <param name="eventStreamId">Id of the stream the projection runs on. Identifies the engine as a pin owner.</param>
+    /// <param name="eventStreamStore">The store the projection reads its history from.</param>
+    /// <param name="busRegistry">The registry of the streams' event buses.</param>
+    /// <param name="cache">The state cache.</param>
+    /// <param name="contentCache">The content cache the projection pins its displayed content in.</param>
     internal ProjectionEngine(
         ProjectionDefinition definition,
+        string eventStreamId,
         IEventStreamStore eventStreamStore,
         EventBusRegistry busRegistry,
         StateCache cache,
         ContentCache contentCache)
     {
         _definition = definition;
+        _owner = OwnerOf(eventStreamId, definition.Id);
         _eventStreamStore = eventStreamStore;
         _busRegistry = busRegistry;
         _cache = cache;
@@ -64,7 +74,7 @@ internal sealed class ProjectionEngine
     {
         foreach (string eventStreamId in _definition.EventStreamIds)
         {
-            CacheData? cached = _cache.Load(eventStreamId, _definition.Name);
+            CacheData? cached = _cache.Load(eventStreamId, _definition.Id);
 
             if (cached is not null && cached.ProjectionConfigHash == _definition.ConfigHash)
             {
@@ -92,14 +102,14 @@ internal sealed class ProjectionEngine
         _busSubscriptions.Clear();
 
         _streamBinder.UnbindAll();
-        _contentCache.UnpinAll();
+        _contentCache.UnpinAll(_owner);
 
         string serializedState = StateSerializer.Serialize(_state);
 
         foreach (string eventStreamId in _definition.EventStreamIds)
         {
             CacheData data = new(eventStreamId, _state.LastSeq, _definition.ConfigHash, serializedState);
-            await _cache.SaveAsync(eventStreamId, _definition.Name, data, cancellationToken);
+            await _cache.SaveAsync(eventStreamId, _definition.Id, data, cancellationToken);
         }
     }
 
@@ -145,7 +155,7 @@ internal sealed class ProjectionEngine
 
         string serializedState = StateSerializer.Serialize(_state);
         CacheData data = new(eventStreamId, _state.LastSeq, _definition.ConfigHash, serializedState);
-        await _cache.SaveAsync(eventStreamId, _definition.Name, data, cancellationToken);
+        await _cache.SaveAsync(eventStreamId, _definition.Id, data, cancellationToken);
     }
 
     /// <summary>Deserializes the stream store's raw lines into events.</summary>
@@ -170,9 +180,16 @@ internal sealed class ProjectionEngine
         foreach (string contentRef in _refScanner.Scan(_state))
         {
             if (!string.IsNullOrEmpty(contentRef))
-                _contentCache.Pin(contentRef);
+                _contentCache.Pin(contentRef, _owner);
         }
     }
+
+    /// <summary>Builds the pin owner key for one projection on one stream.</summary>
+    /// <param name="eventStreamId">Id of the stream the projection runs on.</param>
+    /// <param name="projectionId">The projection's stable identifier.</param>
+    /// <returns>The owner key. Never null.</returns>
+    private static string OwnerOf(string eventStreamId, string projectionId) =>
+        $"{eventStreamId}.{projectionId}";
 
     private void NotifyStateChanged(ProjectionChange change)
     {

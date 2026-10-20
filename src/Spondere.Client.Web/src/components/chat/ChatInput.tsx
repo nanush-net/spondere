@@ -1,33 +1,51 @@
 import { useState, type KeyboardEvent } from "react";
 import { useHubs } from "../../connection/HubContext";
 import { Button } from "../ui/Button";
+import type { FireControlResult } from "../../types/wire";
 
 interface ChatInputProps {
   streamId: string;
-  instanceRef: string | null;
+  controlId: string;
   runStatus: string | null;
-  // Fired once per accepted send, before the run is started. The chat view
+  // Fired once per accepted send, before the control fires. The chat view
   // uses it to arm a reposition to the new message.
   onSend?: () => void;
 }
 
-// Chat input: textarea + send/stop. Send starts the run for the bound
-// instance, then invokes the trigger with the typed text. Stop is shown
-// while a run is active. Send is disabled with no instance bound or while
-// a run is in flight.
-export function ChatInput({ streamId, instanceRef, runStatus, onSend }: ChatInputProps) {
+// Chat input: textarea + send/stop. Send fires the projection input control
+// with the typed text; the client process resolves the control to its bound
+// trigger node and builds the runtime on demand, so the browser sends no node id
+// and needs no start call. Stop is shown while a run is active. Send is disabled
+// while a run is in flight, or when the last send reported a failure the author
+// has to fix.
+export function ChatInput({ streamId, controlId, runStatus, onSend }: ChatInputProps) {
   const { stream } = useHubs();
   const [text, setText] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   const isRunning = runStatus === "Running";
-  const canSend = instanceRef !== null && !isRunning && text.trim().length > 0;
+  const canSend = !isRunning && text.trim().length > 0;
 
   const handleSend = async () => {
-    if (!canSend || instanceRef === null) return;
+    if (!canSend) return;
     onSend?.();
-    await stream.invoke("StartRun", streamId, instanceRef);
-    await stream.invoke("InvokeTrigger", streamId, text);
-    setText("");
+
+    const result = await stream.invoke<FireControlResult>(
+      "FireControl",
+      streamId,
+      controlId,
+      text,
+    );
+
+    // An expected failure is data, not an exception: the control did not reach
+    // its trigger node, and the author needs to see why.
+    if (result.status === "Fired") {
+      setError(null);
+      setText("");
+      return;
+    }
+
+    setError(result.error ?? `The control did not fire (${result.status}).`);
   };
 
   const handleStop = async () => {
@@ -44,11 +62,15 @@ export function ChatInput({ streamId, instanceRef, runStatus, onSend }: ChatInpu
 
   return (
     <div className="chat-input">
+      {error !== null && (
+        <div className="chat-input-error" role="alert">
+          {error}
+        </div>
+      )}
       <textarea
         className="chat-input-field"
         value={text}
-        placeholder={instanceRef === null ? "No instance bound" : "Message"}
-        disabled={instanceRef === null}
+        placeholder="Message"
         onChange={(e) => setText(e.target.value)}
         onKeyDown={handleKeyDown}
         rows={1}

@@ -35,13 +35,28 @@ export interface Archetype {
   graph: ArchetypeGraph;
   layout: ConfigPageLayout;
   validationHash: string;
+  // Projection IDs the archetype uses. Absent or null = no projection panes.
+  projections?: string[] | null;
   // Structural authoring choice: projection input control id -> trigger node id.
   // Absent or null when the archetype binds none.
-  triggerBindings?: TriggerBindings | null;
+  controlTriggerBindings?: ControlTriggerBindings | null;
 }
 
-export interface TriggerBindings {
-  byControlId: Record<string, string>;
+export interface ControlTriggerBindings {
+  bindings: ControlTriggerBinding[];
+}
+
+export interface ControlTriggerBinding {
+  controlId: string;
+  triggerNodeId: string;
+}
+
+// A control a projection declares. Carried on the wire for validation; the
+// browser renders controls by kind and never reads a binding's node id.
+export interface ProjectionControlDescriptor {
+  id: string;
+  kind: string;
+  payloadTypeName: string;
 }
 
 // --- Graph model (Archetype.graph) ---
@@ -83,6 +98,21 @@ export interface NodeDescriptorDto {
   outputPorts: PortDescriptorDto[];
   valueFields: ValueFieldDto[];
   defaults: Record<string, unknown>; // the node's declared defaults, by input name
+  isTrigger: boolean; // true when the node type can be bound to a projection control
+}
+
+// --- Projections (RosterHub.GetProjections) ---
+
+export interface ProjectionDto {
+  id: string;
+  displayName: string;
+  controls: ProjectionControlDto[];
+}
+
+export interface ProjectionControlDto {
+  id: string;
+  kind: string;
+  payloadTypeName: string;
 }
 
 // A value field is not a port: it carries no direction and no edge, so it
@@ -138,6 +168,21 @@ export interface ProjectionChange {
   isFull: boolean;
 }
 
+// --- Firing a projection input control (StreamHub.FireControl) ---
+
+// The status names arrive verbatim from the C# enum.
+export interface FireControlResult {
+  status: FireControlStatus;
+  controlId: string;
+  error: string | null;
+}
+
+export type FireControlStatus =
+  | "Fired"
+  | "NoBinding"
+  | "RuntimeCreationFailed"
+  | "Failed";
+
 export interface CollectionChange {
   slotName: string;
   addedItems: CollectionItem[];
@@ -170,7 +215,26 @@ export interface ConfigInputDto {
   nodeDefaultValue: unknown;
   graphDefaultValue: unknown;
   fixedValue: boolean; // the graph author pinned the value; the profile cannot override it
+  // Set when a projection input control fires this input's node. The control owns
+  // the node, so the input takes no value and the field reads as bound.
+  controlBinding: ControlBindingClaim | null;
 }
+
+export interface ControlBindingClaim {
+  projectionId: string;
+  controlId: string;
+}
+
+// --- Archetype deletion (RosterHub.DeleteArchetype) ---
+
+// The status names arrive verbatim from the C# enum: Deleted, Referenced,
+// Missing. Referenced carries the instances that must be removed first.
+export interface DeleteArchetypeResult {
+  status: DeleteArchetypeStatus;
+  referencingInstanceIds: string[];
+}
+
+export type DeleteArchetypeStatus = "Deleted" | "Referenced" | "Missing";
 
 // Surfacing is derived from the two value-kind flags, not sent: a pool type
 // always surfaces, an embedded type surfaces when the author flags it, and a
@@ -286,6 +350,17 @@ export interface ValidationIssueDto {
   resolution: string;
 }
 
+// --- Runtime lifecycle (RosterHub.CreateRuntime / DisposeRuntime) ---
+
+// The runtime's state after the request. The names arrive verbatim from the C#
+// enum: Exists, Absent, Failed.
+export interface BuildRuntimeResult {
+  status: BuildRuntimeStatus;
+  error: string | null;
+}
+
+export type BuildRuntimeStatus = "Exists" | "Absent" | "Failed";
+
 export interface ValidationResultDto {
   passed: boolean;
   hash: string; // empty when validation failed
@@ -300,6 +375,8 @@ export interface DraftPayloadDto {
   graph: ArchetypeGraph;
   layout: ConfigPageLayout;
   lastValidatedHash: string | null;
+  projections: string[] | null;
+  controlTriggerBindings: ControlTriggerBindings | null;
 }
 
 export interface DraftEntryDto {

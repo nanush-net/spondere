@@ -11,9 +11,11 @@ namespace Spondere.Client.Projections;
 /// across projections. Content is cached when it arrives, whether from a live stream or a server fetch, and a
 /// miss refetches it from the server, which lets the client display content without the server.
 /// A content reference an active projection uses is pinned, so it is never evicted from either layer and
-/// displayed content does not disappear mid-view. The engine pins after activation and on a state change, and
-/// unpins on deactivation.
-/// The client displays one projection per stream at a time, so the cache is not synchronized.
+/// displayed content does not disappear mid-view. Pins are held per owner, an owner being one active projection,
+/// so a reference two projections display stays pinned while either still uses it. A projection pins after
+/// activation and on a state change, and releases its own pins on deactivation without touching another
+/// projection's.
+/// The cache is not synchronized: it is driven from the engine's thread.
 /// </remarks>
 internal sealed class ContentCache
 {
@@ -26,7 +28,7 @@ internal sealed class ContentCache
     private readonly LinkedList<string> _lruOrder = [];
     private readonly Dictionary<string, (LinkedListNode<string> Node, ReadOnlyMemory<byte> Content)> _memoryCache = [];
 
-    private readonly HashSet<string> _pinnedRefs = [];
+    private readonly Dictionary<string, HashSet<string>> _pinnedRefsByOwner = [];
 
     private long _diskBytes;
 
@@ -94,24 +96,49 @@ internal sealed class ContentCache
         await PutDiskAsync(contentRef, content, cancellationToken);
     }
 
-    /// <summary>Marks a content reference as never evicted.</summary>
+    /// <summary>Marks a content reference as never evicted on behalf of an owner.</summary>
     /// <param name="contentRef">Reference to pin.</param>
-    internal void Pin(string contentRef)
+    /// <param name="owner">The projection that displays the reference.</param>
+    internal void Pin(string contentRef, string owner)
     {
-        _pinnedRefs.Add(contentRef);
+        if (!_pinnedRefsByOwner.TryGetValue(owner, out HashSet<string>? pinnedRefs))
+        {
+            pinnedRefs = [];
+            _pinnedRefsByOwner[owner] = pinnedRefs;
+        }
+
+        pinnedRefs.Add(contentRef);
     }
 
-    /// <summary>Removes a content reference's pin, making it eligible for eviction again.</summary>
+    /// <summary>Removes one owner's pin on a content reference, making it eligible for eviction when no other owner holds it.</summary>
     /// <param name="contentRef">Reference to unpin.</param>
-    internal void Unpin(string contentRef)
+    /// <param name="owner">The projection releasing the reference.</param>
+    internal void Unpin(string contentRef, string owner)
     {
-        _pinnedRefs.Remove(contentRef);
+        if (_pinnedRefsByOwner.TryGetValue(owner, out HashSet<string>? pinnedRefs))
+            pinnedRefs.Remove(contentRef);
     }
 
-    /// <summary>Removes every pin.</summary>
-    internal void UnpinAll()
+    /// <summary>Removes every pin an owner holds.</summary>
+    /// <remarks>A projection that deactivates releases only its own pins, so a reference another active projection still displays stays pinned.</remarks>
+    /// <param name="owner">The projection releasing its pins.</param>
+    internal void UnpinAll(string owner)
     {
-        _pinnedRefs.Clear();
+        _pinnedRefsByOwner.Remove(owner);
+    }
+
+    /// <summary>Reports whether any owner holds a pin on a content reference.</summary>
+    /// <param name="contentRef">Reference to check.</param>
+    /// <returns>True when at least one owner pins the reference; false otherwise.</returns>
+    private bool IsPinned(string contentRef)
+    {
+        foreach (HashSet<string> pinnedRefs in _pinnedRefsByOwner.Values)
+        {
+            if (pinnedRefs.Contains(contentRef))
+                return true;
+        }
+
+        return false;
     }
 
     private void PutMemory(string contentRef, ReadOnlyMemory<byte> content)
@@ -140,7 +167,7 @@ internal sealed class ContentCache
             if (oldest is null)
                 return;
 
-            if (_pinnedRefs.Contains(oldest.Value))
+            if (IsPinned(oldest.Value))
             {
                 _lruOrder.RemoveLast();
                 _lruOrder.AddFirst(oldest);
@@ -202,7 +229,7 @@ internal sealed class ContentCache
                 break;
 
             string refName = Path.GetFileNameWithoutExtension(file.Name);
-            if (_pinnedRefs.Contains(refName))
+            if (IsPinned(refName))
                 continue;
 
             try

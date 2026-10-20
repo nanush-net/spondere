@@ -71,6 +71,8 @@ export function ArchetypeEditorViewport({ archetypeId, onOpenEditor }: Archetype
         archetype.graph,
         archetype.layout,
         archetype.validationHash || null,
+        archetype.projections ?? null,
+        archetype.controlTriggerBindings ?? null,
         false,
       );
     }

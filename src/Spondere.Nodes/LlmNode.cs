@@ -101,7 +101,11 @@ public sealed class LlmNode : INode
 
                 await context.EventEmitter.EmitAsync(
                     SemanticEventTypes.ThinkingCompleted,
-                    new { model = request.Model.ToString(), content_ref = reasoningRef },
+                    new Dictionary<string, object?>
+                    {
+                        ["model"] = request.Model.ToString(),
+                        [EventDataFields.ContentRef] = reasoningRef,
+                    },
                     reasoningRef,
                     reasoningBytes,
                     cancellationToken);
@@ -114,7 +118,12 @@ public sealed class LlmNode : INode
 
         await context.EventEmitter.EmitAsync(
             SemanticEventTypes.InferenceCompleted,
-            new { model = request.Model.ToString(), finish_reason = result.FinishReason, content_ref = contentRef },
+            new Dictionary<string, object?>
+            {
+                ["model"] = request.Model.ToString(),
+                ["finish_reason"] = result.FinishReason,
+                [EventDataFields.ContentRef] = contentRef,
+            },
             contentRef,
             responseBytes,
             cancellationToken);
@@ -154,7 +163,7 @@ public sealed class LlmNode : INode
 
         await context.EventEmitter.EmitAsync(
             eventType,
-            new { content_ref = contentRef },
+            new Dictionary<string, object?> { [EventDataFields.ContentRef] = contentRef },
             contentRef,
             bytes,
             CancellationToken.None);

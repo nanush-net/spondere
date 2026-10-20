@@ -10,9 +10,13 @@ import type { RunTimeline } from "../domain/timelineModel";
 // SubscribeProjection always emits an initial full change (the engine's own
 // activate push, or the service's re-emit when the engine is already active),
 // so the cache is populated on viewport open and on refresh.
-export function useChatTimeline(streamId: string | null): RunTimeline[] {
+export function useChatTimeline(
+  streamId: string | null,
+  projectionId: string,
+): RunTimeline[] {
   const { data } = useQuery<RunTimeline[]>({
-    queryKey: streamId ? queryKeys.timeline(streamId) : ["timeline", "none"],
+    queryKey:
+      streamId ? queryKeys.timeline(streamId, projectionId) : ["timeline", "none"],
     enabled: false,
   });
 

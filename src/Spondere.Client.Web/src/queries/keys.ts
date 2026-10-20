@@ -3,11 +3,16 @@
 export const queryKeys = {
   roster: () => ["roster"] as const,
   streamStatuses: () => ["streamStatuses"] as const,
+  runtimeStreams: () => ["runtimeStreams"] as const,
   connection: () => ["connection"] as const,
   stream: (streamId: string) => ["stream", streamId] as const,
-  projection: (streamId: string) =>
-    ["stream", streamId, "projection"] as const,
-  timeline: (streamId: string) => ["stream", streamId, "timeline"] as const,
+  // Projections are keyed per projection, not per stream: one stream runs
+  // several, and each keeps its own state and its own derived timeline.
+  projection: (streamId: string, projectionId: string) =>
+    ["stream", streamId, "projection", projectionId] as const,
+  projections: (streamId: string) => ["stream", streamId, "projection"] as const,
+  timeline: (streamId: string, projectionId: string) =>
+    ["stream", streamId, "timeline", projectionId] as const,
   content: (ref: string) => ["content", ref] as const,
   configSurface: (archetypeId: string) =>
     ["configSurface", archetypeId] as const,
@@ -27,4 +32,5 @@ export const queryKeys = {
   archetypes: () => ["archetypes"] as const,
   crashDrafts: () => ["crashDrafts"] as const,
   nodeDescriptors: () => ["nodeDescriptors"] as const,
+  registeredProjections: () => ["projections"] as const,
 };

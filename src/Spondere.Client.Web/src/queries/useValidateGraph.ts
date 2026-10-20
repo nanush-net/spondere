@@ -4,6 +4,7 @@ import { useHubs } from "../connection/HubContext";
 import { useEditorStore } from "../store/editorStore";
 import { useValidationStore } from "../store/validationStore";
 import { useSaveArchetype } from "./useSaveArchetype";
+import { buildArchetype } from "../lib/buildArchetype";
 import type { ValidationResultDto } from "../types/wire";
 
 // Run full validation on an editor's current graph and apply the result: the
@@ -11,6 +12,10 @@ import type { ValidationResultDto } from "../types/wire";
 // hash (badge appears). Returns whether it passed - the caller auto-saves on a
 // pass (a successful validation saves, so the hash persists).
 // Shared by the Validate button and the import path.
+//
+// The archetype is validated whole, not as a bare graph: its projections and
+// control trigger bindings take part in validation and in the hash. buildArchetype
+// reads all of them from the editing document.
 export async function validateEditor(
   roster: HubConnection,
   editorKey: string,
@@ -18,11 +23,9 @@ export async function validateEditor(
   const doc = useEditorStore.getState().editors[editorKey];
   if (!doc) return false;
 
-  const result = await roster.invoke<ValidationResultDto>("ValidateGraph", {
-    nodes: doc.nodes,
-    edges: doc.edges,
-    graphHash: "",
-  });
+  const archetype = buildArchetype(editorKey, doc);
+
+  const result = await roster.invoke<ValidationResultDto>("ValidateGraph", archetype);
 
   useValidationStore.getState().setFullResult(editorKey, result);
   if (result.passed) {

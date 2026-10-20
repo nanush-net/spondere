@@ -37,17 +37,21 @@ internal sealed class StreamNotifier
     /// <summary>Routes a state change to the stream's group.</summary>
     /// <remarks>Runs on the engine's thread. The send is fire-and-forget: the hub context is thread-safe, so nothing is marshalled and nothing is awaited.</remarks>
     /// <param name="streamId">Id of the stream the change belongs to.</param>
-    /// <param name="state">The stream's new projection state.</param>
+    /// <param name="projectionId">Id of the projection the change belongs to.</param>
+    /// <param name="state">The projection's new state.</param>
     /// <param name="change">What changed in the state.</param>
     private void OnProjectionStateChanged(
         string streamId,
+        string projectionId,
         ProjectionState state,
         ProjectionChange change)
     {
         _ = _hubContext.Clients
             .Group($"stream-{streamId}")
-            .SendAsync("ProjectionStateChanged", streamId, state, change, CancellationToken.None);
+            .SendAsync("ProjectionStateChanged", streamId, projectionId, state, change, CancellationToken.None);
 
-        _logger.LogDebug("Pushed projection state change for stream {StreamId}", streamId);
+        _logger.LogDebug(
+            "Pushed projection state change for stream {StreamId} projection {ProjectionId}",
+            streamId, projectionId);
     }
 }

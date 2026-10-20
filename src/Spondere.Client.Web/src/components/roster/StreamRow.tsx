@@ -1,5 +1,6 @@
 import { Trash2 } from 'lucide-react';
 import { IconButton } from '../ui/IconButton';
+import { RuntimeToggleButton } from '../ui/RuntimeToggleButton';
 import type { EventStream } from '../../types/wire';
 import { useHubs } from '../../connection/HubContext';
 import { useStreamStatus, isActiveStatus } from '../../queries/useStreamStatus';
@@ -35,6 +36,7 @@ export function StreamRow({ stream, onOpen }: StreamRowProps) {
         />
       </div>
       <div className="stream-row-actions">
+        <RuntimeToggleButton streamId={stream.id} />
         <IconButton icon={Trash2} tooltip="Archive stream" size={20} iconSize={12} onClick={handleDelete} />
       </div>
     </div>

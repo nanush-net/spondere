@@ -1,4 +1,5 @@
-import type { Archetype, ArchetypeGraph, ConfigPageLayout } from "../types/wire";
+import type { Archetype, ArchetypeGraph, ConfigPageLayout, ControlTriggerBinding } from "../types/wire";
+import { buildArchetype } from "./buildArchetype";
 
 // Export/import reuse the Archetype wire type - the exact shape
 // RosterHub.GetArchetype returns and UpdateArchetype accepts. No
@@ -9,19 +10,17 @@ interface ExportableDocument {
   nodes: ArchetypeGraph["nodes"];
   edges: ArchetypeGraph["edges"];
   layout: ConfigPageLayout;
+  projections: string[];
+  controlTriggerBindings: ControlTriggerBinding[];
 }
 
 // Serialize the editor document to Archetype-shaped JSON and trigger a download.
-// graphHash and validationHash are empty - the receiving side revalidates.
-// No hub call: the browser already holds the document.
+// The file carries the whole document, projections and bindings included, so an
+// exported archetype re-imports as the same archetype. validationHash is empty -
+// the receiving side revalidates. No hub call: the browser already holds the
+// document.
 export function exportArchetypeDocument(archetypeId: string, doc: ExportableDocument): void {
-  const archetype: Archetype = {
-    id: archetypeId,
-    name: doc.name,
-    graph: { nodes: doc.nodes, edges: doc.edges, graphHash: "" },
-    layout: doc.layout,
-    validationHash: "",
-  };
+  const archetype = buildArchetype(archetypeId, { ...doc, lastValidatedHash: null });
 
   const blob = new Blob([JSON.stringify(archetype, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);

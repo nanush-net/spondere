@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useHubs } from "../connection/HubContext";
 import { queryKeys } from "./keys";
 import { useEditorStore } from "../store/editorStore";
+import { buildArchetype } from "../lib/buildArchetype";
 import type { Archetype } from "../types/wire";
 
 // Mutation: RosterHub.UpdateArchetype. Builds the entity from the open editor
@@ -19,18 +20,10 @@ export function useSaveArchetype() {
       const doc = useEditorStore.getState().editors[editorKey];
       if (!doc) throw new Error(`No open editor for ${editorKey}`);
 
-      const archetype: Archetype = {
-        id: editorKey,
-        name: doc.name,
-        graph: { nodes: doc.nodes, edges: doc.edges, graphHash: "" },
-        layout: doc.layout,
-        // Persist the validated hash when the graph is unchanged since the last
-        // validation (any edit clears it), so a validated badge survives reload.
-        // Empty when unvalidated/stale - the load-time check revalidates then.
-        validationHash: doc.lastValidatedHash ?? "",
-      };
-
-      return await roster.invoke<Archetype>("UpdateArchetype", archetype);
+      // The validated hash persists when the graph is unchanged since the last
+      // validation (any edit clears it), so a validated badge survives reload.
+      // Empty when unvalidated/stale - the load-time check revalidates then.
+      return await roster.invoke<Archetype>("UpdateArchetype", buildArchetype(editorKey, doc));
     },
     onSuccess: (archetype) => {
       useEditorStore.getState().markSaved(archetype.id);

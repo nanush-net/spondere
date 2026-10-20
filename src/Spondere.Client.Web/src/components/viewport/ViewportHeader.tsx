@@ -6,6 +6,7 @@ import { useHubs } from '../../connection/HubContext';
 import { EditableName } from '../ui/EditableName';
 import { Badge, type BadgeTone } from '../ui/Badge';
 import { ConfigIssueBadge } from '../ui/ConfigIssueBadge';
+import { RuntimeToggleButton } from '../ui/RuntimeToggleButton';
 
 interface ViewportHeaderProps {
   stream: EventStream;
@@ -46,6 +47,7 @@ export function ViewportHeader({ stream, promoted, runStatus }: ViewportHeaderPr
       </div>
       <span className="viewport-header-divider" />
       <ConfigIssueBadge issues={configIssues ?? []} />
+      <RuntimeToggleButton streamId={stream.id} />
       <Badge tone={statusTone(runStatus)} shape="pill">
         {runStatus ?? 'Idle'}
       </Badge>

@@ -15,15 +15,18 @@ internal sealed class RosterNotifier
 {
     private readonly IHubContext<GlobalHub> _hubContext;
     private readonly EntityService _entityService;
+    private readonly RunService _runService;
     private readonly ILogger<RosterNotifier> _logger;
 
     public RosterNotifier(
         IHubContext<GlobalHub> hubContext,
         EntityService entityService,
+        RunService runService,
         ILogger<RosterNotifier> logger)
     {
         _hubContext = hubContext;
         _entityService = entityService;
+        _runService = runService;
         _logger = logger;
     }
 
@@ -38,6 +41,8 @@ internal sealed class RosterNotifier
         _entityService.OnEventStreamRenamed += OnEventStreamRenamed;
         _entityService.OnPromotedDeleted += OnPromotedDeleted;
         _entityService.OnInstanceDeleted += OnInstanceDeleted;
+        _entityService.OnArchetypeDeleted += OnArchetypeDeleted;
+        _runService.RuntimeStateChanged += OnRuntimeStateChanged;
         _logger.LogInformation("Roster notifier started");
     }
 
@@ -77,6 +82,22 @@ internal sealed class RosterNotifier
             .SendAsync("InstanceUpdated", instance.Id, CancellationToken.None);
 
         _logger.LogDebug("Pushed instance update for {InstanceId}", instance.Id);
+    }
+
+    /// <summary>Broadcasts a runtime lifecycle change to every browser.</summary>
+    /// <remarks>
+    /// Sends the stream id and whether a runtime now exists, so every roster and catalog row updates its indicator
+    /// without a refetch. The scope is global: the indicator shows for streams whose viewport is not open.
+    /// </remarks>
+    /// <param name="streamId">Id of the stream whose runtime changed.</param>
+    /// <param name="exists">Whether the stream now has a runtime.</param>
+    private void OnRuntimeStateChanged(string streamId, bool exists)
+    {
+        _ = _hubContext.Clients
+            .All
+            .SendAsync("RuntimeStateChanged", streamId, exists, CancellationToken.None);
+
+        _logger.LogDebug("Pushed runtime state {Exists} for {StreamId}", exists, streamId);
     }
 
     /// <summary>Broadcasts a stream deletion to every browser.</summary>
@@ -125,5 +146,17 @@ internal sealed class RosterNotifier
             .SendAsync("InstanceDeleted", instanceId, CancellationToken.None);
 
         _logger.LogDebug("Pushed instance deletion for {InstanceId}", instanceId);
+    }
+
+    /// <summary>Broadcasts an archetype deletion to every browser.</summary>
+    /// <remarks>Sends the archetype id, so the browser drops it from the catalog cache and closes its editor tab.</remarks>
+    /// <param name="archetypeId">Id of the deleted archetype.</param>
+    private void OnArchetypeDeleted(string archetypeId)
+    {
+        _ = _hubContext.Clients
+            .All
+            .SendAsync("ArchetypeDeleted", archetypeId, CancellationToken.None);
+
+        _logger.LogDebug("Pushed archetype deletion for {ArchetypeId}", archetypeId);
     }
 }

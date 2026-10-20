@@ -10,9 +10,11 @@ import { createHub } from "./createHub";
 // that merge projection state and run state into TanStack Query cache.
 //
 // Push wiring (set up once, not per-component):
-//   "ProjectionStateChanged" (streamId, state, change) ->
-//     full rebuild (change.isFull) replaces cached state;
+//   "ProjectionStateChanged" (streamId, projectionId, state, change) ->
+//     full rebuild (change.isFull) replaces the projection's cached state;
 //     otherwise applies the change deltas to cached state.
+//     A stream runs one projection per id, so state and timeline are keyed by
+//     both: a push for one projection never touches another's cache entry.
 //
 //   RunStateChanged -> removed (run status flows via StreamStatusChanged on RosterHub)
 //
@@ -30,13 +32,21 @@ export function createStreamConnection(
   // placeholder: push event handlers
   connection.on(
     "ProjectionStateChanged",
-    (streamId: string, state: ProjectionState, change: ProjectionChange) => {
+    (
+      streamId: string,
+      projectionId: string,
+      state: ProjectionState,
+      change: ProjectionChange,
+    ) => {
       if (change.isFull) {
-        queryClient.setQueryData(queryKeys.projection(streamId), state);
-        queryClient.setQueryData(queryKeys.timeline(streamId), buildTimeline(state));
+        queryClient.setQueryData(queryKeys.projection(streamId, projectionId), state);
+        queryClient.setQueryData(
+          queryKeys.timeline(streamId, projectionId),
+          buildTimeline(state, projectionId),
+        );
       } else {
         queryClient.setQueryData(
-          queryKeys.projection(streamId),
+          queryKeys.projection(streamId, projectionId),
           (prev: ProjectionState | undefined) => {
             if (!prev) return state;
             return applyProjectionChange(prev, state, change);
@@ -44,8 +54,9 @@ export function createStreamConnection(
         );
         // Derived timeline: patch only the runs named by the delta (O(changed)).
         queryClient.setQueryData(
-          queryKeys.timeline(streamId),
-          (prev: RunTimeline[] | undefined) => patchTimeline(prev, state, change),
+          queryKeys.timeline(streamId, projectionId),
+          (prev: RunTimeline[] | undefined) =>
+            patchTimeline(prev, state, change, projectionId),
         );
       }
     },

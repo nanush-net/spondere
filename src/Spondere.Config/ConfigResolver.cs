@@ -17,6 +17,8 @@ namespace Spondere.Config;
 /// A pool type always requires a value.
 /// A fixed input resolves from its graph value alone: the profile is never consulted for its key, so no
 /// instance value and no stream override can displace the author's pin.
+/// An input a projection input control claims resolves to nothing: the control fires its node directly, so the
+/// input takes no profile value and needs no pool.
 /// A profile value is a CLR object when the profile was built in code, and a JSON element when the profile
 /// was deserialized. A JSON element is deserialized to the input's CLR type before validation or return.
 /// </remarks>
@@ -46,6 +48,11 @@ internal sealed class ConfigResolver : IConfigResolver
 
         foreach (ConfigInput input in surface.Inputs)
         {
+            // A claimed input is never configured: the control fires the node directly,
+            // so there is no value to resolve and nothing to report.
+            if (input.ControlBinding is not null)
+                continue;
+
             if (input.FixedValue)
             {
                 ResolveFixed(input, resolved, issues);

@@ -108,6 +108,15 @@ export function createRosterConnection(
     queryClient.invalidateQueries({ queryKey: queryKeys.configSurface(archetypeId) });
   });
 
+  // Archetype delete: drop the archetype's cache entries and refetch the catalog
+  // list. Another browser may have deleted it, so this is not only the local
+  // mutation's echo.
+  connection.on("ArchetypeDeleted", (archetypeId: string) => {
+    queryClient.removeQueries({ queryKey: queryKeys.archetype(archetypeId) });
+    queryClient.removeQueries({ queryKey: queryKeys.configSurface(archetypeId) });
+    queryClient.invalidateQueries({ queryKey: queryKeys.archetypes() });
+  });
+
   // Rename: replace the single stream entry by id. Delta update, not a
   // refetch - same pattern as create (RosterUpdated) and delete (StreamDeleted).
   connection.on("StreamRenamed", (renamed: EventStream) => {
@@ -128,6 +137,19 @@ export function createRosterConnection(
       queryKeys.streamStatuses(),
       (old) => ({ ...(old ?? {}), [streamId]: status }),
     );
+  });
+
+  // Runtime lifecycle: add or drop the stream in the global runtime set. Global
+  // scope, same as run status - a stream's runtime exists whether or not its
+  // viewport is open.
+  connection.on("RuntimeStateChanged", (streamId: string, exists: boolean) => {
+    queryClient.setQueryData<string[]>(queryKeys.runtimeStreams(), (old) => {
+      const current = old ?? [];
+      if (exists) {
+        return current.includes(streamId) ? current : [...current, streamId];
+      }
+      return current.filter((id) => id !== streamId);
+    });
   });
 
   return connection;

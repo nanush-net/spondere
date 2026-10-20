@@ -24,7 +24,7 @@ export function FieldWidget({ typeDefinition, typeName, value, editing, onChange
   // A pool-only type has no embedded value to enter, so the picker is its only
   // widget. A type that supports both keeps its value widget: the author enters
   // a value directly, and the profile entry's source decides the resolution path.
-  if (typeDefinition.supportsPool && !typeDefinition.supportsEmbedded) {
+  if (isPoolOnly(typeDefinition)) {
     return <PoolEntryPicker typeName={typeName} value={value} onChange={onChange} />;
   }
 
@@ -46,4 +46,12 @@ export function FieldWidget({ typeDefinition, typeName, value, editing, onChange
 // be inert - the widget ignores the editing state).
 export function hasEditToggle(typeDefinition: TypeDefinitionDto | null): boolean {
   return typeDefinition?.widget === "MdBox";
+}
+
+// Whether a type resolves only through a pool. A pool-only value is a reference
+// to a pool entry, and the reference is completed by pool validation, so it is
+// profile data: a graph value would carry an unvalidated reference.
+export function isPoolOnly(typeDefinition: TypeDefinitionDto | null): boolean {
+  if (!typeDefinition) return false;
+  return typeDefinition.supportsPool && !typeDefinition.supportsEmbedded;
 }

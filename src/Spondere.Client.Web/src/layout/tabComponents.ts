@@ -16,6 +16,20 @@ export const TabComponents = {
   chat: 'chat',
   liveGraph: 'live-graph',
   configOverrides: 'config-overrides',
+  // A projection the archetype declares that has no dedicated renderer yet.
+  projection: 'projection',
 } as const;
 
 export type TabComponent = (typeof TabComponents)[keyof typeof TabComponents];
+
+// Projection id -> the tab component that renders it. A projection missing from
+// this map still gets its tab, rendered by the placeholder: the archetype asked
+// for it, so hiding it would misreport what the stream runs.
+const projectionComponentMap: Record<string, TabComponent> = {
+  chat: TabComponents.chat,
+};
+
+// Projection id -> the tab component rendering it.
+export function projectionComponent(projectionId: string): TabComponent {
+  return projectionComponentMap[projectionId] ?? TabComponents.projection;
+}

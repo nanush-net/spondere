@@ -7,6 +7,8 @@ namespace Spondere.Core.Config;
 /// <remarks>
 /// The config surface extractor produces these. An input carries both its graph default and its node
 /// default, so the surface describes itself and a field can show its default beside it.
+/// An input carries its config key, so a reader that has a node id and an input name can address it without
+/// rebuilding the key.
 /// </remarks>
 public sealed record ConfigInput
 {
@@ -49,6 +51,14 @@ public sealed record ConfigInput
     /// </value>
     public bool FixedValue { get; }
 
+    /// <summary>The projection input control that claims the node, or null when nothing claims it.</summary>
+    /// <value>
+    /// Set on a trigger node's trigger definition binding when an archetype control trigger binding names the
+    /// node. A trigger node has one binding, so a node a control fires carries no trigger definition: the
+    /// input needs no profile value, and its pool is never consulted.
+    /// </value>
+    public ControlTriggerBindingClaim? ControlBinding { get; }
+
     /// <summary>Creates a config input.</summary>
     /// <param name="key">Config key: node id and input name joined by a dot.</param>
     /// <param name="nodeId">Id of the node the input belongs to.</param>
@@ -60,6 +70,7 @@ public sealed record ConfigInput
     /// <param name="nodeDefaultValue">Node's declared default, or null.</param>
     /// <param name="graphDefaultValue">Graph author's default, or null.</param>
     /// <param name="fixedValue">Whether the graph author pinned the input's value.</param>
+    /// <param name="controlBinding">The control that claims the node, or null when nothing claims it.</param>
     public ConfigInput(
         string key,
         string nodeId,
@@ -70,7 +81,8 @@ public sealed record ConfigInput
         bool required,
         JsonElement? nodeDefaultValue,
         JsonElement? graphDefaultValue,
-        bool fixedValue)
+        bool fixedValue,
+        ControlTriggerBindingClaim? controlBinding = null)
     {
         Key = key;
         NodeId = nodeId;
@@ -82,5 +94,29 @@ public sealed record ConfigInput
         NodeDefaultValue = nodeDefaultValue;
         GraphDefaultValue = graphDefaultValue;
         FixedValue = fixedValue;
+        ControlBinding = controlBinding;
+    }
+}
+
+/// <summary>The projection input control that fires a trigger node.</summary>
+/// <remarks>
+/// Carries the projection id beside the control id, because a control id is unique only among the controls an
+/// archetype's declared projections carry, and a reader that names the claim to the user needs both.
+/// </remarks>
+public sealed record ControlTriggerBindingClaim
+{
+    /// <summary>The id of the projection whose control fires the node.</summary>
+    public string ProjectionId { get; }
+
+    /// <summary>The id of the control that fires the node.</summary>
+    public string ControlId { get; }
+
+    /// <summary>Creates a claim.</summary>
+    /// <param name="projectionId">Id of the projection whose control fires the node.</param>
+    /// <param name="controlId">Id of the control that fires the node.</param>
+    public ControlTriggerBindingClaim(string projectionId, string controlId)
+    {
+        ProjectionId = projectionId;
+        ControlId = controlId;
     }
 }

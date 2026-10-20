@@ -2,6 +2,8 @@ import { create } from "zustand";
 import type {
   ArchetypeGraph,
   ConfigPageLayout,
+  ControlTriggerBinding,
+  ControlTriggerBindings,
   GraphEdge,
   GraphNode,
   NodeConfig,
@@ -18,8 +20,20 @@ export interface EditorDocument {
   nodes: GraphNode[];
   edges: GraphEdge[];
   layout: ConfigPageLayout;
+  // Projection ids the archetype uses. Empty = no projection panes.
+  projections: string[];
+  // One binding per projection input control, flat. Empty = nothing bound.
+  controlTriggerBindings: ControlTriggerBinding[];
   isDirty: boolean; // true for new/imported, false after save or clean reopen
   lastValidatedHash: string | null; // null = unvalidated/stale; set by validation
+}
+
+// The document holds bindings flat (one entry per control, which is what the
+// mutations address); the wire wraps them. Null on the wire means "binds none".
+export function toControlTriggerBindings(
+  bindings: ControlTriggerBinding[],
+): ControlTriggerBindings | null {
+  return bindings.length === 0 ? null : { bindings };
 }
 
 interface EditorState {
@@ -28,15 +42,19 @@ interface EditorState {
   // Seed an editor from a fetched archetype. No-op when the editor is already
   // open, so a refetch never clobbers the user's unsaved edits. validationHash
   // is the archetype's saved validation hash (null when unvalidated) - seeding
-  // it lets a validated badge survive reload. dirty is true for a new/imported
-  // archetype (opens dirty until first save) and false when reopening
-  // a persisted archetype (the editing copy already matches the persisted copy).
+  // it lets a validated badge survive reload. projections and bindings arrive
+  // null from the wire when the archetype declares none. dirty is true for a
+  // new/imported archetype (opens dirty until first save) and false when
+  // reopening a persisted archetype (the editing copy already matches the
+  // persisted copy).
   openEditor: (
     editorKey: string,
     name: string,
     graph: ArchetypeGraph,
     layout: ConfigPageLayout,
     validationHash: string | null,
+    projections: string[] | null,
+    controlTriggerBindings: ControlTriggerBindings | null,
     dirty: boolean,
   ) => void;
 
@@ -71,6 +89,17 @@ interface EditorState {
   // Update a node's config (surfacing choices + fixed values). Null when the
   // node has no graph-author choices, keeping the graph clean.
   updateNodeConfig: (editorKey: string, nodeId: string, config: NodeConfig | null) => void;
+
+  // Replace the archetype's projection associations.
+  setProjections: (editorKey: string, projections: string[]) => void;
+
+  // Bind one projection input control to a trigger node, replacing any binding
+  // the control already had. Bindings are keyed by control id, so a control
+  // never holds two.
+  setControlBinding: (editorKey: string, controlId: string, triggerNodeId: string) => void;
+
+  // Drop a control's binding, leaving it unbound.
+  clearControlBinding: (editorKey: string, controlId: string) => void;
 }
 
 // Replace one editor document, leaving the others untouched.
@@ -117,7 +146,16 @@ export const useEditorStore = create<EditorState>()((set) => ({
   // Opens dirty for a new/imported archetype; clean for a reopened
   // persisted one (the editing copy already matches the persisted copy). The
   // caller knows which case it is.
-  openEditor: (editorKey, name, graph, layout, validationHash, dirty) =>
+  openEditor: (
+    editorKey,
+    name,
+    graph,
+    layout,
+    validationHash,
+    projections,
+    controlTriggerBindings,
+    dirty,
+  ) =>
     set((s) => {
       if (s.editors[editorKey]) return s;
       return {
@@ -126,6 +164,8 @@ export const useEditorStore = create<EditorState>()((set) => ({
           nodes: [...graph.nodes],
           edges: [...graph.edges],
           layout,
+          projections: [...(projections ?? [])],
+          controlTriggerBindings: [...(controlTriggerBindings?.bindings ?? [])],
           isDirty: dirty,
           lastValidatedHash: validationHash,
         }),
@@ -175,8 +215,9 @@ export const useEditorStore = create<EditorState>()((set) => ({
   addNodeWithId: (editorKey, node) =>
     updateDoc(set, editorKey, (doc) => ({ ...doc, nodes: [...doc.nodes, node] })),
 
-  // Removing a node removes every edge that touches it - a dangling edge would
-  // be invalid.
+  // Removing a node removes every edge that touches it and every control
+  // binding naming it - a dangling edge or binding would be invalid. Undo
+  // restores both through editorHistory.
   removeNode: (editorKey, nodeId) =>
     updateDoc(set, editorKey, (doc) => {
       const edges = doc.edges.filter(
@@ -186,6 +227,9 @@ export const useEditorStore = create<EditorState>()((set) => ({
         ...doc,
         nodes: doc.nodes.filter((n) => n.nodeId !== nodeId),
         edges,
+        controlTriggerBindings: doc.controlTriggerBindings.filter(
+          (b) => b.triggerNodeId !== nodeId,
+        ),
       };
     }),
 
@@ -272,4 +316,30 @@ export const useEditorStore = create<EditorState>()((set) => ({
       }),
       { preserveValidated: true },
     ),
+
+  // Projections and bindings are part of the graph hash, so these three clear
+  // the validated badge - unlike position, display name, and config.
+  setProjections: (editorKey, projections) =>
+    updateDoc(set, editorKey, (doc) => {
+      const unchanged =
+        doc.projections.length === projections.length &&
+        doc.projections.every((id, index) => id === projections[index]);
+      if (unchanged) return doc;
+      return { ...doc, projections: [...projections] };
+    }),
+
+  setControlBinding: (editorKey, controlId, triggerNodeId) =>
+    updateDoc(set, editorKey, (doc) => {
+      const existing = doc.controlTriggerBindings.find((b) => b.controlId === controlId);
+      if (existing?.triggerNodeId === triggerNodeId) return doc;
+      const others = doc.controlTriggerBindings.filter((b) => b.controlId !== controlId);
+      return { ...doc, controlTriggerBindings: [...others, { controlId, triggerNodeId }] };
+    }),
+
+  clearControlBinding: (editorKey, controlId) =>
+    updateDoc(set, editorKey, (doc) => {
+      const remaining = doc.controlTriggerBindings.filter((b) => b.controlId !== controlId);
+      if (remaining.length === doc.controlTriggerBindings.length) return doc;
+      return { ...doc, controlTriggerBindings: remaining };
+    }),
 }));

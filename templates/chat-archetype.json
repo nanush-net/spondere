@@ -1,41 +1,84 @@
 {
-  "name": "Chat Template",
+  "name": "Chat Example Archetype",
   "graph": {
     "nodes": [
-      { "node_id": "trigger", "node_type": "TriggerNode", "x": 0, "y": 100, "config": null },
-      { "node_id": "parser", "node_type": "StringPayloadParserNode", "x": 200, "y": 100, "config": null },
-      { "node_id": "entry", "node_type": "ChatEntryNode", "x": 400, "y": 100, "config": null },
-      { "node_id": "extractor", "node_type": "ChatExtractorNode", "x": 600, "y": 100, "config": null },
-      { "node_id": "request_builder", "node_type": "RequestBuilderNode", "x": 800, "y": 100, "config": null },
-      { "node_id": "llm", "node_type": "LlmNode", "x": 1000, "y": 100, "config": null }
+      {
+        "node_id": "8b05c194-10f6-4507-b133-3d736d81eb8b",
+        "node_type": "StringTriggerNode",
+        "display_name": null,
+        "x": 134.86198532285906,
+        "y": 444.6342394642597,
+        "config": null
+      },
+      {
+        "node_id": "0ee589e7-41bb-4ad0-ae5c-dc5eac9b5d64",
+        "node_type": "ChatExtractorNode",
+        "display_name": null,
+        "x": 328.5950366928523,
+        "y": 444.5437431335449,
+        "config": {
+          "surfaced_inputs": ["include_thinking", "include_tool_calls"],
+          "values": {}
+        }
+      },
+      {
+        "node_id": "db575f01-a38d-4d99-b1cf-7b51bcc7aa1e",
+        "node_type": "LlmNode",
+        "display_name": null,
+        "x": 730.961562377849,
+        "y": 444.5437431335449,
+        "config": null
+      },
+      {
+        "node_id": "9c823a82-2281-4538-a29c-ef5c03f54aa7",
+        "node_type": "RequestBuilderNode",
+        "display_name": null,
+        "x": 535.435533023567,
+        "y": 444.6559835061561,
+        "config": {
+          "surfaced_inputs": ["parameters"],
+          "values": {
+            "system_prompt": {
+              "text": "## Identity\nYou are a helpful assistant."
+            },
+            "parameters": {
+              "temperature": 1,
+              "max_tokens": 5000
+            }
+          }
+        }
+      }
     ],
     "edges": [
-      { "source_node_id": "trigger", "source_port": "payload", "target_node_id": "parser", "target_port": "payload" },
-      { "source_node_id": "parser", "source_port": "string", "target_node_id": "entry", "target_port": "string" },
-      { "source_node_id": "entry", "source_port": "user_message", "target_node_id": "extractor", "target_port": "activation" },
-      { "source_node_id": "extractor", "source_port": "context", "target_node_id": "request_builder", "target_port": "context" },
-      { "source_node_id": "request_builder", "source_port": "request", "target_node_id": "llm", "target_port": "llm_inference_request" }
+      {
+        "source_node_id": "8b05c194-10f6-4507-b133-3d736d81eb8b",
+        "source_port": "string",
+        "target_node_id": "0ee589e7-41bb-4ad0-ae5c-dc5eac9b5d64",
+        "target_port": "activation"
+      },
+      {
+        "source_node_id": "0ee589e7-41bb-4ad0-ae5c-dc5eac9b5d64",
+        "source_port": "context",
+        "target_node_id": "9c823a82-2281-4538-a29c-ef5c03f54aa7",
+        "target_port": "context"
+      },
+      {
+        "source_node_id": "9c823a82-2281-4538-a29c-ef5c03f54aa7",
+        "source_port": "request",
+        "target_node_id": "db575f01-a38d-4d99-b1cf-7b51bcc7aa1e",
+        "target_port": "llm_inference_request"
+      }
     ]
   },
   "layout": {
-    "sections": [
+    "sections": []
+  },
+  "projections": ["chat"],
+  "control_trigger_bindings": {
+    "bindings": [
       {
-        "id": "trigger",
-        "label_override": null,
-        "collapsible": true,
-        "items": [
-          { "key": "trigger.binding", "label_override": null }
-        ]
-      },
-      {
-        "id": "request_builder",
-        "label_override": null,
-        "collapsible": true,
-        "items": [
-          { "key": "request_builder.model", "label_override": null },
-          { "key": "request_builder.system_prompt", "label_override": null },
-          { "key": "request_builder.parameters", "label_override": null }
-        ]
+        "control_id": "message-input",
+        "trigger_node_id": "8b05c194-10f6-4507-b133-3d736d81eb8b"
       }
     ]
   }

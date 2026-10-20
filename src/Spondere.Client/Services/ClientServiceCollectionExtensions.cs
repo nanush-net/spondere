@@ -134,6 +134,7 @@ public static class ClientServiceCollectionExtensions
             sp.GetRequiredService<NodeRegistry>(),
             sp.GetRequiredService<TypeRegistry>(),
             sp.GetRequiredService<PoolService>(),
+            sp.GetRequiredService<ProjectionDefinitionRegistry>(),
             sp.GetRequiredService<ILogger<ConfigService>>()));
 
         services.AddSingleton(sp => new StreamConfigService(
@@ -143,11 +144,23 @@ public static class ClientServiceCollectionExtensions
             sp.GetRequiredService<ILogger<StreamConfigService>>()));
     }
 
-    /// <summary>Registers the projection infrastructure: the server-backed stores, the caches, and the bus registry.</summary>
+    /// <summary>Registers the projection infrastructure: the server-backed stores, the caches, the bus registry, and the definition registry.</summary>
+    /// <remarks>The definition registry is the one place a projection id resolves to its definition, so the projection service and the validation path read the same registrations.</remarks>
     /// <param name="services">The service collection to add to.</param>
     /// <param name="settings">The client's configuration.</param>
     private static void AddProjectionInfrastructure(IServiceCollection services, ClientSettings settings)
     {
+        services.AddSingleton(_ =>
+        {
+            ProjectionDefinitionRegistry registry = new();
+            registry.Register(
+                ChatProjectionDefinition.ProjectionId,
+                ChatProjectionDefinition.DisplayName,
+                ChatProjectionDefinition.Create,
+                ChatProjectionDefinition.Controls);
+            return registry;
+        });
+
         services.AddSingleton(sp => new RemoteContentStore(sp.GetRequiredService<ServerTransport>()));
         services.AddSingleton(sp => new RemoteEventStreamStore(sp.GetRequiredService<ServerTransport>()));
         services.AddSingleton<IContentStore>(sp => sp.GetRequiredService<RemoteContentStore>());
@@ -263,6 +276,8 @@ public static class ClientServiceCollectionExtensions
         Action<Action> dispatch)
     {
         services.AddSingleton(sp => new ProjectionService(
+            sp.GetRequiredService<EntityService>(),
+            sp.GetRequiredService<ProjectionDefinitionRegistry>(),
             sp.GetRequiredService<EventBusRegistry>(),
             sp.GetRequiredService<IEventStreamStore>(),
             sp.GetRequiredService<StateCache>(),
@@ -281,6 +296,7 @@ public static class ClientServiceCollectionExtensions
     {
         services.AddSingleton(sp => new RunService(
             sp.GetRequiredService<EntityService>(),
+            sp.GetRequiredService<ProjectionDefinitionRegistry>(),
             sp.GetRequiredService<EventBusRegistry>(),
             sp.GetRequiredService<IContentStore>(),
             sp.GetRequiredService<ProjectionService>(),

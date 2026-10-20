@@ -7,7 +7,17 @@
   padding: 0.6rem 0.75rem;
   border-top: 1px solid var(--color-hairline);
   flex-shrink: 0;
-    background: var(--color-bg-2);
+  flex-wrap: wrap;
+  background: var(--color-bg-2);
+}
+
+/* A fire that did not reach its trigger node. Spans the row above the field, so
+   the text the author typed stays where it is. */
+.chat-input-error {
+  flex-basis: 100%;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-danger);
 }
 
 .chat-input-field {

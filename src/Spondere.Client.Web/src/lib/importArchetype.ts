@@ -31,7 +31,16 @@ export async function importArchetypeFile(
 
   useEditorStore
     .getState()
-    .openEditor(created.id, name, parsed.graph, parsed.layout, null, true);
+    .openEditor(
+      created.id,
+      name,
+      parsed.graph,
+      parsed.layout,
+      null,
+      parsed.projections ?? null,
+      parsed.controlTriggerBindings ?? null,
+      true,
+    );
 
   void validateEditor(roster, created.id).then((passed) => {
     if (passed) saveArchetype(created.id);

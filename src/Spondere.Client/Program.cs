@@ -4,6 +4,7 @@
 using System.Text.Json.Serialization;
 using Spondere.Client.Configuration;
 using Spondere.Client.Hubs;
+using Spondere.Client.Projections;
 using Spondere.Client.Services;
 using Spondere.Config;
 using Spondere.Engine.Registries;
@@ -69,6 +70,7 @@ await TemplateBootLoader.EnsureTemplatesAsync(
     app.Services.GetRequiredService<EntityService>(),
     app.Services.GetRequiredService<NodeRegistry>(),
     app.Services.GetRequiredService<TypeRegistry>(),
+    app.Services.GetRequiredService<ProjectionDefinitionRegistry>(),
     templatesRoot,
     app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("TemplateBootLoader"),
     app.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping);

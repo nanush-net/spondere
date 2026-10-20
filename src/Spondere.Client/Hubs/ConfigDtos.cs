@@ -15,7 +15,17 @@ public sealed record ConfigInputDto(
     bool Required,
     JsonElement? NodeDefaultValue,
     JsonElement? GraphDefaultValue,
-    bool FixedValue);
+    bool FixedValue,
+    ControlBindingClaimDto? ControlBinding);
+
+/// <summary>The projection input control that fires a config input's node.</summary>
+/// <remarks>
+/// Present when a control owns the node, so the input takes no value. Naming the projection and the control lets
+/// the config page say what owns the field instead of showing an empty one.
+/// </remarks>
+public sealed record ControlBindingClaimDto(
+    string ProjectionId,
+    string ControlId);
 
 /// <summary>A graph type's metadata on the wire.</summary>
 /// <remarks>Surfacing is derived on the server from the two value-kind flags, so the browser reads the flags and never a separate surfacing choice.</remarks>

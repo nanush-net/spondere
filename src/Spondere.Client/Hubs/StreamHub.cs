@@ -23,16 +23,22 @@ public sealed class StreamHub : Hub
         _streamConfigService = streamConfigService;
     }
 
-    /// <summary>Joins the stream's group, activates the projection, and returns the current state.</summary>
-    /// <remarks>One call subscribes the browser and hands it the initial state together.</remarks>
+    /// <summary>Joins the stream's group, activates its projections, and returns their current state.</summary>
+    /// <remarks>
+    /// One call subscribes the browser and hands it the initial state of every projection together.
+    /// The browser names the stream only. Which projections that stream runs is the client process's answer: it
+    /// resolves the association from the archetype, so the browser never decides what a stream projects.
+    /// </remarks>
     /// <param name="streamId">Id of the stream to subscribe to.</param>
-    /// <returns>The projection's current state, or null when the stream has no projection. Never fails on a missing stream.</returns>
-    public async Task<ProjectionState?> SubscribeProjection(string streamId)
+    /// <returns>The state per projection id, or null when the stream has no projections. Never fails on a missing stream.</returns>
+    public async Task<IReadOnlyDictionary<string, ProjectionState>?> SubscribeProjection(string streamId)
     {
         CancellationToken ct = Context.ConnectionAborted;
         await Groups.AddToGroupAsync(Context.ConnectionId, $"stream-{streamId}", ct);
         await _projectionService.ActivateAsync(streamId, ct);
-        return _projectionService.GetState(streamId);
+
+        IReadOnlyDictionary<string, ProjectionState> states = _projectionService.GetStates(streamId);
+        return states.Count == 0 ? null : states;
     }
 
     /// <summary>Deactivates the projection and leaves the stream's group.</summary>
@@ -51,19 +57,18 @@ public sealed class StreamHub : Hub
     public Task<string?> ResolveContent(string contentRef)
         => _projectionService.ResolveContentAsync(contentRef, Context.ConnectionAborted);
 
-    /// <summary>Starts a run of an instance on a stream.</summary>
-    /// <param name="streamId">Id of the stream to run on.</param>
-    /// <param name="instanceId">Id of the instance to run.</param>
-    /// <returns>The run start result. Never null.</returns>
-    public Task<RunStartResult> StartRun(string streamId, string instanceId)
-        => _runService.StartRunAsync(streamId, instanceId, Context.ConnectionAborted);
-
-    /// <summary>Invokes a trigger on a running stream.</summary>
-    /// <param name="streamId">Id of the stream.</param>
-    /// <param name="payload">Payload for the trigger, or null.</param>
-    /// <returns>The invocation result. Never null.</returns>
-    public Task<RunInvokeResult> InvokeTrigger(string streamId, string? payload)
-        => Task.FromResult(_runService.InvokeTrigger(streamId, payload));
+    /// <summary>Fires a projection input control on a stream.</summary>
+    /// <remarks>
+    /// The browser sends the control's id and its payload, and never a trigger node id: resolving the control to
+    /// the node is the client process's job, and the binding structure stays behind this boundary.
+    /// The runtime is built on demand, so the browser needs no start call before the first fire.
+    /// </remarks>
+    /// <param name="streamId">Id of the stream to fire on.</param>
+    /// <param name="controlId">Id of the projection input control that fired.</param>
+    /// <param name="payload">Payload for the control, or null.</param>
+    /// <returns>The fire result. Never null.</returns>
+    public Task<FireControlResult> FireControl(string streamId, string controlId, object? payload)
+        => _runService.FireControlAsync(streamId, controlId, payload, Context.ConnectionAborted);
 
     /// <summary>Stops a stream's run.</summary>
     /// <param name="streamId">Id of the stream to stop.</param>

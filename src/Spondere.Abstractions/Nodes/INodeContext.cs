@@ -26,6 +26,14 @@ public interface INodeContext
     /// <value>The trigger payload, or null when the node was not started by a trigger.</value>
     object? TriggerPayload { get; }
 
+    /// <summary>The semantic key of the trigger activation, or null when the node was not trigger-activated.</summary>
+    /// <value>
+    /// For a control trigger, the control's <c>TriggerKey</c> (or its <c>Id</c> when no key is set).
+    /// For a catalog trigger, the trigger definition's identity. Null when the node was not started by a trigger.
+    /// The trigger node passes this through to the event payload without interpretation.
+    /// </value>
+    string? TriggerKey { get; }
+
     /// <summary>The emitter for the run's stream.</summary>
     /// <value>Present on every context. Never null.</value>
     IEventEmitter EventEmitter { get; }

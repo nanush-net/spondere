@@ -64,9 +64,17 @@ public sealed class StringPayloadParserNode : PayloadParserNode<StringValue>
         byte[] contentBytes = Encoding.UTF8.GetBytes(parsed.Text);
         string contentRef = ContentHasher.ComputeHash(contentBytes);
 
+        Dictionary<string, object?> eventData = new()
+        {
+            [EventDataFields.ContentRef] = contentRef,
+        };
+
+        if (context.TriggerKey is { } triggerKey)
+            eventData[EventDataFields.TriggerKey] = triggerKey;
+
         await context.EventEmitter.EmitAsync(
             SemanticEventTypes.TriggerInputReceived,
-            new { content_ref = contentRef },
+            eventData,
             contentRef,
             contentBytes,
             cancellationToken);

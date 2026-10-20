@@ -1,14 +1,14 @@
 {
-  "name": "Chat Agent",
+  "name": "Chat Example",
   "profile": {
     "values": {
-      "request_builder.system_prompt": {
+      "0ee589e7-41bb-4ad0-ae5c-dc5eac9b5d64.include_thinking": {
         "source": "Embedded",
-        "value": { "text": "You are a helpful assistant. Keep responses concise." }
+        "value": { "value": true }
       },
-      "request_builder.parameters": {
-        "source": "Embedded",
-        "value": { "temperature": 0.7 }
+      "9c823a82-2281-4538-a29c-ef5c03f54aa7.model": {
+        "source": "Pool",
+        "value": { "pool_entry_id": "deepseek-v4.1-flash:1017-ollama" }
       }
     }
   }

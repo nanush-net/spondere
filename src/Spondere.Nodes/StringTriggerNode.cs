@@ -18,7 +18,7 @@ public sealed class StringTriggerNode : INode
         new(
             NodeVersion: 1,
             Category: "Triggers",
-            Description: "A trigger that receives a string as payload and parses it into StringValue",
+            Description: "A trigger that receives a string as payload and output a StringValue",
             InputPorts:[],
             OutputPorts: [StringOut.ToDescriptor()],
             IsTrigger: true,
@@ -38,9 +38,17 @@ public sealed class StringTriggerNode : INode
         byte[] contentBytes = Encoding.UTF8.GetBytes(stringValue.Text);
         string contentRef = ContentHasher.ComputeHash(contentBytes);
 
+        Dictionary<string, object?> eventData = new()
+        {
+            [EventDataFields.ContentRef] = contentRef,
+        };
+
+        if (context.TriggerKey is { } triggerKey)
+            eventData[EventDataFields.TriggerKey] = triggerKey;
+
         await context.EventEmitter.EmitAsync(
             SemanticEventTypes.TriggerInputReceived,
-            new { content_ref = contentRef },
+            eventData,
             contentRef,
             contentBytes,
             cancellationToken);

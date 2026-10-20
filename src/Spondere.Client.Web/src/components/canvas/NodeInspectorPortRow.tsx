@@ -2,7 +2,7 @@ import * as Collapsible from "@radix-ui/react-collapsible";
 import { Tooltip } from "../ui/Tooltip";
 import { Badge } from "../ui/Badge";
 import { ChevronRight } from "lucide-react";
-import { FieldWidget, hasEditToggle } from "../config/FieldWidget";
+import { FieldWidget, hasEditToggle, isPoolOnly } from "../config/FieldWidget";
 import { humanizeName } from "../config/fieldLabels";
 import type {
   GraphEdge,
@@ -196,9 +196,11 @@ export function derivePortView(
     value: hasValue ? config?.values[port.name] : defaults[port.name],
     editingThis,
     // The value field shows whenever the input can carry a value and is not
-    // wired on the canvas. A connected input takes its value from the edge, and
-    // an unregistered type has no widget to render.
-    showValue: typeDefinition != null && valueKind != null && !connected,
+    // wired on the canvas. A connected input takes its value from the edge, an
+    // unregistered type has no widget to render, and a pool-only input is not a
+    // graph value at all - its reference is completed by pool validation, so it
+    // belongs to the instance profile and the config page.
+    showValue: typeDefinition != null && valueKind != null && !connected && !isPoolOnly(typeDefinition),
   };
 }
 
@@ -304,6 +306,11 @@ export function PortRow({ view, applyEdit, onToggleEdit }: PortRowProps) {
         )}
         {state === "Unregistered" && (
           <span className="node-inspector__note">Type is not registered</span>
+        )}
+        {view.valueKind === "pool" && !view.connected && (
+          <span className="node-inspector__note">
+            Set in the instance config - this type resolves only through a pool entry
+          </span>
         )}
 
         <PortControls view={view} applyEdit={applyEdit} onToggleEdit={onToggleEdit} />

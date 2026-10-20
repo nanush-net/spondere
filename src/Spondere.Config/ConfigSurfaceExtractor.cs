@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
+using Spondere.Abstractions.Projections;
 using Spondere.Abstractions.Types;
 using Spondere.Core.Config;
 using Spondere.Core.Graphs;
@@ -26,6 +27,10 @@ namespace Spondere.Config;
 /// issue and skipped.
 /// The activation placeholder carries no data and is never registered, so it is skipped before the
 /// definition lookup.
+/// An input on a node an archetype control trigger binding claims carries that claim. A trigger node has one
+/// binding, so a node a projection input control fires is not bound through the trigger catalog: its inputs
+/// need no profile value and its pool is never consulted. The input still surfaces, carrying the claim, so an
+/// author can see why it takes no value and gets it back when the binding is dropped.
 /// </remarks>
 internal static class ConfigSurfaceExtractor
 {
@@ -33,15 +38,24 @@ internal static class ConfigSurfaceExtractor
     /// <param name="graph">The graph to walk.</param>
     /// <param name="nodeDescriptorLookup">Lookup for node descriptors and defaults.</param>
     /// <param name="typeRegistry">Registry the port types resolve against.</param>
+    /// <param name="controlTriggerBindings">The archetype's control trigger bindings, or null when it binds none.</param>
+    /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
+    /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
     /// <returns>The extracted surface and every issue raised. Never null.</returns>
     public static ExtractionOutcome Extract(
         ArchetypeGraph graph,
         INodeDescriptorLookup nodeDescriptorLookup,
-        TypeRegistry typeRegistry)
+        TypeRegistry typeRegistry,
+        ControlTriggerBindings? controlTriggerBindings = null,
+        IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>>? controlsByProjectionId = null,
+        IReadOnlyList<string>? projections = null)
     {
         HashSet<(string NodeId, string PortName)> connectedInputs = graph.Edges
             .Select(e => (e.TargetNodeId, e.TargetPort))
             .ToHashSet();
+
+        IReadOnlyDictionary<string, ControlTriggerBindingClaim> claimsByNodeId =
+            ResolveClaimsByNodeId(controlTriggerBindings, projections, controlsByProjectionId);
 
         List<ConfigInput> inputs = [];
         List<ConfigIssue> issues = [];
@@ -59,6 +73,7 @@ internal static class ConfigSurfaceExtractor
             }
 
             NodeDefaults? nodeDefaults = nodeDescriptorLookup.ResolveDefaults(node.NodeType);
+            claimsByNodeId.TryGetValue(node.NodeId, out ControlTriggerBindingClaim? claim);
 
             foreach (PortDescriptor port in descriptor.InputPorts)
             {
@@ -98,7 +113,8 @@ internal static class ConfigSurfaceExtractor
                     typeDefinition,
                     nodeDefaults,
                     node.DisplayName ?? node.NodeType,
-                    fixedValue: authorDecided));
+                    fixedValue: authorDecided,
+                    claim));
             }
 
             foreach (ValueFieldDescriptor field in descriptor.ValueFields ?? [])
@@ -113,11 +129,78 @@ internal static class ConfigSurfaceExtractor
                 }
 
                 TypeDefinition typeDefinition = typeRegistry.ResolveDefinition(field.TypeName);
-                inputs.Add(CreateValueFieldConfigInput(node, field, typeDefinition));
+                inputs.Add(CreateValueFieldConfigInput(node, field, typeDefinition, claim));
             }
         }
 
         return new ExtractionOutcome(new ConfigSurface(inputs), issues);
+    }
+
+    /// <summary>Resolves the trigger node each control trigger binding claims, keyed by node id.</summary>
+    /// <remarks>
+    /// A binding whose control id does not resolve to exactly one declared projection claims nothing: the
+    /// resolution is the defect the author acts on, and an unresolved binding must not silently take a node's
+    /// config away. A node claimed twice keeps its claim, so the surface does not change with binding order.
+    /// </remarks>
+    /// <param name="controlTriggerBindings">The archetype's control trigger bindings, or null when it binds none.</param>
+    /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
+    /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
+    /// <returns>The claim per claimed node id. Empty when nothing is claimed. Never null.</returns>
+    internal static IReadOnlyDictionary<string, ControlTriggerBindingClaim> ResolveClaimsByNodeId(
+        ControlTriggerBindings? controlTriggerBindings,
+        IReadOnlyList<string>? projections,
+        IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>>? controlsByProjectionId)
+    {
+        Dictionary<string, ControlTriggerBindingClaim> claimsByNodeId = [];
+
+        if (controlTriggerBindings is null || controlsByProjectionId is null)
+            return claimsByNodeId;
+
+        foreach (ControlTriggerBinding binding in controlTriggerBindings.Bindings)
+        {
+            IReadOnlyList<(string ProjectionId, ProjectionControlDescriptor Descriptor)> declaring =
+                ResolveDeclaringDescriptors(binding.ControlId, projections, controlsByProjectionId);
+
+            if (declaring.Count != 1)
+                continue;
+
+            claimsByNodeId[binding.TriggerNodeId] =
+                new ControlTriggerBindingClaim(declaring[0].ProjectionId, binding.ControlId);
+        }
+
+        return claimsByNodeId;
+    }
+
+    /// <summary>Resolves the declared projections whose definition declares a control id.</summary>
+    /// <remarks>
+    /// Only projections the archetype declares are searched: a control declared by a projection the archetype
+    /// does not use is not available to bind. A projection id the registry does not know contributes no control,
+    /// so an archetype naming an unregistered projection finds no descriptor for its bindings.
+    /// </remarks>
+    /// <param name="controlId">The control id to resolve.</param>
+    /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
+    /// <param name="controlsByProjectionId">Control descriptors keyed by projection id.</param>
+    /// <returns>Every declaring projection and its descriptor. Empty when none declares the control.</returns>
+    internal static IReadOnlyList<(string ProjectionId, ProjectionControlDescriptor Descriptor)> ResolveDeclaringDescriptors(
+        string controlId,
+        IReadOnlyList<string>? projections,
+        IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>> controlsByProjectionId)
+    {
+        List<(string ProjectionId, ProjectionControlDescriptor Descriptor)> declaring = [];
+
+        foreach (string projectionId in projections ?? [])
+        {
+            if (!controlsByProjectionId.TryGetValue(projectionId, out IReadOnlyList<ProjectionControlDescriptor>? controls))
+                continue;
+
+            foreach (ProjectionControlDescriptor descriptor in controls)
+            {
+                if (descriptor.Id == controlId)
+                    declaring.Add((projectionId, descriptor));
+            }
+        }
+
+        return declaring;
     }
 
     /// <summary>Creates the config input for a node's input port.</summary>
@@ -127,6 +210,7 @@ internal static class ConfigSurfaceExtractor
     /// <param name="nodeDefaults">The node's declared defaults, or null.</param>
     /// <param name="nodeDisplayName">The node's display name, falling back to the node type.</param>
     /// <param name="fixedValue">Whether the author set a value on an input the author did not surface.</param>
+    /// <param name="controlBinding">The control that claims the node, or null when nothing claims it.</param>
     /// <returns>The config input for the port. Never null.</returns>
     private static ConfigInput CreateConfigInput(
         GraphNode node,
@@ -134,7 +218,8 @@ internal static class ConfigSurfaceExtractor
         TypeDefinition typeDefinition,
         NodeDefaults? nodeDefaults,
         string nodeDisplayName,
-        bool fixedValue)
+        bool fixedValue,
+        ControlTriggerBindingClaim? controlBinding)
     {
         return new ConfigInput(
             $"{node.NodeId}.{port.Name}",
@@ -146,7 +231,8 @@ internal static class ConfigSurfaceExtractor
             port.Required,
             ResolveNodeDefault(nodeDefaults?.Values, port.Name),
             ResolveGraphDefault(node.Config?.Values, port.Name),
-            fixedValue);
+            fixedValue,
+            controlBinding);
     }
 
     /// <summary>Creates the config input for a node's value field.</summary>
@@ -158,8 +244,13 @@ internal static class ConfigSurfaceExtractor
     /// <param name="node">The node the field belongs to.</param>
     /// <param name="field">The value field's descriptor.</param>
     /// <param name="typeDefinition">The value field type's metadata.</param>
+    /// <param name="controlBinding">The control that claims the node, or null when nothing claims it.</param>
     /// <returns>The config input for the value field. Never null.</returns>
-    private static ConfigInput CreateValueFieldConfigInput(GraphNode node, ValueFieldDescriptor field, TypeDefinition typeDefinition)
+    private static ConfigInput CreateValueFieldConfigInput(
+        GraphNode node,
+        ValueFieldDescriptor field,
+        TypeDefinition typeDefinition,
+        ControlTriggerBindingClaim? controlBinding)
     {
         return new ConfigInput(
             $"{node.NodeId}.{field.Name}",
@@ -171,7 +262,8 @@ internal static class ConfigSurfaceExtractor
             required: true,
             ResolveValueFieldDefault(field.Default),
             ResolveGraphDefault(node.Config?.Values, field.Name),
-            fixedValue: false);
+            fixedValue: false,
+            controlBinding);
     }
 
     /// <summary>Reads a node's declared default for an input as JSON.</summary>

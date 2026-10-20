@@ -1,9 +1,12 @@
-import type { ComponentType, CSSProperties } from "react";
+import { useState, type ComponentType, type CSSProperties } from "react";
 import { Tooltip } from "./Tooltip";
 import { cx } from "../../lib/cx";
 
 interface IconButtonProps {
   icon: ComponentType<{ size?: number }>;
+  // Glyph shown while hovered or focused, in place of `icon`. For a control
+  // whose meaning flips on hover (power on -> power off). Omit to keep `icon`.
+  hoverIcon?: ComponentType<{ size?: number }>;
   tooltip: string; // hover hint, and the accessible name
   onClick?: () => void;
   tooltipSide?: "top" | "right" | "bottom" | "left";
@@ -21,6 +24,7 @@ interface IconButtonProps {
 // plain action; pass it for a toggle (renders aria-pressed).
 export function IconButton({
   icon: Icon,
+  hoverIcon,
   tooltip,
   onClick,
   tooltipSide = "top",
@@ -31,6 +35,11 @@ export function IconButton({
   iconSize = 14,
   className,
 }: IconButtonProps) {
+  const [hovered, setHovered] = useState(false);
+
+  const HoverIcon = hoverIcon;
+  const Glyph = hovered && HoverIcon ? HoverIcon : Icon;
+
   return (
     <Tooltip content={tooltip} side={tooltipSide}>
       <button
@@ -43,11 +52,15 @@ export function IconButton({
         )}
         style={{ "--icon-button-size": `${size}px` } as CSSProperties}
         onClick={onClick}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onFocus={() => setHovered(true)}
+        onBlur={() => setHovered(false)}
         disabled={disabled}
         aria-label={tooltip}
         aria-pressed={active === undefined ? undefined : active}
       >
-        <Icon size={iconSize} />
+        <Glyph size={iconSize} />
       </button>
     </Tooltip>
   );

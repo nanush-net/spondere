@@ -39,15 +39,14 @@ public interface IEventStreamAccess : ICapability
 
 /// <summary>Filters the events returned by <see cref="IEventStreamAccess.ReadEventsAsync"/>.</summary>
 /// <remarks>
-/// Both fields are optional. Values inside one field combine with OR; set fields combine with AND, so
-/// adding a field narrows the result. A null field matches every event.
+/// Values inside <see cref="EventTypes"/> combine with OR. A null field matches every event type.
+/// Fine-grained discrimination (node type, trigger key, payload fields) is the consumer's responsibility:
+/// the extractor's <c>MapItem</c> receives the full envelope and returns null for non-contributing events.
 /// </remarks>
 public sealed record EventFilter
 {
     /// <summary>Event type names to match. Null matches every event type.</summary>
     public IReadOnlyList<string>? EventTypes { get; init; }
 
-    /// <summary>Node type names to match. Null matches every node type.</summary>
-    /// <remarks>An event with no node type never matches a non-null value.</remarks>
-    public IReadOnlyList<string>? NodeTypes { get; init; }
+
 }

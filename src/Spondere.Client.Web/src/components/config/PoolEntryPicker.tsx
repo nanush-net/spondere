@@ -16,6 +16,10 @@ interface PoolEntryPickerProps {
 // type needs no change here.
 const REFERENCE_ID_KEY = "pool_entry_id";
 
+// The value that clears the selection. Radix Select has no null option, so
+// "none" is an ordinary item that the change handler reads as a clear.
+const NO_ENTRY = "__none__";
+
 // Pool-backed picker. Radix Select populated from every pool holding the type,
 // grouped by pool and labelled with the pool's name and scope. Entry ids are
 // unique across a type's pools, so the selection is one flat id even though the
@@ -25,8 +29,11 @@ export function PoolEntryPicker({ typeName, value, onChange }: PoolEntryPickerPr
   const { data: groups, isLoading } = usePoolGroups(typeName);
   const selectedId = readEntryId(value);
 
+  // Clearing emits null, not a reference with an empty id: a reference naming no
+  // entry is a value the resolver would validate and reject. Null is the absence
+  // of a value, which is what clearing means.
   const handleChange = (id: string) => {
-    onChange({ [REFERENCE_ID_KEY]: id });
+    onChange(id === NO_ENTRY ? null : { [REFERENCE_ID_KEY]: id });
   };
 
   const total = (groups ?? []).reduce((count, group) => count + group.entries.length, 0);
@@ -46,6 +53,14 @@ export function PoolEntryPicker({ typeName, value, onChange }: PoolEntryPickerPr
           sideOffset={4}
         >
           <Select.Viewport className="modelref-picker-viewport">
+            {/* Clearing sits above the entries: it applies to the value, not to
+                any one pool, so it does not belong inside a group. */}
+            <Select.Item value={NO_ENTRY} className="modelref-picker-item">
+              <Select.ItemText>None</Select.ItemText>
+              <Select.ItemIndicator className="modelref-picker-indicator">
+                <Check size={12} />
+              </Select.ItemIndicator>
+            </Select.Item>
             {(groups ?? []).map((group) => (
               <Select.Group key={group.pool.id}>
                 <Select.Label className="modelref-picker-group-label">

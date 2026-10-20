@@ -18,7 +18,14 @@ import {
 // Full rebuild only on change.isFull (activation, catch-up). Otherwise only the
 // runs named by the delta are recomposed - O(changed), not O(all runs).
 
-export function buildTimeline(state: ProjectionState): RunTimeline[] {
+const CHAT_PROJECTION_ID = "chat";
+
+// The timeline is the chat projection's shape: its slots are what the model
+// reads. Another projection's state has no such slots, so it builds no
+// timeline rather than an empty one that looks like a stalled conversation.
+export function buildTimeline(state: ProjectionState, projectionId: string): RunTimeline[] {
+  if (projectionId !== CHAT_PROJECTION_ID) return [];
+
   return weaveRunTimelines(
     state.collectionSlots["user_messages"] ?? [],
     composeAssistantMessages(
@@ -32,8 +39,10 @@ export function patchTimeline(
   prev: RunTimeline[] | undefined,
   state: ProjectionState,
   change: ProjectionChange,
+  projectionId: string,
 ): RunTimeline[] {
-  if (!prev) return buildTimeline(state);
+  if (projectionId !== CHAT_PROJECTION_ID) return [];
+  if (!prev) return buildTimeline(state, projectionId);
 
   const changed = collectChangedByRun(change);
   if (changed.size === 0) return prev;

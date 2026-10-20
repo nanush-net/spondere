@@ -31,6 +31,9 @@ public sealed class EntityService
     /// <summary>Raised after an archetype is updated.</summary>
     public event Action<Archetype>? OnArchetypeUpdated;
 
+    /// <summary>Raised after an archetype is deleted.</summary>
+    public event Action<string>? OnArchetypeDeleted;
+
     /// <summary>Raised after a stream's metadata entity is deleted.</summary>
     public event Action<string>? OnEventStreamDeleted;
 
@@ -69,14 +72,16 @@ public sealed class EntityService
     /// <param name="graph">The graph topology.</param>
     /// <param name="layout">The config page layout.</param>
     /// <param name="cancellationToken">Cancels the create.</param>
-    /// <param name="triggerBindings">Trigger bindings, or null when the archetype binds none.</param>
+    /// <param name="projections">Projection ids the archetype uses, or null when it declares none.</param>
+    /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
     /// <returns>The created archetype. Never null.</returns>
     public async Task<Archetype> CreateArchetypeAsync(
         string? name,
         ArchetypeGraph graph,
         ConfigPageLayout layout,
         CancellationToken cancellationToken,
-        TriggerBindings? triggerBindings = null)
+        IReadOnlyList<string>? projections = null,
+        ControlTriggerBindings? controlTriggerBindings = null)
     {
         string id = Guid.NewGuid().ToString("N");
         Archetype archetype = new(
@@ -85,7 +90,8 @@ public sealed class EntityService
             graph,
             layout,
             validationHash: graph.GraphHash,
-            triggerBindings: triggerBindings);
+            projections: projections,
+            controlTriggerBindings: controlTriggerBindings);
 
         archetype = await _archetypes.CreateAsync(archetype, cancellationToken).AsTask();
         OnEntityCreated?.Invoke(archetype);
@@ -221,6 +227,35 @@ public sealed class EntityService
         Archetype updated = await _archetypes.UpdateAsync(archetype, cancellationToken).AsTask();
         OnArchetypeUpdated?.Invoke(updated);
         return updated;
+    }
+
+    /// <summary>Deletes an archetype.</summary>
+    /// <remarks>
+    /// Only an archetype no instance references is deleted: an instance is built from its archetype, so removing
+    /// the archetype would leave the instance with nothing to resolve. The caller reports the refusal, because
+    /// the user has to remove or repoint the instances first.
+    /// </remarks>
+    /// <param name="archetypeId">Id of the archetype to delete.</param>
+    /// <param name="cancellationToken">Cancels the reads and the delete.</param>
+    /// <returns>The outcome. Never null.</returns>
+    public async Task<DeleteArchetypeResult> DeleteArchetypeAsync(
+        string archetypeId,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<Instance> instances = await _instances.ListAsync(null, cancellationToken).AsTask();
+        IReadOnlyList<string> referencing = instances
+            .Where(i => i.ArchetypeRef == archetypeId)
+            .Select(i => i.Id)
+            .ToList();
+
+        if (referencing.Count > 0)
+            return DeleteArchetypeResult.Referenced(referencing);
+
+        bool deleted = await _archetypes.DeleteAsync(archetypeId, cancellationToken).AsTask();
+        if (deleted)
+            OnArchetypeDeleted?.Invoke(archetypeId);
+
+        return deleted ? DeleteArchetypeResult.Deleted() : DeleteArchetypeResult.Missing();
     }
 
     /// <summary>Lists the current user's promotion records.</summary>

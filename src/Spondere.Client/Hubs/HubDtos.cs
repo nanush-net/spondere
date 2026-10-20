@@ -37,7 +37,22 @@ public sealed record NodeDescriptorDto(
     IReadOnlyList<PortDescriptorDto> InputPorts,
     IReadOnlyList<PortDescriptorDto> OutputPorts,
     IReadOnlyList<ValueFieldDto> ValueFields,
-    IReadOnlyDictionary<string, JsonElement> Defaults);
+    IReadOnlyDictionary<string, JsonElement> Defaults,
+    bool IsTrigger);
+
+/// <summary>A projection input control on the wire.</summary>
+/// <remarks>The identity a control trigger binding names, with the payload type its bound node must carry.</remarks>
+public sealed record ProjectionControlDto(
+    string Id,
+    string Kind,
+    string PayloadTypeName);
+
+/// <summary>A registered projection on the wire.</summary>
+/// <remarks>Lets the graph author associate a projection and bind its controls; the browser renders controls by kind.</remarks>
+public sealed record ProjectionDto(
+    string Id,
+    string DisplayName,
+    IReadOnlyList<ProjectionControlDto> Controls);
 
 /// <summary>Every node type's descriptor on the wire.</summary>
 public sealed record NodeDescriptorListDto(

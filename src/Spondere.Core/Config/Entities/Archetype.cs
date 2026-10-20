@@ -4,10 +4,10 @@ namespace Spondere.Core.Config;
 
 /// <summary>The topology definition of a graph.</summary>
 /// <remarks>
-/// An archetype carries the graph's nodes and edges, its config page layout, and its validation hash. It is
-/// the graph definition in the entity model, and instances reference it.
+/// An archetype carries the graph's nodes and edges, its config page layout, the projections it uses, and its
+/// validation hash. It is the graph definition in the entity model, and instances reference it.
 /// An archetype is portable: it carries graph structure and authored UI organization only, no
-/// machine-local type handles. The receiving machine must have the required node and type assemblies
+/// machine-local type handles. The receiving machine must have the required node and assembly types
 /// installed, and a missing type surfaces as an issue rather than being pruned silently.
 /// The config surface is not stored here; it is derived from the topology and the type registry on the
 /// receiving machine.
@@ -27,9 +27,16 @@ public sealed record Archetype : ISpondereEntity
     /// <summary>The authored organization of the config page.</summary>
     public ConfigPageLayout Layout { get; }
 
-    /// <summary>The graph's trigger bindings.</summary>
+    /// <summary>The projections the archetype uses, by projection id.</summary>
+    /// <value>
+    /// Null or empty when the archetype declares no projection. The stream viewport then renders its live canvas
+    /// and stream config only. No projection is assumed: an archetype that wants one declares it.
+    /// </value>
+    public IReadOnlyList<string>? Projections { get; }
+
+    /// <summary>The bindings from projection input controls to trigger nodes.</summary>
     /// <value>Null when the archetype binds no projection input control to a trigger node.</value>
-    public TriggerBindings? TriggerBindings { get; }
+    public ControlTriggerBindings? ControlTriggerBindings { get; }
 
     /// <summary>The graph's validation hash.</summary>
     public string ValidationHash { get; }
@@ -40,21 +47,24 @@ public sealed record Archetype : ISpondereEntity
     /// <param name="graph">Graph topology.</param>
     /// <param name="layout">Authored config page organization.</param>
     /// <param name="validationHash">Graph validation hash.</param>
-    /// <param name="triggerBindings">Trigger bindings, or null when the archetype binds none.</param>
+    /// <param name="projections">Projection ids the archetype uses, or null when it declares none.</param>
+    /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
     public Archetype(
         string id,
         string? name,
         ArchetypeGraph graph,
         ConfigPageLayout layout,
         string validationHash,
-        TriggerBindings? triggerBindings = null)
+        IReadOnlyList<string>? projections = null,
+        ControlTriggerBindings? controlTriggerBindings = null)
     {
         Id = id;
         Name = name;
         Graph = graph;
         Layout = layout;
         ValidationHash = validationHash;
-        TriggerBindings = triggerBindings;
+        Projections = projections;
+        ControlTriggerBindings = controlTriggerBindings;
     }
 }
 
@@ -62,17 +72,44 @@ public sealed record Archetype : ISpondereEntity
 /// <remarks>
 /// A binding is an authoring choice about the graph's structure, so it lives beside the config page layout
 /// rather than on the graph or in an instance profile. It carries ids only, so it stays portable.
+/// The bindings enter the graph's validation hash: adding a binding, retargeting one, or dropping one changes what
+/// the graph means, so a stored archetype whose bindings changed is revalidated instead of running against a
+/// structure validation never saw.
 /// </remarks>
-public sealed record TriggerBindings
+public sealed record ControlTriggerBindings
 {
-    /// <summary>The trigger node bound to each projection input control.</summary>
-    /// <value>Keyed by the projection input control's id, holding the bound trigger node's id. Empty when nothing is bound.</value>
-    public IReadOnlyDictionary<string, string> ByControlId { get; }
+    /// <summary>The bindings, one per bound control.</summary>
+    /// <value>Empty when nothing is bound. Never null.</value>
+    public IReadOnlyList<ControlTriggerBinding> Bindings { get; }
 
-    /// <summary>Creates a set of trigger bindings.</summary>
-    /// <param name="byControlId">Trigger node ids keyed by projection input control id.</param>
-    public TriggerBindings(IReadOnlyDictionary<string, string> byControlId)
+    /// <summary>Creates a set of control trigger bindings.</summary>
+    /// <param name="bindings">The bindings, one per bound control.</param>
+    public ControlTriggerBindings(IReadOnlyList<ControlTriggerBinding> bindings)
     {
-        ByControlId = byControlId;
+        Bindings = bindings;
+    }
+}
+
+/// <summary>One projection input control bound to the trigger node that fires on it.</summary>
+/// <remarks>
+/// The control id refers to a projection control descriptor on a projection the archetype declares. The trigger
+/// node id refers to a node in the archetype's graph. A node is bound at most once per projection, and may be
+/// bound by several projections.
+/// </remarks>
+public sealed record ControlTriggerBinding
+{
+    /// <summary>The id of the projection input control the binding fires from.</summary>
+    public string ControlId { get; }
+
+    /// <summary>The id of the trigger node the binding fires.</summary>
+    public string TriggerNodeId { get; }
+
+    /// <summary>Creates a control trigger binding.</summary>
+    /// <param name="controlId">Id of the projection input control.</param>
+    /// <param name="triggerNodeId">Id of the trigger node the control fires.</param>
+    public ControlTriggerBinding(string controlId, string triggerNodeId)
+    {
+        ControlId = controlId;
+        TriggerNodeId = triggerNodeId;
     }
 }

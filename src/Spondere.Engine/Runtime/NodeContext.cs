@@ -21,6 +21,9 @@ internal sealed record NodeContext : INodeContext
     /// <value>The trigger payload, or null when the node was not started by a trigger.</value>
     public object? TriggerPayload { get; }
 
+    /// <summary>The semantic key of the trigger activation, or null when the node was not trigger-activated.</summary>
+    public string? TriggerKey { get; }
+
     /// <summary>The emitter for the run's stream.</summary>
     public IEventEmitter EventEmitter { get; }
 
@@ -31,6 +34,7 @@ internal sealed record NodeContext : INodeContext
     /// <param name="inputs">Inputs keyed by port name.</param>
     /// <param name="valueFields">Value fields keyed by field name.</param>
     /// <param name="triggerPayload">Payload that triggered the node, or null.</param>
+    /// <param name="triggerKey">Semantic key of the trigger activation, or null.</param>
     /// <param name="eventEmitter">Emitter for the run's stream.</param>
     /// <param name="capabilities">Granted capabilities, keyed by interface.</param>
     public NodeContext(
@@ -38,6 +42,7 @@ internal sealed record NodeContext : INodeContext
         IReadOnlyDictionary<string, IReadOnlyList<object?>> inputs,
         IReadOnlyDictionary<string, object> valueFields,
         object? triggerPayload,
+        string? triggerKey,
         IEventEmitter eventEmitter,
         IReadOnlyDictionary<Type, object> capabilities)
     {
@@ -45,6 +50,7 @@ internal sealed record NodeContext : INodeContext
         Inputs = inputs;
         ValueFields = valueFields;
         TriggerPayload = triggerPayload;
+        TriggerKey = triggerKey;
         EventEmitter = eventEmitter;
         _capabilities = capabilities;
     }

@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { useEditorStore } from "../../store/editorStore";
+import { X } from "lucide-react";
+import { useEditorStore, type EditorDocument } from "../../store/editorStore";
 import { useValidationStore } from "../../store/validationStore";
 import { useNodeDescriptors } from "../../queries/useNodeDescriptors";
+import { useProjections } from "../../queries/useProjections";
 import { groupIssuesByNode } from "../../lib/graphTranslate";
 import { editorHistory } from "../../lib/editorHistory";
 import { EditableName } from "../ui/EditableName";
+import { IconButton } from "../ui/IconButton";
 import { derivePortView, editConfig, PortRow, type ConfigEdit } from "./NodeInspectorPortRow";
 import { FieldWidget } from "../config/FieldWidget";
 import { humanizeName } from "../config/fieldLabels";
 import type {
   NodeConfig,
   NodeDescriptorDto,
+  ProjectionDto,
   ValidationIssueDto,
   ValueFieldDto,
 } from "../../types/wire";
@@ -105,6 +109,7 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
         />
         <div className="node-inspector__body">
           <div className="node-inspector__empty">Select a node to inspect.</div>
+          {editorDoc && <AssociationPanel editorKey={editorKey} doc={editorDoc} />}
         </div>
       </div>
     );
@@ -202,6 +207,202 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
           />
         ))}
       </div>
+    </div>
+  );
+}
+
+// The archetype's projection association and its control trigger bindings. Shown
+// when no node is selected, because these belong to the archetype rather than to
+// one node. A binding names the trigger node a projection input control fires.
+//
+// The node select excludes nodes already bound within the same projection. That
+// is prevention, not validation: the engine's binding checks remain authoritative
+// and still catch a node bound twice, including through an import. The exclusion
+// is local because the check API answers with one issue, not with the set of
+// taken nodes.
+function AssociationPanel({ editorKey, doc }: { editorKey: string; doc: EditorDocument }) {
+  const { data: projections, isLoading: projectionsLoading } = useProjections();
+  const { data: descriptors } = useNodeDescriptors();
+
+  const registered = projections ?? [];
+  const associated = doc.projections;
+
+  // A projection can be associated only if it is registered; an associated id
+  // with no registration is stale and is dropped on the next save by the author.
+  const available = registered.filter((p) => !associated.includes(p.id));
+
+  const triggerNodes = doc.nodes.filter(
+    (n) => descriptors?.find((d) => d.nodeType === n.nodeType)?.isTrigger === true,
+  );
+
+  // Projection id -> the trigger node ids its bindings already take. Used to
+  // exclude a taken node from that projection's select.
+  const takenByProjection = new Map<string, Set<string>>();
+  for (const projection of registered) {
+    const taken = new Set<string>();
+    for (const control of projection.controls) {
+      const binding = doc.controlTriggerBindings.find((b) => b.controlId === control.id);
+      if (binding) taken.add(binding.triggerNodeId);
+    }
+    takenByProjection.set(projection.id, taken);
+  }
+
+  const associate = (projectionId: string) => {
+    if (!projectionId) return;
+    editorHistory.beginTransaction(editorKey);
+    useEditorStore.getState().setProjections(editorKey, [...associated, projectionId]);
+    editorHistory.commitTransaction(editorKey);
+  };
+
+  const disassociate = (projectionId: string) => {
+    const projection = registered.find((p) => p.id === projectionId);
+    editorHistory.beginTransaction(editorKey);
+    useEditorStore.getState().setProjections(
+      editorKey,
+      associated.filter((id) => id !== projectionId),
+    );
+    // Dropping the projection drops its bindings: a binding to a projection the
+    // archetype no longer uses has nothing to fire.
+    for (const control of projection?.controls ?? []) {
+      if (doc.controlTriggerBindings.some((b) => b.controlId === control.id)) {
+        useEditorStore.getState().clearControlBinding(editorKey, control.id);
+      }
+    }
+    editorHistory.commitTransaction(editorKey);
+  };
+
+  const bind = (controlId: string, triggerNodeId: string) => {
+    editorHistory.beginTransaction(editorKey);
+    if (triggerNodeId.length === 0) {
+      useEditorStore.getState().clearControlBinding(editorKey, controlId);
+    } else {
+      useEditorStore.getState().setControlBinding(editorKey, controlId, triggerNodeId);
+    }
+    editorHistory.commitTransaction(editorKey);
+  };
+
+  return (
+    <div className="node-inspector__association">
+      <div className="node-inspector__section-head">
+        <span className="node-inspector__section-title">Projections</span>
+        <select
+          className="node-inspector__select node-inspector__select--compact"
+          value=""
+          disabled={available.length === 0}
+          onChange={(event) => associate(event.target.value)}
+          aria-label="Associate a projection"
+        >
+          <option value="">
+            {available.length === 0 ? "No projection to add" : "Add projection"}
+          </option>
+          {available.map((projection) => (
+            <option key={projection.id} value={projection.id}>
+              {projection.displayName}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {associated.length === 0 && (
+        <div className="node-inspector__empty">No projection associated.</div>
+      )}
+
+      {associated.map((projectionId) => {
+        const projection = registered.find((p) => p.id === projectionId);
+        return (
+          <ProjectionBindingCard
+            key={projectionId}
+            projection={projection}
+            projectionId={projectionId}
+            loading={projectionsLoading}
+            doc={doc}
+            triggerNodes={triggerNodes}
+            taken={takenByProjection.get(projectionId) ?? new Set<string>()}
+            onBind={bind}
+            onRemove={() => disassociate(projectionId)}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+interface ProjectionBindingCardProps {
+  projection: ProjectionDto | undefined; // undefined when the id is not registered
+  projectionId: string;
+  loading: boolean; // the registered set is still being fetched
+  doc: EditorDocument;
+  triggerNodes: EditorDocument["nodes"];
+  taken: Set<string>;
+  onBind: (controlId: string, triggerNodeId: string) => void;
+  onRemove: () => void;
+}
+
+// One associated projection: its controls, each with the trigger node it fires.
+function ProjectionBindingCard({
+  projection,
+  projectionId,
+  loading,
+  doc,
+  triggerNodes,
+  taken,
+  onBind,
+  onRemove,
+}: ProjectionBindingCardProps) {
+  const label = projection?.displayName ?? projectionId;
+
+  return (
+    <div className="node-inspector__projection">
+      <div className="node-inspector__projection-head">
+        <span className="node-inspector__projection-name">{label}</span>
+        <IconButton icon={X} iconSize={12} onClick={onRemove} tooltip="Remove projection" />
+      </div>
+
+      {/* An unregistered projection is a real state worth reporting; a set still
+          in flight is not. */}
+      {!projection && !loading && (
+        <div className="node-inspector__note">
+          This projection is not registered on this machine.
+        </div>
+      )}
+
+      {projection?.controls.map((control) => {
+        const binding = doc.controlTriggerBindings.find((b) => b.controlId === control.id);
+        // A node bound by another control of this projection is not offered; the
+        // control's own node stays selectable so the value is visible.
+        const takenByOthers = new Set(taken);
+        if (binding) takenByOthers.delete(binding.triggerNodeId);
+        const selectable = triggerNodes.filter((n) => !takenByOthers.has(n.nodeId));
+
+        return (
+          <div className="node-inspector__binding" key={control.id}>
+            <div className="node-inspector__binding-head">
+              <span className="node-inspector__binding-name">{control.id}</span>
+              <span className="node-inspector__binding-kind">
+                {control.kind} → {control.payloadTypeName}
+              </span>
+            </div>
+            <select
+              className="node-inspector__select"
+              value={binding?.triggerNodeId ?? ""}
+              onChange={(event) => onBind(control.id, event.target.value)}
+              aria-label={`Trigger node for ${control.id}`}
+            >
+              <option value="">Not bound</option>
+              {selectable.map((node) => (
+                <option key={node.nodeId} value={node.nodeId}>
+                  {node.displayName ?? node.nodeType} · {node.nodeId}
+                </option>
+              ))}
+            </select>
+            {triggerNodes.length === 0 && (
+              <div className="node-inspector__note">
+                The graph has no trigger node to bind.
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

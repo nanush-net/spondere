@@ -2,8 +2,10 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
+using Spondere.Abstractions.Projections;
 using Spondere.Abstractions.Types;
 using Spondere.Config;
+using Spondere.Core.Config;
 using Spondere.Core.Graphs;
 using Spondere.Engine.Registries;
 
@@ -18,16 +20,30 @@ namespace Spondere.Engine.Validation;
 internal static class GraphValidator
 {
     /// <summary>Validates a graph in full.</summary>
+    /// <remarks>
+    /// The graph's structure, its projections, and its control trigger bindings are validated together, because
+    /// the three together are what the archetype means.
+    /// The control binding checks read control descriptors through <paramref name="controlsByProjectionId"/>, which
+    /// the caller supplies from its projection registry. When it is null the descriptor-dependent checks do not
+    /// run: a control id cannot be resolved without the descriptors that declare it, and the caller's registry is
+    /// the only source of them.
+    /// </remarks>
     /// <param name="nodes">The graph's nodes.</param>
     /// <param name="edges">The graph's edges.</param>
     /// <param name="nodeRegistry">The registry the node types resolve against.</param>
     /// <param name="typeRegistry">The registry the port types resolve against.</param>
+    /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
+    /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
+    /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
     /// <returns>A passing outcome carrying the validated graph, or a failing outcome carrying every issue found.</returns>
     public static ValidationOutcome Validate(
         IReadOnlyList<GraphNode> nodes,
         IReadOnlyList<GraphEdge> edges,
         NodeRegistry nodeRegistry,
-        TypeRegistry typeRegistry)
+        TypeRegistry typeRegistry,
+        IReadOnlyList<string>? projections = null,
+        ControlTriggerBindings? controlTriggerBindings = null,
+        IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>>? controlsByProjectionId = null)
     {
         List<ValidationIssue> issues = [];
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId = ResolveNodeDescriptors(nodes, nodeRegistry);
@@ -69,45 +85,75 @@ internal static class GraphValidator
                 issues.Add(issue);
         }
 
+        issues.AddRange(CheckControlBindings(
+            controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId));
+
         if (issues.Count > 0)
             return ValidationOutcome.Failed(new ValidationReport(issues));
 
-        ArchetypeGraph archetypeGraph = new(nodes, edges, ComputeGraphHash(nodes, edges, nodeDescriptorsByNodeId));
+        ArchetypeGraph archetypeGraph = new(
+            nodes,
+            edges,
+            ComputeGraphHash(nodes, edges, nodeDescriptorsByNodeId, projections, controlTriggerBindings));
         return ValidationOutcome.Passed(new ValidatedGraph(archetypeGraph));
     }
 
     /// <summary>Verifies a stored graph against its recorded hash.</summary>
     /// <remarks>
-    /// The hash is recomputed from the graph data and the resolved node descriptors. A match wraps the graph
-    /// in a validated graph directly. A mismatch means the graph was modified after validation, so the graph
-    /// is validated in full, where the structural checks may also fail.
+    /// The hash is recomputed from the graph data, the resolved node descriptors, the archetype's projections, and
+    /// its control trigger bindings. A match wraps the graph in a validated graph directly. A mismatch means the
+    /// graph or its bindings were modified after validation, so the graph is validated in full, where the
+    /// structural and binding checks may also fail.
     /// </remarks>
     /// <param name="graph">The stored graph.</param>
     /// <param name="nodeRegistry">The registry the node types resolve against.</param>
     /// <param name="typeRegistry">The registry the port types resolve against.</param>
+    /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
+    /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
+    /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
     /// <returns>A passing outcome carrying the validated graph, or a failing outcome carrying the issues.</returns>
-    internal static ValidationOutcome VerifyGraphHash(ArchetypeGraph graph, NodeRegistry nodeRegistry, TypeRegistry typeRegistry)
+    internal static ValidationOutcome VerifyGraphHash(
+        ArchetypeGraph graph,
+        NodeRegistry nodeRegistry,
+        TypeRegistry typeRegistry,
+        IReadOnlyList<string>? projections = null,
+        ControlTriggerBindings? controlTriggerBindings = null,
+        IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>>? controlsByProjectionId = null)
     {
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId = ResolveNodeDescriptors(graph.Nodes, nodeRegistry);
 
-        string computedHash = ComputeGraphHash(graph.Nodes, graph.Edges, nodeDescriptorsByNodeId);
+        string computedHash = ComputeGraphHash(
+            graph.Nodes, graph.Edges, nodeDescriptorsByNodeId, projections, controlTriggerBindings);
 
         if (computedHash == graph.GraphHash)
             return ValidationOutcome.Passed(new ValidatedGraph(graph));
 
-        return Validate(graph.Nodes, graph.Edges, nodeRegistry, typeRegistry);
+        return Validate(
+            graph.Nodes,
+            graph.Edges,
+            nodeRegistry,
+            typeRegistry,
+            projections,
+            controlTriggerBindings,
+            controlsByProjectionId);
     }
 
-    /// <summary>Runs one named check across the whole graph.</summary>
+    /// <summary>Runs one named check across the whole archetype.</summary>
     /// <remarks>
     /// The UI calls a single check in real time while the graph is being edited. An unknown check name is a
     /// wiring defect.
+    /// The control binding checks read the archetype's projections and bindings, so they run against the whole
+    /// archetype rather than a bare graph. Each answers with the first defect it finds, so a single call reports
+    /// one issue per check; the full validation reports every one.
     /// </remarks>
     /// <param name="checkName">Name of the check to run.</param>
     /// <param name="nodes">The graph's nodes.</param>
     /// <param name="edges">The graph's edges.</param>
     /// <param name="nodeRegistry">The registry the node types resolve against.</param>
     /// <param name="typeRegistry">The registry the port types resolve against.</param>
+    /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
+    /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
+    /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
     /// <returns>The first issue the check found, or null when the check passed.</returns>
     /// <exception cref="ArgumentException"><paramref name="checkName"/> names no check.</exception>
     internal static ValidationIssue? RunCheck(
@@ -115,7 +161,10 @@ internal static class GraphValidator
         IReadOnlyList<GraphNode> nodes,
         IReadOnlyList<GraphEdge> edges,
         NodeRegistry nodeRegistry,
-        TypeRegistry typeRegistry)
+        TypeRegistry typeRegistry,
+        IReadOnlyList<string>? projections = null,
+        ControlTriggerBindings? controlTriggerBindings = null,
+        IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>>? controlsByProjectionId = null)
     {
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId = ResolveNodeDescriptors(nodes, nodeRegistry);
 
@@ -126,8 +175,45 @@ internal static class GraphValidator
             "edge-port-exists" => RunEdgePortExists(edges, nodeDescriptorsByNodeId),
             "edge-type-match" => RunEdgeTypeMatch(edges, nodeDescriptorsByNodeId),
             "config-value-kind" => RunConfigValueKind(nodes, nodeDescriptorsByNodeId, typeRegistry),
+            "control-binding-control-id" => RunControlBinding(
+                controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId,
+                issue => issue.Check == "control-binding-control-id"),
+            "control-binding-node-exists" => RunControlBinding(
+                controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId,
+                issue => issue.Check == "control-binding-node-exists"),
+            "control-binding-payload-type" => RunControlBinding(
+                controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId,
+                issue => issue.Check == "control-binding-payload-type"),
+            "control-binding-node-unique" => RunControlBinding(
+                controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId,
+                issue => issue.Check == "control-binding-node-unique"),
             _ => throw new ArgumentException($"Unknown check '{checkName}'.", nameof(checkName)),
         };
+    }
+
+    /// <summary>Runs the control binding checks and returns the first issue of one check.</summary>
+    /// <remarks>
+    /// The binding checks are set-level, so they run together and the caller takes the first issue of the one
+    /// check it asked for. The issues are keyed on null: a binding is archetype-level data, so there is no node
+    /// for a per-node surface to mark.
+    /// </remarks>
+    /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
+    /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
+    /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
+    /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
+    /// <param name="matches">Selects the issues belonging to the check being run.</param>
+    /// <returns>The first issue of the selected check, or null when that check passed.</returns>
+    private static ValidationIssue? RunControlBinding(
+        ControlTriggerBindings? controlTriggerBindings,
+        IReadOnlyList<string>? projections,
+        IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>>? controlsByProjectionId,
+        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
+        Func<ValidationIssue, bool> matches)
+    {
+        IReadOnlyList<ValidationIssue> issues = CheckControlBindings(
+            controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId);
+
+        return issues.FirstOrDefault(matches);
     }
 
     /// <summary>Checks that a node's type is registered.</summary>
@@ -465,21 +551,221 @@ internal static class GraphValidator
         return (sourcePort, targetPort);
     }
 
+    /// <summary>Checks every control trigger binding against the graph and the declared projections.</summary>
+    /// <remarks>
+    /// Each binding is checked for a control id a declared projection actually declares, for a trigger node that
+    /// exists in the graph and accepts a trigger invocation, and for a payload type the bound node's output ports
+    /// carry. The bindings are then checked as a set for a node bound twice within one projection.
+    /// A binding whose control id does not resolve to exactly one declared projection cannot be placed, so its
+    /// node-level checks are skipped: the resolution is the defect the author acts on.
+    /// </remarks>
+    /// <param name="controlTriggerBindings">The archetype's control trigger bindings, or null when it binds none.</param>
+    /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
+    /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
+    /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
+    /// <returns>One issue per defect found. Empty when every binding holds.</returns>
+    private static IReadOnlyList<ValidationIssue> CheckControlBindings(
+        ControlTriggerBindings? controlTriggerBindings,
+        IReadOnlyList<string>? projections,
+        IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>>? controlsByProjectionId,
+        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId)
+    {
+        List<ValidationIssue> issues = [];
+
+        if (controlTriggerBindings is null || controlsByProjectionId is null)
+            return issues;
+
+        List<(ControlTriggerBinding Binding, string ProjectionId, ProjectionControlDescriptor Descriptor)> placed = [];
+
+        foreach (ControlTriggerBinding binding in controlTriggerBindings.Bindings)
+        {
+            IReadOnlyList<(string ProjectionId, ProjectionControlDescriptor Descriptor)> declaring =
+                ConfigSurfaceExtractor.ResolveDeclaringDescriptors(
+                    binding.ControlId, projections, controlsByProjectionId);
+
+            ValidationIssue? referentIssue = CheckControlBindingControlId(binding, declaring);
+            if (referentIssue is not null)
+            {
+                issues.Add(referentIssue);
+                continue;
+            }
+
+            (string projectionId, ProjectionControlDescriptor descriptor) = declaring[0];
+            placed.Add((binding, projectionId, descriptor));
+
+            nodeDescriptorsByNodeId.TryGetValue(binding.TriggerNodeId, out NodeDescriptor? triggerDescriptor);
+
+            ValidationIssue? nodeIssue = CheckControlBindingNodeId(binding, triggerDescriptor);
+            if (nodeIssue is not null)
+            {
+                issues.Add(nodeIssue);
+                continue;
+            }
+
+            ValidationIssue? payloadIssue = CheckControlBindingPayloadType(binding, descriptor, triggerDescriptor!);
+            if (payloadIssue is not null)
+                issues.Add(payloadIssue);
+        }
+
+        issues.AddRange(CheckControlBindingNodeUnique(placed));
+
+        return issues;
+    }
+
+    /// <summary>Checks that a binding's control id names a control on exactly one declared projection.</summary>
+    /// <param name="binding">The binding to check.</param>
+    /// <param name="declaring">Every declared projection whose definition declares the binding's control id.</param>
+    /// <returns>An issue when the control id resolves to no projection or to more than one, or null when it resolves to exactly one.</returns>
+    private static ValidationIssue? CheckControlBindingControlId(
+        ControlTriggerBinding binding,
+        IReadOnlyList<(string ProjectionId, ProjectionControlDescriptor Descriptor)> declaring)
+    {
+        if (declaring.Count == 1)
+            return null;
+
+        if (declaring.Count == 0)
+        {
+            return new ValidationIssue(
+                "control-binding-control-id",
+                null,
+                $"control '{binding.ControlId}' is not declared by any projection the archetype uses",
+                "Declare the projection that carries the control, or bind a control the declared projections declare.");
+        }
+
+        string projectionIds = string.Join("', '", declaring.Select(d => d.ProjectionId));
+        return new ValidationIssue(
+            "control-binding-control-id",
+            null,
+            $"control '{binding.ControlId}' is declared by more than one projection: '{projectionIds}'",
+            "Give each projection's controls distinct ids, so a binding names one control.");
+    }
+
+    /// <summary>Checks that a binding's trigger node exists in the graph and accepts a trigger invocation.</summary>
+    /// <remarks>
+    /// A node that exists but does not declare itself a trigger cannot be invoked: the engine delivers an external
+    /// invocation only to a trigger node, so a binding to any other node would never fire.
+    /// </remarks>
+    /// <param name="binding">The binding to check.</param>
+    /// <param name="triggerDescriptor">The bound node's descriptor, or null when the graph has no such node.</param>
+    /// <returns>An issue naming the missing node or the non-trigger node, or null when the node can be invoked.</returns>
+    private static ValidationIssue? CheckControlBindingNodeId(
+        ControlTriggerBinding binding,
+        NodeDescriptor? triggerDescriptor)
+    {
+        if (triggerDescriptor is null)
+        {
+            return new ValidationIssue(
+                "control-binding-node-exists",
+                null,
+                $"control '{binding.ControlId}' is bound to node '{binding.TriggerNodeId}', which does not exist in the graph",
+                "Bind the control to a trigger node in the graph, or add the node the binding names.");
+        }
+
+        if (!triggerDescriptor.IsTrigger)
+        {
+            return new ValidationIssue(
+                "control-binding-node-exists",
+                null,
+                $"control '{binding.ControlId}' is bound to node '{binding.TriggerNodeId}', which is not a trigger",
+                "Bind the control to a trigger node, or replace the node with a trigger that takes the control's payload.");
+        }
+
+        return null;
+    }
+
+    /// <summary>Checks that the bound node can carry the payload type the control produces.</summary>
+    /// <remarks>
+    /// The control declares the graph type its payload carries, and the trigger node declares the graph type it
+    /// emits on each output port. The check matches the two type names directly, the same way the edge type check
+    /// matches port type names, so a trigger node built against any graph type is checkable without a mapping
+    /// between CLR types and graph types: both sides already name graph types.
+    /// The activation signal is not a payload. A trigger that emits only the activation signal carries no data, so
+    /// a control with a payload cannot be bound to it.
+    /// </remarks>
+    /// <param name="binding">The binding to check.</param>
+    /// <param name="controlDescriptor">The control's controlDescriptor.</param>
+    /// <param name="triggerDescriptor">The bound trigger node's controlDescriptor.</param>
+    /// <returns>An issue naming the payload type the node does not carry, or null when an output port carries it.</returns>
+    private static ValidationIssue? CheckControlBindingPayloadType(
+        ControlTriggerBinding binding,
+        ProjectionControlDescriptor controlDescriptor,
+        NodeDescriptor triggerDescriptor)
+    {
+        bool carriesPayload = triggerDescriptor.OutputPorts
+            .Any(port => port.TypeName == controlDescriptor.PayloadTypeName);
+
+        if (carriesPayload)
+            return null;
+
+        string carriedTypes = string.Join("', '", triggerDescriptor.OutputPorts.Select(port => port.TypeName));
+        return new ValidationIssue(
+            "control-binding-payload-type",
+            null,
+            $"control '{binding.ControlId}' produces '{controlDescriptor.PayloadTypeName}', which node '{binding.TriggerNodeId}' does not output (it outputs '{carriedTypes}')",
+            "Bind the control to a trigger node whose output port carries the control's payload type.");
+    }
+
+    /// <summary>Checks that no two controls of one projection bind the same node.</summary>
+    /// <remarks>
+    /// A node receives one invocation per fire, so two controls of one projection bound to it would fire the same
+    /// node for two different inputs with no way to tell them apart. The same node bound by two different
+    /// projections is allowed: each projection fires its own run.
+    /// </remarks>
+    /// <param name="placed">The bindings whose control id resolved to exactly one declared projection.</param>
+    /// <returns>One issue per binding that repeats a node already bound within its projection. Empty when every node is bound once per projection.</returns>
+    private static IReadOnlyList<ValidationIssue> CheckControlBindingNodeUnique(
+        IReadOnlyList<(ControlTriggerBinding Binding, string ProjectionId, ProjectionControlDescriptor Descriptor)> placed)
+    {
+        List<ValidationIssue> issues = [];
+
+        foreach (IGrouping<string, (ControlTriggerBinding Binding, string ProjectionId, ProjectionControlDescriptor Descriptor)> byProjection
+                 in placed.GroupBy(entry => entry.ProjectionId))
+        {
+            foreach (IGrouping<string, (ControlTriggerBinding Binding, string ProjectionId, ProjectionControlDescriptor Descriptor)> byNode
+                     in byProjection.GroupBy(entry => entry.Binding.TriggerNodeId))
+            {
+                if (byNode.Count() < 2)
+                    continue;
+
+                string controlIds = string.Join("', '", byNode.Select(entry => entry.Binding.ControlId));
+                issues.Add(new ValidationIssue(
+                    "control-binding-node-unique",
+                    null,
+                    $"node '{byNode.Key}' is bound more than once in projection '{byProjection.Key}' by controls '{controlIds}'",
+                    "Bind each control to its own trigger node within a projection."));
+            }
+        }
+
+        return issues;
+    }
+
     /// <summary>Computes the graph's fingerprint.</summary>
     /// <remarks>
-    /// The hash covers the ordered node and edge data and the resolved node descriptors. Node type names come
-    /// from the graph data; the descriptor does not carry its own type name. Nodes and edges are ordered so
-    /// the hash does not depend on the order they were authored in.
+    /// The hash covers the ordered node and edge data, the resolved node descriptors, the archetype's projections,
+    /// and its control trigger bindings. Node type names come from the graph data; the descriptor does not carry
+    /// its own type name. Nodes and edges are ordered so the hash does not depend on the order they were authored
+    /// in.
     /// The descriptor half covers everything about a node type that a validated graph depends on: its ports,
     /// its value fields, whether it is a trigger, and its version. A node type that gains a value field, or
     /// changes version, changes what the graph means, so a stored graph carrying the old fingerprint is
     /// revalidated instead of running against a surface validation never saw.
+    /// Projections and bindings are covered because they are what the archetype means alongside its topology:
+    /// adding or dropping a projection changes which views the graph feeds, and adding, retargeting, or dropping a
+    /// binding changes which control fires which node. A stored archetype whose bindings changed carries a stale
+    /// fingerprint and is revalidated.
     /// </remarks>
     /// <param name="nodes">The graph's nodes.</param>
     /// <param name="edges">The graph's edges.</param>
     /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
+    /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
+    /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
     /// <returns>The lower-case hexadecimal SHA-256 hash of the graph's structure. Never null.</returns>
-    private static string ComputeGraphHash(IReadOnlyList<GraphNode> nodes, IReadOnlyList<GraphEdge> edges, Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId)
+    private static string ComputeGraphHash(
+        IReadOnlyList<GraphNode> nodes,
+        IReadOnlyList<GraphEdge> edges,
+        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
+        IReadOnlyList<string>? projections,
+        ControlTriggerBindings? controlTriggerBindings)
     {
         Dictionary<string, string> nodeTypeByNodeId = nodes.ToDictionary(n => n.NodeId, n => n.NodeType);
 
@@ -514,6 +800,12 @@ internal static class GraphValidator
                 .Where(x => x.NodeType is not null)
                 .DistinctBy(x => x.NodeType)
                 .OrderBy(x => x.NodeType),
+            projections = (projections ?? [])
+                .OrderBy(projectionId => projectionId),
+            controlTriggerBindings = (controlTriggerBindings?.Bindings ?? [])
+                .OrderBy(binding => binding.ControlId)
+                .ThenBy(binding => binding.TriggerNodeId)
+                .Select(binding => new { binding.ControlId, binding.TriggerNodeId }),
         };
 
         byte[] json = JsonSerializer.SerializeToUtf8Bytes(payload);

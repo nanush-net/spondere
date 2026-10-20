@@ -27,7 +27,9 @@ public sealed record DraftPayloadDto(
     string Name,
     ArchetypeGraph Graph,
     ConfigPageLayout Layout,
-    string? LastValidatedHash);
+    string? LastValidatedHash,
+    IReadOnlyList<string>? Projections,
+    ControlTriggerBindings? ControlTriggerBindings);
 
 /// <summary>One crash draft's recovery list row on the wire.</summary>
 public sealed record DraftEntryDto(

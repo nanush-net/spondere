@@ -1,5 +1,10 @@
 using Spondere.Abstractions.Events;
+using Spondere.Abstractions.Projections;
+using Spondere.Abstractions.Types.Resources;
 using Spondere.Core.Events;
+
+// Alias for brevity: the data field constants are used throughout the reducer rules.
+using EDF = Spondere.Abstractions.Events.EventDataFields;
 
 namespace Spondere.Client.Projections;
 
@@ -22,6 +27,27 @@ namespace Spondere.Client.Projections;
 /// </remarks>
 internal static class ChatProjectionDefinition
 {
+    /// <summary>The projection's stable identifier.</summary>
+    /// <value>The id an archetype names to use the chat projection. Never null.</value>
+    internal const string ProjectionId = "chat";
+
+    /// <summary>The projection's display label.</summary>
+    /// <value>Shown wherever the projection is named to the user. Never null.</value>
+    internal const string DisplayName = "chat";
+
+    /// <summary>The controls the chat projection exposes.</summary>
+    /// <value>One text input that produces a string payload. Never null.</value>
+    internal static IReadOnlyList<ProjectionControlDescriptor> Controls { get; } =
+    [
+        new()
+        {
+            Id = "message-input",
+            Kind = "text-input",
+            PayloadTypeName = typeof(StringValue).Name,
+            TriggerKey = "message-input"
+        }
+    ];
+
     /// <summary>Creates the chat projection definition for a stream.</summary>
     /// <param name="eventStreamId">Id of the stream the projection subscribes to.</param>
     /// <returns>The definition. Never null.</returns>
@@ -96,7 +122,7 @@ internal static class ChatProjectionDefinition
                     [
                         new FieldMapping("seq", ValueSource.EventEnvelopeField, sourceFieldName: "seq"),
                         new FieldMapping("timestamp", ValueSource.EventEnvelopeField, sourceFieldName: "timestamp"),
-                        new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: "content_ref"),
+                        new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: EDF.ContentRef),
                         new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
                         new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
                     ])),
@@ -159,7 +185,7 @@ internal static class ChatProjectionDefinition
                     setFields:
                     [
                         new FieldMapping("status", literalValue: "Final"),
-                        new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: "content_ref"),
+                        new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: EDF.ContentRef),
                         new FieldMapping("live_content", literalValue: ""),
                     ])),
 
@@ -252,7 +278,7 @@ internal static class ChatProjectionDefinition
                     setFields:
                     [
                         new FieldMapping("status", literalValue: "Final"),
-                        new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: "content_ref"),
+                        new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: EDF.ContentRef),
                     ])),
 
             new ReducerRule(
@@ -272,7 +298,7 @@ internal static class ChatProjectionDefinition
                     ],
                     setFields:
                     [
-                        new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: "content_ref"),
+                        new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: EDF.ContentRef),
                     ])),
 
             new ReducerRule(
@@ -292,7 +318,7 @@ internal static class ChatProjectionDefinition
                     setFields:
                     [
                         new FieldMapping("status", literalValue: "Streaming"),
-                        new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: "content_ref"),
+                        new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: EDF.ContentRef),
                     ])),
         ];
 
@@ -338,11 +364,13 @@ internal static class ChatProjectionDefinition
         ];
 
         return new ProjectionDefinition(
-            name: "chat",
+            id: ProjectionId,
+            displayName: DisplayName,
             configHash: "chat-projection-v1",
             eventStreamIds: [eventStreamId],
             stateShape: shape,
             rules: rules,
-            streamBindings: streamBindings);
+            streamBindings: streamBindings,
+            controls: Controls);
     }
 }

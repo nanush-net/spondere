@@ -73,8 +73,8 @@ internal sealed class EventStreamAccess : IEventStreamAccess
 
     /// <summary>Reports whether an event passes a filter.</summary>
     /// <remarks>
-    /// A null filter passes every event. Values inside one field combine with OR, and set fields combine with
-    /// AND. An event with no node type never matches a non-null node-type filter.
+    /// A null filter passes every event. Values inside <see cref="EventFilter.EventTypes"/> combine with OR.
+    /// Fine-grained discrimination is the consumer's responsibility.
     /// </remarks>
     /// <param name="envelope">The event to test.</param>
     /// <param name="filter">The filter, or null to pass every event.</param>
@@ -84,11 +84,8 @@ internal sealed class EventStreamAccess : IEventStreamAccess
         if (filter is null)
             return true;
 
-        if (filter.EventTypes is { } eventTypes && !eventTypes.Contains(envelope.Type))
-            return false;
-
-        if (filter.NodeTypes is { } nodeTypes
-            && (envelope.NodeType is null || !nodeTypes.Contains(envelope.NodeType)))
+        if (filter.EventTypes is { } eventTypes
+            && !eventTypes.Contains(envelope.Type))
             return false;
 
         return true;

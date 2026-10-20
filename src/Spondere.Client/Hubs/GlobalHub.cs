@@ -2,7 +2,9 @@ using System.Text.Json;
 using Microsoft.AspNetCore.SignalR;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
+using Spondere.Abstractions.Projections;
 using Spondere.Abstractions.Types;
+using Spondere.Client.Projections;
 using Spondere.Client.Services;
 using Spondere.Config;
 using Spondere.Core.Config;
@@ -29,6 +31,7 @@ public sealed class GlobalHub : Hub
     private readonly PoolService _poolService;
     private readonly NodeRegistry _nodeRegistry;
     private readonly TypeRegistry _typeRegistry;
+    private readonly ProjectionDefinitionRegistry _projectionDefinitionRegistry;
     private readonly ILogger<GlobalHub> _logger;
 
     public GlobalHub(
@@ -39,6 +42,7 @@ public sealed class GlobalHub : Hub
         PoolService poolService,
         NodeRegistry nodeRegistry,
         TypeRegistry typeRegistry,
+        ProjectionDefinitionRegistry projectionDefinitionRegistry,
         ILogger<GlobalHub> logger)
     {
         _entityService = entityService;
@@ -48,6 +52,7 @@ public sealed class GlobalHub : Hub
         _poolService = poolService;
         _nodeRegistry = nodeRegistry;
         _typeRegistry = typeRegistry;
+        _projectionDefinitionRegistry = projectionDefinitionRegistry;
         _logger = logger;
     }
 
@@ -56,6 +61,36 @@ public sealed class GlobalHub : Hub
     /// <returns>The status per stream id. Empty when no run has reported a status.</returns>
     public Task<IReadOnlyDictionary<string, string>> GetStreamStatuses()
         => Task.FromResult(_runService.GetStreamStatuses());
+
+    /// <summary>Gets the streams that have a runtime.</summary>
+    /// <remarks>The browser seeds its runtime indicators from this on connect, so a refresh shows which streams are live.</remarks>
+    /// <returns>The ids of the streams with a runtime. Empty when none do. Never null.</returns>
+    public Task<IReadOnlyList<string>> GetRuntimeStreams()
+        => Task.FromResult(_runService.GetRuntimeStreamIds());
+
+    /// <summary>Creates a stream's runtime.</summary>
+    /// <remarks>The UI's explicit lifecycle action. A trigger firing creates the runtime through the same path.</remarks>
+    /// <param name="streamId">Id of the stream whose runtime is created.</param>
+    /// <returns>The outcome. Never null.</returns>
+    public Task<BuildRuntimeResult> CreateRuntime(string streamId)
+        => _runService.CreateRuntimeAsync(streamId, Context.ConnectionAborted);
+
+    /// <summary>Releases a stream's runtime.</summary>
+    /// <remarks>
+    /// The UI's explicit lifecycle action. Releasing a runtime whose run is in flight abandons that run, so the
+    /// browser asks the user before calling this.
+    /// </remarks>
+    /// <param name="streamId">Id of the stream whose runtime is released.</param>
+    /// <returns>The outcome. Never null.</returns>
+    public Task<BuildRuntimeResult> DisposeRuntime(string streamId)
+        => _runService.DisposeRuntimeAsync(streamId, Context.ConnectionAborted);
+
+    /// <summary>Reports whether a stream's runtime has a run in flight.</summary>
+    /// <remarks>The browser asks before releasing a runtime, so it can warn that the run would be abandoned.</remarks>
+    /// <param name="streamId">Id of the stream.</param>
+    /// <returns>True when a run is in flight; false otherwise.</returns>
+    public Task<bool> HasActiveRun(string streamId)
+        => Task.FromResult(_runService.HasActiveRun(streamId));
 
     /// <summary>Fetches the whole roster in one call.</summary>
     /// <remarks>Cancellation comes from the connection, because SignalR does not inject a token into a client-invoked method.</remarks>
@@ -115,13 +150,26 @@ public sealed class GlobalHub : Hub
         return updated;
     }
 
-    /// <summary>Validates a graph in full.</summary>
-    /// <remarks>The engine's validator stays internal; the hub maps its outcome onto the wire types. A passing result carries the graph's validation hash.</remarks>
-    /// <param name="graph">The graph to validate.</param>
+    /// <summary>Validates an archetype in full.</summary>
+    /// <remarks>
+    /// The engine's validator stays internal; the hub maps its outcome onto the wire types. A passing result
+    /// carries the graph's validation hash.
+    /// The archetype is validated whole rather than as a bare graph, because its projections and control trigger
+    /// bindings take part in validation and in the hash. The control descriptors the binding checks read come from
+    /// the projection registry, which lives here in the client process.
+    /// </remarks>
+    /// <param name="archetype">The archetype to validate.</param>
     /// <returns>The validation result, carrying the hash on a pass and the issues on a failure. Never null.</returns>
-    public Task<ValidationResultDto> ValidateGraph(ArchetypeGraph graph)
+    public Task<ValidationResultDto> ValidateGraph(Archetype archetype)
     {
-        ValidationOutcome outcome = GraphValidator.Validate(graph.Nodes, graph.Edges, _nodeRegistry, _typeRegistry);
+        ValidationOutcome outcome = GraphValidator.Validate(
+            archetype.Graph.Nodes,
+            archetype.Graph.Edges,
+            _nodeRegistry,
+            _typeRegistry,
+            archetype.Projections,
+            archetype.ControlTriggerBindings,
+            _projectionDefinitionRegistry.GetControlsByProjectionId());
 
         if (outcome.Graph is not null)
             return Task.FromResult(new ValidationResultDto(true, outcome.Graph.GraphHash, []));
@@ -132,15 +180,27 @@ public sealed class GlobalHub : Hub
         return Task.FromResult(new ValidationResultDto(false, string.Empty, issues));
     }
 
-    /// <summary>Runs one validation check against a graph.</summary>
-    /// <remarks>The browser calls this in real time while the graph is edited.</remarks>
+    /// <summary>Runs one validation check against an archetype.</summary>
+    /// <remarks>
+    /// The browser calls this in real time while the archetype is edited. The archetype is checked whole: its
+    /// projections and control trigger bindings take part in the checks and in the hash.
+    /// </remarks>
     /// <param name="checkName">Name of the check to run.</param>
-    /// <param name="graph">The graph to check.</param>
-    /// <returns>The first issue the check found, or null when the graph passes it.</returns>
+    /// <param name="archetype">The archetype to check.</param>
+    /// <returns>The first issue the check found, or null when the archetype passes it.</returns>
     /// <exception cref="ArgumentException"><paramref name="checkName"/> names no check.</exception>
-    public Task<ValidationIssueDto?> RunCheck(string checkName, ArchetypeGraph graph)
+    public Task<ValidationIssueDto?> RunCheck(string checkName, Archetype archetype)
     {
-        ValidationIssue? issue = GraphValidator.RunCheck(checkName, graph.Nodes, graph.Edges, _nodeRegistry, _typeRegistry);
+        ValidationIssue? issue = GraphValidator.RunCheck(
+            checkName,
+            archetype.Graph.Nodes,
+            archetype.Graph.Edges,
+            _nodeRegistry,
+            _typeRegistry,
+            archetype.Projections,
+            archetype.ControlTriggerBindings,
+            _projectionDefinitionRegistry.GetControlsByProjectionId());
+
         return Task.FromResult(issue is null ? null : ToValidationIssueDto(issue));
     }
 
@@ -159,6 +219,8 @@ public sealed class GlobalHub : Hub
                 draft.Graph,
                 draft.Layout,
                 draft.LastValidatedHash,
+                draft.Projections,
+                draft.ControlTriggerBindings,
                 DateTime.UtcNow),
             Context.ConnectionAborted);
 
@@ -170,7 +232,14 @@ public sealed class GlobalHub : Hub
         CrashDraft? draft = await _crashDraftService.LoadDraftAsync(archetypeId, Context.ConnectionAborted);
         return draft is null
             ? null
-            : new DraftPayloadDto(draft.ArchetypeId, draft.Name, draft.Graph, draft.Layout, draft.LastValidatedHash);
+            : new DraftPayloadDto(
+                draft.ArchetypeId,
+                draft.Name,
+                draft.Graph,
+                draft.Layout,
+                draft.LastValidatedHash,
+                draft.Projections,
+                draft.ControlTriggerBindings);
     }
 
     /// <summary>Lists the saved crash drafts.</summary>
@@ -203,10 +272,34 @@ public sealed class GlobalHub : Hub
                 d.Descriptor.InputPorts.Select(ToPortDto).ToList(),
                 d.Descriptor.OutputPorts.Select(ToPortDto).ToList(),
                 (d.Descriptor.ValueFields ?? []).Select(ToValueFieldDto).ToList(),
-                ToDefaultsDto(_nodeRegistry.ResolveDefaults(d.NodeType))))
+                ToDefaultsDto(_nodeRegistry.ResolveDefaults(d.NodeType)),
+                d.Descriptor.IsTrigger))
             .ToList();
 
         return Task.FromResult(new NodeDescriptorListDto(descriptors));
+    }
+
+    /// <summary>Gets every registered projection with the controls it declares.</summary>
+    /// <remarks>Feeds the editor's projection association and its per-control trigger node binding.</remarks>
+    /// <returns>The projections. Empty when none is registered. Never null.</returns>
+    public Task<IReadOnlyList<ProjectionDto>> GetProjections()
+    {
+        IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>> controlsByProjectionId =
+            _projectionDefinitionRegistry.GetControlsByProjectionId();
+        IReadOnlyDictionary<string, string> displayNamesByProjectionId =
+            _projectionDefinitionRegistry.GetDisplayNamesByProjectionId();
+
+        List<ProjectionDto> projections = controlsByProjectionId
+            .Select(entry => new ProjectionDto(
+                entry.Key,
+                displayNamesByProjectionId.GetValueOrDefault(entry.Key, entry.Key),
+                entry.Value
+                    .Select(c => new ProjectionControlDto(c.Id, c.Kind, c.PayloadTypeName))
+                    .ToList()))
+            .OrderBy(projection => projection.Id, StringComparer.Ordinal)
+            .ToList();
+
+        return Task.FromResult<IReadOnlyList<ProjectionDto>>(projections);
     }
 
     /// <summary>Maps a value field descriptor onto its wire type.</summary>
@@ -320,6 +413,17 @@ public sealed class GlobalHub : Hub
     /// <returns>True when the instance was deleted; false when it did not exist.</returns>
     public Task<bool> DeleteInstance(string instanceId)
         => _entityService.DeleteInstanceAsync(instanceId, Context.ConnectionAborted);
+
+    /// <summary>Deletes an archetype.</summary>
+    /// <remarks>
+    /// An archetype an instance references is not deleted: the outcome names the instances, so the browser can
+    /// tell the user what to remove first. A deletion reports its own event, so the catalog updates without a
+    /// refetch.
+    /// </remarks>
+    /// <param name="archetypeId">Id of the archetype to delete.</param>
+    /// <returns>The outcome. Never null.</returns>
+    public Task<DeleteArchetypeResult> DeleteArchetype(string archetypeId)
+        => _entityService.DeleteArchetypeAsync(archetypeId, Context.ConnectionAborted);
 
     /// <summary>Renames a stream.</summary>
     /// <param name="streamId">Id of the stream to rename.</param>

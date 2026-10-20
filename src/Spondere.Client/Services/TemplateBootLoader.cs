@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Spondere.Client.Projections;
 using Spondere.Config;
 using Spondere.Core.Config;
 using Spondere.Core.Graphs;
@@ -34,6 +35,7 @@ internal static class TemplateBootLoader
     /// <param name="entityService">The service that creates the entities.</param>
     /// <param name="nodeRegistry">Registry the template graphs validate against.</param>
     /// <param name="typeRegistry">Registry the config surfaces resolve against.</param>
+    /// <param name="projectionDefinitionRegistry">Registry the control descriptors resolve from.</param>
     /// <param name="templatesRoot">Directory the template files live under.</param>
     /// <param name="logger">Logger for the bootstrap outcome.</param>
     /// <param name="cancellationToken">Cancels the bootstrap.</param>
@@ -41,6 +43,7 @@ internal static class TemplateBootLoader
         EntityService entityService,
         NodeRegistry nodeRegistry,
         TypeRegistry typeRegistry,
+        ProjectionDefinitionRegistry projectionDefinitionRegistry,
         string templatesRoot,
         ILogger logger,
         CancellationToken cancellationToken)
@@ -67,7 +70,14 @@ internal static class TemplateBootLoader
         foreach (string archetypePath in Directory.EnumerateFiles(templatesRoot, "*-archetype.json")
                      .OrderBy(p => p, StringComparer.Ordinal))
         {
-            await LoadTemplateAsync(archetypePath, entityService, nodeRegistry, typeRegistry, logger, cancellationToken);
+            await LoadTemplateAsync(
+                archetypePath,
+                entityService,
+                nodeRegistry,
+                typeRegistry,
+                projectionDefinitionRegistry,
+                logger,
+                cancellationToken);
         }
     }
 
@@ -109,6 +119,7 @@ internal static class TemplateBootLoader
     /// <param name="entityService">The service that creates the entities.</param>
     /// <param name="nodeRegistry">Registry the template graph validates against.</param>
     /// <param name="typeRegistry">Registry the config surface resolves against.</param>
+    /// <param name="projectionDefinitionRegistry">Registry the control descriptors resolve from.</param>
     /// <param name="logger">Logger for the template outcome.</param>
     /// <param name="cancellationToken">Cancels the load.</param>
     private static async Task LoadTemplateAsync(
@@ -116,6 +127,7 @@ internal static class TemplateBootLoader
         EntityService entityService,
         NodeRegistry nodeRegistry,
         TypeRegistry typeRegistry,
+        ProjectionDefinitionRegistry projectionDefinitionRegistry,
         ILogger logger,
         CancellationToken cancellationToken)
     {
@@ -140,7 +152,13 @@ internal static class TemplateBootLoader
         }
 
         ValidationOutcome validation = GraphValidator.Validate(
-            templateArchetype.Graph.Nodes, templateArchetype.Graph.Edges, nodeRegistry, typeRegistry);
+            templateArchetype.Graph.Nodes,
+            templateArchetype.Graph.Edges,
+            nodeRegistry,
+            typeRegistry,
+            templateArchetype.Projections,
+            templateArchetype.ControlTriggerBindings,
+            projectionDefinitionRegistry.GetControlsByProjectionId());
         if (validation.Graph is null)
         {
             logger.LogError("Template {BaseName} failed graph validation: {Issues}",
@@ -151,7 +169,12 @@ internal static class TemplateBootLoader
         ValidatedGraph validated = validation.Graph;
 
         ExtractionOutcome extraction = ConfigSurfaceExtractor.Extract(
-            validated.ArchetypeGraph, nodeRegistry, typeRegistry);
+            validated.ArchetypeGraph,
+            nodeRegistry,
+            typeRegistry,
+            templateArchetype.ControlTriggerBindings,
+            projectionDefinitionRegistry.GetControlsByProjectionId(),
+            templateArchetype.Projections);
         if (extraction.HasIssues)
         {
             logger.LogError("Template {BaseName} config surface extraction failed: {Issues}",
@@ -160,7 +183,12 @@ internal static class TemplateBootLoader
         }
 
         Archetype archetype = await entityService.CreateArchetypeAsync(
-            templateArchetype.Name, validated.ArchetypeGraph, templateArchetype.Layout, cancellationToken);
+            templateArchetype.Name,
+            validated.ArchetypeGraph,
+            templateArchetype.Layout,
+            cancellationToken,
+            templateArchetype.Projections,
+            templateArchetype.ControlTriggerBindings);
 
         Instance instance = await entityService.CreateInstanceAsync(
             templateInstance.Name, archetype.Id, templateInstance.Profile, description: null, cancellationToken);
@@ -183,7 +211,14 @@ internal static class TemplateBootLoader
     /// <param name="Name">The archetype's name, or null.</param>
     /// <param name="Graph">The graph's nodes and edges.</param>
     /// <param name="Layout">The config page layout.</param>
-    private sealed record TemplateArchetype(string? Name, TemplateGraph Graph, ConfigPageLayout Layout);
+    /// <param name="Projections">Projection ids the archetype uses, or null when it declares none.</param>
+    /// <param name="ControlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
+    private sealed record TemplateArchetype(
+        string? Name,
+        TemplateGraph Graph,
+        ConfigPageLayout Layout,
+        IReadOnlyList<string>? Projections,
+        ControlTriggerBindings? ControlTriggerBindings);
 
     /// <summary>A template's graph, in the entity wire format.</summary>
     /// <param name="Nodes">The graph's nodes.</param>

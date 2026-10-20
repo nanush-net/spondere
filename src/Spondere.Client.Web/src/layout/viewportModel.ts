@@ -1,12 +1,24 @@
-import { Model, type IJsonModel } from 'flexlayout-react';
-import { TabComponents } from './tabComponents';
+import { Model, type IJsonModel, type IJsonTabNode } from 'flexlayout-react';
+import { projectionComponent, TabComponents } from './tabComponents';
 
 // =========================================================================
 // Inner FlexLayout model factory: one per viewport.
 // Each viewport owns its own model - panes cannot cross viewport boundaries.
 // =========================================================================
 
-export function createViewportModel(streamId: string): Model {
+// One pane per projection the archetype declares, plus the panes every stream
+// has. A projection's pane carries its id, so the factory renders the component
+// that projection maps to and the pane reads that projection's state. An
+// archetype with no projection gets no projection pane - not an empty chat pane.
+export function createViewportModel(streamId: string, projections: string[]): Model {
+  const projectionTabs: IJsonTabNode[] = projections.map((projectionId) => ({
+    type: 'tab',
+    name: projectionTabName(projectionId),
+    component: projectionComponent(projectionId),
+    // The projection this pane renders - read by the factory.
+    config: { projectionId },
+  }));
+
   const json: IJsonModel = {
     global: {
       tabEnableClose: false,
@@ -25,11 +37,7 @@ export function createViewportModel(streamId: string): Model {
           type: 'tabset',
           weight: 100,
           children: [
-            {
-              type: 'tab',
-              name: 'Chat',
-              component: TabComponents.chat,
-            },
+            ...projectionTabs,
             {
               type: 'tab',
               name: 'Live Graph',
@@ -50,4 +58,8 @@ export function createViewportModel(streamId: string): Model {
   };
 
   return Model.fromJson(json);
+}
+
+function projectionTabName(projectionId: string): string {
+  return projectionId === 'chat' ? 'Chat' : projectionId;
 }

@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useHubs } from "../connection/HubContext";
 import { queryKeys } from "./keys";
-import { useEditorStore } from "../store/editorStore";
+import { toControlTriggerBindings, useEditorStore } from "../store/editorStore";
 import type { DraftEntryDto, DraftPayloadDto } from "../types/wire";
 
 // Debounce window for the draft autosave (~5-10s). The browser owns
@@ -79,6 +79,8 @@ export function useDraftAutosave(editorKey: string): void {
         graph: { nodes: doc.nodes, edges: doc.edges, graphHash: "" },
         layout: doc.layout,
         lastValidatedHash: doc.lastValidatedHash,
+        projections: doc.projections,
+        controlTriggerBindings: toControlTriggerBindings(doc.controlTriggerBindings),
       });
     }, DRAFT_DEBOUNCE_MS);
 

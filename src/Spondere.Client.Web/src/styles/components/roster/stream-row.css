@@ -48,12 +48,20 @@
 
 .stream-row-actions {
   display: flex;
-  opacity: 0;
-  transition: opacity 0.1s ease;
+  align-items: center;
+  position: relative;
   flex-shrink: 0;
 }
 
-.stream-row-card:hover .stream-row-actions {
+/* The row's actions fade in on hover, except the runtime toggle: it is also the
+   stream's runtime indicator, so it has to be legible at rest. Its neighbours
+   fade around it. */
+.stream-row-actions > .icon-button:not(.runtime-toggle) {
+  opacity: 0;
+  transition: opacity 0.1s ease;
+}
+
+.stream-row-card:hover .stream-row-actions > .icon-button:not(.runtime-toggle) {
   opacity: 1;
 }
 

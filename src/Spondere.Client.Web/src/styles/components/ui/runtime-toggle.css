@@ -1,0 +1,43 @@
+/* The runtime power toggle. Doubles as the runtime indicator for a stream:
+   dimmed when the stream has no runtime, lit while one exists.
+
+   The colors are scoped to this class rather than added to .icon-button, so the
+   shared button keeps its neutral hover and only this control carries state
+   color. */
+
+.runtime-toggle--off {
+  color: var(--color-text-subtle);
+}
+
+/* Off: the glyph lights up on hover, signalling "create". */
+.runtime-toggle--off:hover:not(:disabled) {
+  color: var(--color-success);
+}
+
+/* On: the runtime exists. */
+.runtime-toggle--on {
+  color: var(--color-success);
+}
+
+/* On: hovering swaps to the power-off glyph, so the danger color reads as
+   "release" rather than as a warning about the current state. */
+.runtime-toggle--on:hover:not(:disabled) {
+  color: var(--color-danger);
+}
+
+/* A failed toggle explains itself beside the button; the row keeps its height
+   by overlaying rather than pushing the layout. */
+.runtime-toggle-error {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 2;
+  margin-top: 2px;
+  padding: 2px 6px;
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-s);
+  background: var(--color-bg-0);
+  color: var(--color-danger);
+  font-size: var(--font-size-xxs);
+  white-space: nowrap;
+}

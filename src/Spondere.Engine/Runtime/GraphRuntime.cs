@@ -21,8 +21,10 @@ namespace Spondere.Engine.Runtime;
 /// and completion events.
 /// A trigger that arrives while the run is completing is queued and replayed after the run is released.
 /// </remarks>
-internal sealed class GraphRuntime
+internal sealed class GraphRuntime : IDisposable
 {
+    private bool _disposed;
+
     private readonly IEventSink _eventSink;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<GraphRuntime> _logger;
@@ -39,8 +41,9 @@ internal sealed class GraphRuntime
     private Dictionary<string, List<InputBuffer>> _buffersByNode = [];
     private Dictionary<string, List<GraphEdge>> _edgesBySource = [];
     private GraphRunState? _run;
-    private readonly Queue<(string NodeId, object? Payload)> _pendingTriggers = new();
+    private readonly Queue<(string NodeId, object? Payload, string? TriggerKey)> _pendingTriggers = new();
     private Dictionary<string, object?> _triggerPayloads = [];
+    private Dictionary<string, string?> _triggerKeys = [];
     private CapabilityProviders? _capabilityProviders;
     private readonly HashSet<string> _selfSatisfiedNodes = [];
 
@@ -107,13 +110,15 @@ internal sealed class GraphRuntime
     /// </remarks>
     /// <param name="nodeId">Id of the trigger node to invoke.</param>
     /// <param name="payload">Payload for the trigger, or null.</param>
-    internal void InvokeTriggerNode(string nodeId, object? payload = null)
+    /// <param name="triggerKey">Semantic key of the trigger activation, or null.</param>
+    internal void InvokeTriggerNode(string nodeId, object? payload = null, string? triggerKey = null)
     {
         _triggerPayloads[nodeId] = payload;
+        _triggerKeys[nodeId] = triggerKey;
 
         if (_run is { Phase: RunPhase.Completing })
         {
-            _pendingTriggers.Enqueue((nodeId, payload));
+            _pendingTriggers.Enqueue((nodeId, payload, triggerKey));
             return;
         }
 
@@ -202,6 +207,37 @@ internal sealed class GraphRuntime
         _run.RequestStop(reason);
     }
 
+    /// <summary>Reports whether a run is in flight.</summary>
+    /// <value>True between a run starting and its completion event; false when the runtime is idle.</value>
+    internal bool HasActiveRun => _run is not null;
+
+    /// <summary>Releases the runtime's bound nodes, buffers, and run state.</summary>
+    /// <remarks>
+    /// A disposed runtime is never restarted: its node bindings and per-port buffers are gone, and it holds no
+    /// run. Disposing while a run is in flight abandons that run without emitting its completion event, so the
+    /// caller stops the run first when one is in flight.
+    /// The stream's event bus subscription is not held here; the owner that subscribed disposes it.
+    /// </remarks>
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+
+        ContentStreamCreated = null;
+
+        _nodeInputStates = [];
+        _buffers = [];
+        _buffersByNode = [];
+        _edgesBySource = [];
+        _triggerPayloads = [];
+        _triggerKeys = [];
+        _pendingTriggers.Clear();
+        _selfSatisfiedNodes.Clear();
+        _run = null;
+
+        _disposed = true;
+    }
+
     private void OnNodeSatisfied(string nodeId)
     {
         if (_run is { } run && run.TryAcceptWork())
@@ -214,6 +250,7 @@ internal sealed class GraphRuntime
 
         NodeContext context = CreateNodeContext(node, run);
         _triggerPayloads.Remove(node.NodeId);
+        _triggerKeys.Remove(node.NodeId);
 
         _nodeInputStates[node.NodeId].Reset();
 
@@ -257,8 +294,8 @@ internal sealed class GraphRuntime
         int count = _pendingTriggers.Count;
         for (int i = 0; i < count; i++)
         {
-            (string nodeId, object? payload) = _pendingTriggers.Dequeue();
-            InvokeTriggerNode(nodeId, payload);
+            (string nodeId, object? payload, string? triggerKey) = _pendingTriggers.Dequeue();
+            InvokeTriggerNode(nodeId, payload, triggerKey);
         }
     }
 
@@ -309,6 +346,7 @@ internal sealed class GraphRuntime
             inputs,
             valueFields,
             _triggerPayloads.GetValueOrDefault(node.NodeId),
+            _triggerKeys.GetValueOrDefault(node.NodeId),
             eventEmitter,
             _capabilityProviders!.ProvidersSnapshot(node));
     }
@@ -346,6 +384,7 @@ internal sealed class GraphRuntime
         }
 
         _triggerPayloads.Clear();
+        _triggerKeys.Clear();
     }
 
     /// <summary>Delivers a completed node's outputs along its outgoing edges.</summary>

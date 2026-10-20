@@ -23,6 +23,13 @@ interface ConfigFieldProps {
   onChange: (key: string, value: unknown, source: string) => void;
 }
 
+// Why a claimed field takes no value. Naming both the projection and the control
+// tells the author where the field went, which is what they need to decide
+// whether to unbind it.
+function boundNote(projectionId: string, controlId: string): string {
+  return `Bound to ${projectionId}.${controlId}`;
+}
+
 // One config input. A pool-only type renders the pool picker; a type that
 // supports both a pool and an embedded value carries a source switch, and the
 // widget follows the chosen source. A field carrying a stream override gets a
@@ -30,6 +37,10 @@ interface ConfigFieldProps {
 // sets one here, so the field reads as the value in force rather than blank.
 // An unset control drops the level's own value, so the field inherits again.
 // Field-level issues render below.
+//
+// A field a projection input control claims renders read-only, naming the
+// control that owns it. It keeps its place in the form so the author can see why
+// it takes no value, and it becomes editable again when the binding is dropped.
 export function ConfigField({
   input,
   label,
@@ -44,6 +55,19 @@ export function ConfigField({
   const { typeDefinition } = input;
   const displayLabel = label ?? humanizeName(input.inputName);
   const [editing, setEditing] = useState(false);
+
+  if (input.controlBinding !== null) {
+    return (
+      <div className="config-field config-field--bound">
+        <div className="config-field-label-row">
+          <label className="config-field-label">{displayLabel}</label>
+          <span className="config-field-bound-note">
+            {boundNote(input.controlBinding.projectionId, input.controlBinding.controlId)}
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   const isSet = value !== undefined && value !== null;
   const shown = isSet ? value : (input.graphDefaultValue ?? input.nodeDefaultValue);
@@ -133,29 +157,25 @@ export function ConfigField({
             field controls that read left to right with the label. */}
         <div className="config-field-actions">
           {overridden && (
-            <Tooltip content="Revert override" side="top">
-              <IconButton
-                icon={Undo2}
-                tooltip="Revert override"
-                framed
-                size={22}
-                iconSize={12}
-                onClick={onRevert}
-              />
-            </Tooltip>
+            <IconButton
+              icon={Undo2}
+              tooltip="Revert override"
+              framed
+              size={22}
+              iconSize={12}
+              onClick={onRevert}
+            />
           )}
 
           {isSet && onUnset && (
-            <Tooltip content="Unset - inherit from the level below" side="top">
-              <IconButton
-                icon={X}
-                tooltip="Unset value"
-                framed
-                size={22}
-                iconSize={12}
-                onClick={onUnset}
-              />
-            </Tooltip>
+            <IconButton
+              icon={X}
+              tooltip="Unset value - inherit from the level below"
+              framed
+              size={22}
+              iconSize={12}
+              onClick={onUnset}
+            />
           )}
         </div>
       </div>

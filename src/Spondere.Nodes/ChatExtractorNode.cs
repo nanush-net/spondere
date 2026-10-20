@@ -20,6 +20,9 @@ namespace Spondere.Nodes;
 /// </remarks>
 public sealed class ChatExtractorNode : ExtractorBaseNode
 {
+    /// <summary>The trigger key the chat projection's message input carries.</summary>
+    private const string MessageInputTriggerKey = "message-input";
+
     /// <summary>The input port that activates the node.</summary>
     public static readonly InputPort<ActivationSignal> Activation = new("activation");
 
@@ -96,10 +99,10 @@ public sealed class ChatExtractorNode : ExtractorBaseNode
     /// <param name="envelope">The event to map.</param>
     /// <param name="contentRef">The content reference the payload was resolved from.</param>
     /// <param name="content">The resolved content bytes, decoded as UTF-8 text.</param>
-    /// <returns>The context item, or null when the event type contributes nothing to the context window.</returns>
+    /// <returns>The context item, or null when the event contributes nothing to the context window.</returns>
     protected override LlmContextItem? MapItem(EventEnvelope envelope, string contentRef, ReadOnlyMemory<byte> content)
     {
-        string? itemType = ItemTypeFor(envelope.Type);
+        string? itemType = ItemTypeFor(envelope);
         if (itemType is null)
             return null;
 
@@ -117,13 +120,17 @@ public sealed class ChatExtractorNode : ExtractorBaseNode
         };
     }
 
-    /// <summary>Resolves the conventional item type for a content-bearing event type.</summary>
-    /// <remarks>Tool call and tool result mapping stays dormant until a tool node exists.</remarks>
-    /// <param name="eventType">The event type name.</param>
-    /// <returns>The conventional item type, or null when the event type contributes nothing to the context window.</returns>
-    private static string? ItemTypeFor(string eventType) => eventType switch
+    /// <summary>Resolves the conventional item type for a content-bearing event.</summary>
+    /// <remarks>
+    /// A trigger event contributes only when its trigger key names the chat projection's message input; a
+    /// trigger from any other control or source contributes nothing. Tool call and tool result mapping stays
+    /// dormant until a tool node exists.
+    /// </remarks>
+    /// <param name="envelope">The event to resolve.</param>
+    /// <returns>The conventional item type, or null when the event contributes nothing to the context window.</returns>
+    private static string? ItemTypeFor(EventEnvelope envelope) => envelope.Type switch
     {
-        SemanticEventTypes.TriggerInputReceived => LlmContextItemTypes.UserInput,
+        SemanticEventTypes.TriggerInputReceived => UserInputTypeFor(envelope),
 
         SemanticEventTypes.InferenceCompleted or SemanticEventTypes.InferencePartial => LlmContextItemTypes.AssistantResponse,
 
@@ -135,4 +142,12 @@ public sealed class ChatExtractorNode : ExtractorBaseNode
 
         _ => null
     };
+
+    /// <summary>Resolves the item type for a trigger event from the key its control carried.</summary>
+    /// <param name="envelope">The trigger event to resolve.</param>
+    /// <returns>The user input item type when the key names the message input; null otherwise.</returns>
+    private static string? UserInputTypeFor(EventEnvelope envelope) =>
+        ReadTriggerKey(envelope) == MessageInputTriggerKey
+            ? LlmContextItemTypes.UserInput
+            : null;
 }

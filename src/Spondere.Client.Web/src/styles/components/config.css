@@ -157,19 +157,35 @@
   background: var(--color-danger);
 }
 
+/* A field a projection input control owns: dimmed, because it takes no value
+   here, with the owner named beside its label. */
+.config-field--bound {
+  opacity: 0.6;
+}
+
+.config-field-bound-note {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  letter-spacing: var(--letter-spacing-s);
+  color: var(--color-text-subtle);
+  margin-left: auto;
+}
+
 .config-field-label-row {
   display: flex;
   align-items: center;
   gap: var(--space-s);
 }
 
-/* The field's own controls follow the label left to right: Edit, then the pool
-   switch. The level's actions (revert, unset) sit at the far end. */
+/* The row reads left to right from the label: the label, then the level's
+   actions (revert, unset), then the field's own controls (Edit, the pool
+   switch). No auto margin anywhere - the cluster follows the label instead of
+   being pushed to the far edge, so the actions sit right beside the name they
+   act on. */
 .config-field-actions {
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
-  margin-left: auto;
 }
 
 .config-field-label {

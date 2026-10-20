@@ -43,13 +43,16 @@ export const editorHistory = {
     return nodeId;
   },
 
-  // Removing a node also drops its edges - undo restores the node and every
-  // edge that touched it.
+  // Removing a node also drops its edges and any control binding naming it -
+  // undo restores the node, every edge that touched it, and every binding it
+  // held, so undo returns the document to exactly its prior state.
   removeNode(editorKey: string, nodeId: string): void {
     const current = doc(editorKey);
     const node = current?.nodes.find((n) => n.nodeId === nodeId);
     const removedEdges =
       current?.edges.filter((e) => e.sourceNodeId === nodeId || e.targetNodeId === nodeId) ?? [];
+    const removedBindings =
+      current?.controlTriggerBindings.filter((b) => b.triggerNodeId === nodeId) ?? [];
 
     useEditorStore.getState().removeNode(editorKey, nodeId);
 
@@ -59,6 +62,9 @@ export const editorHistory = {
           const store = useEditorStore.getState();
           store.addNodeWithId(editorKey, node);
           for (const edge of removedEdges) store.connectPorts(editorKey, edge);
+          for (const binding of removedBindings) {
+            store.setControlBinding(editorKey, binding.controlId, binding.triggerNodeId);
+          }
         },
         redo: () => useEditorStore.getState().removeNode(editorKey, nodeId),
       });
