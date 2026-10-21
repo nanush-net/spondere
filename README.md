@@ -3,7 +3,7 @@
 ![License: AGPL-3.0](https://img.shields.io/badge/engine-AGPL--3.0-blue)
 ![License: Apache-2.0](https://img.shields.io/badge/plugins-Apache--2.0-green)
 
-Spondere is a harness building infrastructure for domain-specific agents and automations. An authoring, management and governance platform with a visual editor, built on a graph engine with structural hard gates and full observability.
+Spondere is a harness building infrastructure software for domain-specific agents and automations. An authoring, management and governance platform with a visual editor, built on a graph engine with structural hard gates and full observability.
 
 You compose agents and automations as graphs with a visual editor or as data. Configuration UI is built automatically from the graph's properties.
 The graph engine records a complete event tape on every run.
