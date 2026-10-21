@@ -4,6 +4,8 @@ namespace Spondere.Client.Configuration;
 /// <remarks>
 /// Both values are read from the application settings file. This is a minimal seam: the values move to
 /// dedicated settings files in a later step, so this type does not grow into a general settings surface.
+/// Inference endpoints are not configuration: they are pool entries, and a request's model reference names the
+/// endpoint it dispatches to.
 /// </remarks>
 public sealed class ClientSettings
 {
@@ -15,8 +17,4 @@ public sealed class ClientSettings
 
     /// <summary>The directory the projection cache is written to.</summary>
     public string CacheDir { get; set; } = Path.Combine(Path.GetTempPath(), "spondere-projection-cache");
-
-    /// <summary>The base URL of the inference provider endpoint.</summary>
-    /// <value>A local provider endpoint. No authentication is configured; API key handling is not built.</value>
-    public string ProviderEndpoint { get; set; } = "http://localhost:11434";
 }

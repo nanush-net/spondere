@@ -1,10 +1,9 @@
 namespace Spondere.Abstractions.Types;
 
-/// <summary>The widget axis: how a field of a type renders in the UI.</summary>
+/// <summary>How a pool entry field's value is entered.</summary>
 /// <remarks>
-/// A type declares its default widget here; no widget on the definition means the CLR-default widget. The
-/// UI reads this axis and the engine ignores it. This is the type-level default; a per-field override is
-/// not built yet.
+/// A type declares each entry field's widget, so the entry editor renders the right control without knowing
+/// the type. The engine ignores this axis.
 /// </remarks>
 public enum Widget
 {
@@ -19,4 +18,11 @@ public enum Widget
 
     /// <summary>A set of numeric fields.</summary>
     NumberFields,
+
+    /// <summary>A picker over another pool type's entries.</summary>
+    /// <remarks>The field's <see cref="PoolEntryField.TargetTypeName"/> names the type whose entries are offered.</remarks>
+    PoolEntry,
+
+    /// <summary>A picker over the registered inference adapter keys.</summary>
+    AdapterKey,
 }

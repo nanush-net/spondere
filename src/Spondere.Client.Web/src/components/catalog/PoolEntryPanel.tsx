@@ -1,19 +1,30 @@
 import { useState } from "react";
-import { ChevronDown, ChevronRight, Info, Plus, Trash2, X } from "lucide-react";
+import * as Select from "@radix-ui/react-select";
+import { Check, ChevronDown, ChevronRight, Info, Plus, Trash2, X } from "lucide-react";
 
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
 import { EditableName } from "../ui/EditableName";
 import { IconButton } from "../ui/IconButton";
 import { Tooltip } from "../ui/Tooltip";
+import { PoolEntryPicker } from "../config/PoolEntryPicker";
+import { EndpointSecretField } from "./EndpointSecretField";
 import { useAddPoolEntry, useRenamePool, useUpdatePoolEntry } from "../../queries/usePoolMutations";
+import { useAdapterKeys } from "../../queries/usePools";
 import type { PoolEntryDto, PoolEntryFieldDto } from "../../types/wire";
 import type { PoolGroup } from "../../queries/usePools";
 import type { PendingDelete } from "./CatalogPools";
 
+// The type name of the endpoint pool. The C# type is the pool key, so this is
+// the identity - not the display label the pane shows.
+const ENDPOINT_TYPE_NAME = "EndpointRef";
+
 interface PoolEntryPanelProps {
   group: PoolGroup;
   fields: PoolEntryFieldDto[];
+  // The example id this pool's type shows. Declared by the type, so the field
+  // teaches what an id looks like instead of the UI inventing an example.
+  entryIdPlaceholder: string;
   onRequestDelete: (pending: PendingDelete) => void;
 }
 
@@ -23,7 +34,12 @@ interface PoolEntryPanelProps {
 // surface always says which pool you are editing. Below it, entries as a table;
 // a row expands into that entry's form, which is one level of expansion and has
 // the width the stacked layout never gave it.
-export function PoolEntryPanel({ group, fields, onRequestDelete }: PoolEntryPanelProps) {
+export function PoolEntryPanel({
+  group,
+  fields,
+  entryIdPlaceholder,
+  onRequestDelete,
+}: PoolEntryPanelProps) {
   const { pool, entries } = group;
   const renamePool = useRenamePool();
   const [adding, setAdding] = useState(false);
@@ -83,7 +99,12 @@ export function PoolEntryPanel({ group, fields, onRequestDelete }: PoolEntryPane
         {/* The add form opens from the button and stays open after an add, so
             several entries can be entered in a row without reopening it. */}
         {adding && (
-          <AddEntryForm poolId={pool.id} fields={fields} onClose={() => setAdding(false)} />
+          <AddEntryForm
+            poolId={pool.id}
+            fields={fields}
+            entryIdPlaceholder={entryIdPlaceholder}
+            onClose={() => setAdding(false)}
+          />
         )}
 
         {entries.length === 0 && (
@@ -108,7 +129,9 @@ export function PoolEntryPanel({ group, fields, onRequestDelete }: PoolEntryPane
                   key={entry.id}
                   poolId={pool.id}
                   poolName={pool.name}
+                  poolTypeName={pool.typeName}
                   fields={fields}
+                  entryIdPlaceholder={entryIdPlaceholder}
                   entry={entry}
                   expanded={expandedEntryId === entry.id}
                   onToggle={() =>
@@ -130,7 +153,9 @@ export function PoolEntryPanel({ group, fields, onRequestDelete }: PoolEntryPane
 interface PoolEntryRowProps {
   poolId: string;
   poolName: string;
+  poolTypeName: string;
   fields: PoolEntryFieldDto[];
+  entryIdPlaceholder: string;
   entry: PoolEntryDto;
   expanded: boolean;
   onToggle: () => void;
@@ -143,13 +168,17 @@ interface PoolEntryRowProps {
 function PoolEntryRow({
   poolId,
   poolName,
+  poolTypeName,
   fields,
+  entryIdPlaceholder,
   entry,
   expanded,
   onToggle,
   onRequestDelete,
 }: PoolEntryRowProps) {
   const updateEntry = useUpdatePoolEntry();
+  // An endpoint entry is the only kind that carries a credential.
+  const isEndpointPool = poolTypeName === ENDPOINT_TYPE_NAME;
 
   const [id, setId] = useState(entry.id);
   const [values, setValues] = useState<EntryValues>(() => toValues(entry.properties));
@@ -221,11 +250,18 @@ function PoolEntryRow({
             id={id}
             fields={fields}
             values={values}
+            entryIdPlaceholder={entryIdPlaceholder}
             onChangeId={setId}
             onChangeValue={(key, value) =>
               setValues((current) => ({ ...current, [key]: value }))
             }
           />
+          {/* The credential is not a declared field: it lives outside the pool, and
+              the host never returns its value. Only a saved entry has an id to
+              attach one to. */}
+          {isEndpointPool && entry.id.length > 0 && (
+            <EndpointSecretField poolId={poolId} endpointEntryId={entry.id} />
+          )}
           <div className="pool-entry-body-actions">
             <Button size="s" variant="solid" tone="primary" onClick={handleSave} disabled={!canSave}>
               Save
@@ -236,6 +272,9 @@ function PoolEntryRow({
             <Button size="s" variant="ghost" tone="danger" icon={X} onClick={handleRemove}>
               Remove
             </Button>
+            {updateEntry.isError && (
+              <span className="pool-field-error">{updateEntry.error.message}</span>
+            )}
           </div>
         </div>
       )}
@@ -249,6 +288,7 @@ interface EntryFieldsProps {
   id: string;
   fields: PoolEntryFieldDto[];
   values: EntryValues;
+  entryIdPlaceholder: string;
   onChangeId: (id: string) => void;
   onChangeValue: (key: string, value: string) => void;
 }
@@ -257,7 +297,14 @@ interface EntryFieldsProps {
 // comes from the type's declaration, so the user sees labelled inputs and never
 // enters a raw property key. A type's field set is its whole entry contract, so
 // a key outside it is never offered and never survives a save.
-function EntryFields({ id, fields, values, onChangeId, onChangeValue }: EntryFieldsProps) {
+function EntryFields({
+  id,
+  fields,
+  values,
+  entryIdPlaceholder,
+  onChangeId,
+  onChangeValue,
+}: EntryFieldsProps) {
   return (
     <div className="pool-fields">
       <label className="pool-field pool-field--wide">
@@ -265,7 +312,7 @@ function EntryFields({ id, fields, values, onChangeId, onChangeValue }: EntryFie
         <input
           className="pool-input"
           value={id}
-          placeholder="llama3-local"
+          placeholder={entryIdPlaceholder}
           onChange={(event) => onChangeId(event.target.value)}
         />
       </label>
@@ -289,27 +336,45 @@ interface FieldInputProps {
 }
 
 // One declared property. The widget comes from the type's declaration, so a
-// prompt body renders as a textarea and a short id as a single line. A long-form
-// field takes the full width of the form; the short ones sit two to a row.
+// prompt body renders as a textarea, a short id as a single line, a cross-pool
+// reference as a picker over the target type's entries, and an adapter as a
+// picker over the keys this host registered. A long-form field takes the full
+// width of the form; the short ones sit two to a row.
 function FieldInput({ field, value, onChange }: FieldInputProps) {
   const isLongForm = field.widget === "MdBox";
 
-  const input = isLongForm ? (
-    <textarea
-      className="pool-input pool-textarea"
-      value={value}
-      placeholder={field.placeholder ?? undefined}
-      rows={4}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  ) : (
-    <input
-      className="pool-input"
-      value={value}
-      placeholder={field.placeholder ?? undefined}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  );
+  let input;
+
+  if (field.widget === "PoolEntry" && field.targetTypeName) {
+    input = (
+      <PoolEntryPicker
+        typeName={field.targetTypeName}
+        value={value.length > 0 ? { pool_entry_id: value } : null}
+        onChange={(next) => onChange(entryIdOf(next))}
+      />
+    );
+  } else if (field.widget === "AdapterKey") {
+    input = <AdapterKeyPicker value={value} onChange={onChange} />;
+  } else if (isLongForm) {
+    input = (
+      <textarea
+        className="pool-input pool-textarea"
+        value={value}
+        placeholder={field.placeholder ?? undefined}
+        rows={4}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    );
+  } else {
+    input = (
+      <input
+        className="pool-input"
+        value={value}
+        placeholder={field.placeholder ?? undefined}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    );
+  }
 
   return (
     <div className={`pool-field${isLongForm ? " pool-field--wide" : ""}`}>
@@ -336,6 +401,60 @@ function FieldInput({ field, value, onChange }: FieldInputProps) {
   );
 }
 
+// Reads the qualified entry id out of a pool reference value. The picker emits
+// the reference shape; the field stores the id alone, because an entry property
+// is a string.
+function entryIdOf(value: unknown): string {
+  if (!value || typeof value !== "object") return "";
+  const id = (value as Record<string, unknown>).pool_entry_id;
+  return typeof id === "string" ? id : "";
+}
+
+// The adapter selector: exactly the keys this host registered, so an endpoint
+// entry cannot name an adapter the process lacks. A host with one adapter shows
+// the single option, which is still worth rendering - it states what the entry
+// will use.
+function AdapterKeyPicker({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { data: keys, isLoading } = useAdapterKeys();
+
+  const placeholder = isLoading
+    ? "Loading…"
+    : (keys ?? []).length === 0
+      ? "No adapters registered"
+      : "Select an adapter";
+
+  return (
+    <Select.Root value={value || undefined} onValueChange={onChange}>
+      <Select.Trigger className="modelref-picker-trigger">
+        <Select.Value placeholder={placeholder} />
+        <Select.Icon className="modelref-picker-icon">
+          <ChevronDown size={13} />
+        </Select.Icon>
+      </Select.Trigger>
+      <Select.Portal>
+        <Select.Content className="modelref-picker-content" position="popper" sideOffset={4}>
+          <Select.Viewport className="modelref-picker-viewport">
+            {(keys ?? []).map((key) => (
+              <Select.Item key={key} value={key} className="modelref-picker-item">
+                <Select.ItemText>{key}</Select.ItemText>
+                <Select.ItemIndicator className="modelref-picker-indicator">
+                  <Check size={12} />
+                </Select.ItemIndicator>
+              </Select.Item>
+            ))}
+          </Select.Viewport>
+        </Select.Content>
+      </Select.Portal>
+    </Select.Root>
+  );
+}
+
 // --- Add entry ---
 
 // The add form. Adding closes it - the entry appears in the table below, which is
@@ -344,10 +463,12 @@ function FieldInput({ field, value, onChange }: FieldInputProps) {
 function AddEntryForm({
   poolId,
   fields,
+  entryIdPlaceholder,
   onClose,
 }: {
   poolId: string;
   fields: PoolEntryFieldDto[];
+  entryIdPlaceholder: string;
   onClose: () => void;
 }) {
   const [id, setId] = useState("");
@@ -358,10 +479,20 @@ function AddEntryForm({
 
   const handleAdd = () => {
     if (!canAdd) return;
-    addEntry.mutate({ poolId, entry: toEntry(id, fields, values) });
-    setId("");
-    setValues({});
-    onClose();
+
+    // The form closes only when the entry lands. A rejected entry - an unusable
+    // id, a duplicate - leaves the draft in place with the reason under it,
+    // rather than closing on a write that did not happen.
+    addEntry.mutate(
+      { poolId, entry: toEntry(id, fields, values) },
+      {
+        onSuccess: () => {
+          setId("");
+          setValues({});
+          onClose();
+        },
+      },
+    );
   };
 
   const handleClear = () => {
@@ -380,6 +511,7 @@ function AddEntryForm({
         id={id}
         fields={fields}
         values={values}
+        entryIdPlaceholder={entryIdPlaceholder}
         onChangeId={setId}
         onChangeValue={(key, value) => setValues((current) => ({ ...current, [key]: value }))}
       />
@@ -388,6 +520,9 @@ function AddEntryForm({
         <Button size="s" variant="solid" tone="primary" onClick={handleAdd} disabled={!canAdd}>
           Add entry
         </Button>
+        {addEntry.isError && (
+          <span className="pool-field-error">{addEntry.error.message}</span>
+        )}
         <Button size="s" variant="ghost" onClick={handleClear}>
           Clear
         </Button>

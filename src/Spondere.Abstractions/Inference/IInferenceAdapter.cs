@@ -20,6 +20,16 @@ public interface IInferenceAdapter
     /// <returns>The serialized request body. Never null.</returns>
     string SerializeRequest(LlmInferenceRequest request);
 
+    /// <summary>Builds the provider's authentication headers.</summary>
+    /// <remarks>
+    /// Wiring for authentication is provider-specific - one provider wants a bearer token, another a key
+    /// header - so it belongs to the adapter rather than to the transport. The dispatcher applies whatever
+    /// comes back and knows nothing about the scheme.
+    /// </remarks>
+    /// <param name="apiKey">The endpoint's credential, or null when the endpoint has none.</param>
+    /// <returns>The headers to send. Never null; empty when the provider needs none or no credential was supplied.</returns>
+    IReadOnlyList<KeyValuePair<string, string>> RequestHeaders(string? apiKey);
+
     /// <summary>Reads a provider's streaming response into the canonical result.</summary>
     /// <param name="reader">Reader over the provider's response stream.</param>
     /// <param name="contentStream">Stream to receive live tokens, or null when the caller wants no live content.</param>

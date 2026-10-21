@@ -19,8 +19,12 @@ public sealed record TypeDefinition
     public bool SupportsPool { get; init; }
 
     /// <summary>Whether the type accepts an embedded value from the profile.</summary>
-    /// <remarks>This means a field n the node inspector or config profile or config override</remarks>
+    /// <remarks>This means a field in the node inspector or config profile or config override.</remarks>
     public bool SupportsEmbedded { get; init; }
+
+    /// <summary>The label human-facing surfaces show for the type.</summary>
+    /// <value>Null means the type name. Display only: it is never the pool key and never a wire value.</value>
+    public string? DisplayName { get; init; }
 
     /// <summary>The type's default widget.</summary>
     /// <value>Null means the CLR-default widget.</value>
@@ -37,4 +41,8 @@ public sealed record TypeDefinition
     /// <summary>The type's name.</summary>
     /// <value>Derived from <see cref="ClrType"/>. No separate declaration is needed.</value>
     public string TypeName => ClrType.Name;
+
+    /// <summary>The label a human-facing surface shows.</summary>
+    /// <value><see cref="DisplayName"/> when set, otherwise <see cref="TypeName"/>. Never null.</value>
+    public string Label => DisplayName ?? TypeName;
 }

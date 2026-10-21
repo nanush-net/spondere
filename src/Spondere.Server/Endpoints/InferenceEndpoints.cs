@@ -22,16 +22,31 @@ internal static class InferenceEndpoints
     private static async Task PostAsync(
         LlmInferenceRequest request,
         InferenceRequestHandler handler,
+        ServerEndpointResolver endpointResolver,
         HttpContext context,
         CancellationToken cancellationToken)
     {
         string userId = ContentStoreEndpoints.GetUserId(context);
         string requestId = Guid.NewGuid().ToString("N");
 
+        // The endpoint on the wire is a reference this server must resolve itself:
+        // a client does not get to choose the address the server calls.
+        LlmInferenceRequest resolved;
+        try
+        {
+            resolved = await endpointResolver.ResolveAsync(request, cancellationToken);
+        }
+        catch (InvalidOperationException ex)
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            await context.Response.WriteAsJsonAsync(new { error = ex.Message }, cancellationToken);
+            return;
+        }
+
         context.Response.Headers["Request-Id"] = requestId;
         context.Response.ContentType = "application/x-ndjson";
 
-        await handler.StartAsync(request, userId, requestId, context.Response.Body, cancellationToken);
+        await handler.StartAsync(resolved, userId, requestId, context.Response.Body, cancellationToken);
     }
 
     private static async Task GetStreamAsync(

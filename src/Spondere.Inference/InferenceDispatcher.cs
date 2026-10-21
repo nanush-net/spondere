@@ -3,52 +3,79 @@ using System.Text;
 using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Inference;
+using Spondere.Abstractions.Types;
+using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Inference;
 
-/// <summary>Dispatches inference requests to a provider endpoint over HTTP.</summary>
+/// <summary>Dispatches inference requests to the endpoint a resolved model reference names.</summary>
 /// <remarks>
-/// One dispatcher serves both pools: the endpoint URL is configuration, not a type distinction. A local pool
-/// points the endpoint at localhost; a server pool points it at a provider.
-/// The dispatcher owns transport; the adapter owns serialization, the request path, and response parsing. The
-/// adapter is injected, so swapping providers means registering a different <see cref="IInferenceAdapter"/>
-/// implementation.
+/// Transport only. The endpoint, the adapter, and the credential all come from the resolved
+/// <see cref="ModelRef"/>: this class resolves the adapter by key, reads the credential for the endpoint, and
+/// sends. It holds no endpoint configuration, so one instance serves every endpoint on the host.
+/// The adapter owns serialization, the request path, authentication headers, and response parsing.
+/// Reading the credential per call is what keeps a credential change effective without a restart.
 /// </remarks>
 public sealed class InferenceDispatcher : IInferenceDispatcher
 {
     private readonly HttpClient _httpClient;
-    private readonly string _endpoint;
-    private readonly IInferenceAdapter _adapter;
+    private readonly IInferenceAdapterRegistry _adapters;
+    private readonly ISecretStore _secrets;
     private readonly ILogger<InferenceDispatcher> _logger;
 
-    public InferenceDispatcher(HttpClient httpClient, string endpoint, IInferenceAdapter adapter, ILogger<InferenceDispatcher> logger)
+    /// <summary>Creates a dispatcher.</summary>
+    /// <param name="httpClient">Transport for the provider call. Shared across every endpoint on the host.</param>
+    /// <param name="adapters">Registry resolving an adapter by the key an endpoint entry names.</param>
+    /// <param name="secrets">Credential store for the endpoint being dispatched to.</param>
+    /// <param name="logger">Logger for dispatch diagnostics.</param>
+    public InferenceDispatcher(
+        HttpClient httpClient,
+        IInferenceAdapterRegistry adapters,
+        ISecretStore secrets,
+        ILogger<InferenceDispatcher> logger)
     {
         _httpClient = httpClient;
-        _endpoint = endpoint;
-        _adapter = adapter;
+        _adapters = adapters;
+        _secrets = secrets;
         _logger = logger;
     }
 
     /// <summary>Invokes inference and returns the structured result.</summary>
     /// <remarks>
-    /// Sends the adapter's serialized request to the endpoint and parses the streaming response. Response
-    /// headers are read before the body, so tokens reach the content stream while the body is still arriving.
-    /// A failure raised by the adapter, such as an unsupported content type, propagates to the caller
+    /// Response headers are read before the body, so tokens reach the content stream while the body is still
+    /// arriving. A failure raised by the adapter, such as an unsupported content type, propagates to the caller
     /// unchanged.
     /// </remarks>
+    /// <param name="request">The composed inference request. Its model reference must be resolved.</param>
+    /// <param name="contentStream">Stream to receive live tokens, or null when the caller wants no live content.</param>
+    /// <param name="cancellationToken">Cancels the dispatch.</param>
     /// <returns>The provider's result. The result carries the response content and, when the provider supplies it, reasoning content and a finish reason.</returns>
+    /// <exception cref="InvalidOperationException">The model reference carries no endpoint, or the endpoint's adapter key is not registered.</exception>
     /// <exception cref="HttpRequestException">The provider returns a non-success status code, or the connection fails.</exception>
     /// <exception cref="System.Text.Json.JsonException">A chunk of the provider's stream is not valid JSON.</exception>
     /// <exception cref="OperationCanceledException">The dispatch is cancelled.</exception>
     public async Task<InferenceResult> InvokeAsync(LlmInferenceRequest request, IContentStream? contentStream, CancellationToken cancellationToken)
     {
-        string json = _adapter.SerializeRequest(request);
-        string url = $"{_endpoint}{_adapter.RequestPath}";
+        EndpointRef endpoint = request.Model.Endpoint
+            ?? throw new InvalidOperationException(
+                $"Model '{request.Model}' carries no endpoint. The model reference was used before config resolution.");
 
-        _logger.LogInformation("Dispatching inference to {Url} for model {Model}", url, request.Model.ProviderModelId);
+        IInferenceAdapter adapter = _adapters.Resolve(endpoint.AdapterKey);
 
-        using StringContent body = new(json, Encoding.UTF8, "application/json");
+        string? apiKey = await _secrets.GetAsync(
+            EntryIdOf(endpoint), cancellationToken);
+
+        string url = $"{endpoint.BaseUrl}{adapter.RequestPath}";
+
+        _logger.LogInformation(
+            "Dispatching inference to {Url} for model {Model} through adapter {Adapter}",
+            url, request.Model.ProviderModelId, endpoint.AdapterKey);
+
+        using StringContent body = new(adapter.SerializeRequest(request), Encoding.UTF8, "application/json");
         using HttpRequestMessage httpRequest = new(HttpMethod.Post, url) { Content = body };
+
+        foreach (KeyValuePair<string, string> header in adapter.RequestHeaders(apiKey))
+            httpRequest.Headers.TryAddWithoutValidation(header.Key, header.Value);
 
         using HttpResponseMessage response = await _httpClient.SendAsync(
             httpRequest,
@@ -60,6 +87,20 @@ public sealed class InferenceDispatcher : IInferenceDispatcher
         using Stream responseStream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using StreamReader reader = new(responseStream);
 
-        return await _adapter.ParseStreamingResponseAsync(reader, contentStream, cancellationToken);
+        return await adapter.ParseStreamingResponseAsync(reader, contentStream, cancellationToken);
+    }
+
+    /// <summary>Reads the unqualified entry id from a qualified endpoint reference.</summary>
+    /// <remarks>Credentials are keyed by entry id, so the scope prefix is dropped here and nowhere else.</remarks>
+    /// <param name="endpoint">The resolved endpoint reference.</param>
+    /// <returns>The entry id the credential is stored under. Never null.</returns>
+    /// <exception cref="InvalidOperationException">The reference id is not qualified.</exception>
+    private static string EntryIdOf(EndpointRef endpoint)
+    {
+        if (PoolReferenceId.TrySplit(endpoint.PoolEntryId, out _, out string entryId))
+            return entryId;
+
+        throw new InvalidOperationException(
+            $"Endpoint reference '{endpoint.PoolEntryId}' is not qualified. The endpoint reference was used before config resolution.");
     }
 }

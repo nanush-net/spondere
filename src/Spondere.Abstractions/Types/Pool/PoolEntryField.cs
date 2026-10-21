@@ -15,7 +15,7 @@ public sealed record PoolEntryField
     /// identifier a field has: everything that reads or writes the property goes through it.
     /// <para>
     /// Where it is used: the type's pool definition reads it to resolve a reference
-    /// (<see cref="PoolTypeDefinition{T}.ResolveFromPoolEntry"/>), the pool facade compares entry keys against
+    /// (<see cref="PoolTypeDefinition{T}.ResolveAsync"/>), the pool facade compares entry keys against
     /// it to reject undeclared properties, and the UI sends it on the wire so the entry editor writes each
     /// value under the key the type actually reads. The label is display only; the key is the contract.
     /// </para>
@@ -42,6 +42,11 @@ public sealed record PoolEntryField
     /// <summary>How the property's value is entered.</summary>
     /// <value>Null means the single-line text box.</value>
     public Widget? Widget { get; init; }
+
+    /// <summary>The pool type whose entries a <see cref="Widget.PoolEntry"/> field picks from.</summary>
+    /// <value>Set only on a <see cref="Widget.PoolEntry"/> field; null on every other field.</value>
+    /// <remarks>The entry editor reads it to populate the picker, so a cross-pool reference needs no per-field UI code.</remarks>
+    public string? TargetTypeName { get; init; }
 
     /// <summary>The friendly entry label.</summary>
     /// <remarks>

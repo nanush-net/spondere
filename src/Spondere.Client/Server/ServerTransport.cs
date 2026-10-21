@@ -137,6 +137,27 @@ internal sealed class ServerTransport
         return response.IsSuccessStatusCode;
     }
 
+    /// <summary>Deletes a path and returns the response body.</summary>
+    /// <remarks>Used where the outcome is more than success or failure - a delete that reports whether it removed anything.</remarks>
+    /// <param name="path">Request path.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The response body, or null when the response reports not found.</returns>
+    /// <exception cref="HttpRequestException">The response reports a failure status other than not found.</exception>
+    internal async Task<string?> TryDeleteAsync(string path, CancellationToken cancellationToken)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Delete, path);
+        request.Headers.Add("User-Id", _userId);
+
+        using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
+
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            return null;
+
+        response.EnsureSuccessStatusCode();
+
+        return await response.Content.ReadAsStringAsync(cancellationToken);
+    }
+
     /// <summary>Posts raw bytes.</summary>
     /// <param name="path">Request path.</param>
     /// <param name="body">Bytes to send.</param>

@@ -21,10 +21,12 @@ const REFERENCE_ID_KEY = "pool_entry_id";
 const NO_ENTRY = "__none__";
 
 // Pool-backed picker. Radix Select populated from every pool holding the type,
-// grouped by pool and labelled with the pool's name and scope. Entry ids are
-// unique across a type's pools, so the selection is one flat id even though the
-// options are grouped. Emits the reference shape the profile carries - intent,
-// not a resolved resource.
+// grouped by pool and labelled with the pool's name and scope. Emits the
+// reference shape the profile carries - intent, not a resolved resource.
+//
+// The id it emits is qualified with the pool's scope, because the same entry id
+// can exist in both scopes and the scope is what makes a reference unambiguous.
+// Selection is therefore keyed by the qualified id, not the bare one.
 export function PoolEntryPicker({ typeName, value, onChange }: PoolEntryPickerProps) {
   const { data: groups, isLoading } = usePoolGroups(typeName);
   const selectedId = readEntryId(value);
@@ -32,8 +34,8 @@ export function PoolEntryPicker({ typeName, value, onChange }: PoolEntryPickerPr
   // Clearing emits null, not a reference with an empty id: a reference naming no
   // entry is a value the resolver would validate and reject. Null is the absence
   // of a value, which is what clearing means.
-  const handleChange = (id: string) => {
-    onChange(id === NO_ENTRY ? null : { [REFERENCE_ID_KEY]: id });
+  const handleChange = (qualifiedId: string) => {
+    onChange(qualifiedId === NO_ENTRY ? null : { [REFERENCE_ID_KEY]: qualifiedId });
   };
 
   const total = (groups ?? []).reduce((count, group) => count + group.entries.length, 0);
@@ -71,8 +73,8 @@ export function PoolEntryPicker({ typeName, value, onChange }: PoolEntryPickerPr
                 </Select.Label>
                 {group.entries.map((entry) => (
                   <Select.Item
-                    key={entry.id}
-                    value={entry.id}
+                    key={`${group.pool.poolType}/${entry.id}`}
+                    value={qualify(group.pool.poolType, entry.id)}
                     className="modelref-picker-item"
                   >
                     <Select.ItemText>{displayNameOf(entry)}</Select.ItemText>
@@ -88,6 +90,13 @@ export function PoolEntryPicker({ typeName, value, onChange }: PoolEntryPickerPr
       </Select.Portal>
     </Select.Root>
   );
+}
+
+// The qualified form of an entry id: scope prefix and a slash, the same shape
+// the C# side parses. Kept here as a string rather than imported, because the
+// browser has no reference to the C# helper and the format is one character.
+function qualify(poolType: string, entryId: string): string {
+  return `${poolType.toLowerCase()}/${entryId}`;
 }
 
 function placeholderFor(isLoading: boolean, entryCount: number): string {

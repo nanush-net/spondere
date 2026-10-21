@@ -23,6 +23,9 @@ public sealed class SystemPromptPoolTypeDefinition : PoolTypeDefinition<SystemPr
     public override IReadOnlyList<PoolEntryField> PoolEntryFields =>
         [PoolEntryField.DisplayName, TextField];
 
+    /// <summary>The example id the entry editor shows.</summary>
+    public override string EntryIdPlaceholder => "generic-prompt";
+
     /// <summary>Attaches the pool entry's text to a matched prompt reference.</summary>
     /// <remarks>
     /// The text comes from the matched entry's properties and falls back to the entry's id when absent, so a
@@ -30,12 +33,20 @@ public sealed class SystemPromptPoolTypeDefinition : PoolTypeDefinition<SystemPr
     /// </remarks>
     /// <param name="reference">The reference being resolved, carrying only the pool entry id.</param>
     /// <param name="entry">The pool entry whose id matched the reference.</param>
-    /// <returns>The reference with its text set. Never null.</returns>
-    protected override SystemPrompt ResolveFromPoolEntry(SystemPrompt reference, PoolEntry entry)
+    /// <param name="context">The resolution context. A prompt entry resolves from its own pool, so the context is unused.</param>
+    /// <param name="cancellationToken">Cancels the resolution.</param>
+    /// <returns>A valid result carrying the reference with its text set. Never null.</returns>
+    protected override Task<PoolValidationResult> ResolveAsync(
+        SystemPrompt reference,
+        PoolEntry entry,
+        PoolResolutionContext context,
+        CancellationToken cancellationToken)
     {
-        return reference with
+        SystemPrompt resolved = reference with
         {
             Text = entry.Properties?.GetValueOrDefault(TextField.Key) ?? entry.Id
         };
+
+        return Task.FromResult(PoolValidationResult.Valid(resolved));
     }
 }

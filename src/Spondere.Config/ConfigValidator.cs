@@ -137,7 +137,7 @@ internal sealed class ConfigValidator
                 continue;
 
             IReadOnlyList<PoolDescriptor> pools = await _poolEntryProvider.ListPoolsAsync(
-                input.TypeDefinition.TypeName, cancellationToken);
+                input.TypeDefinition.TypeName, null, cancellationToken);
             if (pools.Count == 0)
             {
                 issues.Add(new ConfigIssue(

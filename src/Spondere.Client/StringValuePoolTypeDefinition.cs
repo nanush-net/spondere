@@ -24,6 +24,9 @@ public sealed class StringValuePoolTypeDefinition : PoolTypeDefinition<StringVal
     public override IReadOnlyList<PoolEntryField> PoolEntryFields =>
         [PoolEntryField.DisplayName, ValueField];
 
+    /// <summary>The example id the entry editor shows.</summary>
+    public override string EntryIdPlaceholder => "generic-text";
+
     /// <summary>Attaches the pool entry's value to a matched reference.</summary>
     /// <remarks>
     /// The value comes from the matched entry's properties and falls back to the entry's id when absent, so
@@ -31,12 +34,20 @@ public sealed class StringValuePoolTypeDefinition : PoolTypeDefinition<StringVal
     /// </remarks>
     /// <param name="reference">The reference being resolved, carrying only the pool entry id.</param>
     /// <param name="entry">The pool entry whose id matched the reference.</param>
-    /// <returns>The reference with its value set. Never null.</returns>
-    protected override StringValue ResolveFromPoolEntry(StringValue reference, PoolEntry entry)
+    /// <param name="context">The resolution context. A string entry resolves from its own pool, so the context is unused.</param>
+    /// <param name="cancellationToken">Cancels the resolution.</param>
+    /// <returns>A valid result carrying the reference with its value set. Never null.</returns>
+    protected override Task<PoolValidationResult> ResolveAsync(
+        StringValue reference,
+        PoolEntry entry,
+        PoolResolutionContext context,
+        CancellationToken cancellationToken)
     {
-        return reference with
+        StringValue resolved = reference with
         {
             Text = entry.Properties?.GetValueOrDefault(ValueField.Key) ?? entry.Id
         };
+
+        return Task.FromResult(PoolValidationResult.Valid(resolved));
     }
 }

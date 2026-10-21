@@ -24,6 +24,8 @@ export interface PoolGroup {
 // drive the entry editor, so a new pooled type needs no UI change.
 export interface PoolTypeGroup {
   typeName: string;
+  displayName: string;
+  entryIdPlaceholder: string;
   fields: PoolEntryFieldDto[];
   pools: PoolGroup[];
 }
@@ -32,7 +34,7 @@ async function loadPoolGroups(
   roster: ReturnType<typeof useHubs>["roster"],
   typeName: string,
 ): Promise<PoolGroup[]> {
-  const pools = await roster.invoke<PoolDescriptorDto[]>("GetPools", typeName);
+  const pools = await roster.invoke<PoolDescriptorDto[]>("GetPools", typeName, null);
   return Promise.all(
     pools.map(async (pool) => ({
       pool,
@@ -52,14 +54,41 @@ export function usePoolTypes() {
   });
 }
 
-// Every pool of one type, with entries. The config form's pool picker reads
-// here to group its options by pool.
+// Every pool of one type, with entries. The config form's pool picker and the
+// cross-pool field picker both read here.
 export function usePoolGroups(typeName: string) {
   const { roster } = useHubs();
 
   return useQuery<PoolGroup[]>({
     queryKey: queryKeys.poolGroups(typeName),
     queryFn: () => loadPoolGroups(roster, typeName),
+  });
+}
+
+// The adapter keys the client process can resolve. The endpoint editor offers
+// exactly these, so an endpoint entry cannot name an adapter this host lacks.
+export function useAdapterKeys() {
+  const { roster } = useHubs();
+
+  return useQuery<string[]>({
+    queryKey: queryKeys.adapterKeys(),
+    queryFn: () => roster.invoke<string[]>("GetAdapterKeys"),
+  });
+}
+
+// Whether an endpoint entry has a stored credential. The credential value is
+// never read here: the host keeps it and only reports presence.
+//
+// The pool id travels with the question because a credential belongs to the host
+// of that pool's scope - a server-scope endpoint's key lives on the server, and
+// asking about it locally would report a credential the dispatcher does not have.
+export function useEndpointSecretPresence(poolId: string, endpointEntryId: string) {
+  const { roster } = useHubs();
+
+  return useQuery<boolean>({
+    queryKey: queryKeys.endpointSecret(poolId, endpointEntryId),
+    queryFn: () => roster.invoke<boolean>("HasEndpointSecret", poolId, endpointEntryId),
+    enabled: endpointEntryId.length > 0,
   });
 }
 
@@ -75,6 +104,8 @@ export function usePoolsByType() {
       return Promise.all(
         types.map(async (type) => ({
           typeName: type.typeName,
+          displayName: type.displayName,
+          entryIdPlaceholder: type.entryIdPlaceholder,
           fields: type.fields,
           pools: await loadPoolGroups(roster, type.typeName),
         })),

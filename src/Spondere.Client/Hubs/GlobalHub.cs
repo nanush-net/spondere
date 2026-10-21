@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.SignalR;
+using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Projections;
@@ -30,6 +31,8 @@ public sealed class GlobalHub : Hub
     private readonly ConfigService _configService;
     private readonly CrashDraftService _crashDraftService;
     private readonly PoolService _poolService;
+    private readonly SecretService _secrets;
+    private readonly IInferenceAdapterRegistry _adapterRegistry;
     private readonly NodeRegistry _nodeRegistry;
     private readonly TypeRegistry _typeRegistry;
     private readonly ProjectionDefinitionRegistry _projectionDefinitionRegistry;
@@ -41,6 +44,8 @@ public sealed class GlobalHub : Hub
         ConfigService configService,
         CrashDraftService crashDraftService,
         PoolService poolService,
+        SecretService secrets,
+        IInferenceAdapterRegistry adapterRegistry,
         NodeRegistry nodeRegistry,
         TypeRegistry typeRegistry,
         ProjectionDefinitionRegistry projectionDefinitionRegistry,
@@ -51,6 +56,8 @@ public sealed class GlobalHub : Hub
         _configService = configService;
         _crashDraftService = crashDraftService;
         _poolService = poolService;
+        _secrets = secrets;
+        _adapterRegistry = adapterRegistry;
         _nodeRegistry = nodeRegistry;
         _typeRegistry = typeRegistry;
         _projectionDefinitionRegistry = projectionDefinitionRegistry;
@@ -464,11 +471,20 @@ public sealed class GlobalHub : Hub
     /// <returns>The pool-eligible type names. Empty when no type supports pooling. Never null.</returns>
     public Task<IReadOnlyList<PoolTypeSummaryDto>> GetPoolTypes()
     {
+        // The definition is resolved once per type: the entry fields and the id placeholder both come from it.
         IReadOnlyList<PoolTypeSummaryDto> types = _typeRegistry.GetPoolEligibleTypes()
-            .Select(definition => new PoolTypeSummaryDto(
-                definition.TypeName,
-                ToEntryFieldDtos(_typeRegistry.ResolvePoolTypeDefinition(definition.TypeName))))
+            .Select(type =>
+            {
+                IPoolTypeDefinition? definition = _typeRegistry.ResolvePoolTypeDefinition(type.TypeName);
+
+                return new PoolTypeSummaryDto(
+                    type.TypeName,
+                    type.Label,
+                    definition?.EntryIdPlaceholder ?? "entry-id",
+                    ToEntryFieldDtos(definition));
+            })
             .ToList();
+
         return Task.FromResult(types);
     }
 
@@ -480,16 +496,80 @@ public sealed class GlobalHub : Hub
                 field.Tooltip,
                 field.Placeholder,
                 field.Required,
-                field.Widget?.ToString()))
+                field.Widget?.ToString(),
+                field.TargetTypeName))
             .ToList();
 
     /// <summary>Lists the pools for a type.</summary>
     /// <param name="typeName">The type name to filter by.</param>
+    /// <param name="scope">The scope to read. Null merges both scopes.</param>
     /// <returns>The pools. Empty when none exist. Never null.</returns>
-    public async Task<IReadOnlyList<PoolDescriptorDto>> GetPools(string typeName)
+    public async Task<IReadOnlyList<PoolDescriptorDto>> GetPools(string typeName, PoolType? scope)
     {
-        IReadOnlyList<PoolDescriptor> pools = await _poolService.ListPoolsAsync(typeName, Context.ConnectionAborted);
+        IReadOnlyList<PoolDescriptor> pools = await _poolService.ListPoolsAsync(
+            typeName, scope, Context.ConnectionAborted);
+
         return pools.Select(ToPoolDescriptorDto).ToList();
+    }
+
+    /// <summary>Lists the adapter keys the client process can resolve.</summary>
+    /// <remarks>The endpoint editor offers exactly these, so an endpoint entry cannot name an adapter this host lacks.</remarks>
+    /// <returns>The registered adapter keys. Empty when none is registered. Never null.</returns>
+    public Task<IReadOnlyList<string>> GetAdapterKeys()
+        => Task.FromResult(_adapterRegistry.Keys);
+
+    /// <summary>Reports whether an endpoint has a stored credential.</summary>
+    /// <remarks>
+    /// The answer comes from the store belonging to the entry's pool scope, because that is the host that will
+    /// dispatch with it. Reporting a local-scope answer for a server-scope endpoint would claim a credential the
+    /// server does not have.
+    /// </remarks>
+    /// <param name="poolId">The id of the pool holding the endpoint entry.</param>
+    /// <param name="endpointEntryId">The endpoint entry's id, unqualified.</param>
+    /// <returns>True when a credential is stored where the endpoint dispatches. The value is never returned.</returns>
+    public async Task<bool> HasEndpointSecret(string poolId, string endpointEntryId)
+    {
+        PoolType scope = await RequirePoolScopeAsync(poolId);
+        return await _secrets.HasAsync(scope, endpointEntryId, Context.ConnectionAborted);
+    }
+
+    /// <summary>Stores an endpoint's credential where the endpoint dispatches.</summary>
+    /// <remarks>
+    /// A server-scope credential leaves this process for the server in the clear, with no transport security and no
+    /// caller authentication.
+    /// </remarks>
+    /// <param name="poolId">The id of the pool holding the endpoint entry.</param>
+    /// <param name="endpointEntryId">The endpoint entry's id, unqualified.</param>
+    /// <param name="apiKey">The credential to store.</param>
+    /// <returns>A task that completes when the credential is written.</returns>
+    public async Task SetEndpointSecret(string poolId, string endpointEntryId, string apiKey)
+    {
+        PoolType scope = await RequirePoolScopeAsync(poolId);
+        await _secrets.SetAsync(scope, endpointEntryId, apiKey, Context.ConnectionAborted);
+    }
+
+    /// <summary>Removes an endpoint's credential from where the endpoint dispatches.</summary>
+    /// <param name="poolId">The id of the pool holding the endpoint entry.</param>
+    /// <param name="endpointEntryId">The endpoint entry's id, unqualified.</param>
+    /// <returns>True when a credential was removed; false when the endpoint had none.</returns>
+    public async Task<bool> ClearEndpointSecret(string poolId, string endpointEntryId)
+    {
+        PoolType scope = await RequirePoolScopeAsync(poolId);
+        return await _secrets.DeleteAsync(scope, endpointEntryId, Context.ConnectionAborted);
+    }
+
+    /// <summary>Reads the scope of a pool.</summary>
+    /// <param name="poolId">The pool's immutable id.</param>
+    /// <returns>The pool's scope.</returns>
+    /// <exception cref="InvalidOperationException">Neither scope holds the pool.</exception>
+    private async Task<PoolType> RequirePoolScopeAsync(string poolId)
+    {
+        PoolDescriptor? descriptor = await _poolService.FindPoolAsync(poolId, Context.ConnectionAborted);
+
+        if (descriptor is null)
+            throw new InvalidOperationException($"Pool '{poolId}' was not found in any scope.");
+
+        return descriptor.PoolType;
     }
 
     /// <summary>Creates a pool.</summary>

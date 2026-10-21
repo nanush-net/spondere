@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Inference;
+using Spondere.Core.Persistence;
 using Spondere.Inference;
 using Spondere.Server.Endpoints;
 using Spondere.Server.Inference;
@@ -12,7 +13,8 @@ using Spondere.Server.Stores;
 // stream service, wire inference dispatch, and start the HTTP host. The server
 // owns seq assignment and durability; the client never assigns seq. Storage
 // paths are {dataRoot}/{userId}/... selected by the User-Id header, defaulting
-// to "default".
+// to "default". Pools and credentials are the exception: they are one catalog
+// shared by every client, so they sit directly under the data root.
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.AddSimpleConsole(options => options.SingleLine = true);
@@ -39,33 +41,38 @@ long floor = Math.Max(
 EventSequencer sequencer = new(root, floor);
 StoreRegistry storeRegistry = new(root);
 ContentStoreRegistry contentStoreRegistry = new(root);
+FilePoolStore poolStore = new(Path.Combine(root, "pools"));
+FileSecretStore secretStore = new(Path.Combine(root, "secrets"));
 
 builder.Services.AddSingleton(sequencer);
 builder.Services.AddSingleton(contentStoreRegistry);
 builder.Services.AddSingleton(storeRegistry);
+builder.Services.AddSingleton(poolStore);
 builder.Services.AddSingleton(sp => new EventStreamService(
     root,
     sp.GetRequiredService<EventSequencer>(),
     sp.GetRequiredService<StoreRegistry>(),
     sp.GetRequiredService<ILogger<EventStreamService>>()));
 
-// Inference dispatch hosting.
-string inferenceEndpoint = builder.Configuration["Inference:Endpoint"]
-    ?? throw new InvalidOperationException("Inference:Endpoint is not configured.");
+// Inference dispatch hosting. The endpoint, the adapter, and the credential all
+// come from the request's resolved model reference, looked up in this server's
+// own pool. Nothing on the wire supplies a URL.
+builder.Services.AddSingleton<ISecretStore>(secretStore);
+builder.Services.AddSingleton<IInferenceAdapterRegistry>(sp =>
+{
+    InferenceAdapterRegistry registry = new();
+    registry.Register("openai", new OpenAIAdapter(sp.GetRequiredService<ILogger<OpenAIAdapter>>()));
+    return registry;
+});
 
 builder.Services.AddSingleton<InferenceSessionManager>();
 builder.Services.AddSingleton<InferenceRequestHandler>();
-builder.Services.AddSingleton<OpenAIAdapter>();
-builder.Services.AddSingleton<IInferenceAdapter>(sp => sp.GetRequiredService<OpenAIAdapter>());
-builder.Services.AddSingleton<InferenceDispatcher>(sp =>
-{
-    ILoggerFactory loggerFactory = sp.GetRequiredService<ILoggerFactory>();
-    return new InferenceDispatcher(
-        new HttpClient(),
-        inferenceEndpoint,
-        sp.GetRequiredService<IInferenceAdapter>(),
-        loggerFactory.CreateLogger<InferenceDispatcher>());
-});
+builder.Services.AddSingleton<ServerEndpointResolver>();
+builder.Services.AddSingleton(sp => new InferenceDispatcher(
+    new HttpClient(),
+    sp.GetRequiredService<IInferenceAdapterRegistry>(),
+    sp.GetRequiredService<ISecretStore>(),
+    sp.GetRequiredService<ILogger<InferenceDispatcher>>()));
 
 WebApplication app = builder.Build();
 
@@ -73,5 +80,7 @@ app.MapEventStreamEndpoints(app.Services.GetRequiredService<EventStreamService>(
 app.MapContentStoreEndpoints();
 app.MapInferenceEndpoints();
 app.MapStoreEndpoints(storeRegistry);
+app.MapPoolEndpoints(poolStore);
+app.MapSecretEndpoints(secretStore);
 
 app.Run();

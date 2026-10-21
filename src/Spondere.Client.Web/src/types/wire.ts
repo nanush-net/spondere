@@ -275,7 +275,10 @@ export interface PoolEntryFieldDto {
   tooltip: string | null;
   placeholder: string | null;
   required: boolean;
-  widget: string | null; // "TextBox" | "MdBox" | "CheckBox" | "NumberFields"
+  widget: string | null; // "TextBox" | "MdBox" | "CheckBox" | "NumberFields" | "PoolEntry" | "AdapterKey"
+  // Set only on a "PoolEntry" field: the pool type whose entries the picker
+  // offers, so a cross-pool reference needs no per-field UI code.
+  targetTypeName: string | null;
 }
 
 // A graph type that can hold pools, with the entry fields it declares. The pool
@@ -283,6 +286,13 @@ export interface PoolEntryFieldDto {
 // without a UI change.
 export interface PoolTypeSummaryDto {
   typeName: string;
+  // The label the pools pane shows for the type. Falls back to the type name,
+  // which stays the pool key and the wire identity.
+  displayName: string;
+  // The example id the entry editor shows. The type declares it, so an endpoint
+  // entry offers a short handle and a model entry offers a model name - an id is
+  // the key a profile binds to, and the placeholder is where that gets taught.
+  entryIdPlaceholder: string;
   fields: PoolEntryFieldDto[];
 }
 

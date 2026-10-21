@@ -13,4 +13,7 @@ public sealed class TriggerRefPoolTypeDefinition : PoolTypeDefinition<TriggerRef
 {
     /// <summary>The entry properties a trigger entry declares.</summary>
     public override IReadOnlyList<PoolEntryField> PoolEntryFields => [PoolEntryField.DisplayName];
+
+    /// <summary>The example id the entry editor shows.</summary>
+    public override string EntryIdPlaceholder => "generic-trigger";
 }

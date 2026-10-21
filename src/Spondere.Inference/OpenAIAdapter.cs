@@ -33,6 +33,18 @@ public sealed class OpenAIAdapter : IInferenceAdapter
     /// <value>Always "/v1/chat/completions".</value>
     public string RequestPath => "/v1/chat/completions";
 
+    /// <summary>Builds the provider's authentication headers.</summary>
+    /// <remarks>
+    /// An OpenAI-compatible endpoint takes a bearer token. No credential means no header, which is the normal
+    /// case for a local inference server.
+    /// </remarks>
+    /// <param name="apiKey">The endpoint's credential, or null when the endpoint has none.</param>
+    /// <returns>One authorization header, or an empty list when no credential was supplied. Never null.</returns>
+    public IReadOnlyList<KeyValuePair<string, string>> RequestHeaders(string? apiKey)
+        => string.IsNullOrEmpty(apiKey)
+            ? []
+            : [new KeyValuePair<string, string>("Authorization", $"Bearer {apiKey}")];
+
     /// <summary>Serializes a request into the provider's wire format.</summary>
     /// <remarks>
     /// The model is sent as the provider model id: the pool is routing, not a provider concern. The request

@@ -213,8 +213,25 @@ internal sealed class ConfigResolver : IConfigResolver
             return;
         }
 
-        IReadOnlyList<PoolEntry> entries = await _poolEntryProvider.GetEntriesAsync(typeName, cancellationToken);
-        PoolValidationResult result = await poolTypeDefinition.ValidateAsync(reference, entries, cancellationToken);
+        string? referenceId = reference is IPoolReference poolReference ? poolReference.PoolEntryId : null;
+
+        if (PoolReferenceId.ScopeOf(referenceId) is not { } scope)
+        {
+            issues.Add(new ConfigIssue(
+                input.Key,
+                "unqualified-pool-reference",
+                $"Reference '{referenceId}' names no scope. Expected 'local/<entry-id>' or 'server/<entry-id>'; pick the entry again from the pool list."));
+            return;
+        }
+
+        IReadOnlyList<PoolEntry> entries = await _poolEntryProvider.GetEntriesAsync(
+            typeName, scope, cancellationToken);
+
+        PoolResolutionContext context = new(typeName, scope, entries, _poolEntryProvider.GetEntriesAsync);
+
+        PoolValidationResult result = await poolTypeDefinition.ValidateAsync(
+            reference, context, cancellationToken);
+
         if (result.IsValid)
             resolved[input.Key] = result.ResolvedValue!;
         else

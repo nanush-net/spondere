@@ -21,6 +21,14 @@ export const queryKeys = {
   poolsRoot: () => ["pools"] as const,
   poolTypes: () => ["pools", "types"] as const,
   poolGroups: (typeName: string) => ["pools", "groups", typeName] as const,
+  // Adapter keys come from the inference registry, not from a pool, so they sit
+  // outside the pool root and are not invalidated by a pool write.
+  adapterKeys: () => ["adapterKeys"] as const,
+  // Credential presence per endpoint entry. Never the credential itself. Keyed
+  // inside the entry's pool because a credential belongs to the host of that
+  // pool's scope, and two scopes can hold an entry with the same id.
+  endpointSecret: (poolId: string, endpointEntryId: string) =>
+    ["endpointSecret", poolId, endpointEntryId] as const,
   archetype: (archetypeId: string) => ["archetype", archetypeId] as const,
   streamConfig: (streamId: string) => ["stream", streamId, "config"] as const,
   streamConfigIssues: (streamId: string) =>

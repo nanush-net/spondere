@@ -5,14 +5,15 @@ using Spondere.Abstractions.Capabilities;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Nodes;
-using Spondere.Abstractions.Triggers;
+using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
+using Spondere.Abstractions.Triggers;
 using Spondere.Client.Configuration;
 using Spondere.Client.Events;
 using Spondere.Client.Hubs;
 using Spondere.Client.Projections;
 using Spondere.Client.Server;
-using Spondere.Client.Stores;
+using Spondere.Client.Services;
 using Spondere.Client.Triggers;
 using Spondere.Config;
 using Spondere.Core.Config;
@@ -48,7 +49,7 @@ public static class ClientServiceCollectionExtensions
         AddLocalFileServices(services);
         AddConfigServices(services);
         AddProjectionInfrastructure(services, settings);
-        AddInference(services, settings);
+        AddInference(services);
         AddRuntimeRegistries(services);
         AddNotifiers(services);
 
@@ -83,28 +84,39 @@ public static class ClientServiceCollectionExtensions
         });
     }
 
-    /// <summary>Registers the pool stores and facade.</summary>
+    /// <summary>Registers the pool stores, the credential store, and the pool facade.</summary>
     /// <remarks>
-    /// The local pool store lives per device under the user's home directory. The server pool store lives in
-    /// the server data path, mirroring the server's own data root. The facade merges across both stores.
+    /// Local-scope pools and credentials live per device under the user's home directory. The server scope is
+    /// reached over the transport, so the client never reads or writes the server's data directory.
     /// </remarks>
     /// <param name="services">The service collection to add to.</param>
     private static void AddPoolServices(IServiceCollection services)
     {
-        services.AddSingleton(sp => new LocalPoolStore(
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".spondere", "pools"),
-            sp.GetRequiredService<ILogger<LocalPoolStore>>()));
+        services.AddSingleton(sp => new FilePoolStore(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".spondere", "pools")));
 
-        services.AddSingleton(sp => new ServerPoolStore(
-            Path.Combine(AppContext.BaseDirectory, "../../artifacts/server-data/pools"),
-            sp.GetRequiredService<ILogger<ServerPoolStore>>()));
+        services.AddSingleton(sp => new RemotePoolStore(
+            sp.GetRequiredService<ServerTransport>()));
+
+        services.AddSingleton(sp => new FileSecretStore(
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".spondere", "secrets")));
+
+        services.AddSingleton(sp => new RemoteSecretStore(
+            sp.GetRequiredService<ServerTransport>()));
+
+        // The two credential stores are registered concretely, then routed by scope through one facade. Neither
+        // is registered as ISecretStore: two implementations of one interface would make the dispatcher's
+        // resolution order-dependent, and a credential written to the wrong host is the defect this prevents.
+        services.AddSingleton(sp => new SecretService(
+            sp.GetRequiredService<FileSecretStore>(),
+            sp.GetRequiredService<RemoteSecretStore>()));
 
         services.AddSingleton<IPoolEntryProvider>(sp => sp.GetRequiredService<PoolService>());
         services.AddSingleton(sp => new PoolService(
-            sp.GetRequiredService<LocalPoolStore>(),
-            sp.GetRequiredService<ServerPoolStore>(),
+            sp.GetRequiredService<FilePoolStore>(),
+            sp.GetRequiredService<RemotePoolStore>(),
             sp.GetRequiredService<TypeRegistry>(),
-            sp.GetRequiredService<ILogger<PoolService>>()));
+            sp.GetRequiredService<SecretService>()));
     }
 
     /// <summary>Registers the services that own local files.</summary>
@@ -174,17 +186,40 @@ public static class ClientServiceCollectionExtensions
             sp.GetRequiredService<ILogger<ContentCache>>()));
     }
 
-    /// <summary>Registers the inference dispatcher.</summary>
-    /// <remarks>Shared across every run and supports concurrent inference through one HTTP client. The provider endpoint comes from the client settings.</remarks>
+    /// <summary>Registers the inference dispatchers and the routing dispatcher that fronts them.</summary>
+    /// <remarks>
+    /// The endpoint is per-request data now, so no dispatcher carries one. The local dispatcher sends to the
+    /// endpoint the reference names in this process; the server dispatcher posts to the server, which resolves
+    /// the same reference against its own pool and credential store. One router reads the reference's scope and
+    /// picks between them.
+    /// </remarks>
     /// <param name="services">The service collection to add to.</param>
-    /// <param name="settings">The client's configuration.</param>
-    private static void AddInference(IServiceCollection services, ClientSettings settings)
+    private static void AddInference(IServiceCollection services)
     {
-        services.AddSingleton<IInferenceDispatcher>(sp => new InferenceDispatcher(
+        services.AddSingleton<IInferenceAdapterRegistry>(sp =>
+        {
+            InferenceAdapterRegistry registry = new();
+            registry.Register("openai", new OpenAIAdapter(sp.GetRequiredService<ILogger<OpenAIAdapter>>()));
+            return registry;
+        });
+
+        // The in-process dispatcher reads local credentials only: RoutingDispatcher sends server-scope references
+        // to the server, which dispatches with its own credential. The local store is handed over directly, so no
+        // server round trip can happen on the local path.
+        services.AddSingleton(sp => new InferenceDispatcher(
             new HttpClient(),
-            settings.ProviderEndpoint,
-            new OpenAIAdapter(sp.GetRequiredService<ILogger<OpenAIAdapter>>()),
+            sp.GetRequiredService<IInferenceAdapterRegistry>(),
+            sp.GetRequiredService<FileSecretStore>(),
             sp.GetRequiredService<ILogger<InferenceDispatcher>>()));
+
+        services.AddSingleton(sp => new RemoteInferenceDispatcher(
+            new HttpClient(),
+            sp.GetRequiredService<ClientSettings>().ServerUrl,
+            sp.GetRequiredService<ClientSettings>().UserId));
+
+        services.AddSingleton<IInferenceDispatcher>(sp => new RoutingDispatcher(
+            sp.GetRequiredService<InferenceDispatcher>(),
+            sp.GetRequiredService<RemoteInferenceDispatcher>()));
     }
 
     /// <summary>Registers the runtime registries.</summary>
@@ -212,6 +247,7 @@ public static class ClientServiceCollectionExtensions
             TypeRegistry typeRegistry = new();
 
             typeRegistry.Register<ModelRef>();
+            typeRegistry.Register<EndpointRef>();
             typeRegistry.Register<SystemPrompt>();
             typeRegistry.Register<UserMessage>();
             typeRegistry.Register<LlmInferenceResponse>();
@@ -224,6 +260,7 @@ public static class ClientServiceCollectionExtensions
             typeRegistry.Register<StringValue>();
 
             typeRegistry.RegisterValidator<ModelRef>(new ModelPoolTypeDefinition());
+            typeRegistry.RegisterValidator<EndpointRef>(new EndpointPoolTypeDefinition());
             typeRegistry.RegisterValidator<TriggerRef>(new TriggerRefPoolTypeDefinition());
             typeRegistry.RegisterValidator<StringValue>(new StringValuePoolTypeDefinition());
             typeRegistry.RegisterValidator<SystemPrompt>(new SystemPromptPoolTypeDefinition());

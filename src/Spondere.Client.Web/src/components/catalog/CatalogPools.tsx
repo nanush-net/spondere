@@ -42,7 +42,14 @@ export function CatalogPools() {
 
   // Every pool across every type, flattened for selection.
   const allPools = useMemo(
-    () => groups.flatMap((group) => group.pools.map((pool) => ({ ...pool, fields: group.fields }))),
+    () =>
+      groups.flatMap((group) =>
+        group.pools.map((pool) => ({
+          ...pool,
+          fields: group.fields,
+          entryIdPlaceholder: group.entryIdPlaceholder,
+        })),
+      ),
     [groups],
   );
 
@@ -85,6 +92,7 @@ export function CatalogPools() {
         <PoolEntryPanel
           group={selected}
           fields={selected.fields}
+          entryIdPlaceholder={selected.entryIdPlaceholder}
           onRequestDelete={setPendingDelete}
         />
       ) : (
@@ -228,7 +236,9 @@ function PoolTypeGroupSection({
         <span className="pool-group-caret" aria-hidden="true">
           {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
         </span>
-        <span className="pool-group-name">{humanizeTypeName(group.typeName)}</span>
+        {/* The type's own label, so a type can read "Endpoints" rather than
+            "EndpointRef". The type name stays the key everything else uses. */}
+        <span className="pool-group-name">{group.displayName || humanizeTypeName(group.typeName)}</span>
         <span className="pool-group-count">
           {group.pools.length} {group.pools.length === 1 ? "pool" : "pools"}
         </span>

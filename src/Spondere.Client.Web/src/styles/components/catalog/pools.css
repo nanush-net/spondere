@@ -373,6 +373,48 @@
   grid-column: 1 / -1;
 }
 
+/* A field's state, stated in words rather than implied by an empty input. Used
+   where the stored value is never shown - a credential - so presence is the only
+   thing the surface can honestly report. */
+.pool-field-hint {
+  margin: 0;
+  font-size: var(--font-size-s);
+  color: var(--color-text-dim);
+}
+
+/* A rejected value. The border carries the state and the placeholder carries the
+   reason, so a failed write is visible in the field that caused it rather than
+   only in a log. */
+.pool-input--invalid {
+  border-color: var(--color-danger);
+}
+
+.pool-input--invalid::placeholder {
+  color: var(--color-danger);
+}
+
+.pool-input--invalid:focus {
+  border-color: var(--color-danger);
+}
+
+/* A short failure message beside the actions that produced it. */
+.pool-field-error {
+  font-size: var(--font-size-s);
+  color: var(--color-danger);
+}
+
+/* An input paired with its own actions: a credential field's box, Save, Clear. */
+.pool-secret-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.pool-secret-row .pool-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* -----------------------------------------------------------------------
    Detail header
    ----------------------------------------------------------------------- */
@@ -569,6 +611,7 @@
 
 .pool-entry-body-actions {
   display: flex;
+  align-items: center;
   gap: var(--space-xs);
 }
 

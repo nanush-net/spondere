@@ -22,10 +22,13 @@ public sealed record PoolEntryFieldDto(
     string? Tooltip,
     string? Placeholder,
     bool Required,
-    string? Widget);
+    string? Widget,
+    string? TargetTypeName);
 
 /// <summary>A graph type that can hold pools, on the wire.</summary>
 /// <remarks>The pool creation flow picks from these, so a type that gains pool support needs no UI change.</remarks>
 public sealed record PoolTypeSummaryDto(
     string TypeName,
+    string DisplayName,
+    string EntryIdPlaceholder,
     IReadOnlyList<PoolEntryFieldDto> Fields);

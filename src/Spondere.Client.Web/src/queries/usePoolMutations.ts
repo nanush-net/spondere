@@ -88,3 +88,41 @@ export function useRemovePoolEntry() {
       roster.invoke("RemovePoolEntry", params.poolId, params.entryId),
   );
 }
+
+// Credential writes for an endpoint entry. A credential is not an entry
+// property: it lives outside the pool, keyed by the entry id, and the host never
+// returns its value. So these invalidate the presence query rather than the pool
+// root, and the field renders presence rather than content.
+//
+// The pool id travels with every call: the host writes the credential to the
+// store of that pool's scope, so a server-scope endpoint's key reaches the server
+// that dispatches with it.
+export function useSetEndpointSecret() {
+  const { roster } = useHubs();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (params: { poolId: string; endpointEntryId: string; apiKey: string }) =>
+      roster.invoke("SetEndpointSecret", params.poolId, params.endpointEntryId, params.apiKey),
+    onSuccess: (_result, params) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.endpointSecret(params.poolId, params.endpointEntryId),
+      });
+    },
+  });
+}
+
+export function useClearEndpointSecret() {
+  const { roster } = useHubs();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (params: { poolId: string; endpointEntryId: string }) =>
+      roster.invoke("ClearEndpointSecret", params.poolId, params.endpointEntryId),
+    onSuccess: (_result, params) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.endpointSecret(params.poolId, params.endpointEntryId),
+      });
+    },
+  });
+}
