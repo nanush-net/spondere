@@ -100,6 +100,81 @@ internal sealed class AuthTokenRegistry
         }
     }
 
+    /// <summary>Revokes one issued token.</summary>
+    /// <remarks>A token that is not in the registry is an expected outcome, not a failure: the caller wanted it gone and it is.</remarks>
+    /// <param name="token">The token to revoke.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>True when the registry held the token; false when it did not.</returns>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is signalled.</exception>
+    internal async Task<bool> RevokeAsync(string token, CancellationToken cancellationToken)
+    {
+        await _writeGate.WaitAsync(cancellationToken);
+        try
+        {
+            List<AuthTokenEntry> snapshot;
+            lock (_entriesByHash)
+            {
+                if (!_entriesByHash.Remove(Hash(token)))
+                    return false;
+
+                snapshot = [.. _entriesByHash.Values];
+            }
+
+            await PersistAsync(snapshot, cancellationToken);
+            return true;
+        }
+        finally
+        {
+            _writeGate.Release();
+        }
+    }
+
+    /// <summary>Revokes every token issued to a user.</summary>
+    /// <remarks>
+    /// The operation a password change needs: the tokens issued before it were authorised by a credential that no
+    /// longer exists. It revokes the user's tokens rather than the user's account, so the user signs in again
+    /// without an admin having to repair anything.
+    /// </remarks>
+    /// <param name="userId">The user whose tokens to revoke.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>The number of tokens revoked. Zero when the user held none.</returns>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is signalled.</exception>
+    internal async Task<int> RevokeUserAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        await _writeGate.WaitAsync(cancellationToken);
+        try
+        {
+            List<AuthTokenEntry> snapshot;
+            int revoked = 0;
+
+            lock (_entriesByHash)
+            {
+                string[] hashes = _entriesByHash.Values
+                    .Where(entry => entry.UserId == userId)
+                    .Select(entry => entry.TokenHash)
+                    .ToArray();
+
+                foreach (string hash in hashes)
+                {
+                    _entriesByHash.Remove(hash);
+                    revoked++;
+                }
+
+                if (revoked == 0)
+                    return 0;
+
+                snapshot = [.. _entriesByHash.Values];
+            }
+
+            await PersistAsync(snapshot, cancellationToken);
+            return revoked;
+        }
+        finally
+        {
+            _writeGate.Release();
+        }
+    }
+
     private static string Hash(string token)
         => Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 

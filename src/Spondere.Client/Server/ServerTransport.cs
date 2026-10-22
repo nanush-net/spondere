@@ -5,20 +5,20 @@ namespace Spondere.Client.Server;
 
 /// <summary>The one HTTP transport every remote adapter routes through.</summary>
 /// <remarks>
-/// Every remote seam adapter reaches the server through this transport. Each request carries the user header,
-/// which scopes the request to that user on the server.
+/// Every remote seam adapter reaches the server through this transport. Each request carries the auth token this
+/// client was issued, which is what names the user on the server side.
 /// A call whose absence is an expected outcome has a try variant that returns null on a not-found response
 /// instead of throwing.
 /// </remarks>
 internal sealed class ServerTransport
 {
     private readonly HttpClient _httpClient;
-    private readonly string _userId;
+    private readonly Func<string?> _tokenProvider;
 
-    internal ServerTransport(HttpClient httpClient, string userId = "default")
+    internal ServerTransport(HttpClient httpClient, Func<string?> tokenProvider)
     {
         _httpClient = httpClient;
-        _userId = userId;
+        _tokenProvider = tokenProvider;
     }
 
     /// <summary>Posts a JSON body and returns the response body.</summary>
@@ -33,7 +33,7 @@ internal sealed class ServerTransport
         content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 
         using HttpRequestMessage request = new(HttpMethod.Post, path) { Content = content };
-        request.Headers.Add("User-Id", _userId);
+        Authorize(request);
 
         using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
@@ -54,7 +54,7 @@ internal sealed class ServerTransport
         content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 
         using HttpRequestMessage request = new(HttpMethod.Post, path) { Content = content };
-        request.Headers.Add("User-Id", _userId);
+        Authorize(request);
 
         using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
 
@@ -74,7 +74,7 @@ internal sealed class ServerTransport
     internal async Task<string> GetAsync(string path, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = new(HttpMethod.Get, path);
-        request.Headers.Add("User-Id", _userId);
+        Authorize(request);
 
         using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
@@ -91,7 +91,7 @@ internal sealed class ServerTransport
     internal async Task<string?> TryGetAsync(string path, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = new(HttpMethod.Get, path);
-        request.Headers.Add("User-Id", _userId);
+        Authorize(request);
 
         using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
 
@@ -115,7 +115,7 @@ internal sealed class ServerTransport
         content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 
         using HttpRequestMessage request = new(HttpMethod.Put, path) { Content = content };
-        request.Headers.Add("User-Id", _userId);
+        Authorize(request);
 
         using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
@@ -130,7 +130,7 @@ internal sealed class ServerTransport
     internal async Task<bool> DeleteAsync(string path, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = new(HttpMethod.Delete, path);
-        request.Headers.Add("User-Id", _userId);
+        Authorize(request);
 
         using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
 
@@ -146,7 +146,7 @@ internal sealed class ServerTransport
     internal async Task<string?> TryDeleteAsync(string path, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = new(HttpMethod.Delete, path);
-        request.Headers.Add("User-Id", _userId);
+        Authorize(request);
 
         using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
 
@@ -169,7 +169,7 @@ internal sealed class ServerTransport
         content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
 
         using HttpRequestMessage request = new(HttpMethod.Post, path) { Content = content };
-        request.Headers.Add("User-Id", _userId);
+        Authorize(request);
 
         using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
@@ -183,7 +183,7 @@ internal sealed class ServerTransport
     internal async Task<ReadOnlyMemory<byte>> GetBytesAsync(string path, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = new(HttpMethod.Get, path);
-        request.Headers.Add("User-Id", _userId);
+        Authorize(request);
 
         using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
@@ -201,7 +201,7 @@ internal sealed class ServerTransport
     internal async Task<ReadOnlyMemory<byte>?> TryGetBytesAsync(string path, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = new(HttpMethod.Get, path);
-        request.Headers.Add("User-Id", _userId);
+        Authorize(request);
 
         using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
 
@@ -212,5 +212,20 @@ internal sealed class ServerTransport
 
         byte[] bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
         return bytes;
+    }
+
+    /// <summary>Attaches this client's auth token to a request.</summary>
+    /// <remarks>
+    /// The token is read per request rather than captured, so a request made after signing in carries the token
+    /// that login produced. Before sign-in there is none, and the request goes out unauthenticated - the server
+    /// refuses it, which is the correct outcome for a call made with no session.
+    /// </remarks>
+    /// <param name="request">The request to authorize.</param>
+    private void Authorize(HttpRequestMessage request)
+    {
+        string? token = _tokenProvider();
+
+        if (token is not null)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
     }
 }

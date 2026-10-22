@@ -1,4 +1,5 @@
 using Spondere.Abstractions.Inference;
+using Spondere.Server.Auth;
 using Spondere.Server.Inference;
 
 namespace Spondere.Server.Endpoints;
@@ -6,8 +7,8 @@ namespace Spondere.Server.Endpoints;
 /// <summary>The HTTP endpoints that serve inference.</summary>
 /// <remarks>
 /// Thin delegates to the inference request handler. A POST starts a request and streams its tokens; a GET
-/// reconnects to an existing request from a cursor position. Both are scoped to the user named by the User-Id
-/// header.
+/// reconnects to an existing request from a cursor position. Both are scoped to the user the request's auth token
+/// names.
 /// </remarks>
 internal static class InferenceEndpoints
 {
@@ -26,7 +27,7 @@ internal static class InferenceEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        string userId = ContentStoreEndpoints.GetUserId(context);
+        string userId = AuthTokenValidator.UserIdOf(context);
         string requestId = Guid.NewGuid().ToString("N");
 
         // The endpoint on the wire is a reference this server must resolve itself:
@@ -55,7 +56,7 @@ internal static class InferenceEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        string userId = ContentStoreEndpoints.GetUserId(context);
+        string userId = AuthTokenValidator.UserIdOf(context);
 
         int from = 0;
         if (context.Request.Query.TryGetValue("from", out var fromValue) && int.TryParse(fromValue, out int parsed))

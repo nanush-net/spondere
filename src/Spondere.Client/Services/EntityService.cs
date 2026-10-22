@@ -21,7 +21,7 @@ public sealed class EntityService
     private readonly IEntityStore<Instance> _instances;
     private readonly IEntityStore<Promoted> _promoted;
     private readonly RemoteEventStreamService _eventStreamService;
-    private readonly string _userId;
+    private readonly Func<Guid?> _userIdProvider;
 
     /// <summary>Raised after an entity is created.</summary>
     public event Action<ISpondereEntity>? OnEntityCreated;
@@ -52,13 +52,13 @@ public sealed class EntityService
         IEntityStore<Instance> instances,
         IEntityStore<Promoted> promoted,
         RemoteEventStreamService eventStreamService,
-        string userId)
+        Func<Guid?> userIdProvider)
     {
         _archetypes = archetypes;
         _instances = instances;
         _promoted = promoted;
         _eventStreamService = eventStreamService;
-        _userId = userId;
+        _userIdProvider = userIdProvider;
     }
 
     /// <summary>Lists every archetype.</summary>
@@ -274,8 +274,13 @@ public sealed class EntityService
         string instanceRef,
         CancellationToken cancellationToken)
     {
+        // The record names the user whose roster it belongs to, and the server writes it under that user's
+        // directory, so the id has to be the one the session is authenticated as - not a configured default.
+        Guid userId = _userIdProvider()
+            ?? throw new InvalidOperationException("A promotion record needs a signed-in user.");
+
         string id = Guid.NewGuid().ToString("N");
-        Promoted promoted = new(id, userId: _userId, instanceRef);
+        Promoted promoted = new(id, userId: userId.ToString(), instanceRef);
 
         promoted = await _promoted.CreateAsync(promoted, cancellationToken).AsTask();
         OnEntityCreated?.Invoke(promoted);

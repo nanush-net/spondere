@@ -49,6 +49,7 @@ public static class ClientServiceCollectionExtensions
         AddEntityStores(services, settings);
         AddPoolServices(services);
         AddLocalFileServices(services);
+        AddTemplateBootstrap(services);
         AddConfigServices(services);
         AddProjectionInfrastructure(services, settings);
         AddInference(services);
@@ -64,9 +65,9 @@ public static class ClientServiceCollectionExtensions
     /// <param name="settings">The client's configuration.</param>
     private static void AddTransport(IServiceCollection services, ClientSettings settings)
     {
-        services.AddSingleton(_ => new ServerTransport(
+        services.AddSingleton(sp => new ServerTransport(
             new HttpClient { BaseAddress = new Uri(settings.ServerUrl) },
-            settings.UserId));
+            () => sp.GetRequiredService<AuthService>().GetServerToken()));
     }
 
     /// <summary>Registers the server-backed entity stores and the entity service.</summary>
@@ -82,7 +83,12 @@ public static class ClientServiceCollectionExtensions
             IEntityStore<Promoted> promoted = new RemoteEntityStore<Promoted>(transport, "promoted", p => p.Id);
             RemoteEventStreamService eventStreamService = new(transport);
 
-            return new EntityService(archetypes, instances, promoted, eventStreamService, settings.UserId);
+            return new EntityService(
+                archetypes,
+                instances,
+                promoted,
+                eventStreamService,
+                () => sp.GetRequiredService<AuthService>().GetUserId());
         });
     }
 
@@ -142,6 +148,12 @@ public static class ClientServiceCollectionExtensions
                 sp.GetRequiredService<ILogger<CrashDraftService>>());
         });
     }
+
+    /// <summary>Registers the service that creates the shipped templates after a sign-in.</summary>
+    /// <remarks>Hosted rather than started inline, so it runs beside the host rather than in front of it.</remarks>
+    /// <param name="services">The service collection to add to.</param>
+    private static void AddTemplateBootstrap(IServiceCollection services)
+        => services.AddHostedService<TemplateBootstrapper>();
 
     /// <summary>Registers the config services.</summary>
     /// <remarks>One service edits an instance's profile; the other records stream config overrides and reconstructs the effective profile from them.</remarks>
@@ -223,7 +235,7 @@ public static class ClientServiceCollectionExtensions
         services.AddSingleton(sp => new RemoteInferenceDispatcher(
             new HttpClient(),
             sp.GetRequiredService<ClientSettings>().ServerUrl,
-            sp.GetRequiredService<ClientSettings>().UserId));
+            () => sp.GetRequiredService<AuthService>().GetServerToken()));
 
         services.AddSingleton<IInferenceDispatcher>(sp => new RoutingDispatcher(
             sp.GetRequiredService<InferenceDispatcher>(),

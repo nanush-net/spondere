@@ -103,18 +103,4 @@ app.Services.GetRequiredService<StreamNotifier>().Start();
 app.Services.GetRequiredService<RosterNotifier>().Start();
 app.Services.GetRequiredService<RunNotifier>().Start();
 
-// First-run bootstrap: load the shipped templates from disk and create the
-// archetype, instance, and promoted entry through the regular create paths, if
-// none exist. Runs before the host accepts traffic so the first roster fetch
-// already sees the templates.
-string templatesRoot = Path.GetFullPath("../../templates", builder.Environment.ContentRootPath);
-await TemplateBootLoader.EnsureTemplatesAsync(
-    app.Services.GetRequiredService<EntityService>(),
-    app.Services.GetRequiredService<NodeRegistry>(),
-    app.Services.GetRequiredService<TypeRegistry>(),
-    app.Services.GetRequiredService<ProjectionDefinitionRegistry>(),
-    templatesRoot,
-    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("TemplateBootLoader"),
-    app.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping);
-
 app.Run();

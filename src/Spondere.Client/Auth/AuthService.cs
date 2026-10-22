@@ -12,8 +12,9 @@ namespace Spondere.Client.Auth;
 /// key, so the material is gone rather than merely unreferenced.
 /// </para>
 /// <para>
-/// The server token is not persisted. It is reissued at every login, so a restart costs one login and leaves no
-/// credential on disk ahead of the encrypted store that is built for it.
+/// The server token is not persisted, and never will be: login mints a fresh one, so a restart costs one login and
+/// nothing has to be decrypted to get the client talking to the server again. Storing it would add a credential on
+/// disk whose only reader is a path that already has a better answer.
 /// </para>
 /// </remarks>
 internal sealed class AuthService
@@ -107,6 +108,14 @@ internal sealed class AuthService
         }
     }
 
+    /// <summary>Raised after a user is signed in.</summary>
+    /// <remarks>
+    /// A notification, not a hook: whoever subscribes must not do work on the sign-in's thread, because the
+    /// sign-in has already succeeded by the time this runs and nothing about it may be delayed or failed by a
+    /// subscriber.
+    /// </remarks>
+    internal event Action? SignedIn;
+
     /// <summary>Ends the session.</summary>
     /// <param name="sessionToken">The session token to revoke.</param>
     internal void Logout(string sessionToken)
@@ -162,6 +171,10 @@ internal sealed class AuthService
             _serverToken = attempt.AuthToken;
             _userId = attempt.UserId;
         }
+
+        // Raised outside the lock: a subscriber that asks this service anything would otherwise deadlock on the
+        // gate it just left.
+        SignedIn?.Invoke();
 
         return sessionToken;
     }

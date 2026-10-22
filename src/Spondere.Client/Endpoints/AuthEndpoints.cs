@@ -2,7 +2,6 @@ using Spondere.Client.Auth;
 
 namespace Spondere.Client.Endpoints;
 
-
 /// <summary>The client's auth endpoints, which the browser calls before it has a session.</summary>
 /// <remarks>
 /// These are the bootstrap surface: the browser cannot open a hub before it holds a session token, so these three
@@ -10,6 +9,10 @@ namespace Spondere.Client.Endpoints;
 /// unmapped auth request would be answered with the app shell.
 /// <para>
 /// Only the session token crosses back to the browser. The server token and the user id stay in this process.
+/// </para>
+/// <para>
+/// A sign-in does one thing here: it produces a session. What follows from being signed in is the concern of
+/// whoever subscribes to the session, not of the request that started it.
 /// </para>
 /// </remarks>
 internal static class AuthEndpoints
@@ -21,33 +24,18 @@ internal static class AuthEndpoints
         // Reports both facts the gate needs in one call: whether the installation has an account, and whether
         // the token this browser is holding still works. A token outlives the page but not the client process,
         // so a refresh cannot assume the stored token is live.
-        app.MapGet("/auth/status", async (
-            HttpContext context,
-            AuthService auth,
-            SessionTokenProvider sessionTokens,
-            CancellationToken ct) =>
+        app.MapGet("/auth/status", async (HttpContext context, AuthService auth, CancellationToken ct) =>
         {
-            string authorization = context.Request.Headers.Authorization.ToString();
-            string? token = authorization.StartsWith("Bearer ", StringComparison.Ordinal)
-                ? authorization["Bearer ".Length..].Trim()
-                : null;
-
-            bool sessionValid = token is not null && sessionTokens.ValidateToken(token) is not null;
+            bool sessionValid = context.User.Identity?.IsAuthenticated == true;
 
             return Results.Json(new AuthStatusBody(await auth.IsOnboardedAsync(ct), sessionValid));
         });
 
         app.MapPost("/auth/onboard", async (OnboardBody body, AuthService auth, CancellationToken ct) =>
-        {
-            SignInResult result = await auth.OnboardAsync(body.Username, body.Email, body.Password, ct);
-            return ToResponse(result);
-        });
+            ToResponse(await auth.OnboardAsync(body.Username, body.Email, body.Password, ct)));
 
         app.MapPost("/auth/login", async (LoginBody body, AuthService auth, CancellationToken ct) =>
-        {
-            SignInResult result = await auth.LoginAsync(body.Email, body.Password, ct);
-            return ToResponse(result);
-        });
+            ToResponse(await auth.LoginAsync(body.Email, body.Password, ct)));
     }
 
     private static IResult ToResponse(SignInResult result)

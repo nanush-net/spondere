@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Spondere.Abstractions.Capabilities.Interfaces;
@@ -27,7 +28,7 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
 
     private readonly HttpClient _httpClient;
     private readonly string _serverUrl;
-    private readonly string _userId;
+    private readonly Func<string?> _tokenProvider;
 
     /// <summary>The cursor position of one invocation.</summary>
     /// <remarks>Survives across the disconnect and reconnect boundary, so the client resumes from the right position. One instance per invocation, so it needs no synchronization.</remarks>
@@ -47,11 +48,11 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
         Disconnected
     }
 
-    internal RemoteInferenceDispatcher(HttpClient httpClient, string serverUrl, string userId)
+    internal RemoteInferenceDispatcher(HttpClient httpClient, string serverUrl, Func<string?> tokenProvider)
     {
         _httpClient = httpClient;
         _serverUrl = serverUrl;
-        _userId = userId;
+        _tokenProvider = tokenProvider;
     }
 
     /// <summary>Invokes inference and routes the streamed tokens to the content stream.</summary>
@@ -94,7 +95,7 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
 
         using StringContent body = new(json, Encoding.UTF8, "application/json");
         using HttpRequestMessage httpRequest = new(HttpMethod.Post, $"{_serverUrl}/inference") { Content = body };
-        httpRequest.Headers.Add("User-Id", _userId);
+        Authorize(httpRequest);
 
         HttpResponseMessage response = await _httpClient.SendAsync(
             httpRequest,
@@ -213,7 +214,7 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
     private async Task<Stream> OpenReconnectStreamAsync(string requestId, int from, CancellationToken cancellationToken)
     {
         using HttpRequestMessage httpRequest = new(HttpMethod.Get, $"{_serverUrl}/inference/{requestId}/stream?from={from}");
-        httpRequest.Headers.Add("User-Id", _userId);
+        Authorize(httpRequest);
 
         HttpResponseMessage response = await _httpClient.SendAsync(
             httpRequest,
@@ -226,6 +227,17 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
         response.EnsureSuccessStatusCode();
 
         return await response.Content.ReadAsStreamAsync(cancellationToken);
+    }
+
+    /// <summary>Attaches this client's auth token to a request.</summary>
+    /// <remarks>Read per request, so a reconnect after signing in carries the token that login produced.</remarks>
+    /// <param name="request">The request to authorize.</param>
+    private void Authorize(HttpRequestMessage request)
+    {
+        string? token = _tokenProvider();
+
+        if (token is not null)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
     }
 
     /// <summary>Parses one wire-format line.</summary>

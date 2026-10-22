@@ -15,9 +15,9 @@ using Spondere.Server.Stores;
 // tips, create the shared sequencer, compose the store registries and the event
 // stream service, wire inference dispatch, and start the HTTP host. The server
 // owns seq assignment and durability; the client never assigns seq. Storage
-// paths are {dataRoot}/{userId}/... selected by the User-Id header, defaulting
-// to "default". Pools and credentials are the exception: they are one catalog
-// shared by every client, so they sit directly under the data root.
+// paths are {dataRoot}/{userId}/..., where the user is the one the request's
+// auth token names. Pools and credentials are the exception: they are one
+// catalog shared by every client, so they sit directly under the data root.
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.AddSimpleConsole(options => options.SingleLine = true);
@@ -107,6 +107,10 @@ builder.WebHost.ConfigureKestrel(options =>
     options.ConfigureHttpsDefaults(https => https.ServerCertificate = serverCertificate));
 
 WebApplication app = builder.Build();
+
+// Every route below refuses a caller without a token this server issued. The auth routes exempt themselves, so
+// this is registered once and applies to whatever is mapped after it.
+app.UseMiddleware<AuthTokenValidator>();
 
 app.MapAuthEndpoints(
     userStore,

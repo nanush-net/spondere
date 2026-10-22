@@ -3,6 +3,7 @@ using Spondere.Abstractions.Events;
 using Spondere.Core.Entities;
 using Spondere.Core.Events;
 using Spondere.Core.Persistence;
+using Spondere.Server.Auth;
 using Spondere.Server.Stores;
 
 namespace Spondere.Server.Endpoints;
@@ -11,7 +12,7 @@ namespace Spondere.Server.Endpoints;
 /// <remarks>
 /// Stream creation is a compound act, so it does not follow the generic entity store route pattern. Append
 /// and read delegate to the event stream service, which holds the stream's tape store.
-/// Every request is scoped to the user named by the User-Id header.
+/// Every request is scoped to the user the request's auth token names.
 /// </remarks>
 internal static class EventStreamEndpoints
 {
@@ -36,7 +37,7 @@ internal static class EventStreamEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        string userId = ContentStoreEndpoints.GetUserId(context);
+        string userId = AuthTokenValidator.UserIdOf(context);
         EventStream eventStream = await service.CreateAsync(userId, request.Name, request.InstanceRef, cancellationToken);
         return Results.Json(eventStream);
     }
@@ -46,7 +47,7 @@ internal static class EventStreamEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        string userId = ContentStoreEndpoints.GetUserId(context);
+        string userId = AuthTokenValidator.UserIdOf(context);
         EntityStoreFilter? filter = BuildFilter(context);
         IReadOnlyList<EventStream> eventStreams = await service.ListAsync(userId, filter, cancellationToken);
         return Results.Json(eventStreams);
@@ -58,7 +59,7 @@ internal static class EventStreamEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        string userId = ContentStoreEndpoints.GetUserId(context);
+        string userId = AuthTokenValidator.UserIdOf(context);
         EventStream? eventStream = await service.ReadAsync(userId, eventStreamId, cancellationToken);
         return eventStream is not null ? Results.Json(eventStream) : Results.NotFound();
     }
@@ -70,7 +71,7 @@ internal static class EventStreamEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        string userId = ContentStoreEndpoints.GetUserId(context);
+        string userId = AuthTokenValidator.UserIdOf(context);
         EventStream? renamed = await service.RenameAsync(userId, eventStreamId, request.Name, cancellationToken);
         return renamed is not null ? Results.Json(renamed) : Results.NotFound();
     }
@@ -82,7 +83,7 @@ internal static class EventStreamEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        string userId = ContentStoreEndpoints.GetUserId(context);
+        string userId = AuthTokenValidator.UserIdOf(context);
         EventEnvelope persisted = await service.AppendAsync(userId, eventStreamId, envelope, cancellationToken);
         return Results.Json(persisted);
     }
@@ -94,7 +95,7 @@ internal static class EventStreamEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        string userId = ContentStoreEndpoints.GetUserId(context);
+        string userId = AuthTokenValidator.UserIdOf(context);
         IReadOnlyList<string> lines = await service.ReadAfterAsync(userId, eventStreamId, seq, cancellationToken);
         return Results.Json(lines);
     }
@@ -105,7 +106,7 @@ internal static class EventStreamEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        string userId = ContentStoreEndpoints.GetUserId(context);
+        string userId = AuthTokenValidator.UserIdOf(context);
         IReadOnlyList<string> lines = await service.ReadAllAsync(userId, eventStreamId, cancellationToken);
         return Results.Json(lines);
     }
@@ -116,7 +117,7 @@ internal static class EventStreamEndpoints
         HttpContext context,
         CancellationToken cancellationToken)
     {
-        string userId = ContentStoreEndpoints.GetUserId(context);
+        string userId = AuthTokenValidator.UserIdOf(context);
         bool deleted = await service.DeleteAsync(userId, eventStreamId, cancellationToken);
         return deleted ? Results.Ok() : Results.NotFound();
     }

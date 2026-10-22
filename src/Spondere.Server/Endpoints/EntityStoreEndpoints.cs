@@ -1,6 +1,7 @@
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Persistence;
+using Spondere.Server.Auth;
 using Spondere.Server.Stores;
 
 namespace Spondere.Server.Endpoints;
@@ -8,7 +9,7 @@ namespace Spondere.Server.Endpoints;
 /// <summary>The HTTP endpoints that serve entity store operations.</summary>
 /// <remarks>
 /// One generic mapping serves every CRUD operation of an entity type, so adding an entity type is one line.
-/// Every request is scoped to the user named by the User-Id header. The HTTP JSON options are configured once
+/// Every request is scoped to the user the request's auth token names. The HTTP JSON options are configured once
 /// at startup and use snake-case naming.
 /// </remarks>
 internal static class EntityStoreEndpoints
@@ -31,7 +32,7 @@ internal static class EntityStoreEndpoints
     {
         app.MapPost($"/{routePrefix}", async (T entity, HttpContext ctx, CancellationToken ct) =>
         {
-            string userId = ContentStoreEndpoints.GetUserId(ctx);
+            string userId = AuthTokenValidator.UserIdOf(ctx);
             IEntityStore<T> entityStore = getStore(userId);
             T created = await entityStore.CreateAsync(entity, ct);
             return Results.Json(created);
@@ -39,7 +40,7 @@ internal static class EntityStoreEndpoints
 
         app.MapGet($"/{routePrefix}", async (HttpContext ctx, CancellationToken ct) =>
         {
-            string userId = ContentStoreEndpoints.GetUserId(ctx);
+            string userId = AuthTokenValidator.UserIdOf(ctx);
             IEntityStore<T> entityStore = getStore(userId);
             EntityStoreFilter? filter = BuildFilter(ctx);
             IReadOnlyList<T> entities = await entityStore.ListAsync(filter, ct);
@@ -48,7 +49,7 @@ internal static class EntityStoreEndpoints
 
         app.MapGet($"/{routePrefix}/{{id}}", async (string id, HttpContext ctx, CancellationToken ct) =>
         {
-            string userId = ContentStoreEndpoints.GetUserId(ctx);
+            string userId = AuthTokenValidator.UserIdOf(ctx);
             IEntityStore<T> entityStore = getStore(userId);
             T? entity = await entityStore.ReadAsync(id, ct);
             return entity is not null ? Results.Json(entity) : Results.NotFound();
@@ -61,7 +62,7 @@ internal static class EntityStoreEndpoints
             if (bodyId != id)
                 return Results.BadRequest($"Route ID '{id}' does not match entity ID '{bodyId}'.");
 
-            string userId = ContentStoreEndpoints.GetUserId(ctx);
+            string userId = AuthTokenValidator.UserIdOf(ctx);
             IEntityStore<T> entityStore = getStore(userId);
             T updated = await entityStore.UpdateAsync(entity, ct);
             return Results.Json(updated);
@@ -69,7 +70,7 @@ internal static class EntityStoreEndpoints
 
         app.MapDelete($"/{routePrefix}/{{id}}", async (string id, HttpContext ctx, CancellationToken ct) =>
         {
-            string userId = ContentStoreEndpoints.GetUserId(ctx);
+            string userId = AuthTokenValidator.UserIdOf(ctx);
             IEntityStore<T> entityStore = getStore(userId);
             bool deleted = await entityStore.DeleteAsync(id, ct);
             return deleted ? Results.Ok() : Results.NotFound();

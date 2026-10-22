@@ -5,9 +5,9 @@ namespace Spondere.Server.Endpoints;
 
 /// <summary>The HTTP endpoints that serve the server-scope pool.</summary>
 /// <remarks>
-/// The pool is one catalog shared by every client, so these endpoints take no user header: a pool is curated
-/// catalog data, not user data. The store owns the directory and its atomic writes; these endpoints are thin
-/// delegates over it.
+/// The pool is one catalog shared by every client, so a request here names no user: a pool is curated catalog
+/// data, not user data. The store owns the directory and its atomic writes; these endpoints are thin delegates
+/// over it.
 /// </remarks>
 internal static class PoolEndpoints
 {
