@@ -6,6 +6,7 @@ using Spondere.Abstractions.Inference;
 using Spondere.Core.Crypto;
 using Spondere.Core.Persistence;
 using Spondere.Inference;
+using Spondere.Server.Auth;
 using Spondere.Server.Endpoints;
 using Spondere.Server.Inference;
 using Spondere.Server.Stores;
@@ -52,6 +53,14 @@ ContentStoreRegistry contentStoreRegistry = new(root);
 FilePoolStore poolStore = new(Path.Combine(root, "pools"));
 FileSecretStore secretStore = new(Path.Combine(root, "secrets"));
 
+UserStore userStore = await UserStore.LoadAsync(Path.Combine(root, "users.json"), CancellationToken.None);
+AuthTokenRegistry authTokenRegistry = await AuthTokenRegistry.LoadAsync(
+    Path.Combine(root, "auth-tokens.json"), CancellationToken.None);
+LoginThrottle loginThrottle = new();
+
+builder.Services.AddSingleton(userStore);
+builder.Services.AddSingleton(authTokenRegistry);
+builder.Services.AddSingleton(loginThrottle);
 builder.Services.AddSingleton(sequencer);
 builder.Services.AddSingleton(contentStoreRegistry);
 builder.Services.AddSingleton(storeRegistry);
@@ -88,6 +97,12 @@ builder.WebHost.ConfigureKestrel(options =>
     options.ConfigureHttpsDefaults(https => https.ServerCertificate = serverCertificate));
 
 WebApplication app = builder.Build();
+
+app.MapAuthEndpoints(
+    userStore,
+    authTokenRegistry,
+    loginThrottle,
+    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("AuthEndpoints"));
 
 app.MapEventStreamEndpoints(app.Services.GetRequiredService<EventStreamService>());
 app.MapContentStoreEndpoints();

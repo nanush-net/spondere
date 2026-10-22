@@ -1,0 +1,90 @@
+/* =========================================================================
+   Auth gate - onboarding and sign-in
+   Shown before the app shell: the browser has no session token yet, so the
+   hubs must not start. One centred card on the app background.
+   ========================================================================= */
+
+.auth-gate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  width: 100%;
+  background: var(--color-bg-0);
+}
+
+.auth-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+  width: 360px;
+  padding: var(--space-xl);
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-m);
+}
+
+.auth-card-title {
+  font-family: var(--font-display);
+  font-size: var(--font-size-l);
+  color: var(--color-text);
+}
+
+.auth-card-subtitle {
+  font-size: var(--font-size-s);
+  color: var(--color-text-subtle);
+}
+
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.auth-field-label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.auth-field input {
+  width: 100%;
+  padding: var(--space-m);
+  background: var(--color-bg-3);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+}
+
+.auth-field input:focus {
+  outline: none;
+  border-color: var(--color-hairline-strong);
+}
+
+.auth-submit {
+  padding: var(--space-m);
+  background: var(--color-bg-3);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+}
+
+.auth-submit:hover:not(:disabled) {
+  background: var(--color-bg-2);
+}
+
+.auth-submit:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.auth-error {
+  font-size: var(--font-size-s);
+  color: var(--color-danger, #d9534f);
+}

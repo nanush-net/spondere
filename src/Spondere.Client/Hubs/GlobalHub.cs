@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Nodes;
@@ -24,6 +25,7 @@ namespace Spondere.Client.Hubs;
 /// and manages no groups of its own. Pool entry mutations return the affected entry; the UI invalidates its
 /// query cache.
 /// </remarks>
+[Authorize]
 public sealed class GlobalHub : Hub
 {
     private readonly EntityService _entityService;

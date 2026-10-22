@@ -43,6 +43,7 @@
 @import './components/canvas/node-inspector.css';
 @import './components/canvas/node-context-menu.css';
 @import './components/canvas/validation-panel.css';
+@import './components/auth/auth-gate.css';
 
 /* -----------------------------------------------------------------------
    Font face declarations

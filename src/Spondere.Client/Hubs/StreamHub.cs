@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Spondere.Client.Projections;
 using Spondere.Client.Services;
@@ -10,6 +11,7 @@ namespace Spondere.Client.Hubs;
 /// The scope is per stream: projection state, token streaming, and run state belong to one open viewport, which
 /// joins a group named for its stream. The hub is a thin pass-through to the client services.
 /// </remarks>
+[Authorize]
 public sealed class StreamHub : Hub
 {
     private readonly ProjectionService _projectionService;

@@ -8,6 +8,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
 using Spondere.Abstractions.Triggers;
+using Spondere.Client.Auth;
 using Spondere.Client.Configuration;
 using Spondere.Client.Events;
 using Spondere.Client.Hubs;
@@ -43,6 +44,7 @@ public static class ClientServiceCollectionExtensions
     {
         services.AddSingleton(settings);
 
+        AddAuth(services, settings);
         AddTransport(services, settings);
         AddEntityStores(services, settings);
         AddPoolServices(services);
@@ -289,6 +291,21 @@ public static class ClientServiceCollectionExtensions
         });
 
         services.AddSingleton(_ => new TriggerRouter());
+    }
+
+    /// <summary>Registers the auth services: the session tokens, the server auth client, and the service that holds the key material.</summary>
+    /// <remarks>The auth client reaches the server's auth routes, which are the only routes reachable before a server token exists.</remarks>
+    /// <param name="services">The service collection to add to.</param>
+    /// <param name="settings">The client's configuration.</param>
+    private static void AddAuth(IServiceCollection services, ClientSettings settings)
+    {
+        services.AddSingleton<SessionTokenProvider>();
+        services.AddSingleton(sp => new AuthClient(
+            new HttpClient(),
+            settings.ServerUrl));
+        services.AddSingleton(sp => new AuthService(
+            sp.GetRequiredService<AuthClient>(),
+            sp.GetRequiredService<SessionTokenProvider>()));
     }
 
     /// <summary>Registers the notifiers that bridge service events to hub push.</summary>

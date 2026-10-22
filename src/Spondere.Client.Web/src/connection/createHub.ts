@@ -1,5 +1,6 @@
 import { HubConnectionBuilder, type HubConnection } from "@microsoft/signalr";
 import type { QueryClient } from "@tanstack/react-query";
+import { currentSessionToken } from "../store/authStore";
 
 interface HubCallbacks {
   onReconnecting?: () => void;
@@ -20,7 +21,11 @@ export function createHub(
   callbacks: HubCallbacks = {},
 ): HubConnection {
   const connection = new HubConnectionBuilder()
-    .withUrl(url)
+    // The session token rides the handshake. SignalR puts it on the query string
+    // for a WebSocket, because a handshake cannot set request headers; the client
+    // process reads it from there. Read at connect time, so a reconnect after a
+    // re-login picks up the new token.
+    .withUrl(url, { accessTokenFactory: () => currentSessionToken() ?? "" })
     .withAutomaticReconnect(RECONNECT_BACKOFF)
     .build();
 

@@ -3,7 +3,10 @@
 // gate, tools, and projections.
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authentication;
+using Spondere.Client.Auth;
 using Spondere.Client.Configuration;
+using Spondere.Client.Endpoints;
 using Spondere.Client.Hubs;
 using Spondere.Client.Projections;
 using Spondere.Client.Services;
@@ -41,6 +44,15 @@ ITrustStoreInstaller trustStore = TrustStoreInstallers.ForCurrentPlatform();
 if (!await trustStore.IsInstalledAsync(clientCertificates.caRoot, CancellationToken.None))
     await trustStore.InstallAsync(clientCertificates.caRoot, CancellationToken.None);
 
+// Authentication. Every request is authenticated by the opaque session token the browser carries, whether it
+// arrives in the authorization header or, for a hub's WebSocket handshake, in the query string.
+builder.Services
+    .AddAuthentication(SessionTokenAuthenticationHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, SessionTokenAuthenticationHandler>(
+        SessionTokenAuthenticationHandler.SchemeName,
+        configureOptions: null);
+builder.Services.AddAuthorization();
+
 // SignalR. The hub protocol keeps its own JsonSerializerOptions (camelCase for
 // the JS boundary, distinct from SpondereJson's snake_case storage format);
 // string enums are added on top so the browser sees "Embedded"/"Pool", not 0/1.
@@ -72,12 +84,19 @@ WebApplication app = builder.Build();
 // Static files (production: Vite build output in artifacts/wwwroot).
 app.UseStaticFiles();
 
+app.UseAuthentication();
+app.UseAuthorization();
+
+// Auth bootstrap routes. Mapped before the fallback, otherwise an unmapped auth request is answered with the
+// app shell instead of a status.
+app.MapClientAuthEndpoints();
+
+// Hub endpoints. Both hubs require a session: the browser has no business invoking one before it has signed in.
+app.MapHub<GlobalHub>("/hubs/roster").RequireAuthorization();
+app.MapHub<StreamHub>("/hubs/stream").RequireAuthorization();
+
 // SPA fallback for deep links.
 app.MapFallbackToFile("index.html");
-
-// Hub endpoints.
-app.MapHub<GlobalHub>("/hubs/roster");
-app.MapHub<StreamHub>("/hubs/stream");
 
 // Start the projection push bridge.
 app.Services.GetRequiredService<StreamNotifier>().Start();
