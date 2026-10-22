@@ -10,7 +10,7 @@ namespace Spondere.Client.Configuration;
 public sealed class ClientSettings
 {
     /// <summary>The base URL of the Spondere server.</summary>
-    public string ServerUrl { get; set; } = "http://localhost:9192";
+    public string ServerUrl { get; set; } = "https://localhost:9192";
 
     /// <summary>The id of the user this client acts as.</summary>
     public string UserId { get; set; } = "default";

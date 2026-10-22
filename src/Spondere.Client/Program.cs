@@ -1,12 +1,14 @@
 // Spondere client process - ASP.NET Core host. Serves the web UI assets and
 // hosts the SignalR hubs that bridge the browser to the client-side engine,
 // gate, tools, and projections.
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json.Serialization;
 using Spondere.Client.Configuration;
 using Spondere.Client.Hubs;
 using Spondere.Client.Projections;
 using Spondere.Client.Services;
 using Spondere.Config;
+using Spondere.Core.Crypto;
 using Spondere.Engine.Registries;
 
 // The web root lives in the repo-level artifacts/ tree (git-ignored build
@@ -22,6 +24,22 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationO
 ClientSettings settings = builder.Configuration
     .GetSection("Client")
     .Get<ClientSettings>()!;
+
+// The client's own certificate authority, separate from the server's. It exists so the browser
+// can reach this process over HTTPS; the server's certificate plays no part in it.
+string certDirectory = Path.Combine(
+    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".spondere", "certs");
+CertificateAuthority certificateAuthority = new(certDirectory, "Spondere Client");
+(X509Certificate2 caRoot, X509Certificate2 component) clientCertificates =
+    await certificateAuthority.LoadAsync(CancellationToken.None)
+    ?? await certificateAuthority.GenerateAsync(CancellationToken.None);
+
+// The browser reaches this process over HTTPS, so its root has to be in the OS trust store or
+// the browser shows a warning on every visit. This is the client's only elevation prompt; the
+// check runs every start because a store can be reset between runs.
+ITrustStoreInstaller trustStore = TrustStoreInstallers.ForCurrentPlatform();
+if (!await trustStore.IsInstalledAsync(clientCertificates.caRoot, CancellationToken.None))
+    await trustStore.InstallAsync(clientCertificates.caRoot, CancellationToken.None);
 
 // SignalR. The hub protocol keeps its own JsonSerializerOptions (camelCase for
 // the JS boundary, distinct from SpondereJson's snake_case storage format);
@@ -43,6 +61,11 @@ builder.Services.AddSpondereClient(settings);
 builder.Services.AddProjectionService(action => action());
 
 builder.Services.AddRunService();
+
+// The listener's certificate comes from the user's certificate directory, so it is configured
+// here rather than in the settings file, which cannot name a path that varies per installation.
+builder.WebHost.ConfigureKestrel(options =>
+    options.ConfigureHttpsDefaults(https => https.ServerCertificate = clientCertificates.component));
 
 WebApplication app = builder.Build();
 

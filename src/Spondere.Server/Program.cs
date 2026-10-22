@@ -1,7 +1,9 @@
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Inference;
+using Spondere.Core.Crypto;
 using Spondere.Core.Persistence;
 using Spondere.Inference;
 using Spondere.Server.Endpoints;
@@ -33,6 +35,12 @@ string dataRoot = builder.Configuration["DataRoot"]
 
 string root = Path.GetFullPath(dataRoot, builder.Environment.ContentRootPath);
 Directory.CreateDirectory(root);
+
+// The server's own certificate authority. The server has no browser, so nothing here touches
+// the OS trust store: the certificate exists for the client to validate on its side.
+CertificateAuthority certificateAuthority = new(Path.Combine(root, "certs"), "Spondere Server");
+X509Certificate2 serverCertificate = (await certificateAuthority.LoadAsync(CancellationToken.None)
+    ?? await certificateAuthority.GenerateAsync(CancellationToken.None)).component;
 
 long floor = Math.Max(
     EventSequencer.LoadCursor(root),
@@ -73,6 +81,11 @@ builder.Services.AddSingleton(sp => new InferenceDispatcher(
     sp.GetRequiredService<IInferenceAdapterRegistry>(),
     sp.GetRequiredService<ISecretStore>(),
     sp.GetRequiredService<ILogger<InferenceDispatcher>>()));
+
+// The listener's certificate comes from the data root, so it is configured here rather than in
+// the settings file, which cannot name a path that varies per installation.
+builder.WebHost.ConfigureKestrel(options =>
+    options.ConfigureHttpsDefaults(https => https.ServerCertificate = serverCertificate));
 
 WebApplication app = builder.Build();
 
