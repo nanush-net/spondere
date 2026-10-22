@@ -8,6 +8,11 @@ namespace Spondere.Core.Persistence;
 /// <remarks>
 /// The file holds an object rather than a bare string, so a provider needing more than one credential field
 /// can be added without changing the format. Every write is atomic.
+/// <para>
+/// This store writes credentials in the clear. Both hosts use it through <see cref="ProtectedSecretStore"/>, which
+/// keeps its file naming and deletion and replaces its read and write; nothing should reach a credential file
+/// through this class alone.
+/// </para>
 /// Credentials are keyed by the endpoint entry's unqualified id, which is unique across a type's pools, so a
 /// pool entry never carries a secret name.
 /// </remarks>
@@ -98,6 +103,23 @@ public sealed class FileSecretStore : ISecretStore
         return Task.FromResult(true);
     }
 
+    /// <summary>Gets the file a credential is stored in, refusing an id it cannot name.</summary>
+    /// <remarks>This store owns the naming rule, so a wrapper that stores the file itself asks for the path here rather than repeating the rule.</remarks>
+    /// <param name="endpointEntryId">The endpoint entry's id, unqualified.</param>
+    /// <returns>The path the credential is stored at. Never null.</returns>
+    /// <exception cref="ArgumentException">The id is not usable as a file name.</exception>
+    internal string SecretFilePath(string endpointEntryId)
+    {
+        // The id becomes a file name, so the store refuses one it cannot name. The pool layer already rejects
+        // such an id on write; this is the second boundary, for a caller that reaches the store directly. Without
+        // it an id carrying a path separator writes outside this directory, or fails on a directory that does not
+        // exist - both of which are storage defects, not user mistakes.
+        if (!PoolReferenceId.IsValidEntryId(endpointEntryId))
+            throw new ArgumentException(PoolReferenceId.EntryIdRuleMessage(endpointEntryId), nameof(endpointEntryId));
+
+        return Path.Combine(_secretsDirectory, $"{endpointEntryId}.json");
+    }
+
     private async Task<SecretFile?> ReadAsync(string endpointEntryId, CancellationToken cancellationToken)
     {
         string path = SecretFilePath(endpointEntryId);
@@ -113,18 +135,6 @@ public sealed class FileSecretStore : ISecretStore
         Directory.CreateDirectory(_secretsDirectory);
         string json = JsonSerializer.Serialize(secret, SpondereJson.Options);
         await AtomicWrite.WriteAllTextAsync(SecretFilePath(endpointEntryId), json, cancellationToken);
-    }
-
-    private string SecretFilePath(string endpointEntryId)
-    {
-        // The id becomes a file name, so the store refuses one it cannot name. The pool layer already rejects
-        // such an id on write; this is the second boundary, for a caller that reaches the store directly. Without
-        // it an id carrying a path separator writes outside this directory, or fails on a directory that does not
-        // exist - both of which are storage defects, not user mistakes.
-        if (!PoolReferenceId.IsValidEntryId(endpointEntryId))
-            throw new ArgumentException(PoolReferenceId.EntryIdRuleMessage(endpointEntryId), nameof(endpointEntryId));
-
-        return Path.Combine(_secretsDirectory, $"{endpointEntryId}.json");
     }
 
     /// <summary>One endpoint's stored credential.</summary>

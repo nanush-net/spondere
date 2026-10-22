@@ -145,7 +145,13 @@ public sealed class CertificateAuthority
         return X509CertificateLoader.LoadPkcs12(pfx, password: null);
     }
 
-    private static void RestrictToCurrentUser(string path)
+    /// <summary>Restricts a stored key file to the account that runs this process.</summary>
+    /// <remarks>
+    /// One rule for every file holding key material: the certificate bundles and the store key are protected the
+    /// same way, so a change to how a key file is closed to other accounts happens here and nowhere else.
+    /// </remarks>
+    /// <param name="path">The file to restrict.</param>
+    internal static void RestrictToCurrentUser(string path)
     {
         if (OperatingSystem.IsWindows())
         {

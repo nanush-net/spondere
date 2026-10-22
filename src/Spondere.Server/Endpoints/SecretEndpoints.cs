@@ -12,8 +12,9 @@ namespace Spondere.Server.Endpoints;
 /// only.
 /// </para>
 /// <para>
-/// Nothing on this path encrypts the credential or authenticates the caller. This endpoint carries a long-lived
-/// provider key in the clear and accepts any caller. Do not expose this process beyond loopback.
+/// The credential is sealed before it reaches the disk, so a copy of the data directory does not carry a provider
+/// key in the clear. The request itself does: this endpoint accepts any caller, so do not expose this process
+/// beyond loopback.
 /// </para>
 /// </remarks>
 internal static class SecretEndpoints
@@ -21,7 +22,7 @@ internal static class SecretEndpoints
     /// <summary>Maps the credential endpoints.</summary>
     /// <param name="app">The application to map onto.</param>
     /// <param name="store">The server-scope credential store.</param>
-    internal static void MapSecretEndpoints(this WebApplication app, FileSecretStore store)
+    internal static void MapSecretEndpoints(this WebApplication app, ProtectedSecretStore store)
     {
         app.MapPost("/secrets/{entryId}", async (string entryId, SecretBody body, CancellationToken ct) =>
         {

@@ -103,6 +103,12 @@ public static class ClientServiceCollectionExtensions
         services.AddSingleton(sp => new FileSecretStore(
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".spondere", "secrets")));
 
+        // The local store is sealed with the key the signed-in user's password derives, so it opens only while
+        // that user is signed in. Until then the provider answers null and the store stays locked.
+        services.AddSingleton(sp => new ProtectedSecretStore(
+            sp.GetRequiredService<FileSecretStore>(),
+            () => sp.GetRequiredService<AuthService>().GetSessionKey()));
+
         services.AddSingleton(sp => new RemoteSecretStore(
             sp.GetRequiredService<ServerTransport>()));
 
@@ -110,7 +116,7 @@ public static class ClientServiceCollectionExtensions
         // is registered as ISecretStore: two implementations of one interface would make the dispatcher's
         // resolution order-dependent, and a credential written to the wrong host is the defect this prevents.
         services.AddSingleton(sp => new SecretService(
-            sp.GetRequiredService<FileSecretStore>(),
+            sp.GetRequiredService<ProtectedSecretStore>(),
             sp.GetRequiredService<RemoteSecretStore>()));
 
         services.AddSingleton<IPoolEntryProvider>(sp => sp.GetRequiredService<PoolService>());
@@ -211,7 +217,7 @@ public static class ClientServiceCollectionExtensions
         services.AddSingleton(sp => new InferenceDispatcher(
             new HttpClient(),
             sp.GetRequiredService<IInferenceAdapterRegistry>(),
-            sp.GetRequiredService<FileSecretStore>(),
+            sp.GetRequiredService<ProtectedSecretStore>(),
             sp.GetRequiredService<ILogger<InferenceDispatcher>>()));
 
         services.AddSingleton(sp => new RemoteInferenceDispatcher(

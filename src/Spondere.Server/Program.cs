@@ -51,7 +51,16 @@ EventSequencer sequencer = new(root, floor);
 StoreRegistry storeRegistry = new(root);
 ContentStoreRegistry contentStoreRegistry = new(root);
 FilePoolStore poolStore = new(Path.Combine(root, "pools"));
-FileSecretStore secretStore = new(Path.Combine(root, "secrets"));
+
+// The server's credential store is sealed with a key of its own, not with a user password: it has to dispatch
+// inference after a restart with nobody signed in. The key is loaded here, before the host accepts traffic, so
+// no request waits on the file.
+ServerKeyProvider serverKeyProvider = new(Path.Combine(root, "certs"));
+await serverKeyProvider.LoadAsync(CancellationToken.None);
+
+ProtectedSecretStore secretStore = new(
+    new FileSecretStore(Path.Combine(root, "secrets")),
+    () => serverKeyProvider.Key);
 
 UserStore userStore = await UserStore.LoadAsync(Path.Combine(root, "users.json"), CancellationToken.None);
 AuthTokenRegistry authTokenRegistry = await AuthTokenRegistry.LoadAsync(
@@ -59,6 +68,7 @@ AuthTokenRegistry authTokenRegistry = await AuthTokenRegistry.LoadAsync(
 LoginThrottle loginThrottle = new();
 
 builder.Services.AddSingleton(userStore);
+builder.Services.AddSingleton(serverKeyProvider);
 builder.Services.AddSingleton(authTokenRegistry);
 builder.Services.AddSingleton(loginThrottle);
 builder.Services.AddSingleton(sequencer);
