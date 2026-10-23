@@ -626,7 +626,10 @@ public sealed class GlobalHub : Hub
     {
         PoolEntry poolEntry = new() { Id = entry.Id, Properties = entry.Properties };
         await _poolService.AddEntryAsync(poolId, poolEntry, Context.ConnectionAborted);
-        return ToPoolEntryDto(poolEntry);
+
+        // The store may have rewritten the entry, so the reply is read back rather than echoed: the UI shows what
+        // was saved, not what was typed.
+        return await ReadBackAsync(poolId, poolEntry.Id);
     }
 
     /// <summary>Updates an entry in a pool.</summary>
@@ -637,7 +640,7 @@ public sealed class GlobalHub : Hub
     {
         PoolEntry poolEntry = new() { Id = entry.Id, Properties = entry.Properties };
         await _poolService.UpdateEntryAsync(poolId, poolEntry, Context.ConnectionAborted);
-        return ToPoolEntryDto(poolEntry);
+        return await ReadBackAsync(poolId, poolEntry.Id);
     }
 
     /// <summary>Replaces an entry in a pool, allowing its id to change.</summary>
@@ -650,7 +653,7 @@ public sealed class GlobalHub : Hub
     {
         PoolEntry poolEntry = new() { Id = entry.Id, Properties = entry.Properties };
         await _poolService.RenameEntryAsync(poolId, originalId, poolEntry, Context.ConnectionAborted);
-        return ToPoolEntryDto(poolEntry);
+        return await ReadBackAsync(poolId, poolEntry.Id);
     }
 
     /// <summary>Removes an entry from a pool.</summary>
@@ -659,6 +662,26 @@ public sealed class GlobalHub : Hub
     /// <returns>A task that completes when the removal is done.</returns>
     public Task RemovePoolEntry(string poolId, string entryId)
         => _poolService.RemoveEntryAsync(poolId, entryId, Context.ConnectionAborted);
+
+    /// <summary>Reads a just-written entry back out of its pool.</summary>
+    /// <remarks>
+    /// A write can rewrite what it stores - an endpoint's base URL gains its scheme - so the reply carries the
+    /// stored entry rather than the one the caller sent. A missing entry means the store did not keep it, which no
+    /// write path does, so it is reported rather than answered with an empty value.
+    /// </remarks>
+    /// <param name="poolId">The pool's immutable id.</param>
+    /// <param name="entryId">The id of the entry that was written.</param>
+    /// <returns>The stored entry. Never null.</returns>
+    /// <exception cref="InvalidOperationException">The pool no longer holds the entry.</exception>
+    private async Task<PoolEntryDto> ReadBackAsync(string poolId, string entryId)
+    {
+        PoolEntry? stored = await _poolService.GetEntryAsync(poolId, entryId, Context.ConnectionAborted);
+
+        if (stored is null)
+            throw new InvalidOperationException($"Pool '{poolId}' did not keep entry '{entryId}'.");
+
+        return ToPoolEntryDto(stored);
+    }
 
     private static PoolDescriptorDto ToPoolDescriptorDto(PoolDescriptor descriptor) =>
         new(descriptor.Id, descriptor.Name, descriptor.TypeName, descriptor.PoolType);

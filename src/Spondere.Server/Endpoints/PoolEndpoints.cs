@@ -1,5 +1,6 @@
 using Spondere.Abstractions.Types;
 using Spondere.Core.Persistence;
+using Spondere.Inference;
 
 namespace Spondere.Server.Endpoints;
 
@@ -71,10 +72,13 @@ internal static class PoolEndpoints
             if (!PoolReferenceId.IsValidEntryId(entry.Id))
                 return Results.BadRequest(PoolReferenceId.EntryIdRuleMessage(entry.Id));
 
+            if (!TryNormalize(entry, out PoolEntry normalized, out string? rejected))
+                return Results.BadRequest(rejected);
+
             try
             {
-                await store.AddEntryAsync(poolId, entry, ct);
-                return Results.Json(entry);
+                await store.AddEntryAsync(poolId, normalized, ct);
+                return Results.Json(normalized);
             }
             catch (InvalidOperationException ex)
             {
@@ -90,10 +94,13 @@ internal static class PoolEndpoints
             if (!PoolReferenceId.IsValidEntryId(entry.Id))
                 return Results.BadRequest(PoolReferenceId.EntryIdRuleMessage(entry.Id));
 
+            if (!TryNormalize(entry, out PoolEntry normalized, out string? rejected))
+                return Results.BadRequest(rejected);
+
             try
             {
-                await store.UpdateEntryAsync(poolId, entry, ct);
-                return Results.Json(entry);
+                await store.UpdateEntryAsync(poolId, normalized, ct);
+                return Results.Json(normalized);
             }
             catch (InvalidOperationException ex)
             {
@@ -106,10 +113,13 @@ internal static class PoolEndpoints
             if (!PoolReferenceId.IsValidEntryId(entry.Id))
                 return Results.BadRequest(PoolReferenceId.EntryIdRuleMessage(entry.Id));
 
+            if (!TryNormalize(entry, out PoolEntry normalized, out string? rejected))
+                return Results.BadRequest(rejected);
+
             try
             {
-                await store.RenameEntryAsync(poolId, entryId, entry, ct);
-                return Results.Json(entry);
+                await store.RenameEntryAsync(poolId, entryId, normalized, ct);
+                return Results.Json(normalized);
             }
             catch (InvalidOperationException ex)
             {
@@ -122,6 +132,31 @@ internal static class PoolEndpoints
             await store.RemoveEntryAsync(poolId, entryId, ct);
             return Results.Ok();
         });
+    }
+
+    /// <summary>Rewrites an entry into the form it is stored in, reporting a base URL that cannot be used.</summary>
+    /// <remarks>
+    /// A rejected address is a request defect, not a conflict, so it answers as a bad request with the message the
+    /// rule produced. The client applies the same rule before it gets here; this path is reachable directly.
+    /// </remarks>
+    /// <param name="entry">The entry a request carried.</param>
+    /// <param name="normalized">The entry to store, when the rule accepts it.</param>
+    /// <param name="rejected">The reason the entry was refused, when it was.</param>
+    /// <returns>True when the entry was normalized; false when it must be refused.</returns>
+    private static bool TryNormalize(PoolEntry entry, out PoolEntry normalized, out string? rejected)
+    {
+        try
+        {
+            normalized = EndpointPoolTypeDefinition.NormalizeEntry(entry);
+            rejected = null;
+            return true;
+        }
+        catch (InvalidOperationException ex)
+        {
+            normalized = entry;
+            rejected = ex.Message;
+            return false;
+        }
     }
 
     /// <summary>Request body for creating a pool.</summary>

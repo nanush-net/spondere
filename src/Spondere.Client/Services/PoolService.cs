@@ -1,6 +1,7 @@
 using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
 using Spondere.Config;
+using Spondere.Inference;
 
 namespace Spondere.Client.Services;
 
@@ -181,7 +182,8 @@ public sealed class PoolService : IPoolEntryProvider
         PoolDescriptor descriptor = await RequirePoolAsync(poolId, cancellationToken);
         EnsureValidEntry(descriptor, entry);
 
-        await StoreOf(descriptor.PoolType).AddEntryAsync(poolId, entry, cancellationToken);
+        await StoreOf(descriptor.PoolType).AddEntryAsync(
+            poolId, EndpointPoolTypeDefinition.NormalizeEntry(entry), cancellationToken);
         await InvalidateCacheAsync();
     }
 
@@ -195,7 +197,8 @@ public sealed class PoolService : IPoolEntryProvider
         PoolDescriptor descriptor = await RequirePoolAsync(poolId, cancellationToken);
         EnsureValidEntry(descriptor, entry);
 
-        await StoreOf(descriptor.PoolType).UpdateEntryAsync(poolId, entry, cancellationToken);
+        await StoreOf(descriptor.PoolType).UpdateEntryAsync(
+            poolId, EndpointPoolTypeDefinition.NormalizeEntry(entry), cancellationToken);
         await InvalidateCacheAsync();
     }
 
@@ -211,7 +214,8 @@ public sealed class PoolService : IPoolEntryProvider
         PoolDescriptor descriptor = await RequirePoolAsync(poolId, cancellationToken);
         EnsureValidEntry(descriptor, entry);
 
-        await StoreOf(descriptor.PoolType).RenameEntryAsync(poolId, originalId, entry, cancellationToken);
+        await StoreOf(descriptor.PoolType).RenameEntryAsync(
+            poolId, originalId, EndpointPoolTypeDefinition.NormalizeEntry(entry), cancellationToken);
         await InvalidateCacheAsync();
 
         if (descriptor.TypeName == nameof(EndpointRef) && entry.Id != originalId)
