@@ -15,4 +15,9 @@ public sealed class ClientSettings
 
     /// <summary>The directory the projection cache is written to.</summary>
     public string CacheDir { get; set; } = Path.Combine(Path.GetTempPath(), "spondere-projection-cache");
+
+    /// <summary>The file the server's certificate fingerprint is pinned in.</summary>
+    /// <remarks>Absent until the first connection, which pins what it found.</remarks>
+    public string ServerPinPath { get; set; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".spondere", "certs", "server-pin.txt");
 }

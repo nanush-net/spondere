@@ -1,28 +1,62 @@
-import { useEffect, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useState, type ReactElement } from "react";
 import { App } from "../shell/App";
 import { Login } from "./Login";
 import { Onboarding } from "./Onboarding";
+import { Pairing } from "./Pairing";
 import { useAuthStore } from "../../store/authStore";
 
 // The auth gate. Renders the sign-in surface until the browser holds a live
 // session token, then renders the app. It wraps App rather than living inside
 // it, because HubProvider starts both hub connections on mount - starting them
 // without a token would open two connections the client process rejects.
-type GateState = "checking" | "onboarding" | "login" | "signed-in";
+//
+// Pairing comes first when the client needs it. A client that has not trusted
+// its server cannot sign in at all: the certificate check fails before any auth
+// route is reached, so a sign-in form there would only produce a confusing error.
+type GateState = "checking" | "pairing" | "onboarding" | "login" | "signed-in";
 
 export function AuthGate(): ReactElement {
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const clearSessionToken = useAuthStore((s) => s.clearSessionToken);
   const [state, setState] = useState<GateState>("checking");
+  const [paired, setPaired] = useState<boolean | null>(null);
 
-  // The stored token outlives the page but not the client process: sessions live
-  // in the client's memory, so a token from a previous client run is dead. One
-  // status call answers both questions - has onboarding happened, and is this
-  // token still live - so the gate never renders the shell on a dead token.
+  // Whether this client trusts its server. Asked once on mount, and again
+  // whenever pairing completes, because that is the only thing that can change
+  // the answer while this screen is on the page.
   useEffect(() => {
+    if (paired !== null) return;
+
     let cancelled = false;
 
-    async function check() {
+    async function checkPairing() {
+      try {
+        const response = await fetch("/auth/pair/status");
+        const body = (await response.json()) as { paired: boolean };
+        if (!cancelled) setPaired(body.paired);
+      } catch {
+        // A client that cannot answer is treated as paired: the status call
+        // that follows reports the real problem, and a pairing screen would be
+        // the wrong advice for a client process that is simply not running.
+        if (!cancelled) setPaired(true);
+      }
+    }
+
+    void checkPairing();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [paired]);
+
+  // Resolve the sign-in surface once pairing is known. Re-runs when the token
+  // changes, so signing out returns to the form rather than to a stale shell.
+  useEffect(() => {
+    if (paired !== true) return;
+
+    let cancelled = false;
+
+    async function resolveState() {
       try {
         const response = await fetch("/auth/status", {
           headers: sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {},
@@ -49,13 +83,22 @@ export function AuthGate(): ReactElement {
       }
     }
 
-    void check();
+    void resolveState();
 
     return () => {
       cancelled = true;
     };
-  }, [sessionToken, clearSessionToken]);
+  }, [paired, sessionToken, clearSessionToken]);
 
+  // Pairing succeeded. The pin exists now, so the sign-in surface is one call
+  // away; no reload, and the user sees the form rather than a blank gate.
+  const onPaired = useCallback(() => {
+    setState("checking");
+    setPaired(true);
+  }, []);
+
+  if (paired === null) return <div className="auth-gate" />;
+  if (paired === false) return <Pairing onPaired={onPaired} />;
   if (state === "checking") return <div className="auth-gate" />;
   if (state === "onboarding") return <Onboarding />;
   if (state === "login") return <Login />;

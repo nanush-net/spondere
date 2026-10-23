@@ -18,7 +18,7 @@ internal sealed class ServerEndpointResolver
 {
     private readonly FilePoolStore _poolStore;
 
-    internal ServerEndpointResolver(FilePoolStore poolStore)
+    public ServerEndpointResolver(FilePoolStore poolStore)
     {
         _poolStore = poolStore;
     }

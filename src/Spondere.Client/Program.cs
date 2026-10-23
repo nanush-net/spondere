@@ -56,9 +56,11 @@ builder.Services.AddAuthorization();
 // SignalR. The hub protocol keeps its own JsonSerializerOptions (camelCase for
 // the JS boundary, distinct from SpondereJson's snake_case storage format);
 // string enums are added on top so the browser sees "Embedded"/"Pool", not 0/1.
+// Detailed errors stay off: they send a hub method's exception text and stack trace to the
+// browser, which names internal paths and types to anyone who can provoke a failure.
 builder.Services.AddSignalR(options =>
 {
-    options.EnableDetailedErrors = true;
+    options.EnableDetailedErrors = false;
 })
 .AddJsonProtocol(options =>
     options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));

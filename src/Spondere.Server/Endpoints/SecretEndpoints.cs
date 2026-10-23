@@ -1,5 +1,6 @@
 using Spondere.Abstractions.Types;
 using Spondere.Core.Persistence;
+using Spondere.Server.Auth;
 
 namespace Spondere.Server.Endpoints;
 
@@ -13,18 +14,44 @@ namespace Spondere.Server.Endpoints;
 /// </para>
 /// <para>
 /// The credential is sealed before it reaches the disk, so a copy of the data directory does not carry a provider
-/// key in the clear. The request itself does: this endpoint accepts any caller, so do not expose this process
-/// beyond loopback.
+/// key in the clear.
+/// </para>
+/// <para>
+/// The store is the installation's, not a user's, so these routes are the admin's alone: a valid token is not
+/// enough, the user that token names has to hold the admin role.
 /// </para>
 /// </remarks>
 internal static class SecretEndpoints
 {
+    private const string AdminRole = "admin";
+
     /// <summary>Maps the credential endpoints.</summary>
     /// <param name="app">The application to map onto.</param>
     /// <param name="store">The server-scope credential store.</param>
-    internal static void MapSecretEndpoints(this WebApplication app, ProtectedSecretStore store)
+    /// <param name="users">The user records, which are the authority for a role.</param>
+    internal static void MapSecretEndpoints(
+        this WebApplication app,
+        ProtectedSecretStore store,
+        UserStore users)
     {
-        app.MapPost("/secrets/{entryId}", async (string entryId, SecretBody body, CancellationToken ct) =>
+        // One group carries the requirement for every route under it, so a route added later is guarded by
+        // belonging to the group rather than by its author remembering to guard it.
+        RouteGroupBuilder secrets = app.MapGroup("/secrets");
+        secrets.AddEndpointFilter(async (context, next) =>
+        {
+            HttpContext http = context.HttpContext;
+            Guid userId = Guid.Parse(AuthTokenValidator.UserIdOf(http));
+            UserRecord? user = users.FindById(userId);
+
+            if (user is not null && user.Role == AdminRole)
+                return await next(context);
+
+            return Results.Json(
+                new SecretRefusedBody("The credential store belongs to the installation and only an admin can reach it."),
+                statusCode: StatusCodes.Status403Forbidden);
+        });
+
+        secrets.MapPost("/{entryId}", async (string entryId, SecretBody body, CancellationToken ct) =>
         {
             if (!PoolReferenceId.IsValidEntryId(entryId))
                 return Results.BadRequest(PoolReferenceId.EntryIdRuleMessage(entryId));
@@ -40,7 +67,7 @@ internal static class SecretEndpoints
             }
         });
 
-        app.MapGet("/secrets/{entryId}/exists", async (string entryId, CancellationToken ct) =>
+        secrets.MapGet("/{entryId}/exists", async (string entryId, CancellationToken ct) =>
         {
             if (!PoolReferenceId.IsValidEntryId(entryId))
                 return Results.BadRequest(PoolReferenceId.EntryIdRuleMessage(entryId));
@@ -51,7 +78,7 @@ internal static class SecretEndpoints
 
         // The move exists because the value never leaves this process. A client renaming an endpoint entry cannot
         // carry the credential with it, so the server performs the rename on its own copy.
-        app.MapPost("/secrets/{entryId}/move", async (string entryId, SecretMoveBody body, CancellationToken ct) =>
+        secrets.MapPost("/{entryId}/move", async (string entryId, SecretMoveBody body, CancellationToken ct) =>
         {
             if (!PoolReferenceId.IsValidEntryId(entryId) || !PoolReferenceId.IsValidEntryId(body.ToEntryId))
                 return Results.BadRequest(PoolReferenceId.EntryIdRuleMessage(
@@ -61,7 +88,7 @@ internal static class SecretEndpoints
             return Results.Json(new SecretMovedBody(moved));
         });
 
-        app.MapDelete("/secrets/{entryId}", async (string entryId, CancellationToken ct) =>
+        secrets.MapDelete("/{entryId}", async (string entryId, CancellationToken ct) =>
         {
             if (!PoolReferenceId.IsValidEntryId(entryId))
                 return Results.BadRequest(PoolReferenceId.EntryIdRuleMessage(entryId));
@@ -85,4 +112,7 @@ internal static class SecretEndpoints
 
     /// <summary>Response body reporting whether a credential was removed.</summary>
     internal sealed record SecretRemovedBody(bool Removed);
+
+    /// <summary>Response body reporting that the caller is not an admin.</summary>
+    internal sealed record SecretRefusedBody(string Error);
 }

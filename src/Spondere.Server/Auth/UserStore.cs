@@ -106,6 +106,21 @@ internal sealed class UserStore
         }
     }
 
+    /// <summary>Finds a user by id.</summary>
+    /// <remarks>
+    /// The id is what a request carries: an auth token resolves to a user id, and the record behind it is the
+    /// authority for anything else about that user, its role included.
+    /// </remarks>
+    /// <param name="userId">The id to look up.</param>
+    /// <returns>The matching user, or null when no user has the id.</returns>
+    internal UserRecord? FindById(Guid userId)
+    {
+        lock (_users)
+        {
+            return _users.FirstOrDefault(user => user.UserId == userId);
+        }
+    }
+
     /// <summary>Adds the first user as the admin.</summary>
     /// <remarks>Onboarding is the only creation path, so the first record is the admin.</remarks>
     /// <param name="username">The display name.</param>

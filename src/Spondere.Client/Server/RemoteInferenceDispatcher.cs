@@ -102,7 +102,10 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
             HttpCompletionOption.ResponseHeadersRead,
             cancellationToken);
 
-        response.EnsureSuccessStatusCode();
+        // The server explains a refusal in the body. Reading it before the status check is what lets that
+        // explanation reach the user instead of a bare status code.
+        if (!response.IsSuccessStatusCode)
+            throw await RefuseAsync(response, cancellationToken);
 
         string? requestId = null;
         if (response.Headers.TryGetValues("Request-Id", out var ids))
@@ -227,6 +230,65 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
         response.EnsureSuccessStatusCode();
 
         return await response.Content.ReadAsStreamAsync(cancellationToken);
+    }
+
+    /// <summary>Builds the failure a refused inference request reports.</summary>
+    /// <remarks>
+    /// The server's own words are the useful part, so they are read from the body and used. A body that is absent
+    /// or unreadable falls back to the status code, which is all there is to say at that point.
+    /// </remarks>
+    /// <param name="response">The refused response.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The failure to throw. Never null.</returns>
+    private static async Task<HttpRequestException> RefuseAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        string detail;
+
+        try
+        {
+            detail = await response.Content.ReadAsStringAsync(cancellationToken);
+        }
+        catch (HttpRequestException)
+        {
+            detail = "";
+        }
+
+        string reason = ReadErrorDetail(detail) ?? detail.Trim();
+
+        if (reason.Length == 0)
+            reason = "The server refused the request without saying why.";
+
+        return new HttpRequestException(
+            $"Inference refused by the server ({(int)response.StatusCode}): {reason}",
+            inner: null,
+            response.StatusCode);
+    }
+
+    /// <summary>Reads the message out of a server error body.</summary>
+    /// <remarks>The server reports a refusal as <c>{"error": "..."}</c>; anything else is returned as written.</remarks>
+    /// <param name="body">The response body.</param>
+    /// <returns>The message, or null when the body is not a server error object.</returns>
+    private static string? ReadErrorDetail(string body)
+    {
+        if (string.IsNullOrWhiteSpace(body))
+            return null;
+
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(body);
+
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("error", out JsonElement error)
+                ? error.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            // Not the server's error object. The caller falls back to the body as written.
+            return null;
+        }
     }
 
     /// <summary>Attaches this client's auth token to a request.</summary>

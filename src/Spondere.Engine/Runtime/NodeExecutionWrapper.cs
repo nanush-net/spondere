@@ -37,6 +37,17 @@ internal sealed class NodeExecutionWrapper(IEventSink eventSink, Guid runId, ILo
         try
         {
             NodeResult result = await nodeImplementation.ExecuteAsync(context, cancellationToken);
+
+            // A node that failed returns its reason as data rather than throwing, so the run's event stream is the
+            // only place it surfaces. Repeating it here is what makes the failure visible to whoever runs the
+            // process, without every node needing a logger of its own.
+            if (result.Status == NodeStatus.Failed)
+            {
+                _logger.LogError(
+                    "Node {NodeId} ({NodeType}) failed in run {RunId}: {Reason}",
+                    node.NodeId, node.NodeType, runId, result.Reason);
+            }
+
             await EmitEventAsync(StructuralEventTypes.NodeCompleted, node, new NodeCompletedData(MapStatus(result.Status), result.Reason), CancellationToken.None);
             return result;
         }

@@ -19,6 +19,7 @@ using Spondere.Client.Triggers;
 using Spondere.Config;
 using Spondere.Core.Config;
 using Spondere.Core.Content;
+using Spondere.Core.Crypto;
 using Spondere.Core.Entities;
 using Spondere.Core.Events;
 using Spondere.Core.Persistence;
@@ -59,14 +60,23 @@ public static class ClientServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>Registers the shared HTTP transport.</summary>
-    /// <remarks>Every entity store and projection store routes through this one transport, which is registered as a singleton rather than built inside one service factory.</remarks>
+    /// <summary>Registers the shared HTTP transport and the certificate pin every server connection validates against.</summary>
+    /// <remarks>
+    /// Every entity store and projection store routes through this one transport, which is registered as a singleton
+    /// rather than built inside one service factory. The pin is registered here because this is where the client
+    /// first reaches the server, and every later client-to-server client takes it from here rather than building one.
+    /// </remarks>
     /// <param name="services">The service collection to add to.</param>
     /// <param name="settings">The client's configuration.</param>
     private static void AddTransport(IServiceCollection services, ClientSettings settings)
     {
+        services.AddSingleton(_ => new CertificatePin(settings.ServerPinPath));
+
         services.AddSingleton(sp => new ServerTransport(
-            new HttpClient { BaseAddress = new Uri(settings.ServerUrl) },
+            new HttpClient(ServerConnection.CreateHandler(
+                sp.GetRequiredService<CertificatePin>(),
+                settings.ServerUrl))
+            { BaseAddress = new Uri(settings.ServerUrl) },
             () => sp.GetRequiredService<AuthService>().GetServerToken()));
     }
 
@@ -232,8 +242,12 @@ public static class ClientServiceCollectionExtensions
             sp.GetRequiredService<ProtectedSecretStore>(),
             sp.GetRequiredService<ILogger<InferenceDispatcher>>()));
 
+        // The server dispatcher reaches the server over the same connection the transport does, pin included: a
+        // credential-bearing call is the last one that should trust a certificate on its own terms.
         services.AddSingleton(sp => new RemoteInferenceDispatcher(
-            new HttpClient(),
+            new HttpClient(ServerConnection.CreateHandler(
+                sp.GetRequiredService<CertificatePin>(),
+                sp.GetRequiredService<ClientSettings>().ServerUrl)),
             sp.GetRequiredService<ClientSettings>().ServerUrl,
             () => sp.GetRequiredService<AuthService>().GetServerToken()));
 
@@ -312,14 +326,21 @@ public static class ClientServiceCollectionExtensions
     }
 
     /// <summary>Registers the auth services: the session tokens, the server auth client, and the service that holds the key material.</summary>
-    /// <remarks>The auth client reaches the server's auth routes, which are the only routes reachable before a server token exists.</remarks>
+    /// <remarks>
+    /// The auth client reaches the server's auth routes, which are the only routes reachable before a server token
+    /// exists. It shares the pinned connection: these calls carry the password, so they are the ones that must not
+    /// reach an unverified server.
+    /// </remarks>
     /// <param name="services">The service collection to add to.</param>
     /// <param name="settings">The client's configuration.</param>
     private static void AddAuth(IServiceCollection services, ClientSettings settings)
     {
         services.AddSingleton<SessionTokenProvider>();
+        services.AddSingleton(sp => new PairingClient(sp.GetRequiredService<CertificatePin>()));
         services.AddSingleton(sp => new AuthClient(
-            new HttpClient(),
+            new HttpClient(ServerConnection.CreateHandler(
+                sp.GetRequiredService<CertificatePin>(),
+                settings.ServerUrl)),
             settings.ServerUrl));
         services.AddSingleton(sp => new AuthService(
             sp.GetRequiredService<AuthClient>(),

@@ -27,7 +27,7 @@ internal sealed class EventStreamService
     private readonly ILogger<EventStreamService> _logger;
     private readonly ConcurrentDictionary<(string user, string eventStreamId), FileEventStreamStore> _tapeStores = new();
 
-    internal EventStreamService(
+    public EventStreamService(
         string root,
         EventSequencer sequencer,
         StoreRegistry storeRegistry,

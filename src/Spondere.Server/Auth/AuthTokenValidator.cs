@@ -101,7 +101,8 @@ internal sealed class AuthTokenValidator
 
         return value.Equals("/auth/onboard", StringComparison.OrdinalIgnoreCase)
             || value.Equals("/auth/login", StringComparison.OrdinalIgnoreCase)
-            || value.Equals("/auth/status", StringComparison.OrdinalIgnoreCase);
+            || value.Equals("/auth/status", StringComparison.OrdinalIgnoreCase)
+            || value.Equals("/auth/pair", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string? ReadToken(HttpRequest request)

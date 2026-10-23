@@ -25,6 +25,7 @@ internal static class InferenceEndpoints
         InferenceRequestHandler handler,
         ServerEndpointResolver endpointResolver,
         HttpContext context,
+        ILogger<InferenceRequestHandler> logger,
         CancellationToken cancellationToken)
     {
         string userId = AuthTokenValidator.UserIdOf(context);
@@ -39,6 +40,13 @@ internal static class InferenceEndpoints
         }
         catch (InvalidOperationException ex)
         {
+            // The client shows what it is told, so the reason travels in the body. Logged as well, because a
+            // failure that only exists in a response body is invisible to whoever runs this process.
+            logger.LogWarning(
+                "Refused inference for user {UserId}: {Reason}",
+                userId,
+                ex.Message);
+
             context.Response.StatusCode = StatusCodes.Status400BadRequest;
             await context.Response.WriteAsJsonAsync(new { error = ex.Message }, cancellationToken);
             return;

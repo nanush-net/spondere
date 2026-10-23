@@ -1,4 +1,5 @@
 using Spondere.Client.Auth;
+using Spondere.Core.Crypto;
 
 namespace Spondere.Client.Endpoints;
 
@@ -36,7 +37,37 @@ internal static class AuthEndpoints
 
         app.MapPost("/auth/login", async (LoginBody body, AuthService auth, CancellationToken ct) =>
             ToResponse(await auth.LoginAsync(body.Email, body.Password, ct)));
+
+        // The browser pairs, not the client: the token is pasted by the user into this UI, and the trust it
+        // establishes belongs to this machine. The browser reaches this route unauthenticated because pairing is
+        // what happens before there is anything to authenticate with.
+        app.MapPost("/auth/pair", async (PairBody body, PairingClient pairing, CancellationToken ct) =>
+        {
+            PairingResult result = await pairing.PairAsync(body.PairingToken, ct);
+
+            if (result.Paired)
+                return Results.Json(new PairedBody(result.ServerUrl!));
+
+            return Results.Json(new PairRefusedBody(Describe(result.Failure!.Value)));
+        });
+
+        // Whether this client still needs pairing. The gate asks before it shows a sign-in form, because a
+        // sign-in against an untrusted server cannot succeed.
+        app.MapGet("/auth/pair/status", (CertificatePin pin) =>
+            Results.Json(new PairStatusBody(pin.IsPinned)));
     }
+
+    private static string Describe(PairingFailure failure) => failure switch
+    {
+        PairingFailure.MalformedToken =>
+            "That is not a pairing token. Paste the whole string the admin gave you, starting with spondere://pair.",
+        PairingFailure.TokenRefused =>
+            "The server refused that token. It may have expired or already been used - ask the admin for a new one.",
+        PairingFailure.CertificateMismatch =>
+            "The server's certificate does not match the one the token names. Nothing was sent. Do not retry until "
+            + "you have confirmed with the admin that the server was not reinstalled or replaced.",
+        _ => "Pairing failed."
+    };
 
     private static IResult ToResponse(SignInResult result)
     {
@@ -59,4 +90,16 @@ internal static class AuthEndpoints
 
     /// <summary>Response body carrying the browser's session token.</summary>
     internal sealed record SessionBody(string SessionToken);
+
+    /// <summary>Request body carrying the pairing token the admin supplied.</summary>
+    internal sealed record PairBody(string PairingToken);
+
+    /// <summary>Response body reporting that this client is now paired, and with what.</summary>
+    internal sealed record PairedBody(string ServerUrl);
+
+    /// <summary>Response body reporting whether this client is paired.</summary>
+    internal sealed record PairStatusBody(bool Paired);
+
+    /// <summary>Response body reporting why pairing failed.</summary>
+    internal sealed record PairRefusedBody(string Error);
 }

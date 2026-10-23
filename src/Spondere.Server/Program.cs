@@ -65,9 +65,12 @@ ProtectedSecretStore secretStore = new(
 UserStore userStore = await UserStore.LoadAsync(Path.Combine(root, "users.json"), CancellationToken.None);
 AuthTokenRegistry authTokenRegistry = await AuthTokenRegistry.LoadAsync(
     Path.Combine(root, "auth-tokens.json"), CancellationToken.None);
+PairingTokenStore pairingTokens = await PairingTokenStore.LoadAsync(
+    Path.Combine(root, "pairing-tokens.json"), CancellationToken.None);
 LoginThrottle loginThrottle = new();
 
 builder.Services.AddSingleton(userStore);
+builder.Services.AddSingleton(pairingTokens);
 builder.Services.AddSingleton(serverKeyProvider);
 builder.Services.AddSingleton(authTokenRegistry);
 builder.Services.AddSingleton(loginThrottle);
@@ -123,6 +126,42 @@ app.MapContentStoreEndpoints();
 app.MapInferenceEndpoints();
 app.MapStoreEndpoints(storeRegistry);
 app.MapPoolEndpoints(poolStore);
-app.MapSecretEndpoints(secretStore);
+app.MapPairingEndpoints(pairingTokens, userStore, serverCertificate);
+app.MapSecretEndpoints(secretStore, userStore);
+
+// The first pairing token is issued once the listener is up, because the address it carries is the one the
+// listener actually bound. A server that already has a user has an admin who can issue tokens, so nothing is
+// printed and nothing is left lying around.
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    if (userStore.HasUsers())
+        return;
+
+    _ = Task.Run(async () =>
+    {
+        (string pairingToken, DateTimeOffset expiresAt) = await pairingTokens.IssueAsync(
+            ServerAddressOf(app),
+            CertificatePin.FingerprintOf(serverCertificate),
+            CancellationToken.None);
+
+        app.Logger.LogWarning(
+            "Pair this client within {Minutes} minutes: {PairingToken}",
+            (int)(expiresAt - DateTimeOffset.UtcNow).TotalMinutes,
+            pairingToken);
+    });
+});
 
 app.Run();
+
+// The address a client should reach this server on. The listener's own URL is authoritative; the fallback only
+// covers a host started with no explicit URL, where the default HTTPS port applies.
+static string ServerAddressOf(WebApplication app)
+{
+    foreach (string url in app.Urls)
+    {
+        if (Uri.TryCreate(url, UriKind.Absolute, out Uri? uri))
+            return $"{uri.Host}:{uri.Port}";
+    }
+
+    return "localhost:9192";
+}
