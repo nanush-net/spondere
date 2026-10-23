@@ -14,12 +14,11 @@ public sealed class ClientSettings
     public string ServerUrl { get; set; } = "https://localhost:9192";
 
     /// <summary>The directory the projection cache is written to.</summary>
+    /// <remarks>
+    /// The cache is disposable, so it defaults to the operating system's temporary directory. An operator
+    /// relocates it here; the rest of the client's files live under the device root instead.
+    /// </remarks>
     public string CacheDir { get; set; } = Path.Combine(Path.GetTempPath(), "spondere-projection-cache");
-
-    /// <summary>The file the server's certificate fingerprint is pinned in.</summary>
-    /// <remarks>Absent until the first connection, which pins what it found.</remarks>
-    public string ServerPinPath { get; set; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".spondere", "certs", "server-pin.txt");
 
     /// <summary>Whether the client refuses to publish its browser listener beyond this machine.</summary>
     /// <remarks>

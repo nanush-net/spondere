@@ -1,0 +1,96 @@
+namespace Spondere.Server.Stores;
+
+/// <summary>Owns the server's on-disk layout.</summary>
+/// <remarks>
+/// Every path the server writes is built here, so the data directory has one definition rather than one per
+/// store. The layout resolves paths and nothing else: a directory is created by whoever first writes into it.
+/// <para>
+/// Two scopes share the root. Installation-scope data - the certificates, the credential store, the pool
+/// catalog, and the account files - belongs to this server and sits directly under the root. User-scope data
+/// sits under the user's own directory, because every request is answered on behalf of the user its token
+/// names.
+/// </para>
+/// </remarks>
+internal sealed class ServerDataLayout
+{
+    private const string UsersFolderName = "users";
+    private const string ArchetypesFolderName = "archetypes";
+    private const string InstancesFolderName = "instances";
+    private const string PromotedFolderName = "promoted";
+    private const string EventStreamEntitiesFolderName = "event-stream-entities";
+    private const string EventStreamTapesFolderName = "event-stream-tapes";
+    private const string ContentFolderName = "content";
+    private const string CertsFolderName = "certs";
+    private const string SecretsFolderName = "secrets";
+    private const string PoolsFolderName = "pools";
+    private const string UsersFileName = "users.json";
+    private const string AuthTokensFileName = "auth-tokens.json";
+    private const string PairingTokensFileName = "pairing-tokens.json";
+    private const string SequenceCursorFileName = "seq.cursor";
+
+    private readonly string _root;
+
+    internal ServerDataLayout(string root)
+    {
+        _root = root;
+    }
+
+    /// <summary>The data root every path is built from.</summary>
+    internal string Root => _root;
+
+    /// <summary>Directory holding the server's certificate authority and its own sealing key.</summary>
+    internal string CertsRoot => Path.Combine(_root, CertsFolderName);
+
+    /// <summary>Directory holding the server-scope credential store.</summary>
+    internal string SecretsRoot => Path.Combine(_root, SecretsFolderName);
+
+    /// <summary>Directory holding the server-scope pool catalog.</summary>
+    internal string PoolsRoot => Path.Combine(_root, PoolsFolderName);
+
+    /// <summary>File holding the user records.</summary>
+    internal string UsersFilePath => Path.Combine(_root, UsersFileName);
+
+    /// <summary>File holding the issued auth tokens.</summary>
+    internal string AuthTokensFilePath => Path.Combine(_root, AuthTokensFileName);
+
+    /// <summary>File holding the issued pairing tokens.</summary>
+    internal string PairingTokensFilePath => Path.Combine(_root, PairingTokensFileName);
+
+    /// <summary>File holding the last minted sequence number.</summary>
+    internal string SequenceCursorFilePath => Path.Combine(_root, SequenceCursorFileName);
+
+    /// <summary>Gets a user's own directory.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's directory. Never null.</returns>
+    internal string UserRoot(string userId) => Path.Combine(_root, UsersFolderName, userId);
+
+    /// <summary>Gets the directory holding a user's archetype entities.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's archetype directory. Never null.</returns>
+    internal string ArchetypesRoot(string userId) => Path.Combine(UserRoot(userId), ArchetypesFolderName);
+
+    /// <summary>Gets the directory holding a user's instance entities.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's instance directory. Never null.</returns>
+    internal string InstancesRoot(string userId) => Path.Combine(UserRoot(userId), InstancesFolderName);
+
+    /// <summary>Gets the directory holding a user's promotion entities.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's promotion directory. Never null.</returns>
+    internal string PromotedRoot(string userId) => Path.Combine(UserRoot(userId), PromotedFolderName);
+
+    /// <summary>Gets the directory holding a user's event stream metadata entities.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's event stream entity directory. Never null.</returns>
+    internal string EventStreamEntitiesRoot(string userId) => Path.Combine(UserRoot(userId), EventStreamEntitiesFolderName);
+
+    /// <summary>Gets the directory holding a user's event stream tapes.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's event stream tape directory. Never null.</returns>
+    internal string EventStreamTapesRoot(string userId) => Path.Combine(UserRoot(userId), EventStreamTapesFolderName);
+
+    /// <summary>Gets the directory holding a user's content.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's content directory. Never null.</returns>
+    internal string ContentRoot(string userId) => Path.Combine(UserRoot(userId), ContentFolderName);
+}

@@ -21,21 +21,21 @@ namespace Spondere.Server.Stores;
 /// </remarks>
 internal sealed class EventStreamService
 {
-    private readonly string _root;
     private readonly EventSequencer _sequencer;
     private readonly StoreRegistry _storeRegistry;
+    private readonly ServerDataLayout _layout;
     private readonly ILogger<EventStreamService> _logger;
     private readonly ConcurrentDictionary<(string user, string eventStreamId), FileEventStreamStore> _tapeStores = new();
 
     public EventStreamService(
-        string root,
         EventSequencer sequencer,
         StoreRegistry storeRegistry,
+        ServerDataLayout layout,
         ILogger<EventStreamService> logger)
     {
-        _root = root;
         _sequencer = sequencer;
         _storeRegistry = storeRegistry;
+        _layout = layout;
         _logger = logger;
     }
 
@@ -60,13 +60,8 @@ internal sealed class EventStreamService
 
         try
         {
-            string userRoot = Path.Combine(_root, userId);
-            Directory.CreateDirectory(userRoot);
-
-            FileEventStreamStore tapeStore = new(eventStreamId, userRoot, _sequencer);
+            FileEventStreamStore tapeStore = GetOrAddTapeStore(userId, eventStreamId);
             await tapeStore.InitializeAsync(cancellationToken);
-
-            _tapeStores[(userId, eventStreamId)] = tapeStore;
         }
         catch (Exception ex)
         {
@@ -75,6 +70,7 @@ internal sealed class EventStreamService
                 eventStreamId,
                 userId);
 
+            _tapeStores.TryRemove((userId, eventStreamId), out _);
             await entityStore.DeleteAsync(eventStreamId, cancellationToken);
             throw;
         }
@@ -193,9 +189,9 @@ internal sealed class EventStreamService
     {
         return _tapeStores.GetOrAdd((userId, eventStreamId), key =>
         {
-            string userRoot = Path.Combine(_root, key.user);
-            Directory.CreateDirectory(userRoot);
-            return new FileEventStreamStore(key.eventStreamId, userRoot, _sequencer);
+            string tapesRoot = _layout.EventStreamTapesRoot(key.user);
+            Directory.CreateDirectory(tapesRoot);
+            return new FileEventStreamStore(key.eventStreamId, tapesRoot, _sequencer);
         });
     }
 }

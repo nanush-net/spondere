@@ -14,10 +14,10 @@ using Spondere.Server.Stores;
 // Boot: derive the seq floor as the max of the persistent cursor and the stream
 // tips, create the shared sequencer, compose the store registries and the event
 // stream service, wire inference dispatch, and start the HTTP host. The server
-// owns seq assignment and durability; the client never assigns seq. Storage
-// paths are {dataRoot}/{userId}/..., where the user is the one the request's
-// auth token names. Pools and credentials are the exception: they are one
-// catalog shared by every client, so they sit directly under the data root.
+// owns seq assignment and durability; the client never assigns seq. Every path
+// is resolved by the data layout: user-scope data sits under the user's own
+// directory, where the user is the one the request's auth token names, and
+// installation-scope data sits directly under the root.
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.AddSimpleConsole(options => options.SingleLine = true);
@@ -37,36 +37,38 @@ string dataRoot = builder.Configuration["DataRoot"]
 string root = Path.GetFullPath(dataRoot, builder.Environment.ContentRootPath);
 Directory.CreateDirectory(root);
 
+ServerDataLayout folderLayout = new(root);
+
 // The server's own certificate authority. The server has no browser, so nothing here touches
 // the OS trust store: the certificate exists for the client to validate on its side.
-CertificateAuthority certificateAuthority = new(Path.Combine(root, "certs"), "Spondere Server");
+CertificateAuthority certificateAuthority = new(folderLayout.CertsRoot, "Spondere Server");
 X509Certificate2 serverCertificate = (await certificateAuthority.LoadAsync(CancellationToken.None)
     ?? await certificateAuthority.GenerateAsync(CancellationToken.None)).component;
 
 long floor = Math.Max(
-    EventSequencer.LoadCursor(root),
-    FileEventStreamStore.RecoverMaxSeq(root));
+    EventSequencer.LoadCursor(folderLayout),
+    FileEventStreamStore.RecoverMaxSeq(folderLayout.Root));
 
-EventSequencer sequencer = new(root, floor);
-StoreRegistry storeRegistry = new(root);
-ContentStoreRegistry contentStoreRegistry = new(root);
-FilePoolStore poolStore = new(Path.Combine(root, "pools"));
+EventSequencer sequencer = new(folderLayout, floor);
+StoreRegistry storeRegistry = new(folderLayout);
+ContentStoreRegistry contentStoreRegistry = new(folderLayout);
+FilePoolStore poolStore = new(folderLayout.PoolsRoot);
 
 // The server's credential store is sealed with a key of its own, not with a user password: it has to dispatch
 // inference after a restart with nobody signed in. The key is loaded here, before the host accepts traffic, so
 // no request waits on the file.
-ServerKeyProvider serverKeyProvider = new(Path.Combine(root, "certs"));
+ServerKeyProvider serverKeyProvider = new(folderLayout.CertsRoot);
 await serverKeyProvider.LoadAsync(CancellationToken.None);
 
 ProtectedSecretStore secretStore = new(
-    new FileSecretStore(Path.Combine(root, "secrets")),
+    new FileSecretStore(folderLayout.SecretsRoot),
     () => serverKeyProvider.Key);
 
-UserStore userStore = await UserStore.LoadAsync(Path.Combine(root, "users.json"), CancellationToken.None);
+UserStore userStore = await UserStore.LoadAsync(folderLayout.UsersFilePath, CancellationToken.None);
 AuthTokenRegistry authTokenRegistry = await AuthTokenRegistry.LoadAsync(
-    Path.Combine(root, "auth-tokens.json"), CancellationToken.None);
+    folderLayout.AuthTokensFilePath, CancellationToken.None);
 PairingTokenStore pairingTokens = await PairingTokenStore.LoadAsync(
-    Path.Combine(root, "pairing-tokens.json"), CancellationToken.None);
+    folderLayout.PairingTokensFilePath, CancellationToken.None);
 LoginThrottle loginThrottle = new();
 
 builder.Services.AddSingleton(userStore);
@@ -78,10 +80,11 @@ builder.Services.AddSingleton(sequencer);
 builder.Services.AddSingleton(contentStoreRegistry);
 builder.Services.AddSingleton(storeRegistry);
 builder.Services.AddSingleton(poolStore);
+builder.Services.AddSingleton(folderLayout);
 builder.Services.AddSingleton(sp => new EventStreamService(
-    root,
     sp.GetRequiredService<EventSequencer>(),
     sp.GetRequiredService<StoreRegistry>(),
+    sp.GetRequiredService<ServerDataLayout>(),
     sp.GetRequiredService<ILogger<EventStreamService>>()));
 
 // Inference dispatch hosting. The endpoint, the adapter, and the credential all

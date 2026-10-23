@@ -44,6 +44,7 @@ public static class ClientServiceCollectionExtensions
     public static IServiceCollection AddSpondereClient(this IServiceCollection services, ClientSettings settings)
     {
         services.AddSingleton(settings);
+        services.AddSingleton(new ClientDataLayout(ClientDataLayout.DefaultDeviceRoot, settings.CacheDir));
 
         AddAuth(services, settings);
         AddTransport(services, settings);
@@ -70,7 +71,8 @@ public static class ClientServiceCollectionExtensions
     /// <param name="settings">The client's configuration.</param>
     private static void AddTransport(IServiceCollection services, ClientSettings settings)
     {
-        services.AddSingleton(_ => new CertificatePin(settings.ServerPinPath));
+        services.AddSingleton(sp => new CertificatePin(
+            sp.GetRequiredService<ClientDataLayout>().CertPinPath));
 
         services.AddSingleton(sp => new ServerTransport(
             new HttpClient(ServerConnection.CreateHandler(
@@ -104,20 +106,20 @@ public static class ClientServiceCollectionExtensions
 
     /// <summary>Registers the pool stores, the credential store, and the pool facade.</summary>
     /// <remarks>
-    /// Local-scope pools and credentials live per device under the user's home directory. The server scope is
-    /// reached over the transport, so the client never reads or writes the server's data directory.
+    /// Local-scope pools and credentials live per device under the device root. The server scope is reached over
+    /// the transport, so the client never reads or writes the server's data directory.
     /// </remarks>
     /// <param name="services">The service collection to add to.</param>
     private static void AddPoolServices(IServiceCollection services)
     {
         services.AddSingleton(sp => new FilePoolStore(
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".spondere", "pools")));
+            sp.GetRequiredService<ClientDataLayout>().PoolsRoot));
 
         services.AddSingleton(sp => new RemotePoolStore(
             sp.GetRequiredService<ServerTransport>()));
 
         services.AddSingleton(sp => new FileSecretStore(
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".spondere", "secrets")));
+            sp.GetRequiredService<ClientDataLayout>().SecretsRoot));
 
         // The local store is sealed with the key the signed-in user's password derives, so it opens only while
         // that user is signed in. Until then the provider answers null and the store stays locked.
@@ -144,17 +146,16 @@ public static class ClientServiceCollectionExtensions
     }
 
     /// <summary>Registers the services that own local files.</summary>
-    /// <remarks>The crash draft files live per device under the user's home directory.</remarks>
+    /// <remarks>The crash draft files live per device under the device root.</remarks>
     /// <param name="services">The service collection to add to.</param>
     private static void AddLocalFileServices(IServiceCollection services)
     {
         services.AddSingleton(sp =>
         {
-            string spondereDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".spondere");
+            ClientDataLayout layout = sp.GetRequiredService<ClientDataLayout>();
             return new CrashDraftService(
-                Path.Combine(spondereDir, "drafts"),
-                Path.Combine(spondereDir, "backups"),
+                layout.DraftsRoot,
+                layout.BackupsRoot,
                 sp.GetRequiredService<ILogger<CrashDraftService>>());
         });
     }
@@ -209,11 +210,11 @@ public static class ClientServiceCollectionExtensions
         services.AddSingleton<IEventStreamStore>(sp => sp.GetRequiredService<RemoteEventStreamStore>());
         services.AddSingleton(sp => new EventBusRegistry(sp.GetRequiredService<IEventStreamStore>()));
         services.AddSingleton(sp => new StateCache(
-            settings.CacheDir,
+            sp.GetRequiredService<ClientDataLayout>().CacheRoot,
             sp.GetRequiredService<ILogger<StateCache>>()));
         services.AddSingleton(sp => new ContentCache(
             sp.GetRequiredService<IContentStore>(),
-            Path.Combine(settings.CacheDir, "content"),
+            sp.GetRequiredService<ClientDataLayout>().ContentCacheRoot,
             sp.GetRequiredService<ILogger<ContentCache>>()));
     }
 

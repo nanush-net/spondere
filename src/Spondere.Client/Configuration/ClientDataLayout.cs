@@ -1,0 +1,57 @@
+namespace Spondere.Client.Configuration;
+
+/// <summary>Owns the client's on-disk layout.</summary>
+/// <remarks>
+/// Two roots, because the client writes two kinds of file. The device root is durable: it holds what has to
+/// survive a restart - the credential and pool stores, the crash drafts, and the pinned server certificate. The
+/// cache root is disposable: it holds projection state and content copies, all of which can be rebuilt, so it
+/// lives in the operating system's temporary directory unless an operator relocates it.
+/// <para>
+/// The layout resolves paths and nothing else. A directory is created by whoever first writes into it.
+/// </para>
+/// </remarks>
+internal sealed class ClientDataLayout
+{
+    private const string SpondereFolderName = ".spondere";
+    private const string PoolsFolderName = "pools";
+    private const string SecretsFolderName = "secrets";
+    private const string DraftsFolderName = "drafts";
+    private const string BackupsFolderName = "backups";
+    private const string CertsFolderName = "certs";
+    private const string ContentFolderName = "content";
+    private const string ServerPinFileName = "server-pin.txt";
+
+    private readonly string _deviceRoot;
+    private readonly string _cacheRoot;
+
+    internal ClientDataLayout(string deviceRoot, string cacheRoot)
+    {
+        _deviceRoot = deviceRoot;
+        _cacheRoot = cacheRoot;
+    }
+
+    /// <summary>The default device root: a directory under the user's home.</summary>
+    internal static string DefaultDeviceRoot => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), SpondereFolderName);
+
+    /// <summary>Directory holding this device's local pool catalog.</summary>
+    internal string PoolsRoot => Path.Combine(_deviceRoot, PoolsFolderName);
+
+    /// <summary>Directory holding this device's local credential store.</summary>
+    internal string SecretsRoot => Path.Combine(_deviceRoot, SecretsFolderName);
+
+    /// <summary>Directory holding the in-progress archetype drafts.</summary>
+    internal string DraftsRoot => Path.Combine(_deviceRoot, DraftsFolderName);
+
+    /// <summary>Directory holding the drafts kept after a crash.</summary>
+    internal string BackupsRoot => Path.Combine(_deviceRoot, BackupsFolderName);
+
+    /// <summary>File the server's certificate fingerprint is pinned in.</summary>
+    internal string CertPinPath => Path.Combine(_deviceRoot, CertsFolderName, ServerPinFileName);
+
+    /// <summary>Directory holding the projection state cache.</summary>
+    internal string CacheRoot => _cacheRoot;
+
+    /// <summary>Directory holding the cached content copies.</summary>
+    internal string ContentCacheRoot => Path.Combine(_cacheRoot, ContentFolderName);
+}

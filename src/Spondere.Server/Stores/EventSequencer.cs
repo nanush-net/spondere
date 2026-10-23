@@ -10,26 +10,23 @@ namespace Spondere.Server.Stores;
 /// </remarks>
 internal sealed class EventSequencer
 {
-    /// <summary>The name of the cursor file.</summary>
-    public const string CursorFileName = "seq.cursor";
-
     private readonly string _cursorPath;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
 
     private long _last;
 
-    public EventSequencer(string root, long floor)
+    public EventSequencer(ServerDataLayout layout, long floor)
     {
-        _cursorPath = Path.Combine(root, CursorFileName);
+        _cursorPath = layout.SequenceCursorFilePath;
         _last = floor;
     }
 
     /// <summary>Reads the persisted cursor.</summary>
-    /// <param name="root">The data root the cursor file lives under.</param>
+    /// <param name="layout">The data layout the cursor file lives in.</param>
     /// <returns>The last minted sequence number, or 0 when the cursor is absent or unreadable. The boot maximum closes the floor.</returns>
-    public static long LoadCursor(string root)
+    public static long LoadCursor(ServerDataLayout layout)
     {
-        string cursorPath = Path.Combine(root, CursorFileName);
+        string cursorPath = layout.SequenceCursorFilePath;
         if (!File.Exists(cursorPath))
             return 0;
 
