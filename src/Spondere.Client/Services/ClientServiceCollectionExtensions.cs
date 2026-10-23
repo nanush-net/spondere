@@ -180,6 +180,7 @@ public static class ClientServiceCollectionExtensions
 
         services.AddSingleton(sp => new StreamConfigService(
             sp.GetRequiredService<IEventStreamStore>(),
+            sp.GetRequiredService<EventBusRegistry>(),
             sp.GetRequiredService<EntityService>(),
             sp.GetRequiredService<ConfigService>(),
             sp.GetRequiredService<ILogger<StreamConfigService>>()));

@@ -34,7 +34,13 @@ internal sealed class GraphRuntime : IDisposable
     private readonly IContentStore? _contentStore;
     private readonly string _eventStreamId;
     private readonly string _graphHash;
-    private readonly ResolvedConfig? _resolvedConfig;
+
+    /// <summary>The config the runtime resolves node inputs from.</summary>
+    /// <remarks>
+    /// Volatile because a config push writes it on the bus thread while a node start reads it on whichever thread
+    /// satisfied the port.
+    /// </remarks>
+    private volatile ResolvedConfig? _resolvedConfig;
 
     private Dictionary<string, NodeInputState> _nodeInputStates = [];
     private Dictionary<string, InputBuffer> _buffers = [];
@@ -75,6 +81,14 @@ internal sealed class GraphRuntime : IDisposable
         _resolvedConfig = resolvedConfig;
         _nodeBinder = new NodeBinder(eventSink, loggerFactory, _nodes, _edges, nodeRegistry, capabilityRegistry);
     }
+
+    /// <summary>Replaces the config the runtime resolves node inputs from.</summary>
+    /// <remarks>
+    /// A run in flight mixes configs by design: a node that already started keeps the context it started with, and a
+    /// node that starts after the swap reads the new config.
+    /// </remarks>
+    /// <param name="config">The config the next node start resolves from. Never null.</param>
+    internal void UpdateResolvedConfig(ResolvedConfig config) => _resolvedConfig = config;
 
     /// <summary>Prepares the runtime to run its graph.</summary>
     /// <remarks>Binds every node, builds the per-node input state and the per-port buffers, and indexes the edges by source node.</remarks>
@@ -178,6 +192,8 @@ internal sealed class GraphRuntime : IDisposable
                 continue;
 
             bool hasDefault = defaults is not null && defaults.Values.ContainsKey(port.Name);
+
+            // This is a volatile field read.
             bool isSurfaced = _resolvedConfig is not null && _resolvedConfig.Values.ContainsKey($"{nodeId}.{port.Name}");
 
             if (!hasDefault && !isSurfaced)
@@ -322,10 +338,13 @@ internal sealed class GraphRuntime : IDisposable
 
         Dictionary<string, object> valueFields = [];
 
-        if (_resolvedConfig is not null)
+        // This is a volatile field read.
+        ResolvedConfig? resolvedConfig = _resolvedConfig;
+
+        if (resolvedConfig is not null)
         {
             string prefix = $"{node.NodeId}.";
-            foreach (KeyValuePair<string, object> kvp in _resolvedConfig.Values)
+            foreach (KeyValuePair<string, object> kvp in resolvedConfig.Values)
             {
                 if (!kvp.Key.StartsWith(prefix))
                     continue;

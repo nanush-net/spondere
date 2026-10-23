@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Spondere.Client.Events;
 using Spondere.Client.Hubs;
 using Spondere.Core.Config;
 using Spondere.Abstractions.Events;
@@ -13,24 +14,26 @@ namespace Spondere.Client.Services;
 /// <remarks>
 /// An override is recorded on the stream's tape as a config-changed event, and the effective profile is the
 /// instance's base profile with every recorded override applied in tape order.
-/// Overrides go straight to the event stream store rather than through the bus, because a user starts them
-/// rather than the engine, and the pane refetches after a write. A stream edit never mutates the instance's
-/// profile.
+/// An override is published on the stream's bus rather than written to the store directly, so the live runtime
+/// hears it and re-resolves. A stream edit never mutates the instance's profile.
 /// </remarks>
 public sealed class StreamConfigService
 {
     private readonly IEventStreamStore _eventStreamStore;
+    private readonly EventBusRegistry _busRegistry;
     private readonly EntityService _entityService;
     private readonly ConfigService _configService;
     private readonly ILogger<StreamConfigService> _logger;
 
     internal StreamConfigService(
         IEventStreamStore eventStreamStore,
+        EventBusRegistry busRegistry,
         EntityService entityService,
         ConfigService configService,
         ILogger<StreamConfigService> logger)
     {
         _eventStreamStore = eventStreamStore;
+        _busRegistry = busRegistry;
         _entityService = entityService;
         _configService = configService;
         _logger = logger;
@@ -41,6 +44,8 @@ public sealed class StreamConfigService
     /// The override is stream-level, so it applies to every run on the stream rather than to one run.
     /// The source travels with the value because a type that supports both a pool and an embedded value
     /// resolves through the source the override names, and a stream can switch that choice.
+    /// The write goes through the stream's bus, which persists it and then notifies subscribers, so a live runtime
+    /// re-resolves the config the override changes.
     /// </remarks>
     /// <param name="eventStreamId">Id of the stream.</param>
     /// <param name="configKey">The config key the override applies to.</param>
@@ -74,7 +79,7 @@ public sealed class StreamConfigService
                 source = source?.ToString()
             });
 
-        await _eventStreamStore.AppendAsync(eventStreamId, envelope, cancellationToken);
+        await _busRegistry.GetOrCreate(eventStreamId).AppendAsync(envelope, cancellationToken);
         _logger.LogInformation("Applied config override {ConfigKey} to stream {EventStreamId}", configKey, eventStreamId);
     }
 
