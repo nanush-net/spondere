@@ -20,4 +20,17 @@ public sealed class ClientSettings
     /// <remarks>Absent until the first connection, which pins what it found.</remarks>
     public string ServerPinPath { get; set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".spondere", "certs", "server-pin.txt");
+
+    /// <summary>Whether the client refuses to publish its browser listener beyond this machine.</summary>
+    /// <remarks>
+    /// The browser hop carries no TLS, because it never crosses a network: the browser runs on this machine and
+    /// reaches a loopback address. Setting this to false accepts serving the UI in the clear to another device -
+    /// a phone on the same home network, for instance - which is the operator's decision to make, not a default.
+    /// <para>
+    /// Enforced on the listener's own address, so it applies to the interface the client binds rather than to who
+    /// calls. A loopback address is <c>localhost</c>, <c>127.0.0.0/8</c>, or <c>[::1]</c> - the addresses that
+    /// resolve to this machine only. A wildcard host (<c>*</c> or <c>+</c>) and any routable address are refused.
+    /// </para>
+    /// </remarks>
+    public bool EnforceLoopback { get; set; } = true;
 }

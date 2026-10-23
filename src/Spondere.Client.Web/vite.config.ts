@@ -15,11 +15,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/hubs': {
-        target: 'https://localhost:9191',
-        // The client's certificate is signed by a local authority, so the dev proxy cannot
-        // verify it. This applies to the dev server only - the browser still sees the real
-        // certificate and validates it against the OS trust store.
-        secure: false,
+        target: 'http://localhost:9191',
         ws: true,
         changeOrigin: true,
       },
