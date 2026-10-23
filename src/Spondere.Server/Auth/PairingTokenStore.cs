@@ -10,9 +10,9 @@ namespace Spondere.Server.Auth;
 /// A pairing token is the opposite of an auth token: an auth token proves a client is already authorised and lives
 /// until revoked, while a pairing token proves an admin authorised a new client and dies on first use.
 /// <para>
-/// Only the secret's hash is stored, so the file cannot be used to enrol. The fingerprint is stored in the clear
-/// because it is public - it travels in every handshake the server makes - and it is what the client checks to know
-/// it reached the right server.
+/// Only the secret's hash is stored, so the file cannot be used to enrol. Nothing else is kept: the fingerprint
+/// lives in the token string the admin hands over, and the client compares it during the handshake, so storing it
+/// here would be a second copy of a public value that no code reads.
 /// </para>
 /// <para>
 /// The token string is <c>spondere://pair?addr=...&amp;fp=...&amp;secret=...</c>: one string the admin can hand over
@@ -57,6 +57,7 @@ internal sealed class PairingTokenStore
     }
 
     /// <summary>Issues a pairing token for a server address and certificate.</summary>
+    /// <remarks>The fingerprint reaches the client through the token string, not through the stored entry.</remarks>
     /// <param name="address">The address the client should reach, as host and port.</param>
     /// <param name="fingerprint">The SHA-256 fingerprint of the certificate the server presents.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
@@ -76,7 +77,6 @@ internal sealed class PairingTokenStore
             PairingTokenEntry entry = new(
                 Guid.NewGuid().ToString("N"),
                 Hash(secret),
-                fingerprint,
                 DateTimeOffset.UtcNow,
                 expiresAt);
 
@@ -101,12 +101,15 @@ internal sealed class PairingTokenStore
     /// <remarks>
     /// Consumption is atomic with the check: the entry is removed in the same scope that finds it, so two clients
     /// presenting the same secret cannot both enrol. An expired token is removed and refused.
+    /// The stored entry holds no fingerprint, so this reports only whether the secret authorised an enrolment. The
+    /// client already holds the fingerprint it must see - it arrived in the token string - and compares it during
+    /// the handshake, before this route is reached.
     /// </remarks>
     /// <param name="secret">The secret the client presented.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
-    /// <returns>The fingerprint the token was issued for, or null when it was unknown, expired, or already used.</returns>
+    /// <returns>True when the secret authorised an enrolment; false when it was unknown, expired, or already used.</returns>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is signalled.</exception>
-    internal async Task<string?> ConsumeAsync(string secret, CancellationToken cancellationToken)
+    internal async Task<bool> ConsumeAsync(string secret, CancellationToken cancellationToken)
     {
         string secretHash = Hash(secret);
 
@@ -122,7 +125,7 @@ internal sealed class PairingTokenStore
                     candidate => string.Equals(candidate.SecretHash, secretHash, StringComparison.Ordinal));
 
                 if (entry is null)
-                    return null;
+                    return false;
 
                 _entriesById.Remove(entry.TokenId);
                 snapshot = [.. _entriesById.Values];
@@ -130,7 +133,7 @@ internal sealed class PairingTokenStore
 
             await PersistAsync(snapshot, cancellationToken);
 
-            return entry.ExpiresAt > DateTimeOffset.UtcNow ? entry.Fingerprint : null;
+            return entry.ExpiresAt > DateTimeOffset.UtcNow;
         }
         finally
         {
@@ -158,19 +161,16 @@ internal sealed class PairingTokenEntry
     /// <summary>Creates a pairing token entry.</summary>
     /// <param name="tokenId">The entry's own id.</param>
     /// <param name="secretHash">The hash of the secret the token carries.</param>
-    /// <param name="fingerprint">The fingerprint the token was issued for.</param>
     /// <param name="createdAt">When the token was issued.</param>
     /// <param name="expiresAt">When the token stops being usable.</param>
     public PairingTokenEntry(
         string tokenId,
         string secretHash,
-        string fingerprint,
         DateTimeOffset createdAt,
         DateTimeOffset expiresAt)
     {
         TokenId = tokenId;
         SecretHash = secretHash;
-        Fingerprint = fingerprint;
         CreatedAt = createdAt;
         ExpiresAt = expiresAt;
     }
@@ -180,9 +180,6 @@ internal sealed class PairingTokenEntry
 
     /// <summary>The hash of the secret the token carries.</summary>
     public string SecretHash { get; }
-
-    /// <summary>The fingerprint the token was issued for.</summary>
-    public string Fingerprint { get; }
 
     /// <summary>When the token was issued.</summary>
     public DateTimeOffset CreatedAt { get; }

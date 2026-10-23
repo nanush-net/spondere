@@ -78,7 +78,7 @@ internal sealed class PairingClient
         }
         catch (HttpRequestException)
         {
-            // A failed handshake lands here: the certificate did not match the fingerprint in the token, so the
+            // A failed handshake: the certificate did not match the fingerprint in the token, so the
             // connection never got as far as sending the secret. That is the attack this flow exists to stop.
             return PairingResult.Rejected(PairingFailure.CertificateMismatch);
         }

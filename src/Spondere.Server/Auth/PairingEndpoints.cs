@@ -39,14 +39,14 @@ internal static class PairingEndpoints
             if (string.IsNullOrWhiteSpace(body.Secret))
                 return Results.BadRequest("A pairing secret is required.");
 
-            string? fingerprint = await tokens.ConsumeAsync(body.Secret, ct);
-
-            if (fingerprint is null)
+            if (!await tokens.ConsumeAsync(body.Secret, ct))
                 return Results.Json(
                     new PairRefusedBody("That pairing token is unknown, expired, or already used. Ask the admin for a new one."),
                     statusCode: StatusCodes.Status401Unauthorized);
 
-            return Results.Json(new PairAcceptedBody(fingerprint));
+            // Nothing comes back but the status. The client verified this server's certificate against the
+            // fingerprint from the token before it wrote the secret, so it already knows who answered.
+            return Results.Ok();
         });
 
         app.MapPost("/auth/pairing-token", async (HttpContext context, CancellationToken ct) =>
@@ -84,9 +84,6 @@ internal static class PairingEndpoints
 
     /// <summary>Request body carrying a pairing secret.</summary>
     internal sealed record PairBody(string Secret);
-
-    /// <summary>Response body carrying the fingerprint the client should expect.</summary>
-    internal sealed record PairAcceptedBody(string Fingerprint);
 
     /// <summary>Response body carrying a newly issued pairing token.</summary>
     internal sealed record PairingTokenBody(string Token, DateTimeOffset ExpiresAt);
