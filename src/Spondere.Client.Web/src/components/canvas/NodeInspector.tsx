@@ -16,6 +16,9 @@ import { SurfaceToggle } from "./SurfaceToggle";
 import { FieldWidget } from "../config/FieldWidget";
 import { LabeledField } from "../config/LabeledField";
 import { humanizeName } from "../config/fieldLabels";
+import { VariableOptionsContext } from "../config/VariableNameInput";
+import { ConfigSection } from "../config/ConfigSection";
+import { VariablePanel, variableOptionsFor } from "./VariablePanel";
 import type {
   NodeConfig,
   NodeDescriptorDto,
@@ -117,7 +120,16 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
         />
         <div className="node-inspector__body">
           <div className="node-inspector__empty">Select a node to inspect.</div>
-          {editorDoc && <AssociationPanel editorKey={editorKey} doc={editorDoc} />}
+          {editorDoc && (
+            <>
+              <VariablePanel
+                editorKey={editorKey}
+                doc={editorDoc}
+                descriptors={descriptors ?? []}
+              />
+              <AssociationPanel editorKey={editorKey} doc={editorDoc} />
+            </>
+          )}
         </div>
       </div>
     );
@@ -140,6 +152,11 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
   const inputPorts = descriptor?.inputPorts ?? [];
   const valueFields = descriptor?.valueFields ?? [];
   const defaults = descriptor?.defaults ?? {};
+
+  // What this node's variable reference offers, or null when the node is not a
+  // variable node. Resolved from the editing graph, which is the only place the
+  // declarations exist before a save.
+  const variableOptions = variableOptionsFor(editorKey, editorDoc, descriptor);
 
   return (
     <div className="node-inspector" style={{ width }}>
@@ -213,14 +230,16 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
                 </Collapsible.Trigger>
               }
             >
-              {valueFields.map((field) => (
-                <ValueFieldRow
-                  key={field.name}
-                  field={field}
-                  config={config}
-                  applyEdit={(edit) => applyConfigEdit(field.name, edit)}
-                />
-              ))}
+              <VariableOptionsContext.Provider value={variableOptions}>
+                {valueFields.map((field) => (
+                  <ValueFieldRow
+                    key={field.name}
+                    field={field}
+                    config={config}
+                    applyEdit={(edit) => applyConfigEdit(field.name, edit)}
+                  />
+                ))}
+              </VariableOptionsContext.Provider>
             </InspectorCard>
           </Collapsible.Root>
         )}
@@ -300,9 +319,8 @@ function AssociationPanel({ editorKey, doc }: { editorKey: string; doc: EditorDo
   };
 
   return (
-    <div className="node-inspector__association">
-      <div className="node-inspector__section-head">
-        <span className="node-inspector__section-title">Projections</span>
+    <ConfigSection label="Projections" collapsible>
+      <div className="node-inspector__association">
         <select
           className="node-inspector__select node-inspector__select--compact"
           value=""
@@ -319,29 +337,29 @@ function AssociationPanel({ editorKey, doc }: { editorKey: string; doc: EditorDo
             </option>
           ))}
         </select>
+
+        {associated.length === 0 && (
+          <div className="node-inspector__empty">No projection associated.</div>
+        )}
+
+        {associated.map((projectionId) => {
+          const projection = registered.find((p) => p.id === projectionId);
+          return (
+            <ProjectionBindingCard
+              key={projectionId}
+              projection={projection}
+              projectionId={projectionId}
+              loading={projectionsLoading}
+              doc={doc}
+              triggerNodes={triggerNodes}
+              taken={takenByProjection.get(projectionId) ?? new Set<string>()}
+              onBind={bind}
+              onRemove={() => disassociate(projectionId)}
+            />
+          );
+        })}
       </div>
-
-      {associated.length === 0 && (
-        <div className="node-inspector__empty">No projection associated.</div>
-      )}
-
-      {associated.map((projectionId) => {
-        const projection = registered.find((p) => p.id === projectionId);
-        return (
-          <ProjectionBindingCard
-            key={projectionId}
-            projection={projection}
-            projectionId={projectionId}
-            loading={projectionsLoading}
-            doc={doc}
-            triggerNodes={triggerNodes}
-            taken={takenByProjection.get(projectionId) ?? new Set<string>()}
-            onBind={bind}
-            onRemove={() => disassociate(projectionId)}
-          />
-        );
-      })}
-    </div>
+    </ConfigSection>
   );
 }
 

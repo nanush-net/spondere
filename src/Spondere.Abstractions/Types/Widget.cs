@@ -28,4 +28,11 @@ public enum Widget
 
     /// <summary>A picker over the registered inference adapter keys.</summary>
     AdapterKey,
+
+    /// <summary>A picker over the variable names a graph's variable nodes declare.</summary>
+    /// <remarks>
+    /// The options are graph data rather than a catalog, so the surface that holds the graph supplies them. A
+    /// surface with no graph in reach, such as an instance profile, enters the name as text.
+    /// </remarks>
+    VariableName,
 }

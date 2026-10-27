@@ -4,6 +4,7 @@ import type {
   ControlTriggerBinding,
   GraphEdge,
   GraphNode,
+  VariableDeclaration,
 } from "../types/wire";
 import { toControlTriggerBindings } from "../store/editorStore";
 
@@ -13,6 +14,7 @@ export interface ArchetypeDocumentFields {
   name: string;
   nodes: GraphNode[];
   edges: GraphEdge[];
+  variables: VariableDeclaration[];
   layout: ConfigPageLayout;
   projections: string[];
   controlTriggerBindings: ControlTriggerBinding[];
@@ -34,7 +36,7 @@ export function buildArchetype(archetypeId: string, doc: ArchetypeDocumentFields
   return {
     id: archetypeId,
     name: doc.name,
-    graph: { nodes: doc.nodes, edges: doc.edges, graphHash: "" },
+    graph: { nodes: doc.nodes, edges: doc.edges, graphHash: "", variables: doc.variables },
     layout: doc.layout,
     validationHash: doc.lastValidatedHash ?? "",
     projections: doc.projections.length === 0 ? null : doc.projections,

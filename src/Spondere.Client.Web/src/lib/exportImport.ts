@@ -9,6 +9,7 @@ interface ExportableDocument {
   name: string;
   nodes: ArchetypeGraph["nodes"];
   edges: ArchetypeGraph["edges"];
+  variables: ArchetypeGraph["variables"];
   layout: ConfigPageLayout;
   projections: string[];
   controlTriggerBindings: ControlTriggerBinding[];

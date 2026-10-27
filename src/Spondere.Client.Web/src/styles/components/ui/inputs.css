@@ -91,6 +91,14 @@
   border-color: var(--color-hairline-strong);
 }
 
+/* A single-line field: the text box's look at one line's height, for a value that
+   is a short name rather than a passage. */
+.text-input--single {
+  min-height: 0;
+  padding: var(--space-xs) var(--space-s);
+  resize: none;
+}
+
 /* -----------------------------------------------------------------------
    Checkbox (CheckBox) - boolean flag, always directly editable
    ----------------------------------------------------------------------- */

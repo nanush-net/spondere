@@ -216,6 +216,7 @@ function CatalogArchetypeRow({
       name: displayName,
       nodes: archetype.graph?.nodes ?? [],
       edges: archetype.graph?.edges ?? [],
+      variables: archetype.graph?.variables ?? [],
       layout: archetype.layout,
       projections: archetype.projections ?? [],
       controlTriggerBindings: archetype.controlTriggerBindings?.bindings ?? [],

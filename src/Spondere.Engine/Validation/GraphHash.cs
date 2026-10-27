@@ -20,6 +20,9 @@ internal static class GraphHash
     /// changes version, changes what the graph means, so a stored graph carrying the old fingerprint is
     /// revalidated instead of running against a surface validation never saw.
     /// An edge's waypoints are left out, because they route the drawing and change nothing the run depends on.
+    /// Variables are covered because a rename changes the name a write records, and the set of declared variables
+    /// decides which references resolve. The reference a node carries lives in its node config, which the hash
+    /// leaves out with every other config value; the declarations are what the graph's meaning turns on.
     /// Projections and bindings are covered because they are what the archetype means alongside its topology:
     /// adding or dropping a projection changes which views the graph feeds, and adding, retargeting, or dropping a
     /// binding changes which control fires which node. A stored archetype whose bindings changed carries a stale
@@ -28,6 +31,7 @@ internal static class GraphHash
     /// <param name="nodes">The graph's nodes.</param>
     /// <param name="edges">The graph's edges.</param>
     /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
+    /// <param name="variables">The variables the graph declares, or null when it declares none.</param>
     /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
     /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
     /// <returns>The lower-case hexadecimal SHA-256 hash of the graph's structure. Never null.</returns>
@@ -35,6 +39,7 @@ internal static class GraphHash
         IReadOnlyList<GraphNode> nodes,
         IReadOnlyList<GraphEdge> edges,
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
+        IReadOnlyList<VariableDeclaration>? variables,
         IReadOnlyList<string>? projections,
         ControlTriggerBindings? controlTriggerBindings)
     {
@@ -71,6 +76,9 @@ internal static class GraphHash
                 .Where(x => x.NodeType is not null)
                 .DistinctBy(x => x.NodeType)
                 .OrderBy(x => x.NodeType),
+            variables = (variables ?? [])
+                .OrderBy(variable => variable.VariableId)
+                .Select(variable => new { variable.VariableId, variable.Name, variable.TypeName }),
             projections = (projections ?? [])
                 .OrderBy(projectionId => projectionId),
             controlTriggerBindings = (controlTriggerBindings?.Bindings ?? [])

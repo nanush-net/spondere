@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "../ui/Button";
 import { MarkdownContent } from "../chat/MarkdownContent";
+import { VariableNameInput } from "./VariableNameInput";
 
 interface ScalarInputProps {
   widget: string;
@@ -26,6 +27,8 @@ export function ScalarInput({ widget, value, onChange }: ScalarInputProps) {
       return <NumberMember value={value} step="0.1" onChange={onChange} />;
     case "MdBox":
       return <MarkdownMember value={value} onChange={onChange} />;
+    case "VariableName":
+      return <VariableNameInput value={value} onChange={onChange} />;
     default:
       return (
         <textarea

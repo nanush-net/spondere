@@ -8,8 +8,14 @@ import type {
   GraphEdge,
   GraphNode,
   NodeConfig,
+  VariableDeclaration,
 } from "../types/wire";
 import { edgeKey, generateNodeId } from "../lib/graphTranslate";
+import {
+  VARIABLE_FIELD_NAME,
+  VARIABLE_NAME_MEMBER,
+  readVariableReference,
+} from "../lib/variableReference";
 
 // The editing copy of an archetype - one document per open editor, keyed by
 // editorKey (the archetype ID). This is the single writer of the editing copy:
@@ -20,6 +26,9 @@ export interface EditorDocument {
   name: string;
   nodes: GraphNode[];
   edges: GraphEdge[];
+  // The variables the graph declares. A variable node references one by id, so
+  // the name has one owner here rather than a copy on every node.
+  variables: VariableDeclaration[];
   layout: ConfigPageLayout;
   // Projection ids the archetype uses. Empty = no projection panes.
   projections: string[];
@@ -105,6 +114,18 @@ interface EditorState {
 
   // Drop a control's binding, leaving it unbound.
   clearControlBinding: (editorKey: string, controlId: string) => void;
+
+  // Declare a variable on the graph and return its minted id. The id is the
+  // reference a variable node carries, so it is minted once and never changes.
+  addVariable: (editorKey: string, name: string, typeName: string) => string;
+
+  // Rename a declared variable. The label lives on the declaration alone, so this
+  // is one write - every node references the id and needs no update.
+  renameVariable: (editorKey: string, variableId: string, name: string) => void;
+
+  // Delete a declared variable. References to it are left in place so validation
+  // reports them; a silent repair would hide the author's deletion from them.
+  removeVariable: (editorKey: string, variableId: string) => void;
 }
 
 // Replace one editor document, leaving the others untouched.
@@ -168,6 +189,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
           name,
           nodes: [...graph.nodes],
           edges: [...graph.edges],
+          variables: [...(graph.variables ?? [])],
           layout,
           projections: [...(projections ?? [])],
           controlTriggerBindings: [...(controlTriggerBindings?.bindings ?? [])],
@@ -364,5 +386,60 @@ export const useEditorStore = create<EditorState>()((set) => ({
       const remaining = doc.controlTriggerBindings.filter((b) => b.controlId !== controlId);
       if (remaining.length === doc.controlTriggerBindings.length) return doc;
       return { ...doc, controlTriggerBindings: remaining };
+    }),
+
+  // Variables are part of the graph hash, so these three clear the validated
+  // badge - unlike position, display name, and config.
+  addVariable: (editorKey, name, typeName) => {
+    const variableId = generateNodeId();
+    updateDoc(set, editorKey, (doc) => ({
+      ...doc,
+      variables: [...doc.variables, { variableId, name, typeName }],
+    }));
+    return variableId;
+  },
+
+  renameVariable: (editorKey, variableId, name) =>
+    updateDoc(set, editorKey, (doc) => {
+      const existing = doc.variables.find((v) => v.variableId === variableId);
+      if (!existing || existing.name === name) return doc;
+
+      return {
+        ...doc,
+        variables: doc.variables.map((v) => (v.variableId === variableId ? { ...v, name } : v)),
+        // The name a node records on the stream comes from the node, because a node
+        // cannot read the graph's declarations. Renaming rewrites that copy so the
+        // tape carries the current name; the reference itself is by id and never
+        // moves, so nothing can be orphaned by a rename.
+        nodes: doc.nodes.map((node) => {
+          const config = node.config;
+          if (!config) return node;
+          if (!(VARIABLE_FIELD_NAME in config.values)) return node;
+
+          const reference = readVariableReference(config.values[VARIABLE_FIELD_NAME]);
+          if (reference.variableId !== variableId) return node;
+
+          return {
+            ...node,
+            config: {
+              ...config,
+              values: {
+                ...config.values,
+                [VARIABLE_FIELD_NAME]: {
+                  ...(config.values[VARIABLE_FIELD_NAME] as Record<string, unknown>),
+                  [VARIABLE_NAME_MEMBER]: name,
+                },
+              },
+            },
+          };
+        }),
+      };
+    }),
+
+  removeVariable: (editorKey, variableId) =>
+    updateDoc(set, editorKey, (doc) => {
+      const remaining = doc.variables.filter((v) => v.variableId !== variableId);
+      if (remaining.length === doc.variables.length) return doc;
+      return { ...doc, variables: remaining };
     }),
 }));

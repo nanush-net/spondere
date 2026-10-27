@@ -278,6 +278,12 @@ public static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new LoopEntry());
             nodeRegistry.Register(new LoopExit());
             nodeRegistry.Register(new BoolConstant());
+            nodeRegistry.Register(new WriteStringVariable());
+            nodeRegistry.Register(new WriteIntVariable());
+            nodeRegistry.Register(new WriteBoolVariable());
+            nodeRegistry.Register(new ReadStringVariable());
+            nodeRegistry.Register(new ReadIntVariable());
+            nodeRegistry.Register(new ReadBoolVariable());
             return nodeRegistry;
         });
 
@@ -299,6 +305,7 @@ public static class ClientServiceCollectionExtensions
             typeRegistry.Register<StringValue>();
             typeRegistry.Register<IntValue>();
             typeRegistry.Register<ActivationSignal>();
+            typeRegistry.Register<VariableName>();
 
             typeRegistry.RegisterValidator<ModelRef>(new ModelPoolTypeDefinition());
             typeRegistry.RegisterValidator<EndpointRef>(new EndpointPoolTypeDefinition());

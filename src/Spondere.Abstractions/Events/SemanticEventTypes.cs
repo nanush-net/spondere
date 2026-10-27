@@ -31,6 +31,14 @@ public static class SemanticEventTypes
     /// <summary>Emitted with the thinking content that streamed before an abort or a failure.</summary>
     public const string ThinkingPartial = "Spondere.ThinkingPartial";
 
+    /// <summary>Emitted when a variable node writes a named value.</summary>
+    /// <remarks>Carries the variable name and the written value's content reference. A later write of the same name supersedes it.</remarks>
+    public const string VariableWritten = "Spondere.VariableWritten";
+
+    /// <summary>Emitted when a variable node reads a named value.</summary>
+    /// <remarks>Carries the variable name, the sequence number of the write that was read, and the content reference that was read.</remarks>
+    public const string VariableRead = "Spondere.VariableRead";
+
     /// <summary>Emitted when a tool call is requested.</summary>
     /// <remarks>Dormant: no tool nodes exist yet. Declared so the extractor's item mapping has one source when tool extraction lands.</remarks>
     public const string ToolCallRequested = "Spondere.ToolCallRequested";

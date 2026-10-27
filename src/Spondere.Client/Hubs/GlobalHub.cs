@@ -177,6 +177,7 @@ public sealed class GlobalHub : Hub
             archetype.Graph.Edges,
             _nodeRegistry,
             _typeRegistry,
+            archetype.Graph.Variables,
             archetype.Projections,
             archetype.ControlTriggerBindings,
             _projectionDefinitionRegistry.GetControlsByProjectionId());
@@ -207,6 +208,7 @@ public sealed class GlobalHub : Hub
             archetype.Graph.Edges,
             _nodeRegistry,
             _typeRegistry,
+            archetype.Graph.Variables,
             archetype.Projections,
             archetype.ControlTriggerBindings,
             _projectionDefinitionRegistry.GetControlsByProjectionId());

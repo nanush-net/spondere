@@ -1,5 +1,6 @@
 import { FieldsInput } from "./FieldsInput";
 import { PoolEntryPicker } from "./PoolEntryPicker";
+import { VariableNameInput } from "./VariableNameInput";
 import type { TypeDefinitionDto } from "../../types/wire";
 
 interface FieldWidgetProps {
@@ -23,6 +24,14 @@ export function FieldWidget({ typeDefinition, typeName, value, onChange }: Field
     return <PoolEntryPicker typeName={typeName} value={value} onChange={onChange} />;
   }
 
+  // A type whose value is chosen rather than composed carries one widget that
+  // enters the whole value. It sits here rather than in the per-member dispatch
+  // because the value is more than its declared member: a variable reference
+  // carries the id it matches on beside the name a surface shows.
+  if (isChosenValue(typeDefinition)) {
+    return <VariableNameInput value={value} onChange={onChange} />;
+  }
+
   if (typeDefinition.fields.length === 0) {
     // A type that accepts an embedded value declares the fields that value carries,
     // and the registry rejects one that does not. Reaching this means the type
@@ -44,4 +53,11 @@ export function FieldWidget({ typeDefinition, typeName, value, onChange }: Field
 export function isPoolOnly(typeDefinition: TypeDefinitionDto | null): boolean {
   if (!typeDefinition) return false;
   return typeDefinition.supportsPool && !typeDefinition.supportsEmbedded;
+}
+
+// Whether a type's value is chosen as a whole rather than entered member by
+// member. The type declares the one widget that enters it, so nothing here knows
+// a type by name.
+function isChosenValue(typeDefinition: TypeDefinitionDto): boolean {
+  return typeDefinition.fields.length === 1 && typeDefinition.fields[0].widget === "VariableName";
 }

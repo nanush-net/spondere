@@ -108,11 +108,12 @@
   transform: rotate(90deg);
 }
 
+/* Sentence case: the label is a name, not a chip. The mono face and the letter
+   spacing still separate it from the values beneath it. */
 .config-section-label {
   font-family: var(--font-mono);
   font-size: var(--font-size-s);
-  letter-spacing: var(--letter-spacing-l);
-  text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-m);
   color: var(--color-text-subtle);
 }
 

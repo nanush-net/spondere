@@ -65,6 +65,15 @@ export interface ArchetypeGraph {
   nodes: GraphNode[];
   edges: GraphEdge[];
   graphHash: string;
+  // The variables the graph declares. A variable node references one by id, so
+  // the name has one owner and a rename leaves every reference intact.
+  variables: VariableDeclaration[];
+}
+
+export interface VariableDeclaration {
+  variableId: string;
+  name: string;
+  typeName: string; // the graph type the variable holds, e.g. "StringValue"
 }
 
 export interface GraphNode {

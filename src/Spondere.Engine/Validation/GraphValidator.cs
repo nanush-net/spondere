@@ -18,8 +18,8 @@ internal static class GraphValidator
 {
     /// <summary>Validates a graph in full.</summary>
     /// <remarks>
-    /// The graph's structure, its projections, and its control trigger bindings are validated together, because
-    /// the three together are what the archetype means.
+    /// The graph's structure, the variables it declares, its projections, and its control trigger bindings are
+    /// validated together, because together they are what the archetype means.
     /// The control binding checks read control descriptors through <paramref name="controlsByProjectionId"/>, which
     /// the caller supplies from its projection registry. When it is null the descriptor-dependent checks do not
     /// run: a control id cannot be resolved without the descriptors that declare it, and the caller's registry is
@@ -29,6 +29,7 @@ internal static class GraphValidator
     /// <param name="edges">The graph's edges.</param>
     /// <param name="nodeRegistry">The registry the node types resolve against.</param>
     /// <param name="typeRegistry">The registry the port types resolve against.</param>
+    /// <param name="variables">The variables the graph declares.</param>
     /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
     /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
     /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
@@ -38,6 +39,7 @@ internal static class GraphValidator
         IReadOnlyList<GraphEdge> edges,
         NodeRegistry nodeRegistry,
         TypeRegistry typeRegistry,
+        IReadOnlyList<VariableDeclaration> variables,
         IReadOnlyList<string>? projections = null,
         ControlTriggerBindings? controlTriggerBindings = null,
         IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>>? controlsByProjectionId = null)
@@ -89,6 +91,10 @@ internal static class GraphValidator
         issues.AddRange(ControlBindingChecks.CheckControlBindings(
             controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId));
 
+        issues.AddRange(VariableChecks.CheckDeclarations(variables));
+        issues.AddRange(VariableChecks.CheckReferences(nodes, variables, nodeDescriptorsByNodeId));
+        issues.AddRange(VariableChecks.CheckWriters(nodes, variables, nodeDescriptorsByNodeId));
+
         LoopBlockStructure.GraphLoopTopologies loopTopologies =
             LoopBlockStructure.GraphLoopTopologies.Compute(nodes, edges);
         issues.AddRange(LoopChecks.CheckAllLoopChecks(nodes, edges, nodeDescriptorsByNodeId, loopTopologies));
@@ -99,7 +105,9 @@ internal static class GraphValidator
         ArchetypeGraph archetypeGraph = new(
             nodes,
             edges,
-            GraphHash.ComputeGraphHash(nodes, edges, nodeDescriptorsByNodeId, projections, controlTriggerBindings));
+            GraphHash.ComputeGraphHash(
+                nodes, edges, nodeDescriptorsByNodeId, variables, projections, controlTriggerBindings),
+            variables);
         return ValidationOutcome.Passed(new ValidatedGraph(
             archetypeGraph,
             LoopBlockStructure.ComputeEnclosingLoopEntryIds(loopTopologies.Blocks),
@@ -131,7 +139,7 @@ internal static class GraphValidator
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId = NodeDescriptorResolver.ResolveNodeDescriptors(graph.Nodes, nodeRegistry);
 
         string computedHash = GraphHash.ComputeGraphHash(
-            graph.Nodes, graph.Edges, nodeDescriptorsByNodeId, projections, controlTriggerBindings);
+            graph.Nodes, graph.Edges, nodeDescriptorsByNodeId, graph.Variables, projections, controlTriggerBindings);
 
         if (computedHash == graph.GraphHash)
         {
@@ -149,6 +157,7 @@ internal static class GraphValidator
             graph.Edges,
             nodeRegistry,
             typeRegistry,
+            graph.Variables,
             projections,
             controlTriggerBindings,
             controlsByProjectionId);
@@ -178,6 +187,7 @@ internal static class GraphValidator
         IReadOnlyList<GraphEdge> edges,
         NodeRegistry nodeRegistry,
         TypeRegistry typeRegistry,
+        IReadOnlyList<VariableDeclaration> variables,
         IReadOnlyList<string>? projections = null,
         ControlTriggerBindings? controlTriggerBindings = null,
         IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>>? controlsByProjectionId = null)
@@ -209,6 +219,12 @@ internal static class GraphValidator
             "loop-exit-condition" => CheckRunners.RunLoopExitCondition(nodes, edges),
             "loop-exit-pairing" => CheckRunners.RunLoopExitPairing(nodes, edges),
             "loop-input-starvation" => CheckRunners.RunLoopInputStarvation(nodes, edges, nodeDescriptorsByNodeId),
+            "variable-id-unique" => VariableChecks.CheckDeclarations(variables)
+                .FirstOrDefault(issue => issue.Check == "variable-id-unique"),
+            "variable-name-unique" => VariableChecks.CheckDeclarations(variables)
+                .FirstOrDefault(issue => issue.Check == "variable-name-unique"),
+            "variable-reference" => VariableChecks.CheckReferences(nodes, variables, nodeDescriptorsByNodeId).FirstOrDefault(),
+            "variable-writer" => VariableChecks.CheckWriters(nodes, variables, nodeDescriptorsByNodeId).FirstOrDefault(),
             _ => throw new ArgumentException($"Unknown check '{checkName}'.", nameof(checkName)),
         };
     }

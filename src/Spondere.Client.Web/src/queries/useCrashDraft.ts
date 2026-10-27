@@ -76,7 +76,7 @@ export function useDraftAutosave(editorKey: string): void {
       mutate({
         archetypeId: editorKey,
         name: doc.name,
-        graph: { nodes: doc.nodes, edges: doc.edges, graphHash: "" },
+        graph: { nodes: doc.nodes, edges: doc.edges, graphHash: "", variables: doc.variables },
         layout: doc.layout,
         lastValidatedHash: doc.lastValidatedHash,
         projections: doc.projections,

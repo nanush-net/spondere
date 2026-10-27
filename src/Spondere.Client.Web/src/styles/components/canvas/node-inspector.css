@@ -305,28 +305,12 @@
    anatomy: a header band carrying the name, with the controls beneath it.
    ----------------------------------------------------------------------- */
 
+/* The section heading and the rule above it belong to ConfigSection, so this
+   block owns only the arrangement of what sits inside it. */
 .node-inspector__association {
   display: flex;
   flex-direction: column;
   gap: var(--space-s);
-  margin-top: var(--space-m);
-  padding-top: var(--space-m);
-  border-top: 1px solid var(--color-hairline);
-}
-
-.node-inspector__section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-s);
-}
-
-.node-inspector__section-title {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xxs);
-  letter-spacing: var(--letter-spacing-m);
-  text-transform: uppercase;
-  color: var(--color-text-subtle);
 }
 
 .node-inspector__projection {
@@ -402,6 +386,108 @@
 .node-inspector__select:disabled {
   color: var(--color-text-subtle);
   cursor: default;
+}
+
+/* The writer's variable autocomplete: the field with its options beneath it. */
+.variable-autocomplete {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+/* The variable the field currently points at. The field itself always shows what
+   was typed, so the choice is stated here instead. */
+.variable-autocomplete__hint {
+  margin-top: var(--space-xs);
+  font-size: var(--font-size-s);
+  color: var(--color-text-subtle);
+}
+
+.variable-autocomplete__hint strong {
+  color: var(--color-text);
+  font-weight: normal;
+}
+
+/* The options sit in flow rather than over the fields below. The card they live in
+   clips its contents to keep its rounded corners, so a list positioned over the
+   card's edge is cut off there; in flow the list is inside the card and the body
+   simply scrolls. */
+.variable-options {
+  margin: var(--space-xs) 0 0;
+  padding: var(--space-xs) 0;
+  list-style: none;
+  max-height: 180px;
+  overflow-y: auto;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+}
+
+.variable-option {
+  display: block;
+  width: 100%;
+  padding: var(--space-xs) var(--space-s);
+  background: none;
+  border: 0;
+  text-align: left;
+  font: inherit;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.variable-option--active,
+.variable-option:hover {
+  background: var(--color-bg-3);
+}
+
+/* The graph's declared variables, shown when no node is selected. Each variable is
+   a framed row carrying its name, its type, and its actions - the same frame a
+   projection card uses, so the two sections of the pane read alike. */
+.variable-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.variable-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  padding: var(--space-s);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  background: var(--color-bg-1);
+}
+
+.variable-row__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text);
+}
+
+.variable-row__edit {
+  flex: 1;
+}
+
+/* The name, the type badge, and the actions. The actions use the shared Button
+   primitive - this row owns only their arrangement, not their look. */
+.variable-row__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  flex: none;
+}
+
+.variable-add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
 }
 
 .node-inspector__select--compact {

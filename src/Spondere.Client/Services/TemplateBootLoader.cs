@@ -157,6 +157,7 @@ internal static class TemplateBootLoader
             templateArchetype.Graph.Edges,
             nodeRegistry,
             typeRegistry,
+            templateArchetype.Graph.Variables ?? [],
             templateArchetype.Projections,
             templateArchetype.ControlTriggerBindings,
             projectionDefinitionRegistry.GetControlsByProjectionId());
@@ -224,7 +225,11 @@ internal static class TemplateBootLoader
     /// <summary>A template's graph, in the entity wire format.</summary>
     /// <param name="Nodes">The graph's nodes.</param>
     /// <param name="Edges">The graph's edges.</param>
-    private sealed record TemplateGraph(IReadOnlyList<GraphNode> Nodes, IReadOnlyList<GraphEdge> Edges);
+    /// <param name="Variables">The variables the graph declares, or null when it declares none.</param>
+    private sealed record TemplateGraph(
+        IReadOnlyList<GraphNode> Nodes,
+        IReadOnlyList<GraphEdge> Edges,
+        IReadOnlyList<VariableDeclaration>? Variables = null);
 
     /// <summary>A template's instance file, in the entity wire format.</summary>
     /// <remarks>The file carries no id and no archetype reference: the loader assigns both.</remarks>
