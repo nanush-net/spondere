@@ -63,6 +63,8 @@ internal sealed class GraphRuntime : IDisposable
     /// <remarks>
     /// Each entry counts its own firings, so nested loops count independently. Cleared with the run state, since
     /// the count is bookkeeping for one run and never travels on the wire or into a node.
+    /// The count is zero-based: an entry that has not started yet has no entry in this map, and its first start
+    /// records zero.
     /// </remarks>
     private readonly ConcurrentDictionary<string, int> _loopIterations = [];
 
@@ -307,7 +309,7 @@ internal sealed class GraphRuntime : IDisposable
         _logger.LogInformation("Started node {NodeId} ({NodeType})", node.NodeId, node.NodeType);
 
         if (_loopEntryNodeIds.Contains(node.NodeId))
-            _loopIterations.AddOrUpdate(node.NodeId, 1, (_, iteration) => iteration + 1);
+            _loopIterations.AddOrUpdate(node.NodeId, 0, (_, iteration) => iteration + 1);
 
         NodeContext context = CreateNodeContext(node, run);
         _triggerPayloads.TryRemove(node.NodeId, out _);
@@ -431,11 +433,13 @@ internal sealed class GraphRuntime : IDisposable
     /// <summary>Snapshots the iterations of the loops a node sits inside.</summary>
     /// <remarks>
     /// The snapshot is taken once per node start, so the node's own context and every event it emits report the
-    /// same iterations even when the loop advances while the node runs. An entry that has not counted yet
-    /// reports zero: the lookup is graph-scoped, so a node can sit inside a loop whose entry has not fired.
+    /// same iterations even when the loop advances while the node runs.
+    /// The lookup is graph-scoped, so a node can sit inside a loop whose entry has not started. Such an entry is
+    /// left out rather than reported as zero: zero is a real iteration, and reporting it would claim the node ran
+    /// a pass that never began. A node with no loop that has started reports no loop context at all.
     /// </remarks>
     /// <param name="nodeId">Id of the node about to start.</param>
-    /// <returns>The enclosing loop iterations outermost first, or null when the node sits outside every loop.</returns>
+    /// <returns>The enclosing loop iterations outermost first, or null when the node sits outside every loop, or inside no loop that has started.</returns>
     private IReadOnlyList<LoopContextEntry>? BuildLoopContext(string nodeId)
     {
         if (!_loopEntryIdsByNodeId.TryGetValue(nodeId, out IReadOnlyList<string>? entryNodeIds))
@@ -443,9 +447,12 @@ internal sealed class GraphRuntime : IDisposable
 
         List<LoopContextEntry> loopContext = [];
         foreach (string entryNodeId in entryNodeIds)
-            loopContext.Add(new LoopContextEntry(entryNodeId, _loopIterations.GetValueOrDefault(entryNodeId)));
+        {
+            if (_loopIterations.TryGetValue(entryNodeId, out int iteration))
+                loopContext.Add(new LoopContextEntry(entryNodeId, iteration));
+        }
 
-        return loopContext;
+        return loopContext.Count == 0 ? null : loopContext;
     }
 
     private async Task ExecuteNodeAsync(GraphNode node, GraphRunState run, NodeContext context)

@@ -6,7 +6,7 @@ namespace Spondere.Engine.Validation;
 /// <summary>Computes a graph's loop structure from its back-edges.</summary>
 /// <remarks>
 /// A back-edge is an edge from a LoopExit's <c>loop</c> output port to a LoopEntry's <c>input</c> port. A loop
-/// block is the entry, the exit, and every node on a path from the entry to the exit.
+/// block is the entry, the exit, and every node the walk from the entry to the exit finds in either direction.
 /// This is the only place that works out loop structure. The loop checks read it, and the validated graph
 /// carries its result to the runtime, which never infers loops itself.
 /// The node and port names it matches on come from <see cref="LoopNodeNames"/>, the one table the loop nodes and
@@ -128,9 +128,9 @@ internal static class LoopBlockStructure
 
     /// <summary>Computes the loop blocks the graph's back-edges define.</summary>
     /// <remarks>
-    /// A back-edge names its entry and its exit, so the pairing needs no separate data. A block's members are the
-    /// nodes on a path from the entry to the exit, plus both endpoints. Nesting needs no special handling: an
-    /// inner block's members are a subset of the outer block's.
+    /// A back-edge names its entry and its exit, so the pairing needs no separate data. A block's members are what
+    /// the two bounded walks find, unioned, plus both endpoints. Nesting needs no special handling: an inner
+    /// block's members are a subset of the outer block's.
     /// A pair defines no block in three cases - two back-edges arriving at one entry, two leaving one exit, or an
     /// exit that cannot be reached from its entry. The loop exit pairing check reports each of those shapes, so
     /// none of them is dropped silently.
@@ -282,10 +282,14 @@ internal static class LoopBlockStructure
     /// <remarks>
     /// A pair defines no block when its entry or its exit takes part in more than one pair, or when the exit is
     /// not reachable from the entry.
-    /// Members are the nodes reachable from the entry that also reach the exit. Reachability from the entry alone
-    /// would include a branch that leaves the loop and never returns; reaching the exit alone would include a node
-    /// upstream of the entry. The two endpoints are added by name so they belong to the block whatever the walks
-    /// find.
+    /// Members are the nodes two walks find, unioned. The forward walk starts at the entry and stops at the exit:
+    /// it reaches the exit but does not follow the exit's outputs, so the chain after the loop stays out. The
+    /// backward walk starts at the exit and stops at the entry: it reaches the entry but does not follow the
+    /// entry's inputs, so the chain before the loop stays out. The union is what catches a node that sits inside
+    /// the loop without being on the path between the endpoints - a value source feeding the body, or a sink the
+    /// exit feeds - which an intersection would drop because it is on one walk only.
+    /// The union is a set, so a node both walks reach - the endpoints themselves, and anything on the path
+    /// between them - is a member once.
     /// </remarks>
     /// <param name="entryNodeId">The pair's loop entry node id.</param>
     /// <param name="exitNodeId">The pair's loop exit node id.</param>
@@ -309,14 +313,10 @@ internal static class LoopBlockStructure
         if (!forwardFromEntry.Contains(exitNodeId))
             return null;
 
-        HashSet<string> backwardFromExit = CollectReachable(exitNodeId, predecessorsByNodeId);
+        HashSet<string> forwardInsideBlock = CollectUntil(entryNodeId, exitNodeId, successorsByNodeId);
+        HashSet<string> backwardInsideBlock = CollectUntil(exitNodeId, entryNodeId, predecessorsByNodeId);
 
-        HashSet<string> memberNodeIds =
-        [
-            .. forwardFromEntry.Intersect(backwardFromExit),
-            entryNodeId,
-            exitNodeId
-        ];
+        HashSet<string> memberNodeIds = [.. forwardInsideBlock, .. backwardInsideBlock, entryNodeId, exitNodeId];
 
         return new LoopBlock(entryNodeId, exitNodeId, memberNodeIds);
     }
@@ -343,6 +343,48 @@ internal static class LoopBlockStructure
         while (pending.Count > 0)
         {
             string current = pending.Dequeue();
+
+            if (!neighborsByNodeId.TryGetValue(current, out List<string>? neighbors))
+                continue;
+
+            foreach (string neighbor in neighbors)
+            {
+                if (visited.Add(neighbor))
+                    pending.Enqueue(neighbor);
+            }
+        }
+
+        return visited;
+    }
+
+    /// <summary>Collects every node reachable from a start node along one neighbor index, without walking past a boundary.</summary>
+    /// <remarks>
+    /// The caller picks the direction by picking the index. The boundary is included in the result but is not
+    /// expanded: its own neighbors belong to the other side of the loop. A forward walk from the entry bounded by
+    /// the exit therefore holds the entry, everything on the way to the exit, and the exit, and stops before the
+    /// exit's outputs. A backward walk from the exit bounded by the entry holds the same path and stops before the
+    /// entry's inputs.
+    /// The walk follows every edge and the visited set ends each cycle, so it needs no residual graph.
+    /// </remarks>
+    /// <param name="startNodeId">The node to start from.</param>
+    /// <param name="boundaryNodeId">The node to include but not expand.</param>
+    /// <param name="neighborsByNodeId">The successor node ids per node id for a forward walk, or the predecessor node ids per node id for a backward walk.</param>
+    /// <returns>The reachable node ids including both endpoints. Never null.</returns>
+    private static HashSet<string> CollectUntil(
+        string startNodeId,
+        string boundaryNodeId,
+        Dictionary<string, List<string>> neighborsByNodeId)
+    {
+        HashSet<string> visited = [startNodeId];
+        Queue<string> pending = new();
+        pending.Enqueue(startNodeId);
+
+        while (pending.Count > 0)
+        {
+            string current = pending.Dequeue();
+
+            if (current == boundaryNodeId)
+                continue;
 
             if (!neighborsByNodeId.TryGetValue(current, out List<string>? neighbors))
                 continue;

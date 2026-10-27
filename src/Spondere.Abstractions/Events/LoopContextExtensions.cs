@@ -7,6 +7,7 @@ namespace Spondere.Abstractions.Events;
 /// A node inside nested loops carries one <see cref="LoopContextEntry"/> per enclosing loop, outermost first,
 /// so the iteration the node is running in now is the last entry's. Outside every loop the context is null or
 /// empty.
+/// The iteration is zero-based: the loop's first pass reports zero.
 /// </remarks>
 public static class LoopContextExtensions
 {

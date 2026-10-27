@@ -165,14 +165,29 @@ internal static class CheckRunners
     /// <param name="nodes">The graph's nodes.</param>
     /// <param name="edges">The graph's edges.</param>
     /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
+    /// <param name="nodeLookup">The lookup the node types' declared defaults resolve against.</param>
     /// <returns>The first issue found, or null when the check passed.</returns>
     internal static ValidationIssue? RunLoopInputStarvation(
         IReadOnlyList<GraphNode> nodes,
         IReadOnlyList<GraphEdge> edges,
-        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId)
+        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
+        INodeDescriptorLookup nodeLookup)
         => LoopChecks.CheckLoopInputStarvation(
             nodes, edges, nodeDescriptorsByNodeId,
-            LoopBlockStructure.GraphLoopTopologies.Compute(nodes, edges)).FirstOrDefault();
+            LoopBlockStructure.GraphLoopTopologies.Compute(nodes, edges), nodeLookup).FirstOrDefault();
+
+    /// <summary>Runs the seeded source port sharing check across a graph.</summary>
+    /// <param name="nodes">The graph's nodes.</param>
+    /// <param name="edges">The graph's edges.</param>
+    /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
+    /// <param name="nodeLookup">The lookup the node types' declared defaults resolve against.</param>
+    /// <returns>The first issue found, or null when the check passed.</returns>
+    internal static ValidationIssue? RunSeededSourcePortSharing(
+        IReadOnlyList<GraphNode> nodes,
+        IReadOnlyList<GraphEdge> edges,
+        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
+        INodeDescriptorLookup nodeLookup)
+        => SeedSourceChecks.CheckSeededSourcePortSharing(nodes, edges, nodeDescriptorsByNodeId, nodeLookup).FirstOrDefault();
 
     /// <summary>Runs the control binding checks and returns the first issue of one check.</summary>
     /// <remarks>

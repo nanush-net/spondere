@@ -17,6 +17,8 @@ namespace Spondere.Nodes;
 /// <see cref="INodeContext.LoopContext"/>. A pass at or past the bound continues out of the loop even when
 /// the condition is true, so reaching a declared maximum is the loop completing as declared. The node holds
 /// no per-run state.
+/// The node reads the iteration to apply the bound and reports it on no output port: the loop entry publishes
+/// the current pass's iteration, so a node inside the block reads it there.
 /// </remarks>
 public sealed class LoopExit : INode
 {
@@ -52,7 +54,7 @@ public sealed class LoopExit : INode
     /// The node reads the condition and the iteration it runs in, then emits one activation on exactly one
     /// output port. A true condition under the bound loops; a false condition continues, and a true condition
     /// at or past the bound continues too. An output port with no activation delivers nothing, so the untaken
-    /// path stays dead.
+    /// path stays dead. The iteration gates the bound and is not published.
     /// </remarks>
     /// <param name="context">The node's execution context. Carries the condition on its input port and the loop context the node runs in.</param>
     /// <param name="cancellationToken">Cancels the run. Signalled when the run is stopped.</param>
@@ -75,15 +77,22 @@ public sealed class LoopExit : INode
 
         bool loops = condition.Value && !IsMaxIterationReached(max, iteration.Value);
 
-        return Task.FromResult(loops
-            ? NodeResult.SetOutputPort(Loop, new ActivationSignal()).Complete()
-            : NodeResult.SetOutputPort(Continue, new ActivationSignal()).Complete());
+        OutputBuilder builder = loops
+            ? NodeResult.SetOutputPort(Loop, new ActivationSignal())
+            : NodeResult.SetOutputPort(Continue, new ActivationSignal());
+
+        return Task.FromResult(builder.Complete());
     }
 
     /// <summary>Reports whether the loop has reached its declared maximum.</summary>
+    /// <remarks>
+    /// The iteration is zero-based and the maximum is a pass count, so the pass number a reader counts in is the
+    /// iteration plus one. Comparing that against the maximum keeps a declared bound meaning the same number of
+    /// passes whichever base the counter uses.
+    /// </remarks>
     /// <param name="max">The loop's declared maximum, or null when the loop is unbounded.</param>
-    /// <param name="iteration">The iteration the loop exit is running in.</param>
-    /// <returns>True when a maximum is declared and the iteration is at or past it; false otherwise.</returns>
+    /// <param name="iteration">The zero-based iteration the loop exit is running in.</param>
+    /// <returns>True when a maximum is declared and the pass is at or past it; false otherwise.</returns>
     private static bool IsMaxIterationReached(IntValue? max, int iteration) =>
-        max is not null && iteration >= max.Value;
+        max is not null && iteration + 1 >= max.Value;
 }

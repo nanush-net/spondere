@@ -95,9 +95,12 @@ internal static class GraphValidator
         issues.AddRange(VariableChecks.CheckReferences(nodes, variables, nodeDescriptorsByNodeId));
         issues.AddRange(VariableChecks.CheckWriters(nodes, variables, nodeDescriptorsByNodeId));
 
+        issues.AddRange(SeedSourceChecks.CheckSeededSourcePortSharing(
+            nodes, edges, nodeDescriptorsByNodeId, nodeRegistry));
+
         LoopBlockStructure.GraphLoopTopologies loopTopologies =
             LoopBlockStructure.GraphLoopTopologies.Compute(nodes, edges);
-        issues.AddRange(LoopChecks.CheckAllLoopChecks(nodes, edges, nodeDescriptorsByNodeId, loopTopologies));
+        issues.AddRange(LoopChecks.CheckAllLoopChecks(nodes, edges, nodeDescriptorsByNodeId, loopTopologies, nodeRegistry));
 
         if (issues.Count > 0)
             return ValidationOutcome.Failed(new ValidationReport(issues));
@@ -218,7 +221,8 @@ internal static class GraphValidator
             "loop-entry-source" => CheckRunners.RunLoopEntrySource(nodes, edges),
             "loop-exit-condition" => CheckRunners.RunLoopExitCondition(nodes, edges),
             "loop-exit-pairing" => CheckRunners.RunLoopExitPairing(nodes, edges),
-            "loop-input-starvation" => CheckRunners.RunLoopInputStarvation(nodes, edges, nodeDescriptorsByNodeId),
+            "loop-input-starvation" => CheckRunners.RunLoopInputStarvation(nodes, edges, nodeDescriptorsByNodeId, nodeRegistry),
+            "seeded-source-port-sharing" => CheckRunners.RunSeededSourcePortSharing(nodes, edges, nodeDescriptorsByNodeId, nodeRegistry),
             "variable-id-unique" => VariableChecks.CheckDeclarations(variables)
                 .FirstOrDefault(issue => issue.Check == "variable-id-unique"),
             "variable-name-unique" => VariableChecks.CheckDeclarations(variables)

@@ -27,6 +27,9 @@ public static class LoopNodeNames
     /// <summary>The name of the loop entry's loop-body output port.</summary>
     public const string EntryLoopBodyPort = "loop body";
 
+    /// <summary>The name of the loop entry's current-iteration output port.</summary>
+    public const string EntryIterationPort = "iteration";
+
     /// <summary>The name of the loop exit's condition input port.</summary>
     public const string ExitConditionPort = "condition";
 
