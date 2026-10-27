@@ -1,7 +1,4 @@
-import { SystemPromptInput } from "./SystemPromptInput";
-import { TextBoxInput } from "./TextBoxInput";
-import { CheckBoxInput } from "./CheckBoxInput";
-import { NumberFieldsInput } from "./NumberFieldsInput";
+import { FieldsInput } from "./FieldsInput";
 import { PoolEntryPicker } from "./PoolEntryPicker";
 import type { TypeDefinitionDto } from "../../types/wire";
 
@@ -9,43 +6,36 @@ interface FieldWidgetProps {
   typeDefinition: TypeDefinitionDto;
   typeName: string;
   value: unknown;
-  editing: boolean;
   onChange: (value: unknown) => void;
 }
 
 // The widget dispatch shared by ConfigField and the node inspector.
-// A pool-backed type renders the pool picker; otherwise the type's default
-// widget decides - MdBox renders the markdown input with its preview/edit
-// toggle, CheckBox a checkbox, NumberFields a compound numeric editor, and
-// TextBox (or the null CLR default) renders the plain text input. Pure
-// rendering - label, required marker, issues, override, and unset concerns
+// A pool-backed type renders the pool picker; otherwise the type's declared fields
+// render, one control per member. The type states its value's shape and each
+// member states its own widget, so nothing here knows any type by name.
+// Pure rendering - label, required marker, issues, override, and unset concerns
 // stay on the consumer.
-export function FieldWidget({ typeDefinition, typeName, value, editing, onChange }: FieldWidgetProps) {
+export function FieldWidget({ typeDefinition, typeName, value, onChange }: FieldWidgetProps) {
   // A pool-only type has no embedded value to enter, so the picker is its only
-  // widget. A type that supports both keeps its value widget: the author enters
+  // widget. A type that supports both keeps its value fields: the author enters
   // a value directly, and the profile entry's source decides the resolution path.
   if (isPoolOnly(typeDefinition)) {
     return <PoolEntryPicker typeName={typeName} value={value} onChange={onChange} />;
   }
 
-  switch (typeDefinition.widget) {
-    case "MdBox":
-      return <SystemPromptInput value={value} editing={editing} onChange={onChange} />;
-    case "CheckBox":
-      return <CheckBoxInput value={value} onChange={onChange} />;
-    case "NumberFields":
-      return <NumberFieldsInput value={value} onChange={onChange} />;
-    default:
-      return <TextBoxInput value={value} onChange={onChange} />;
+  if (typeDefinition.fields.length === 0) {
+    // A type that accepts an embedded value declares the fields that value carries,
+    // and the registry rejects one that does not. Reaching this means the type
+    // arrived on the wire without its declaration, so the surface says so instead of
+    // writing a shape the type never described.
+    return (
+      <span className="field-widget__undeclared">
+        This type declares no fields, so it has no control to enter a value with.
+      </span>
+    );
   }
-}
 
-// Whether a widget has a preview/edit toggle. Only MdBox does - it shows a
-// preview until the user enters edit mode. Every other widget is always
-// directly editable, so its field carries no Edit button (a toggle there would
-// be inert - the widget ignores the editing state).
-export function hasEditToggle(typeDefinition: TypeDefinitionDto | null): boolean {
-  return typeDefinition?.widget === "MdBox";
+  return <FieldsInput fields={typeDefinition.fields} value={value} onChange={onChange} />;
 }
 
 // Whether a type resolves only through a pool. A pool-only value is a reference

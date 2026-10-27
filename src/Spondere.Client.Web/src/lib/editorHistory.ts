@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useEditorStore } from "../store/editorStore";
 import { useHistoryStore, type UndoUnit } from "../store/historyStore";
 import { edgeKey } from "./graphTranslate";
-import type { GraphEdge, NodeConfig } from "../types/wire";
+import type { EdgeWaypoint, GraphEdge, NodeConfig } from "../types/wire";
 
 // The bridge between the document model and the undo stack: every tracked
 // mutation runs through here, which calls the editorStore mutation and records
@@ -115,6 +115,22 @@ export const editorHistory = {
         redo: () => useEditorStore.getState().disconnectPorts(editorKey, edgeKeyStr),
       });
     }
+  },
+
+  // An edge's route, tracked so a bend can be taken back. The old list is
+  // captured whole: a route edit replaces the list, so the previous one is the
+  // exact state to restore.
+  setEdgeWaypoints(editorKey: string, edgeKeyStr: string, waypoints: EdgeWaypoint[]): void {
+    const edge = doc(editorKey)?.edges.find((e) => edgeKey(e) === edgeKeyStr);
+    if (!edge) return;
+
+    const previous = edge.waypoints;
+    useEditorStore.getState().setEdgeWaypoints(editorKey, edgeKeyStr, waypoints);
+
+    record(editorKey, {
+      undo: () => useEditorStore.getState().setEdgeWaypoints(editorKey, edgeKeyStr, previous),
+      redo: () => useEditorStore.getState().setEdgeWaypoints(editorKey, edgeKeyStr, waypoints),
+    });
   },
 
   renameNode(editorKey: string, nodeId: string, displayName: string | null): void {

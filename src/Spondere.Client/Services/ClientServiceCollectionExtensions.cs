@@ -275,6 +275,9 @@ public static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new LlmNode());
             nodeRegistry.Register(new ChatExtractorNode());
             nodeRegistry.Register(new RequestBuilderNode());
+            nodeRegistry.Register(new LoopEntry());
+            nodeRegistry.Register(new LoopExit());
+            nodeRegistry.Register(new BoolConstant());
             return nodeRegistry;
         });
 
@@ -294,6 +297,8 @@ public static class ClientServiceCollectionExtensions
             typeRegistry.Register<Payload>();
             typeRegistry.Register<TriggerRef>();
             typeRegistry.Register<StringValue>();
+            typeRegistry.Register<IntValue>();
+            typeRegistry.Register<ActivationSignal>();
 
             typeRegistry.RegisterValidator<ModelRef>(new ModelPoolTypeDefinition());
             typeRegistry.RegisterValidator<EndpointRef>(new EndpointPoolTypeDefinition());

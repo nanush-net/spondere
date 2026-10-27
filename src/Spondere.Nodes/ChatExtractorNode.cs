@@ -116,7 +116,7 @@ public sealed class ChatExtractorNode : ExtractorBaseNode
                 Text = Encoding.UTF8.GetString(content.Span),
                 ContentRef = contentRef
             }],
-            LoopIteration = InnermostIteration(envelope.LoopContext)
+            LoopIteration = envelope.LoopContext.GetLoopIteration()
         };
     }
 

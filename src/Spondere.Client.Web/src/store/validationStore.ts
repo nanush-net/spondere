@@ -8,8 +8,13 @@ import type { GraphEdge, GraphNode } from "../types/wire";
 // set; real-time check results merge in per issue key. The validated
 // hash itself lives on editorStore.lastValidatedHash (the single source the
 // badge and stale-clearing read) - this store holds only the issues.
+//
+// The back-edge keys come from the same pass. They are not issues: they are what
+// validation learned about the graph, and the canvas reads them to draw a loop's
+// closing edge as the loop it is.
 interface ValidationState {
   issues: Record<string, ValidationIssueDto[]>;
+  backEdgeKeys: Record<string, string[]>;
 
   // Replace the whole set with a full validation result.
   setFullResult: (editorKey: string, result: ValidationResultDto) => void;
@@ -34,9 +39,13 @@ function issueId(issue: ValidationIssueDto): string {
 
 export const useValidationStore = create<ValidationState>()((set) => ({
   issues: {},
+  backEdgeKeys: {},
 
   setFullResult: (editorKey, result) =>
-    set((s) => ({ issues: { ...s.issues, [editorKey]: result.issues } })),
+    set((s) => ({
+      issues: { ...s.issues, [editorKey]: result.issues },
+      backEdgeKeys: { ...s.backEdgeKeys, [editorKey]: result.backEdges },
+    })),
 
   mergeCheck: (editorKey, check, issue) =>
     set((s) => {
@@ -47,6 +56,9 @@ export const useValidationStore = create<ValidationState>()((set) => ({
       return { issues: { ...s.issues, [editorKey]: issues } };
     }),
 
+  // The back-edge set is not pruned: it is what the last validation pass said
+  // about the graph it saw, and a removal invalidates the whole pass rather than
+  // one key. The next pass replaces it.
   pruneToGraph: (editorKey, nodes, edges) =>
     set((s) => {
       const current = s.issues[editorKey];
@@ -63,9 +75,10 @@ export const useValidationStore = create<ValidationState>()((set) => ({
 
   clearEditor: (editorKey) =>
     set((s) => {
-      if (!s.issues[editorKey]) return s;
-      const next = { ...s.issues };
-      delete next[editorKey];
-      return { issues: next };
+      const issues = { ...s.issues };
+      const backEdgeKeys = { ...s.backEdgeKeys };
+      delete issues[editorKey];
+      delete backEdgeKeys[editorKey];
+      return { issues, backEdgeKeys };
     }),
 }));

@@ -19,6 +19,7 @@ internal static class GraphHash
     /// its value fields, whether it is a trigger, and its version. A node type that gains a value field, or
     /// changes version, changes what the graph means, so a stored graph carrying the old fingerprint is
     /// revalidated instead of running against a surface validation never saw.
+    /// An edge's waypoints are left out, because they route the drawing and change nothing the run depends on.
     /// Projections and bindings are covered because they are what the archetype means alongside its topology:
     /// adding or dropping a projection changes which views the graph feeds, and adding, retargeting, or dropping a
     /// binding changes which control fires which node. A stored archetype whose bindings changed carries a stale

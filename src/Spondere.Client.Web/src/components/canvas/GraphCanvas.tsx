@@ -10,17 +10,26 @@ import {
   useReactFlow,
   type Connection,
   type Edge,
+  type EdgeTypes,
   type Node,
   type NodeTypes,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import type { ArchetypeGraph, GraphEdge, GraphNode, NodeDescriptorDto, ValidationIssueDto } from "../../types/wire";
-import type { SpondereNodeData } from "../../lib/graphTranslate";
+import type {
+  ArchetypeGraph,
+  EdgeWaypoint,
+  GraphEdge,
+  GraphNode,
+  NodeDescriptorDto,
+  ValidationIssueDto,
+} from "../../types/wire";
+import type { EdgeView, SpondereNodeData } from "../../lib/graphTranslate";
 import {
   canConnect,
   edgeKey,
   groupIssuesByNode,
   initialSurfacingOf,
+  newEdge,
   reconcileNodes,
   toReactFlow,
 } from "../../lib/graphTranslate";
@@ -29,12 +38,15 @@ import { useEditorStore } from "../../store/editorStore";
 import { useValidationStore } from "../../store/validationStore";
 import { editorHistory } from "../../lib/editorHistory";
 import { SpondereNode } from "./SpondereNode";
+import { EdgeWithWaypoints } from "./EdgeWithWaypoints";
 
 const nodeTypes: NodeTypes = { spondere: SpondereNode };
+const edgeTypes: EdgeTypes = { spondere: EdgeWithWaypoints };
 
 const EMPTY_NODES: GraphNode[] = [];
 const EMPTY_EDGES: GraphEdge[] = [];
 const EMPTY_ISSUES: ValidationIssueDto[] = [];
+const EMPTY_KEYS: string[] = [];
 
 // Edit mode: the canvas reads from and writes to the edit store (single writer),
 // keyed by editorKey. draggedNodeType is the type the palette last
@@ -128,6 +140,34 @@ function GraphCanvasInner(props: GraphCanvasProps) {
   );
   const issuesByNodeId = useMemo(() => groupIssuesByNode(issues), [issues]);
 
+  // The edges that close a loop, as the last validation pass named them. Read-only
+  // surfaces have no editor and so no pass, which leaves their edges unmarked.
+  const backEdgeKeys = useValidationStore((s) =>
+    props.readOnly === true ? EMPTY_KEYS : (s.backEdgeKeys[props.editorKey] ?? EMPTY_KEYS),
+  );
+  const backEdgeKeySet = useMemo(() => new Set(backEdgeKeys), [backEdgeKeys]);
+
+  // The route writer an edge calls. One transaction per route edit, so a bend is
+  // one undo unit.
+  const writeEdgeRoute = useCallback(
+    (edgeId: string, waypoints: EdgeWaypoint[]) => {
+      if (!editorKey) return;
+      editorHistory.beginTransaction(editorKey);
+      editorHistory.setEdgeWaypoints(editorKey, edgeId, waypoints);
+      editorHistory.commitTransaction(editorKey);
+    },
+    [editorKey],
+  );
+
+  const edgeView = useMemo<EdgeView>(
+    () => ({
+      editable: !readOnly,
+      backEdgeKeys: backEdgeKeySet,
+      onRouteChange: readOnly ? null : writeEdgeRoute,
+    }),
+    [readOnly, backEdgeKeySet, writeEdgeRoute],
+  );
+
   // Visual layer. React Flow renders these; during a drag they lead so the node
   // follows the cursor smoothly. The store is synced on drag stop.
   const [rfNodes, setRfNodes, onNodesChange] = useNodesState<Node<SpondereNodeData>>([]);
@@ -152,10 +192,20 @@ function GraphCanvasInner(props: GraphCanvasProps) {
       descriptorMap,
       selectedNodeId,
       issuesByNodeId,
+      edgeView,
     );
     setRfNodes((previous) => reconcileNodes(previous, nextNodes));
     setRfEdges(nextEdges);
-  }, [sourceNodes, sourceEdges, descriptorMap, selectedNodeId, issuesByNodeId, setRfNodes, setRfEdges]);
+  }, [
+    sourceNodes,
+    sourceEdges,
+    descriptorMap,
+    selectedNodeId,
+    issuesByNodeId,
+    edgeView,
+    setRfNodes,
+    setRfEdges,
+  ]);
 
   const onNodeDragStart = useCallback(() => {
     draggingRef.current = true;
@@ -208,12 +258,7 @@ function GraphCanvasInner(props: GraphCanvasProps) {
 
       editorHistory.connectPorts(
         editorKey,
-        {
-          sourceNodeId: source,
-          sourcePort: sourceHandle,
-          targetNodeId: target,
-          targetPort: targetHandle,
-        },
+        newEdge(source, sourceHandle, target, targetHandle),
         replaceEdgeKey,
       );
     },
@@ -275,6 +320,7 @@ function GraphCanvasInner(props: GraphCanvasProps) {
         nodes={rfNodes}
         edges={rfEdges}
         nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Spondere.Abstractions;
 using Spondere.Abstractions.Capabilities.Interfaces;
@@ -42,14 +43,45 @@ internal sealed class GraphRuntime : IDisposable
     /// </remarks>
     private volatile ResolvedConfig? _resolvedConfig;
 
+    /// <summary>The loop entries enclosing each node, keyed by node id.</summary>
+    /// <remarks>
+    /// Answers "which loops does this node sit inside?" - the question the loop context snapshot asks at node
+    /// start. Copied from the validated graph, so the runtime consumes validation's computation and infers no
+    /// loop structure itself.
+    /// </remarks>
+    private readonly IReadOnlyDictionary<string, IReadOnlyList<string>> _loopEntryIdsByNodeId;
+
+    /// <summary>The node ids that are loop entries.</summary>
+    /// <remarks>
+    /// Answers "is this node itself a loop entry?" - the question that decides whether a node start begins a
+    /// new iteration. Flattened from <see cref="_loopEntryIdsByNodeId"/> at init, so it holds no fact the lookup
+    /// does not already carry. A set rather than a node-type test, so the runtime names no loop type.
+    /// </remarks>
+    private readonly HashSet<string> _loopEntryNodeIds = [];
+
+    /// <summary>The iteration count per loop entry node id, for the current run.</summary>
+    /// <remarks>
+    /// Each entry counts its own firings, so nested loops count independently. Cleared with the run state, since
+    /// the count is bookkeeping for one run and never travels on the wire or into a node.
+    /// </remarks>
+    private readonly ConcurrentDictionary<string, int> _loopIterations = [];
+
     private Dictionary<string, NodeInputState> _nodeInputStates = [];
     private Dictionary<string, InputBuffer> _buffers = [];
     private Dictionary<string, List<InputBuffer>> _buffersByNode = [];
     private Dictionary<string, List<GraphEdge>> _edgesBySource = [];
     private GraphRunState? _run;
     private readonly Queue<(string NodeId, object? Payload, string? TriggerKey)> _pendingTriggers = new();
-    private Dictionary<string, object?> _triggerPayloads = [];
-    private Dictionary<string, string?> _triggerKeys = [];
+    /// <summary>The payload per trigger node id, for the trigger about to fire.</summary>
+    /// <remarks>
+    /// Written when a trigger is invoked, on whichever thread invokes it, and removed when the node starts on
+    /// whichever thread satisfied its port. Concurrent, because those are not the same thread.
+    /// </remarks>
+    private readonly ConcurrentDictionary<string, object?> _triggerPayloads = [];
+
+    /// <summary>The semantic key per trigger node id, for the trigger about to fire.</summary>
+    /// <remarks>Concurrent for the same reason as <see cref="_triggerPayloads"/>.</remarks>
+    private readonly ConcurrentDictionary<string, string?> _triggerKeys = [];
     private CapabilityProviders? _capabilityProviders;
     private readonly HashSet<string> _selfSatisfiedNodes = [];
 
@@ -76,6 +108,7 @@ internal sealed class GraphRuntime : IDisposable
         _nodes = graph.Nodes;
         _edges = graph.Edges;
         _graphHash = graph.GraphHash;
+        _loopEntryIdsByNodeId = graph.LoopEntryIdsByNodeId;
         _contentStore = contentStore;
         _eventStreamId = eventStreamId;
         _resolvedConfig = resolvedConfig;
@@ -91,7 +124,10 @@ internal sealed class GraphRuntime : IDisposable
     internal void UpdateResolvedConfig(ResolvedConfig config) => _resolvedConfig = config;
 
     /// <summary>Prepares the runtime to run its graph.</summary>
-    /// <remarks>Binds every node, builds the per-node input state and the per-port buffers, and indexes the edges by source node.</remarks>
+    /// <remarks>
+    /// Binds every node, builds the per-node input state and the per-port buffers, indexes the edges by source
+    /// node, and flattens the loop entry ids out of the validated graph's loop membership.
+    /// </remarks>
     /// <exception cref="InvalidOperationException">A node type is not registered, or a capability a node requires has no registered provider.</exception>
     internal void Init()
     {
@@ -115,6 +151,10 @@ internal sealed class GraphRuntime : IDisposable
         _edgesBySource = _edges
             .GroupBy(e => e.SourceNodeId)
             .ToDictionary(g => g.Key, g => g.ToList());
+
+        _loopEntryNodeIds.Clear();
+        foreach (IReadOnlyList<string> entryNodeIds in _loopEntryIdsByNodeId.Values)
+            _loopEntryNodeIds.UnionWith(entryNodeIds);
     }
 
     /// <summary>Invokes a trigger node.</summary>
@@ -245,10 +285,12 @@ internal sealed class GraphRuntime : IDisposable
         _buffers = [];
         _buffersByNode = [];
         _edgesBySource = [];
-        _triggerPayloads = [];
-        _triggerKeys = [];
+        _triggerPayloads.Clear();
+        _triggerKeys.Clear();
         _pendingTriggers.Clear();
         _selfSatisfiedNodes.Clear();
+        _loopIterations.Clear();
+        _loopEntryNodeIds.Clear();
         _run = null;
 
         _disposed = true;
@@ -264,9 +306,12 @@ internal sealed class GraphRuntime : IDisposable
     {
         _logger.LogInformation("Started node {NodeId} ({NodeType})", node.NodeId, node.NodeType);
 
+        if (_loopEntryNodeIds.Contains(node.NodeId))
+            _loopIterations.AddOrUpdate(node.NodeId, 1, (_, iteration) => iteration + 1);
+
         NodeContext context = CreateNodeContext(node, run);
-        _triggerPayloads.Remove(node.NodeId);
-        _triggerKeys.Remove(node.NodeId);
+        _triggerPayloads.TryRemove(node.NodeId, out _);
+        _triggerKeys.TryRemove(node.NodeId, out _);
 
         _nodeInputStates[node.NodeId].Reset();
 
@@ -358,7 +403,19 @@ internal sealed class GraphRuntime : IDisposable
             }
         }
 
-        EventEmitter eventEmitter = new(_eventSink, _contentStore, run.RunId, node.NodeId, node.NodeType);
+        // A value field the config did not supply falls back to the field's declared default. Unlike an input
+        // port, a value field has no edge and no absent state: a node reads it directly, so a missing entry is
+        // not something the node can handle. The default is always declared, so this is the floor the field's
+        // documentation promises, and a value the author pinned on the graph is already resolved by now.
+        foreach (ValueFieldDescriptor field in descriptor.ValueFields ?? [])
+        {
+            if (!valueFields.ContainsKey(field.Name))
+                valueFields[field.Name] = field.Default!;
+        }
+
+        IReadOnlyList<LoopContextEntry>? loopContext = BuildLoopContext(node.NodeId);
+
+        EventEmitter eventEmitter = new(_eventSink, _contentStore, run.RunId, node.NodeId, node.NodeType, loopContext);
 
         return new NodeContext(
             node.NodeId,
@@ -366,8 +423,29 @@ internal sealed class GraphRuntime : IDisposable
             valueFields,
             _triggerPayloads.GetValueOrDefault(node.NodeId),
             _triggerKeys.GetValueOrDefault(node.NodeId),
+            loopContext,
             eventEmitter,
             _capabilityProviders!.ProvidersSnapshot(node));
+    }
+
+    /// <summary>Snapshots the iterations of the loops a node sits inside.</summary>
+    /// <remarks>
+    /// The snapshot is taken once per node start, so the node's own context and every event it emits report the
+    /// same iterations even when the loop advances while the node runs. An entry that has not counted yet
+    /// reports zero: the lookup is graph-scoped, so a node can sit inside a loop whose entry has not fired.
+    /// </remarks>
+    /// <param name="nodeId">Id of the node about to start.</param>
+    /// <returns>The enclosing loop iterations outermost first, or null when the node sits outside every loop.</returns>
+    private IReadOnlyList<LoopContextEntry>? BuildLoopContext(string nodeId)
+    {
+        if (!_loopEntryIdsByNodeId.TryGetValue(nodeId, out IReadOnlyList<string>? entryNodeIds))
+            return null;
+
+        List<LoopContextEntry> loopContext = [];
+        foreach (string entryNodeId in entryNodeIds)
+            loopContext.Add(new LoopContextEntry(entryNodeId, _loopIterations.GetValueOrDefault(entryNodeId)));
+
+        return loopContext;
     }
 
     private async Task ExecuteNodeAsync(GraphNode node, GraphRunState run, NodeContext context)
@@ -404,6 +482,7 @@ internal sealed class GraphRuntime : IDisposable
 
         _triggerPayloads.Clear();
         _triggerKeys.Clear();
+        _loopIterations.Clear();
     }
 
     /// <summary>Delivers a completed node's outputs along its outgoing edges.</summary>
@@ -439,6 +518,7 @@ internal sealed class GraphRuntime : IDisposable
             List<string> inputPorts = _edges
                 .Where(e => e.TargetNodeId == node.NodeId)
                 .Select(e => e.TargetPort)
+                .Distinct()
                 .ToList();
 
             states[node.NodeId] = new NodeInputState(node.NodeId, inputPorts);

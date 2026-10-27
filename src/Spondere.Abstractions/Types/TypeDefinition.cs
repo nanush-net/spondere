@@ -26,9 +26,23 @@ public sealed record TypeDefinition
     /// <value>Null means the type name. Display only: it is never the pool key and never a wire value.</value>
     public string? DisplayName { get; init; }
 
-    /// <summary>The type's default widget.</summary>
-    /// <value>Null means the CLR-default widget.</value>
-    public Widget? Widget { get; init; }
+    /// <summary>The members of the type's embedded value, in display order.</summary>
+    /// <value>Empty when the type carries no embedded value.</value>
+    /// <remarks>
+    /// This is the type's whole entry contract for an embedded value: a surface renders one control per member,
+    /// and each member names the member of the type's record it enters and the widget that enters it. There is
+    /// no second statement of the value's shape anywhere, so a declaration cannot disagree with the record.
+    /// <para>
+    /// A type that sets <see cref="SupportsEmbedded"/> declares at least one member, and the registry rejects a
+    /// type that claims an embedded value without saying what it looks like. A type that carries no embedded
+    /// value - a pool type, or a runtime payload that only travels on ports - declares none.
+    /// </para>
+    /// A member's name is its declared name on the record; the key it is stored under is derived from that name
+    /// by the shared serializer policy, so this list states the shape once.
+    /// The pool reference is not a field: it identifies a pool entry rather than carrying part of the value, so
+    /// it never appears here.
+    /// </remarks>
+    public IReadOnlyList<EmbeddedField> Fields { get; init; } = [];
 
     /// <summary>Whether the type surfaces in the configuration surface.</summary>
     /// <value>A pool type always surfaces, because its pool membership is system-level context. An embedded type surfaces when the graph author flags it.</value>

@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { X } from "lucide-react";
+import * as Collapsible from "@radix-ui/react-collapsible";
+import { ChevronRight, X } from "lucide-react";
 import { useEditorStore, type EditorDocument } from "../../store/editorStore";
 import { useValidationStore } from "../../store/validationStore";
 import { useNodeDescriptors } from "../../queries/useNodeDescriptors";
 import { useProjections } from "../../queries/useProjections";
 import { groupIssuesByNode } from "../../lib/graphTranslate";
 import { editorHistory } from "../../lib/editorHistory";
+import { Badge } from "../ui/Badge";
 import { EditableName } from "../ui/EditableName";
 import { IconButton } from "../ui/IconButton";
 import { derivePortView, editConfig, PortRow, type ConfigEdit } from "./NodeInspectorPortRow";
+import { InspectorCard } from "./InspectorCard";
+import { SurfaceToggle } from "./SurfaceToggle";
 import { FieldWidget } from "../config/FieldWidget";
+import { LabeledField } from "../config/LabeledField";
 import { humanizeName } from "../config/fieldLabels";
 import type {
   NodeConfig,
@@ -20,6 +25,14 @@ import type {
 } from "../../types/wire";
 
 const EMPTY_ISSUES: ValidationIssueDto[] = [];
+
+// What a value field's badge means, per surfacing state. A value field is not a
+// port, so it has no edge to be wired by: surfacing decides whether a profile may
+// override the value, and an unsurfaced field is what the node uses.
+const SURFACED_FIELD_MEANING =
+  "Surfaced: this value is in the instance config, and the value set here is the default a profile may override.";
+const FIXED_FIELD_MEANING =
+  "Fixed: the profile cannot set this value, so the node uses the value set here.";
 
 interface NodeInspectorProps {
   editorKey: string;
@@ -60,15 +73,8 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
 
   const displayName = node?.displayName ?? null;
 
-  const [editingPort, setEditingPort] = useState<string | null>(null);
   const [width, setWidth] = useState(INSPECTOR_DEFAULT_WIDTH);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
-
-  // Reset transient edit state when the selection changes. The name field owns
-  // its own edit state (EditableName); renameFocusToken drives it directly.
-  useEffect(() => {
-    setEditingPort(null);
-  }, [nodeId]);
 
   // Remove any in-flight resize listeners on unmount (tab switch mid-drag).
   useEffect(() => {
@@ -177,35 +183,45 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
         )}
 
         {inputPorts.map((port) => {
-          const view = derivePortView(
-            port,
-            node.nodeId,
-            config,
-            edges,
-            defaults,
-            editingPort === port.name,
-          );
+          const view = derivePortView(port, node.nodeId, config, edges, defaults);
           return (
             <PortRow
               key={port.name}
               view={view}
               applyEdit={(edit) => applyConfigEdit(port.name, edit)}
-              onToggleEdit={() => setEditingPort(editingPort === port.name ? null : port.name)}
             />
           );
         })}
 
-        {/* A value field is not a port, so it has no edge and no surfacing
-            choice: its row is always editable, and an edit writes the graph
-            value. */}
-        {valueFields.map((field) => (
-          <ValueFieldRow
-            key={field.name}
-            field={field}
-            config={config}
-            applyEdit={(edit) => applyConfigEdit(field.name, edit)}
-          />
-        ))}
+        {/* The node's own fields sit in one card, not one card each. A field is
+            not a port, so a card per field would give a list of headings to values
+            that are all the same kind of thing. One card names the group and each
+            field carries its own label above its control.
+            The card folds like a port card, because it is the same object: a pane
+            with several groups should let the author put one away. */}
+        {valueFields.length > 0 && (
+          <Collapsible.Root asChild defaultOpen>
+            <InspectorCard
+              interactiveHeader
+              bodyAs={Collapsible.Content}
+              title={
+                <Collapsible.Trigger className="inspector-card__trigger">
+                  <ChevronRight className="inspector-card__caret" size={13} />
+                  <span>Node Fields</span>
+                </Collapsible.Trigger>
+              }
+            >
+              {valueFields.map((field) => (
+                <ValueFieldRow
+                  key={field.name}
+                  field={field}
+                  config={config}
+                  applyEdit={(edit) => applyConfigEdit(field.name, edit)}
+                />
+              ))}
+            </InspectorCard>
+          </Collapsible.Root>
+        )}
       </div>
     </div>
   );
@@ -414,30 +430,52 @@ interface ValueFieldRowProps {
 }
 
 // One value field row. Shows the graph value, falling back to the field's own
-// default, and writes the graph value on edit.
+// default, and writes the graph value on edit. The label sits above the control,
+// the same arrangement a port's members use.
+//
+// Surfacing works exactly as it does for a port: flagged, the value is in the
+// instance config and the value set here is the default a profile may override;
+// unflagged, the profile cannot reach it and the value here is what the node uses.
+// The badge reports which of those is in force, so a field reads with the same
+// at-a-glance state a port card's badges give.
 function ValueFieldRow({ field, config, applyEdit }: ValueFieldRowProps) {
   const value = Object.prototype.hasOwnProperty.call(config?.values ?? {}, field.name)
     ? config?.values[field.name]
     : field.defaultValue;
+  const surfaced = config?.surfacedInputs.includes(field.name) === true;
 
   return (
-    <div className="node-inspector__port">
-      <div className="node-inspector__port-head">
-        <span className="node-inspector__port-name">{humanizeName(field.name)}</span>
-      </div>
-      <div className="node-inspector__port-body">
-        {field.typeDefinition ? (
-          <FieldWidget
-            typeDefinition={field.typeDefinition}
-            typeName={field.typeName}
-            value={value}
-            editing
-            onChange={(next) => applyEdit({ kind: "default", value: next })}
+    <LabeledField
+      label={humanizeName(field.name)}
+      accessory={
+        <div className="labeled-field__actions">
+          <SurfaceToggle
+            checked={surfaced}
+            onChange={(checked) => applyEdit({ kind: checked ? "surface" : "unsurface" })}
           />
-        ) : (
-          <span className="node-inspector__note">Type is not registered</span>
-        )}
-      </div>
-    </div>
+          <Badge
+            tone={surfaced ? "info" : "detail"}
+            tooltip={surfaced ? SURFACED_FIELD_MEANING : FIXED_FIELD_MEANING}
+          >
+            {surfaced ? "configurable" : "fixed"}
+          </Badge>
+        </div>
+      }
+    >
+      {field.typeDefinition ? (
+        <FieldWidget
+          typeDefinition={field.typeDefinition}
+          typeName={field.typeName}
+          value={value}
+          onChange={(next) =>
+            applyEdit(
+              surfaced ? { kind: "default", value: next } : { kind: "fix", value: next },
+            )
+          }
+        />
+      ) : (
+        <span className="node-inspector__note">Type is not registered</span>
+      )}
+    </LabeledField>
   );
 }

@@ -23,9 +23,10 @@ namespace Spondere.Config;
 /// An input the author flagged but whose type always surfaces is not surfaced twice: the type decides.
 /// An embedded input the author did not flag still surfaces when the author set a value on it, because a set
 /// value that no profile may override is a fixed value, and it needs a delivery route to reach the node.
-/// A value field is not a port, so it has no edge and always surfaces; its graph value, then its default,
-/// covers it when the profile holds no entry. A value field whose type is not registered is reported as an
-/// issue and skipped.
+/// A value field follows the same surfacing rule as a port: the author flags it, and a type that surfaces
+/// itself always does. The one difference is that a value field has no edge, so the profile is its only route -
+/// when nothing resolves, the runtime falls back to the field's declared default. A value field whose type is
+/// not registered is reported as an issue and skipped.
 /// The activation placeholder carries no data and is never registered, so it is skipped before the
 /// definition lookup.
 /// An input on a node an archetype control trigger binding claims carries that claim. A trigger node has one
@@ -130,7 +131,25 @@ internal static class ConfigSurfaceExtractor
                 }
 
                 TypeDefinition typeDefinition = typeRegistry.ResolveDefinition(field.TypeName);
-                inputs.Add(CreateValueFieldConfigInput(node, field, typeDefinition, claim));
+
+                // A value field follows the same rule as a port: the author flags it to surface
+                // it. Unflagged with no value set, there is nothing to emit; unflagged with a
+                // value, the value is fixed and needs a route to the node. The one difference is
+                // that a value field has no edge, so the node falls back to the field's declared
+                // default when nothing resolves - that fallback is the runtime's, not this walk's.
+                bool fieldSurfaced = node.Config?.SurfacedInputs.Contains(field.Name) == true;
+                bool hasFieldValue = node.Config?.Values.ContainsKey(field.Name) == true;
+                bool fieldAuthorDecided = typeDefinition.IsAuthorSurfaced && !fieldSurfaced;
+
+                if (fieldAuthorDecided && !hasFieldValue)
+                    continue;
+
+                inputs.Add(CreateValueFieldConfigInput(
+                    node,
+                    field,
+                    typeDefinition,
+                    fixedValue: fieldAuthorDecided,
+                    claim));
             }
         }
 
@@ -238,19 +257,22 @@ internal static class ConfigSurfaceExtractor
 
     /// <summary>Creates the config input for a node's value field.</summary>
     /// <remarks>
-    /// A value field is not port-connected, so it always surfaces and is always present: its graph value, then
-    /// its default, covers it when the profile holds no entry. A value field is never a fixed value, because
-    /// the author has a row for it and can always surface it.
+    /// A value field is not port-connected, so the profile is its only route: its graph value covers it when the
+    /// profile holds no entry, and the field's declared default covers it when the graph sets none either. A
+    /// value field is required because a node reads it, and it always has a default, so a required value field
+    /// is always satisfiable.
     /// </remarks>
     /// <param name="node">The node the field belongs to.</param>
     /// <param name="field">The value field's descriptor.</param>
     /// <param name="typeDefinition">The value field type's metadata.</param>
+    /// <param name="fixedValue">Whether the author set a value on a field the author did not surface.</param>
     /// <param name="controlBinding">The control that claims the node, or null when nothing claims it.</param>
     /// <returns>The config input for the value field. Never null.</returns>
     private static ConfigInput CreateValueFieldConfigInput(
         GraphNode node,
         ValueFieldDescriptor field,
         TypeDefinition typeDefinition,
+        bool fixedValue,
         ControlTriggerBindingClaim? controlBinding)
     {
         return new ConfigInput(
@@ -263,7 +285,7 @@ internal static class ConfigSurfaceExtractor
             required: true,
             ResolveValueFieldDefault(field.Default),
             ResolveGraphDefault(node.Config?.Values, field.Name),
-            fixedValue: false,
+            fixedValue,
             controlBinding);
     }
 

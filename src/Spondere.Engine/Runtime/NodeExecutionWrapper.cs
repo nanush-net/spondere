@@ -15,6 +15,8 @@ namespace Spondere.Engine.Runtime;
 /// completed when the node returns a result, aborted when the run is cancelled. Engine bookkeeping events
 /// are emitted with <see cref="CancellationToken.None"/>, so a cancelled run token cannot block the events
 /// that report the abort.
+/// Every event the wrapper emits carries the node's loop context, so a node's structural events are stamped
+/// with the iterations it ran inside.
 /// </remarks>
 internal sealed class NodeExecutionWrapper(IEventSink eventSink, Guid runId, ILoggerFactory loggerFactory)
 {
@@ -32,7 +34,7 @@ internal sealed class NodeExecutionWrapper(IEventSink eventSink, Guid runId, ILo
         if (cancellationToken.IsCancellationRequested)
             return null;
 
-        await EmitEventAsync(StructuralEventTypes.NodeStarted, node, data: null, CancellationToken.None);
+        await EmitEventAsync(StructuralEventTypes.NodeStarted, node, context.LoopContext, data: null, CancellationToken.None);
 
         try
         {
@@ -48,12 +50,12 @@ internal sealed class NodeExecutionWrapper(IEventSink eventSink, Guid runId, ILo
                     node.NodeId, node.NodeType, runId, result.Reason);
             }
 
-            await EmitEventAsync(StructuralEventTypes.NodeCompleted, node, new NodeCompletedData(MapStatus(result.Status), result.Reason), CancellationToken.None);
+            await EmitEventAsync(StructuralEventTypes.NodeCompleted, node, context.LoopContext, new NodeCompletedData(MapStatus(result.Status), result.Reason), CancellationToken.None);
             return result;
         }
         catch (OperationCanceledException)
         {
-            await EmitEventAsync(StructuralEventTypes.NodeAborted, node, data: null, CancellationToken.None);
+            await EmitEventAsync(StructuralEventTypes.NodeAborted, node, context.LoopContext, data: null, CancellationToken.None);
             return null;
         }
     }
@@ -70,7 +72,18 @@ internal sealed class NodeExecutionWrapper(IEventSink eventSink, Guid runId, ILo
             _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Unknown node status.")
         };
 
-    private async Task EmitEventAsync(string type, GraphNode node, object? data, CancellationToken cancellationToken)
+    /// <summary>Appends one structural event for the node to the run's stream.</summary>
+    /// <param name="type">Event type name.</param>
+    /// <param name="node">The node the event belongs to.</param>
+    /// <param name="loopContext">The node's loop context, or null outside every loop.</param>
+    /// <param name="data">Event payload, or null.</param>
+    /// <param name="cancellationToken">Cancels the emission.</param>
+    private async Task EmitEventAsync(
+        string type,
+        GraphNode node,
+        IReadOnlyList<LoopContextEntry>? loopContext,
+        object? data,
+        CancellationToken cancellationToken)
     {
         EventEnvelope envelope = new(
             type: type,
@@ -80,7 +93,7 @@ internal sealed class NodeExecutionWrapper(IEventSink eventSink, Guid runId, ILo
             parentRunId: null,
             nodeId: node.NodeId,
             nodeType: node.NodeType,
-            loopContext: null,
+            loopContext: loopContext,
             seq: null,
             data: data ?? new { });
         await eventSink.AppendAsync(envelope, cancellationToken);

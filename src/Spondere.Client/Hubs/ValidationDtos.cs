@@ -16,10 +16,15 @@ public sealed record ValidationIssueDto(
     string Resolution);
 
 /// <summary>The outcome of validating a graph on the wire.</summary>
+/// <param name="Passed">Whether the graph passed.</param>
+/// <param name="Hash">The graph's validation hash; empty when validation failed.</param>
+/// <param name="Issues">The issues found; empty on a pass.</param>
+/// <param name="BackEdges">The keys of the edges that close a loop; empty when the graph has none, or when validation failed.</param>
 public sealed record ValidationResultDto(
     bool Passed,
     string Hash,
-    IReadOnlyList<ValidationIssueDto> Issues);
+    IReadOnlyList<ValidationIssueDto> Issues,
+    IReadOnlyList<string> BackEdges);
 
 /// <summary>A crash draft's payload on the wire.</summary>
 /// <remarks>Carries the editing document and the hash of its last valid state.</remarks>

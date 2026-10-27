@@ -4,6 +4,7 @@ import type {
   ConfigPageLayout,
   ControlTriggerBinding,
   ControlTriggerBindings,
+  EdgeWaypoint,
   GraphEdge,
   GraphNode,
   NodeConfig,
@@ -78,6 +79,10 @@ interface EditorState {
   moveNode: (editorKey: string, nodeId: string, x: number, y: number) => void;
   connectPorts: (editorKey: string, edge: GraphEdge, replaceEdgeKey?: string) => void;
   disconnectPorts: (editorKey: string, edgeKeyStr: string) => void;
+
+  // Replace an edge's route. Presentation only: the points bend the drawing and
+  // change nothing the graph means, so the validated badge survives.
+  setEdgeWaypoints: (editorKey: string, edgeKeyStr: string, waypoints: EdgeWaypoint[]) => void;
 
   // Rename a node's display name. Null reverts to the type name.
   renameNode: (editorKey: string, nodeId: string, displayName: string | null) => void;
@@ -264,6 +269,24 @@ export const useEditorStore = create<EditorState>()((set) => ({
       ...doc,
       edges: doc.edges.filter((e) => edgeKey(e) !== edgeKeyStr),
     })),
+
+  // A route edit keeps the validated badge: waypoints route the drawing and are
+  // not part of the graph hash, the same way node position is not.
+  setEdgeWaypoints: (editorKey, edgeKeyStr, waypoints) =>
+    updateDoc(
+      set,
+      editorKey,
+      (doc) => {
+        const edge = doc.edges.find((e) => edgeKey(e) === edgeKeyStr);
+        if (!edge) return doc;
+
+        return {
+          ...doc,
+          edges: doc.edges.map((e) => (edgeKey(e) === edgeKeyStr ? { ...e, waypoints } : e)),
+        };
+      },
+      { preserveValidated: true },
+    ),
 
   // Display name only: marks dirty but keeps the validated badge. The name is
   // not part of the graph hash - renaming a node cannot change graph

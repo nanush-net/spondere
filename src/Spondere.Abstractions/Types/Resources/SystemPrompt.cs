@@ -26,6 +26,9 @@ public sealed record SystemPrompt : IGraphType, IPoolReference
             ClrType = typeof(SystemPrompt),
             SupportsPool = true,
             SupportsEmbedded = true,
-            Widget = Widget.MdBox
+            Fields =
+            [
+                new() { Name = nameof(Text), Widget = Widget.MdBox }
+            ]
         };
 }

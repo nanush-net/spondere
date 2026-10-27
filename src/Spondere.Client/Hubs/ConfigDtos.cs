@@ -30,10 +30,20 @@ public sealed record ControlBindingClaimDto(
 
 /// <summary>A graph type's metadata on the wire.</summary>
 /// <remarks>Surfacing is derived on the server from the two value-kind flags, so the browser reads the flags and never a separate surfacing choice.</remarks>
+/// <param name="SupportsPool">Whether the type resolves from a pool.</param>
+/// <param name="SupportsEmbedded">Whether the type accepts an embedded value.</param>
+/// <param name="Fields">The members of the type's embedded value, in display order. Empty when the type carries none.</param>
 public sealed record TypeDefinitionDto(
     bool SupportsPool,
     bool SupportsEmbedded,
-    string? Widget);
+    IReadOnlyList<EmbeddedFieldDto> Fields);
+
+/// <summary>One member of a type's embedded value on the wire.</summary>
+/// <param name="Key">The member's storage key, already in the wire's naming form.</param>
+/// <param name="Widget">How the member's value is entered.</param>
+public sealed record EmbeddedFieldDto(
+    string Key,
+    string Widget);
 
 /// <summary>A graph's config surface on the wire.</summary>
 public sealed record ConfigSurfaceDto(

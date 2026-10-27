@@ -1,9 +1,9 @@
 namespace Spondere.Abstractions.Types;
 
-/// <summary>How a pool entry field's value is entered.</summary>
+/// <summary>How a value is entered.</summary>
 /// <remarks>
-/// A type declares each entry field's widget, so the entry editor renders the right control without knowing
-/// the type. The engine ignores this axis.
+/// A type declares one widget per embedded field, and a pool type declares one per entry field, so a surface
+/// renders the right control without knowing the type. The engine ignores this axis.
 /// </remarks>
 public enum Widget
 {
@@ -16,8 +16,11 @@ public enum Widget
     /// <summary>A check box.</summary>
     CheckBox,
 
-    /// <summary>A set of numeric fields.</summary>
-    NumberFields,
+    /// <summary>A single integer.</summary>
+    IntField,
+
+    /// <summary>A single decimal number.</summary>
+    FloatField,
 
     /// <summary>A picker over another pool type's entries.</summary>
     /// <remarks>The field's <see cref="PoolEntryField.TargetTypeName"/> names the type whose entries are offered.</remarks>

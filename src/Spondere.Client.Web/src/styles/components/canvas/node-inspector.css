@@ -86,19 +86,20 @@
 }
 
 /* -----------------------------------------------------------------------
-   Port card
+   Inspector card
 
-   One card per port, following the pool-group anatomy: a tinted header band
-   that is the fold trigger, closed by a hairline, with the port's contents in a
-   body beneath it. Collapsed, the band closes its own bottom edge and takes a
-   full radius - with nothing below it, a missing corner would read as a bug.
+   The one card every group of inputs sits in - each port, and the node's own
+   fields - following the pool-group anatomy: a tinted header band closed by a
+   hairline, with the group's contents in a body beneath it. Folded, the band
+   closes its own bottom edge, because with nothing below it a missing corner
+   would read as a bug.
 
-   Elevation: the pane is bg-1, so a port card's body sits at bg-1 and its header
-   band one step up at bg-2. The cards are separated by a gap rather than by a
-   divider, because they are siblings, not one list.
+   Elevation: the pane is bg-1, so a card's body sits at bg-1 and its header band
+   one step up at bg-2. The cards are separated by a gap rather than by a divider,
+   because they are siblings, not one list.
    ----------------------------------------------------------------------- */
 
-.node-inspector__port {
+.inspector-card {
   border: 1px solid var(--color-hairline);
   border-radius: var(--radius-s);
   background: var(--color-bg-1);
@@ -106,10 +107,10 @@
   flex: none;
 }
 
-/* The header band: the fold trigger, the surfacing control, and the badges on
-   one line. The band is a flex row whose trigger takes the spare width, so the
-   control and the badges stay at the right edge at any pane width. */
-.node-inspector__port-head-row {
+/* The header band: the card's heading, and whatever sits at its far edge - the
+   surfacing control, the badges, the fold trigger. The heading takes the spare
+   width, so the trailing items stay at the right edge at any pane width. */
+.inspector-card__head {
   display: flex;
   align-items: center;
   gap: var(--space-s);
@@ -120,36 +121,66 @@
   transition: background 0.12s;
 }
 
-.node-inspector__port-head-row:hover {
+/* Only a band that does something on a click reacts to the pointer. A band that
+   merely names its contents stays flat. */
+.inspector-card__head--interactive:hover {
   background: var(--color-bg-3);
 }
 
-/* A collapsed card has no body, so its band is the whole card and the hairline
-   under it would separate it from nothing. Radix puts the state on the root. */
-.node-inspector__port[data-state="closed"] .node-inspector__port-head-row {
+/* A folded card has no body, so its band is the whole card and the hairline under
+   it would separate it from nothing. Radix puts the state on the root. */
+.inspector-card[data-state="closed"] .inspector-card__head {
   border-bottom: none;
 }
 
-.node-inspector__port-head {
+/* The heading is a name, not a machine label: the body face at 14px bold, the
+   same treatment the pool type headings use. The card states it once, so every
+   card's heading reads the same whether it is plain text or a fold trigger. */
+.inspector-card__title {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-body);
+  font-size: var(--font-size-m);
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+/* A long name truncates rather than pushing the trailing items out of the band. */
+.inspector-card__title > *,
+.inspector-card__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inspector-card__trigger {
   display: flex;
   align-items: center;
   gap: var(--space-s);
-  flex: 1;
+  width: 100%;
   min-width: 0;
   text-align: left;
 }
 
-.node-inspector__port-caret {
+.inspector-card__caret {
   color: var(--color-text-subtle);
   flex: none;
   transition: transform 120ms ease;
 }
 
-.node-inspector__port-head[data-state="open"] .node-inspector__port-caret {
+.inspector-card__trigger[data-state="open"] .inspector-card__caret {
   transform: rotate(90deg);
 }
 
-.node-inspector__port-body {
+.inspector-card__trailing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex: none;
+  margin-left: auto;
+}
+
+.inspector-card__body {
   display: flex;
   flex-direction: column;
   gap: var(--space-s);
@@ -161,34 +192,21 @@
    none` comes from the browser's own stylesheet, which any author `display` rule
    overrides - so the body's `display: flex` was resurrecting an empty padded box
    under every collapsed card. Stated here so the rule wins. */
-.node-inspector__port-body[hidden] {
+.inspector-card__body[hidden] {
   display: none;
-}
-
-/* The port name is the card's heading, so it outranks the labels inside it: the
-   body face at 14px bold, the same treatment the pool type headings use. A
-   humanized port name is a name, not a machine label. */
-.node-inspector__port-name {
-  font-family: var(--font-body);
-  font-size: var(--font-size-m);
-  font-weight: 700;
-  color: var(--color-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
 }
 
 .node-inspector__required {
   color: var(--color-danger);
 }
 
+/* The badges already sit in the card's trailing group, which holds the right
+   edge, so this only lays them out. */
 .node-inspector__badges {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
   flex: none;
-  margin-left: auto;
 }
 
 .node-inspector__note {
@@ -198,15 +216,10 @@
   font-style: italic;
 }
 
-.node-inspector__port-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-s);
-}
-
-/* The surfacing checkbox, sitting at the right edge of the port header. Small
-   and quiet: it is a per-input choice, not a primary action. */
-.node-inspector__surface-toggle {
+/* The surfacing checkbox, at the right edge of a card's header band or of a
+   field's label row. Small and quiet: it is a per-input choice, not a primary
+   action. One rule for both surfaces, because it is one control. */
+.surface-toggle {
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
@@ -219,11 +232,11 @@
   color: var(--color-text-subtle);
 }
 
-.node-inspector__surface-toggle:hover {
+.surface-toggle:hover {
   color: var(--color-text-muted);
 }
 
-.node-inspector__surface-toggle input[type="checkbox"] {
+.surface-toggle input[type="checkbox"] {
   width: 12px;
   height: 12px;
   accent-color: var(--color-primary);
@@ -232,8 +245,7 @@
 }
 
 .node-inspector__toggle,
-.node-inspector__remove,
-.node-inspector__edit {
+.node-inspector__remove {
   padding: var(--space-xxs) var(--space-s);
   border: 1px solid var(--color-hairline-strong);
   border-radius: var(--radius-s);
@@ -245,8 +257,7 @@
   background: var(--color-bg-3);
 }
 
-.node-inspector__toggle:hover,
-.node-inspector__edit:hover {
+.node-inspector__toggle:hover {
   color: var(--color-text);
   border-color: var(--color-info);
 }

@@ -29,7 +29,7 @@ internal static class EdgeChecks
 
         return new ValidationIssue(
             "edge-node-exists",
-            IssueKey(edge),
+            EdgeKey.Of(edge),
             $"edge references node {missing} which does not exist in the graph",
             "Remove the edge or restore the node.");
     }
@@ -52,7 +52,7 @@ internal static class EdgeChecks
 
         return new ValidationIssue(
             "edge-port-exists",
-            IssueKey(edge),
+            EdgeKey.Of(edge),
             $"edge references port {missing} which does not exist on the node",
             "Rewire the edge to an existing port or remove the edge.");
     }
@@ -69,14 +69,8 @@ internal static class EdgeChecks
             || sourcePort.TypeName == targetPort.TypeName ? null
             : new ValidationIssue(
                 "edge-type-match",
-                IssueKey(edge),
+                EdgeKey.Of(edge),
                 $"port type mismatch: '{sourcePort.TypeName}' cannot feed '{targetPort.TypeName}'",
                 "Wire ports carrying the same type name.");
     }
-
-    /// <summary>Builds the key that identifies an edge in a validation issue.</summary>
-    /// <param name="edge">The edge to key.</param>
-    /// <returns>The source node and port joined to the target node and port by an arrow. Never null.</returns>
-    private static string IssueKey(GraphEdge edge) =>
-        $"{edge.SourceNodeId}.{edge.SourcePort}->{edge.TargetNodeId}.{edge.TargetPort}";
 }

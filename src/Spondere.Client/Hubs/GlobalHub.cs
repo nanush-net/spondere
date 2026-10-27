@@ -182,12 +182,12 @@ public sealed class GlobalHub : Hub
             _projectionDefinitionRegistry.GetControlsByProjectionId());
 
         if (outcome.Graph is not null)
-            return Task.FromResult(new ValidationResultDto(true, outcome.Graph.GraphHash, []));
+            return Task.FromResult(new ValidationResultDto(true, outcome.Graph.GraphHash, [], outcome.Graph.BackEdgeKeys));
 
         IReadOnlyList<ValidationIssueDto> issues = outcome.Report!.Issues
             .Select(ToValidationIssueDto)
             .ToList();
-        return Task.FromResult(new ValidationResultDto(false, string.Empty, issues));
+        return Task.FromResult(new ValidationResultDto(false, string.Empty, issues, []));
     }
 
     /// <summary>Runs one validation check against an archetype.</summary>

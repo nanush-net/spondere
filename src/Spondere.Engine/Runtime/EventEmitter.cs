@@ -8,6 +8,8 @@ namespace Spondere.Engine.Runtime;
 /// <remarks>
 /// Wraps each event in an envelope carrying the run and node identity, then appends it to the event sink.
 /// When content is supplied alongside its reference, the content is stored before the event is appended.
+/// Every event carries the node's loop context, so a node's semantic events are stamped exactly as its
+/// structural events are.
 /// </remarks>
 internal sealed class EventEmitter : IEventEmitter
 {
@@ -16,14 +18,22 @@ internal sealed class EventEmitter : IEventEmitter
     private readonly Guid _runId;
     private readonly string _nodeId;
     private readonly string _nodeType;
+    private readonly IReadOnlyList<LoopContextEntry>? _loopContext;
 
-    internal EventEmitter(IEventSink eventSink, IContentStore? contentStore, Guid runId, string nodeId, string nodeType)
+    internal EventEmitter(
+        IEventSink eventSink,
+        IContentStore? contentStore,
+        Guid runId,
+        string nodeId,
+        string nodeType,
+        IReadOnlyList<LoopContextEntry>? loopContext)
     {
         _eventSink = eventSink;
         _contentStore = contentStore;
         _runId = runId;
         _nodeId = nodeId;
         _nodeType = nodeType;
+        _loopContext = loopContext;
     }
 
     /// <summary>Appends one event to the run's stream, storing its content first when supplied.</summary>
@@ -51,7 +61,7 @@ internal sealed class EventEmitter : IEventEmitter
             parentRunId: null,
             nodeId: _nodeId,
             nodeType: _nodeType,
-            loopContext: null,
+            loopContext: _loopContext,
             seq: null,
             data: data ?? new { });
 

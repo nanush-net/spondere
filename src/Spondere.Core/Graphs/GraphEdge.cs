@@ -15,16 +15,28 @@ public sealed record GraphEdge
     /// <summary>The name of the target node's input port.</summary>
     public string TargetPort { get; }
 
+    /// <summary>The points the edge is routed through on the canvas, in order.</summary>
+    /// <value>Empty when the edge is drawn straight from its ports.</value>
+    /// <remarks>Presentation only, like a node's position: no check reads it and the graph hash leaves it out.</remarks>
+    public IReadOnlyList<EdgeWaypoint> Waypoints { get; }
+
     /// <summary>Creates an edge.</summary>
     /// <param name="sourceNodeId">Id of the node the edge starts at.</param>
     /// <param name="sourcePort">Name of the source node's output port.</param>
     /// <param name="targetNodeId">Id of the node the edge ends at.</param>
     /// <param name="targetPort">Name of the target node's input port.</param>
-    public GraphEdge(string sourceNodeId, string sourcePort, string targetNodeId, string targetPort)
+    /// <param name="waypoints">Points the edge is routed through, or null when it is drawn straight.</param>
+    public GraphEdge(
+        string sourceNodeId,
+        string sourcePort,
+        string targetNodeId,
+        string targetPort,
+        IReadOnlyList<EdgeWaypoint>? waypoints = null)
     {
         SourceNodeId = sourceNodeId;
         SourcePort = sourcePort;
         TargetNodeId = targetNodeId;
         TargetPort = targetPort;
+        Waypoints = waypoints ?? [];
     }
 }

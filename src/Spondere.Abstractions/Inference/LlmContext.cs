@@ -58,7 +58,7 @@ public sealed record LlmContextItem
     public required IReadOnlyList<ContentPart> Content { get; init; }
 
     /// <summary>The innermost loop iteration the item was produced in.</summary>
-    /// <value>Null outside a loop. Inert for alpha - loops do not exist.</value>
+    /// <value>The iteration when the event came from inside a loop; null otherwise.</value>
     public int? LoopIteration { get; init; }
 
     /// <summary>The item's type-specific structured fields.</summary>

@@ -5,6 +5,7 @@ using Spondere.Client.Projections;
 using Spondere.Config;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
+using Spondere.Core.Persistence;
 using Spondere.Engine.Registries;
 
 namespace Spondere.Client.Services;
@@ -229,12 +230,25 @@ public sealed class ConfigService
                 input.ControlBinding.ControlId));
 
     /// <summary>Maps a type definition onto its wire type.</summary>
+    /// <remarks>
+    /// A declared field's name is converted to its storage key here, with the policy the serializer that stores
+    /// the value uses. The browser keys its writes with that key, so deriving it anywhere else would be a second
+    /// statement of the naming rule.
+    /// </remarks>
     /// <param name="definition">The type definition to map.</param>
     /// <returns>The wire type. Never null.</returns>
     internal static TypeDefinitionDto ToTypeDefinitionDto(TypeDefinition definition) => new(
         definition.SupportsPool,
         definition.SupportsEmbedded,
-        definition.Widget?.ToString());
+        definition.Fields
+            .Select(field => new EmbeddedFieldDto(ToStorageKey(field.Name), field.Widget.ToString()))
+            .ToList());
+
+    /// <summary>Converts a declared member name to the key its value is stored under.</summary>
+    /// <param name="memberName">The member name as declared on the type's record.</param>
+    /// <returns>The storage key. Never null.</returns>
+    private static string ToStorageKey(string memberName) =>
+        SpondereJson.Options.PropertyNamingPolicy?.ConvertName(memberName) ?? memberName;
 
     private static IReadOnlyList<ConfigIssueDto> ToIssueDtos(IReadOnlyList<ConfigIssue> issues) =>
         issues.Select(issue => new ConfigIssueDto(issue.Key, issue.IssueType, issue.Message)).ToList();

@@ -1,9 +1,7 @@
-import { useState } from "react";
-import { Undo2, Pencil, TriangleAlert, X } from "lucide-react";
+import { Undo2, TriangleAlert, X } from "lucide-react";
 import { Tooltip } from "../ui/Tooltip";
-import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
-import { FieldWidget, hasEditToggle } from "./FieldWidget";
+import { FieldWidget } from "./FieldWidget";
 import { PoolEntryPicker } from "./PoolEntryPicker";
 import { humanizeName } from "./fieldLabels";
 import type { ConfigInputDto, ConfigIssueDto } from "../../types/wire";
@@ -54,7 +52,6 @@ export function ConfigField({
 }: ConfigFieldProps) {
   const { typeDefinition } = input;
   const displayLabel = label ?? humanizeName(input.inputName);
-  const [editing, setEditing] = useState(false);
 
   if (input.controlBinding !== null) {
     return (
@@ -126,17 +123,6 @@ export function ConfigField({
           </Tooltip>
         )}
 
-        {hasEditToggle(typeDefinition) && !usingPool && (
-          <Button
-            size="s"
-            variant="ghost"
-            icon={editing ? undefined : Pencil}
-            onClick={() => setEditing((e) => !e)}
-          >
-            {editing ? "Done" : "Edit"}
-          </Button>
-        )}
-
         {isBoth && (
           <Tooltip
             content="Choose where this value comes from: a pool entry, or a value entered here."
@@ -187,7 +173,6 @@ export function ConfigField({
           typeDefinition={typeDefinition}
           typeName={input.typeName}
           value={shown}
-          editing={editing}
           onChange={handleChange}
         />
       )}

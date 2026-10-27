@@ -19,6 +19,9 @@ public sealed record BoolFlag : IGraphType
             ClrType = typeof(BoolFlag),
             SupportsPool = false,
             SupportsEmbedded = true,
-            Widget = Widget.CheckBox
+            Fields =
+            [
+                new() { Name = nameof(Value), Widget = Widget.CheckBox }
+            ]
         };
 }

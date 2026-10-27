@@ -2,8 +2,10 @@ import * as Collapsible from "@radix-ui/react-collapsible";
 import { Tooltip } from "../ui/Tooltip";
 import { Badge } from "../ui/Badge";
 import { ChevronRight } from "lucide-react";
-import { FieldWidget, hasEditToggle, isPoolOnly } from "../config/FieldWidget";
+import { FieldWidget, isPoolOnly } from "../config/FieldWidget";
 import { humanizeName } from "../config/fieldLabels";
+import { InspectorCard } from "./InspectorCard";
+import { SurfaceToggle } from "./SurfaceToggle";
 import type {
   GraphEdge,
   NodeConfig,
@@ -48,12 +50,11 @@ const CONVERGENCE_MEANING: Record<string, string> = {
   Or: "OR - fires on the first arrival, once per batch of arrivals.",
 };
 
-// The surfacing checkbox's explanation, shown on hover beside its label.
-const SURFACE_HINT = "Surface input to instance config profile";
-
 // One graph-author edit to a node's config. Surface starts clean (drops any
 // fixed value); unsurface drops the surfacing flag and the value; fix stores a
 // value on an unsurfaced input; default stores a value on a surfaced input.
+// Ports and value fields share these: the choice is the same one, and only the
+// route the value takes to the node differs.
 export type ConfigEdit =
   | { kind: "surface" }
   | { kind: "unsurface" }
@@ -81,16 +82,26 @@ export function editConfig(
       break;
     case "fix":
       surfaced.delete(port);
-      values[port] = edit.value;
+      writeValue(values, port, edit.value);
       break;
     case "default":
-      values[port] = edit.value;
+      writeValue(values, port, edit.value);
       break;
   }
 
   const surfacedInputs = [...surfaced];
   const empty = surfacedInputs.length === 0 && Object.keys(values).length === 0;
   return empty ? null : { surfacedInputs, values };
+}
+
+// Writes one value, or drops the key when the author cleared the field. A widget
+// emits undefined for a cleared input, and an undefined must not be stored: JSON
+// has no undefined, so the key would vanish on the way to the server anyway while
+// the graph carried a value the resolver reads as present. Dropping the key here
+// makes the cleared state the same in the graph, on the wire, and in the resolver.
+function writeValue(values: Record<string, unknown>, port: string, value: unknown): void {
+  if (value === undefined) delete values[port];
+  else values[port] = value;
 }
 
 // Everything one port row needs, derived once from the graph + type + edit
@@ -104,7 +115,6 @@ export interface PortView {
   kindMeaning: string;
   canToggle: boolean;
   value: unknown;
-  editingThis: boolean;
   showValue: boolean;
 }
 
@@ -149,16 +159,13 @@ function isAuthorSurfaced(typeDefinition: TypeDefinitionDto | null): boolean {
   return !typeDefinition.supportsPool && typeDefinition.supportsEmbedded;
 }
 
-// Derives every fact the row needs. Pure: same inputs, same view. `editingThis`
-// is the row's local edit state, passed in so the derivation stays free of the
-// pane's state hooks.
+// Derives every fact the row needs. Pure: same inputs, same view.
 export function derivePortView(
   port: PortDescriptorDto,
   nodeId: string,
   config: NodeConfig | null,
   edges: GraphEdge[],
   defaults: Record<string, unknown>,
-  editingThis: boolean,
 ): PortView {
   const connected = edges.some((e) => e.targetNodeId === nodeId && e.targetPort === port.name);
   const typeDefinition = port.typeDefinition;
@@ -194,7 +201,6 @@ export function derivePortView(
     // The graph value, falling back to the node default. An unset input shows
     // the value it inherits, so the author sees what the node would use.
     value: hasValue ? config?.values[port.name] : defaults[port.name],
-    editingThis,
     // The value field shows whenever the input can carry a value and is not
     // wired on the canvas. A connected input takes its value from the edge, an
     // unregistered type has no widget to render, and a pool-only input is not a
@@ -230,77 +236,53 @@ function PortBadges({ view }: { view: PortView }) {
   );
 }
 
-interface PortControlsProps {
-  view: PortView;
-  applyEdit: (edit: ConfigEdit) => void;
-  onToggleEdit: () => void;
-}
-
-// The graph-author edit affordance for a value that can be edited in place.
-// The surfacing control lives in the port header, not here. Renders nothing
-// when the port has no editable value.
-function PortControls({ view, onToggleEdit }: PortControlsProps) {
-  const { port, editingThis } = view;
-  const showEditToggle = hasEditToggle(port.typeDefinition);
-  if (!showEditToggle) return null;
-
-  return (
-    <div className="node-inspector__port-controls">
-      <button type="button" className="node-inspector__edit" onClick={onToggleEdit}>
-        {editingThis ? "Done" : "Edit"}
-      </button>
-    </div>
-  );
-}
-
 interface PortRowProps {
   view: PortView;
   applyEdit: (edit: ConfigEdit) => void;
-  onToggleEdit: () => void;
 }
 
 // One input port - a foldout. The header (label + badges) is always visible;
 // the body holds the notes, the surfacing control, and the value editor.
-export function PortRow({ view, applyEdit, onToggleEdit }: PortRowProps) {
-  const { port, state, editingThis, showValue } = view;
+// A widget with two modes carries its own toggle, so the row has no edit button:
+// the markdown member toggles itself, and every other control is always editable.
+export function PortRow({ view, applyEdit }: PortRowProps) {
+  const { port, state, showValue } = view;
 
   return (
-    <Collapsible.Root className="node-inspector__port" defaultOpen>
-      {/* The header row holds the foldout trigger and, beside it, the surfacing
-          control. The control sits outside the trigger: it is a checkbox, and a
-          click on it must not also collapse the port. */}
-      <div className="node-inspector__port-head-row">
-        <Collapsible.Trigger className="node-inspector__port-head">
-          <ChevronRight className="node-inspector__port-caret" size={13} />
-          <Tooltip content={port.typeName} side="right">
-            <span className="node-inspector__port-name">
-              {humanizeName(port.name)}
-              {port.required && <span className="node-inspector__required"> *</span>}
-            </span>
-          </Tooltip>
-        </Collapsible.Trigger>
-
-        {/* Reading order across the header: name, then the surfacing choice,
-            then the port's state badges at the right edge. */}
-        {view.canToggle && (
-          <Tooltip content={SURFACE_HINT} side="top">
-            <label className="node-inspector__surface-toggle">
-              <input
-                type="checkbox"
+    <Collapsible.Root asChild defaultOpen>
+      <InspectorCard
+        interactiveHeader
+        title={
+          /* The name is the fold trigger. The surfacing control sits outside it:
+             a checkbox click must not also collapse the card. */
+          <Collapsible.Trigger className="inspector-card__trigger">
+            <ChevronRight className="inspector-card__caret" size={13} />
+            <Tooltip content={port.typeName} side="right">
+              <span>
+                {humanizeName(port.name)}
+                {port.required && <span className="node-inspector__required"> *</span>}
+              </span>
+            </Tooltip>
+          </Collapsible.Trigger>
+        }
+        headerTrailing={
+          <>
+            {/* Reading order across the header: name, then the surfacing choice,
+                then the port's state badges at the right edge. */}
+            {view.canToggle && (
+              <SurfaceToggle
                 checked={view.state === "Surfaced"}
-                onChange={(event) =>
-                  applyEdit({ kind: event.target.checked ? "surface" : "unsurface" })
+                onChange={(checked) =>
+                  applyEdit({ kind: checked ? "surface" : "unsurface" })
                 }
               />
-              <span>To Config</span>
-            </label>
-          </Tooltip>
-        )}
+            )}
 
-        <PortBadges view={view} />
-      </div>
-
-      <Collapsible.Content className="node-inspector__port-body">
+            <PortBadges view={view} />
+          </>
+        }
+        bodyAs={Collapsible.Content}
+      >
         {state === "Connected" && (
           <span className="node-inspector__note">Value comes from the connected output</span>
         )}
@@ -313,14 +295,11 @@ export function PortRow({ view, applyEdit, onToggleEdit }: PortRowProps) {
           </span>
         )}
 
-        <PortControls view={view} applyEdit={applyEdit} onToggleEdit={onToggleEdit} />
-
         {port.typeDefinition && showValue && (
           <FieldWidget
             typeDefinition={port.typeDefinition}
             typeName={port.typeName}
             value={view.value}
-            editing={editingThis}
             onChange={(next) =>
               applyEdit(
                 state === "Surfaced" || state === "AutoSurfaced"
@@ -330,7 +309,7 @@ export function PortRow({ view, applyEdit, onToggleEdit }: PortRowProps) {
             }
           />
         )}
-      </Collapsible.Content>
+      </InspectorCard>
     </Collapsible.Root>
   );
 }

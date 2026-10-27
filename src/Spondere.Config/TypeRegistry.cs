@@ -19,12 +19,24 @@ public sealed class TypeRegistry
     public void Register<T>() where T : IGraphType => RegisterDefinition(T.TypeDefinition);
 
     /// <summary>Registers a type definition.</summary>
+    /// <remarks>
+    /// A type that accepts an embedded value must declare the fields that value carries. The check runs here
+    /// because registration is the one moment every type passes through: a plugin author learns at startup that
+    /// the declaration is incomplete, rather than a user meeting a field with nothing to render.
+    /// </remarks>
     /// <param name="definition">The definition to register. Its type name must be unused.</param>
-    /// <exception cref="InvalidOperationException">The type's name is already registered.</exception>
+    /// <exception cref="InvalidOperationException">The type's name is already registered, or the type accepts an embedded value and declares no fields.</exception>
     public void RegisterDefinition(TypeDefinition definition)
     {
         if (_typeDefinitions.ContainsKey(definition.TypeName))
             throw new InvalidOperationException($"Type definition '{definition.TypeName}' is already registered.");
+
+        if (definition.SupportsEmbedded && definition.Fields.Count == 0)
+        {
+            throw new InvalidOperationException(
+                $"Type definition '{definition.TypeName}' accepts an embedded value but declares no fields, so a "
+                + "surface has no control to render and no shape to write. Declare the value's fields on the type.");
+        }
 
         _typeDefinitions[definition.TypeName] = definition;
     }

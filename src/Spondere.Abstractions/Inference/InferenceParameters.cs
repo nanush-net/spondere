@@ -24,6 +24,10 @@ public sealed record InferenceParameters : IGraphType
             ClrType = typeof(InferenceParameters),
             SupportsPool = false,
             SupportsEmbedded = true,
-            Widget = Widget.NumberFields
+            Fields =
+            [
+                new() { Name = nameof(Temperature), Widget = Widget.FloatField },
+                new() { Name = nameof(MaxTokens), Widget = Widget.IntField }
+            ]
         };
 }

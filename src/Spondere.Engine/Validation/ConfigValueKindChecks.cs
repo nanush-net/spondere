@@ -16,7 +16,10 @@ namespace Spondere.Engine.Validation;
 internal static class ConfigValueKindChecks
 {
     /// <summary>Checks every input of a node against the value kind its type carries.</summary>
-    /// <remarks>A type that is not registered belongs to the config extractor's issue, so it is skipped here rather than reported twice.</remarks>
+    /// <remarks>
+    /// A type that is not registered belongs to the config extractor's issue, so it is skipped here rather than
+    /// reported twice. Ports and value fields are checked alike, because surfacing works the same way for both.
+    /// </remarks>
     /// <param name="node">The node to check.</param>
     /// <param name="descriptor">The node type's descriptor.</param>
     /// <param name="typeRegistry">The registry the port types resolve against.</param>
@@ -53,11 +56,9 @@ internal static class ConfigValueKindChecks
 
     /// <summary>Checks one value field against the value kind its type carries.</summary>
     /// <remarks>
-    /// A value field surfaces unconditionally - it is not a port, so no edge can supply it, and the extractor
-    /// emits it without consulting the node's surfacing list. Two authoring mistakes follow from that and are
-    /// reported here. A field whose type carries no value kind cannot be supplied by config at all, so
-    /// declaring it promises a value the pipeline can never deliver. A field name in the node's surfaced
-    /// inputs is a no-op flag, because the field surfaces whether or not it is listed.
+    /// A field whose type carries no value kind cannot be supplied by config at all, so declaring it promises a
+    /// value the pipeline can never deliver. Surfacing is not a mistake to report: a value field follows the
+    /// same author choice a port does, so listing it in the node's surfaced inputs is the normal state.
     /// </remarks>
     /// <param name="node">The node the field belongs to.</param>
     /// <param name="field">The value field to check.</param>
@@ -75,15 +76,6 @@ internal static class ConfigValueKindChecks
                 $"{node.NodeId}.{field.Name}",
                 $"value field '{field.Name}' carries type '{field.TypeName}', which takes no config value",
                 "Remove the value field, or use a type that carries a pool reference or an embedded value.");
-        }
-
-        if (node.Config?.SurfacedInputs.Contains(field.Name) == true)
-        {
-            return new ValidationIssue(
-                "config-value-kind",
-                $"{node.NodeId}.{field.Name}",
-                $"value field '{field.Name}' always surfaces, but the node lists it in its surfaced inputs",
-                "Remove the field name from the node's surfaced inputs; a value field surfaces without being flagged.");
         }
 
         return null;

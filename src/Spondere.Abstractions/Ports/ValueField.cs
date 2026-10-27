@@ -2,8 +2,10 @@ namespace Spondere.Abstractions.Ports;
 
 /// <summary>A typed value field declared by a node.</summary>
 /// <remarks>
-/// A value field surfaces a node's non-port configuration through the config pipeline, alongside the
-/// node's input ports. The CLR type <typeparamref name="T"/> is the single source of truth for the wire
+/// A value field carries a node's non-port configuration through the config pipeline, alongside the
+/// node's input ports. Surfacing works the same way for both: the graph author flags it, and a type that
+/// surfaces itself always does. The one difference is the route - a value field has no edge, so when nothing
+/// resolves the runtime uses <see cref="Default"/>. The CLR type <typeparamref name="T"/> is the single source of truth for the wire
 /// type name, so the handle carries no type name of its own. The handle is declaration-side only; the
 /// extractor, the graph validator, and the client read the <see cref="ValueFieldDescriptor"/> produced by
 /// <see cref="ToDescriptor"/>.

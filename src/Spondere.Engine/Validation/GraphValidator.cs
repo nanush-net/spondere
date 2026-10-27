@@ -85,6 +85,10 @@ internal static class GraphValidator
         issues.AddRange(ControlBindingChecks.CheckControlBindings(
             controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId));
 
+        LoopBlockStructure.GraphLoopTopologies loopTopologies =
+            LoopBlockStructure.GraphLoopTopologies.Compute(nodes, edges);
+        issues.AddRange(LoopChecks.CheckAllLoopChecks(nodes, edges, nodeDescriptorsByNodeId, loopTopologies));
+
         if (issues.Count > 0)
             return ValidationOutcome.Failed(new ValidationReport(issues));
 
@@ -92,7 +96,10 @@ internal static class GraphValidator
             nodes,
             edges,
             GraphHash.ComputeGraphHash(nodes, edges, nodeDescriptorsByNodeId, projections, controlTriggerBindings));
-        return ValidationOutcome.Passed(new ValidatedGraph(archetypeGraph));
+        return ValidationOutcome.Passed(new ValidatedGraph(
+            archetypeGraph,
+            LoopBlockStructure.ComputeEnclosingLoopEntryIds(loopTopologies.Blocks),
+            LoopBlockStructure.ComputeBackEdgeKeys(loopTopologies.BackEdges)));
     }
 
     /// <summary>Verifies a stored graph against its recorded hash.</summary>
@@ -123,7 +130,15 @@ internal static class GraphValidator
             graph.Nodes, graph.Edges, nodeDescriptorsByNodeId, projections, controlTriggerBindings);
 
         if (computedHash == graph.GraphHash)
-            return ValidationOutcome.Passed(new ValidatedGraph(graph));
+        {
+            LoopBlockStructure.GraphLoopTopologies topologies =
+                LoopBlockStructure.GraphLoopTopologies.Compute(graph.Nodes, graph.Edges);
+
+            return ValidationOutcome.Passed(new ValidatedGraph(
+                graph,
+                LoopBlockStructure.ComputeEnclosingLoopEntryIds(topologies.Blocks),
+                LoopBlockStructure.ComputeBackEdgeKeys(topologies.BackEdges)));
+        }
 
         return Validate(
             graph.Nodes,
@@ -184,6 +199,11 @@ internal static class GraphValidator
             "control-binding-node-unique" => CheckRunners.RunControlBinding(
                 controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId,
                 issue => issue.Check == "control-binding-node-unique"),
+            "loop-cycle" => CheckRunners.RunLoopCycle(nodes, edges),
+            "loop-entry-source" => CheckRunners.RunLoopEntrySource(nodes, edges),
+            "loop-exit-condition" => CheckRunners.RunLoopExitCondition(nodes, edges),
+            "loop-exit-pairing" => CheckRunners.RunLoopExitPairing(nodes, edges),
+            "loop-input-starvation" => CheckRunners.RunLoopInputStarvation(nodes, edges, nodeDescriptorsByNodeId),
             _ => throw new ArgumentException($"Unknown check '{checkName}'.", nameof(checkName)),
         };
     }

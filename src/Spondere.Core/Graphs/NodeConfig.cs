@@ -10,6 +10,9 @@ namespace Spondere.Core.Graphs;
 /// input listed in <see cref="SurfacedInputs"/> with no key in <see cref="Values"/> is surfaced with no
 /// graph default.
 /// A resource type surfaces itself, so it never appears in <see cref="SurfacedInputs"/>.
+/// The three cases cover a value field exactly as they cover an input port: an input is a port or a value field
+/// indifferently, and the difference between them is the route the value takes to the node, not the choice the
+/// author makes here.
 /// </remarks>
 public sealed record NodeConfig
 {

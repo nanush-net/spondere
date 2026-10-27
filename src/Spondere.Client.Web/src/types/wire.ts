@@ -86,6 +86,14 @@ export interface GraphEdge {
   sourcePort: string;
   targetNodeId: string;
   targetPort: string;
+  // Points the edge is routed through on the canvas, in order. Presentation
+  // only - empty means the edge is drawn straight from its ports.
+  waypoints: EdgeWaypoint[];
+}
+
+export interface EdgeWaypoint {
+  x: number;
+  y: number;
 }
 
 // --- Node descriptors (RosterHub.GetNodeDescriptors) ---
@@ -242,7 +250,19 @@ export type DeleteArchetypeStatus = "Deleted" | "Referenced" | "Missing";
 export interface TypeDefinitionDto {
   supportsPool: boolean;
   supportsEmbedded: boolean;
-  widget: string | null; // "TextBox" | "MdBox" | "CheckBox" | "NumberFields" | null (CLR default)
+  // The members of the type's embedded value, in display order. Empty when the
+  // type carries none. This is the type's whole statement of its value's shape:
+  // each member names the record member it enters and the widget that enters it.
+  fields: EmbeddedFieldDto[];
+}
+
+// One member of a type's embedded value. The key is the storage key the value is
+// written under, converted by the server with the serializer's naming policy, so
+// the browser never derives it.
+export interface EmbeddedFieldDto {
+  key: string;
+  // "TextBox" | "MdBox" | "CheckBox" | "IntField" | "FloatField"
+  widget: string;
 }
 
 export interface ConfigIssueDto {
@@ -275,7 +295,7 @@ export interface PoolEntryFieldDto {
   tooltip: string | null;
   placeholder: string | null;
   required: boolean;
-  widget: string | null; // "TextBox" | "MdBox" | "CheckBox" | "NumberFields" | "PoolEntry" | "AdapterKey"
+  widget: string | null; // "TextBox" | "MdBox" | "CheckBox" | "PoolEntry" | "AdapterKey"
   // Set only on a "PoolEntry" field: the pool type whose entries the picker
   // offers, so a cross-pool reference needs no per-field UI code.
   targetTypeName: string | null;
@@ -375,6 +395,9 @@ export interface ValidationResultDto {
   passed: boolean;
   hash: string; // empty when validation failed
   issues: ValidationIssueDto[];
+  // Keys of the edges that close a loop, in the same form an issue keys an edge.
+  // Empty when the graph has no loops, or when validation failed.
+  backEdges: string[];
 }
 
 // --- Crash draft (RosterHub.SaveCrashDraft / LoadCrashDraft / ListCrashDrafts) ---

@@ -1,13 +1,27 @@
 /* =========================================================================
    Shared input widgets
-   App-wide field widgets dispatched by type definition. Shared rather than
-   config-owned: the same widgets render in config fields, the node
+   The controls a type's declared fields render. Shared rather than
+   config-owned: the same controls render in config fields, the node
    inspector, and any future field surface.
    ========================================================================= */
 
 /* -----------------------------------------------------------------------
-   Markdown input (MdBox) - rendered markdown / edit toggle
+   Markdown member (MdBox) - rendered markdown with its own edit toggle
    ----------------------------------------------------------------------- */
+
+/* The toggle sits above the box it switches, at the box's right edge, so the two
+   read as one control. */
+.md-member {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  width: 100%;
+}
+
+.md-member__actions {
+  display: flex;
+  justify-content: flex-end;
+}
 
 /* Fixed height (like a rows=6 textarea): content scrolls rather than growing
    the box. Resizable from the corner. */
@@ -52,6 +66,13 @@
    Text box (TextBox) - plain textarea, always editable
    ----------------------------------------------------------------------- */
 
+/* A member the surface cannot render: the type accepts an embedded value but
+   arrived without its field declaration. */
+.field-widget__undeclared {
+  color: var(--color-warning);
+  font-size: var(--font-size-s);
+}
+
 .text-input {
   width: 100%;
   padding: var(--space-m);
@@ -95,29 +116,88 @@
 }
 
 /* -----------------------------------------------------------------------
-   Number fields (NumberFields) - compound numeric input
+   Labelled field - a name above the control it names
+
+   The one arrangement every field uses, so a field looks the same in the node
+   inspector, in the config page, and inside a compound value. Title case, not
+   uppercase: the label is a name, and the surface's own headings already carry
+   the loudest treatment.
    ----------------------------------------------------------------------- */
 
-.number-fields-input {
+.labeled-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+/* The name and anything annotating it share one line above the control. The
+   annotation sits at the far edge so it reads as a note about the field rather
+   than as part of its name. */
+.labeled-field__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-width: 0;
+}
+
+.labeled-field__label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  letter-spacing: var(--letter-spacing-m);
+  color: var(--color-text-subtle);
+}
+
+/* A field's controls sit at the far edge of its label row, apart from the name
+   they belong to: the surfacing choice, then the state badge. */
+.labeled-field__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  margin-left: auto;
+  flex: none;
+}
+
+/* Fields stacked directly in a card body - the node's own fields - separate with a
+   hairline. Each of those carries a label row with its own controls, so without a
+   rule between them a set of three reads as one block of nine controls and the eye
+   has no edge to follow when counting which name owns which control.
+   The rule sits on every field but the first, so the group opens flush at the card's
+   padding and is not closed by a trailing line.
+   A compound value's members are not stacked this way: they belong to one port, and a
+   line between them would cut the port's value into what looks like several inputs. */
+.inspector-card__body > .labeled-field + .labeled-field {
+  border-top: 1px solid var(--color-hairline);
+  padding-top: var(--space-m);
+}
+
+/* The body's own gap would add to that padding and leave each line sitting in a gap
+   twice the size of the space around it. */
+.inspector-card__body:has(> .labeled-field) {
+  gap: 0;
+}
+
+/* -----------------------------------------------------------------------
+   Field group (a type that declares fields) - one control per member
+   ----------------------------------------------------------------------- */
+
+.fields-input {
   display: flex;
   gap: var(--space-l);
   flex-wrap: wrap;
 }
 
-.number-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xxs);
+/* A text or markdown member sits in the group as one block rather than beside
+   its siblings, because a wide editable box next to a number field reads as the
+   group's main value. The markdown member is matched by its wrapper, because its
+   textarea only exists in edit mode. */
+.fields-input .labeled-field:has(.text-input),
+.fields-input .labeled-field:has(.md-member) {
+  flex-basis: 100%;
 }
 
-.number-field-label {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xxs);
-  letter-spacing: var(--letter-spacing-m);
-  text-transform: uppercase;
-  color: var(--color-text-subtle);
-}
-
+/* Single-number control, used for a member and for a type whose whole value is
+   one number. */
 .number-field-input {
   width: 8rem;
   padding: var(--space-xs) var(--space-s);

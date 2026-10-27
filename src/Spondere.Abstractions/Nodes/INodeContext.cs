@@ -5,7 +5,8 @@ namespace Spondere.Abstractions.Nodes;
 /// <summary>Everything a node reaches the engine through during one execution.</summary>
 /// <remarks>
 /// The engine builds the context for each node start. It carries the node's inputs, the node's value
-/// fields, the node's trigger payload, the event emitter, and the capabilities granted to the run.
+/// fields, the node's trigger payload, the node's loop context, the event emitter, and the capabilities
+/// granted to the run.
 /// The event emitter is present on every context. A capability is present only when the run granted it,
 /// which happens when the node's descriptor declares it.
 /// </remarks>
@@ -33,6 +34,10 @@ public interface INodeContext
     /// The trigger node passes this through to the event payload without interpretation.
     /// </value>
     string? TriggerKey { get; }
+
+    /// <summary>The loop context the node executes in.</summary>
+    /// <value>The enclosing loop iterations outermost first, or null when the node runs outside every loop.</value>
+    IReadOnlyList<LoopContextEntry>? LoopContext { get; }
 
     /// <summary>The emitter for the run's stream.</summary>
     /// <value>Present on every context. Never null.</value>

@@ -1,5 +1,6 @@
 import type { Edge, Node } from "@xyflow/react";
 import type {
+  EdgeWaypoint,
   GraphEdge,
   GraphNode,
   NodeConfig,
@@ -27,6 +28,16 @@ export interface SpondereNodeData {
 // change on every derive and defeat the identity reuse in reconcileNodes.
 const NO_ISSUES: ValidationIssueDto[] = [];
 
+// What an edge's rendering needs beyond its own data: whether the author may move
+// its route, which edges close a loop, and the writer a route change goes through.
+// Read-only surfaces pass no view, so their edges are unrouted-but-drawn and
+// never editable.
+export interface EdgeView {
+  editable: boolean;
+  backEdgeKeys: ReadonlySet<string>;
+  onRouteChange: ((edgeId: string, waypoints: EdgeWaypoint[]) => void) | null;
+}
+
 // Spondere graph -> React Flow. Nodes carry position from the graph; edges map
 // ports to RF handles so React Flow can route and validate connections.
 // selectedNodeId drives RF selection styling from the viewport, so programmatic
@@ -37,6 +48,7 @@ export function toReactFlow(
   descriptors: Map<string, NodeDescriptorDto>,
   selectedNodeId?: string | null,
   issuesByNodeId?: Map<string, ValidationIssueDto[]>,
+  edgeView?: EdgeView,
 ): { rfNodes: Node<SpondereNodeData>[]; rfEdges: Edge[] } {
   const rfNodes: Node<SpondereNodeData>[] = nodes.map((node) => ({
     id: node.nodeId,
@@ -52,13 +64,24 @@ export function toReactFlow(
     },
   }));
 
-  const rfEdges: Edge[] = edges.map((edge) => ({
-    id: edgeKey(edge),
-    source: edge.sourceNodeId,
-    sourceHandle: edge.sourcePort,
-    target: edge.targetNodeId,
-    targetHandle: edge.targetPort,
-  }));
+  const rfEdges: Edge[] = edges.map((edge) => {
+    const key = edgeKey(edge);
+
+    return {
+      id: key,
+      type: "spondere",
+      source: edge.sourceNodeId,
+      sourceHandle: edge.sourcePort,
+      target: edge.targetNodeId,
+      targetHandle: edge.targetPort,
+      data: {
+        waypoints: edge.waypoints,
+        editable: edgeView?.editable === true,
+        isBackEdge: edgeView?.backEdgeKeys.has(key) === true,
+        onRouteChange: edgeView?.onRouteChange ?? null,
+      },
+    };
+  });
 
   return { rfNodes, rfEdges };
 }
@@ -111,9 +134,22 @@ export function reconcileNodes(
 }
 
 // Stable edge identity: one string per connection, used as the RF edge id and
-// as the edit store's edge key.
+// as the edit store's edge key. The server builds the same string for the keys it
+// sends back, so the two sides agree on what names an edge.
 export function edgeKey(edge: GraphEdge): string {
   return `${edge.sourceNodeId}.${edge.sourcePort}->${edge.targetNodeId}.${edge.targetPort}`;
+}
+
+// A new connection between two ports, routed straight. Every edge carries its
+// waypoints, so this is the one place a freshly drawn edge states that it has
+// none.
+export function newEdge(
+  sourceNodeId: string,
+  sourcePort: string,
+  targetNodeId: string,
+  targetPort: string,
+): GraphEdge {
+  return { sourceNodeId, sourcePort, targetNodeId, targetPort, waypoints: [] };
 }
 
 // The reserved accept-any type name. A port declaring it is a type
@@ -187,6 +223,8 @@ export function groupIssuesByNode(issues: ValidationIssueDto[]): Map<string, Val
 
 export function issueNodeId(issue: ValidationIssueDto): string | null {
   if (issue.key === null) return null;
-  if (issue.check.startsWith("edge")) return issue.key.split(".")[0];
+  // Edge-keyed issues carry "source.port->target.port", so the source node id is the
+  // text before the first dot. Node-keyed issues carry the node id alone.
+  if (issue.key.includes("->")) return issue.key.split(".")[0];
   return issue.key;
 }

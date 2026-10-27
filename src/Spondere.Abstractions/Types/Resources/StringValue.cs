@@ -25,6 +25,9 @@ public sealed record StringValue : IGraphType, IPoolReference
             ClrType = typeof(StringValue),
             SupportsPool = true,
             SupportsEmbedded = true,
-            Widget = Widget.TextBox
+            Fields =
+            [
+                new() { Name = nameof(Text), Widget = Widget.TextBox }
+            ]
         };
 }

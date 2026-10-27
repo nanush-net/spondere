@@ -1,0 +1,132 @@
+import { useState } from "react";
+import { Button } from "../ui/Button";
+import { MarkdownContent } from "../chat/MarkdownContent";
+
+interface ScalarInputProps {
+  widget: string;
+  value: unknown;
+  onChange: (value: unknown) => void;
+}
+
+// One member of a type's embedded value. The member declares its widget, so this
+// renders whatever control that member needs and never learns which type it
+// belongs to. It emits the member's value on its own; the caller assembles the
+// members into the record the profile stores.
+//
+// Clearing a field emits undefined rather than an empty value: a member the author
+// cleared is absent from the stored value, which is how the resolver reads it as
+// unset. An empty string or a zero would be a value the author never chose.
+export function ScalarInput({ widget, value, onChange }: ScalarInputProps) {
+  switch (widget) {
+    case "CheckBox":
+      return <CheckBoxMember value={value} onChange={onChange} />;
+    case "IntField":
+      return <NumberMember value={value} step="1" onChange={onChange} />;
+    case "FloatField":
+      return <NumberMember value={value} step="0.1" onChange={onChange} />;
+    case "MdBox":
+      return <MarkdownMember value={value} onChange={onChange} />;
+    default:
+      return (
+        <textarea
+          className="text-input"
+          rows={3}
+          value={readText(value)}
+          onChange={(event) => onChange(clearedOr(event.target.value))}
+        />
+      );
+  }
+}
+
+interface MemberProps {
+  value: unknown;
+  onChange: (value: unknown) => void;
+}
+
+// A checkbox member. Its value is the boolean itself, not a wrapper.
+function CheckBoxMember({ value, onChange }: MemberProps) {
+  const checked = typeof value === "boolean" ? value : false;
+
+  return (
+    <label className="checkbox-input">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span className="checkbox-input-label">{checked ? "true" : "false"}</span>
+    </label>
+  );
+}
+
+interface NumberMemberProps extends MemberProps {
+  step: string;
+}
+
+// A single-number member. An empty input clears the member, so the value reads as
+// unset instead of as zero - a zero is a number the author never entered, and for
+// a bound like a loop's maximum it would be a bound of zero.
+function NumberMember({ value, step, onChange }: NumberMemberProps) {
+  return (
+    <input
+      type="number"
+      step={step}
+      className="number-field-input"
+      value={typeof value === "number" ? String(value) : ""}
+      onChange={(event) => {
+        const raw = event.target.value;
+        onChange(raw.trim().length === 0 ? undefined : Number(raw));
+      }}
+    />
+  );
+}
+
+// A markdown member: the rendered preview until the author enters edit mode.
+//
+// The toggle belongs to this control rather than to the field's label row, because
+// this is the only widget with two modes. Owning it here means a compound type can
+// carry a markdown member without the surface growing a field-level toggle that
+// would mean nothing for the type's other members.
+function MarkdownMember({ value, onChange }: MemberProps) {
+  const [editing, setEditing] = useState(false);
+  const text = readText(value);
+
+  return (
+    <div className="md-member">
+      <div className="md-member__actions">
+        <Button
+          size="s"
+          variant="ghost"
+          onClick={() => setEditing((current) => !current)}
+        >
+          {editing ? "Done" : "Edit"}
+        </Button>
+      </div>
+
+      {editing ? (
+        <textarea
+          className="md-input"
+          rows={6}
+          autoFocus
+          value={text}
+          onChange={(event) => onChange(clearedOr(event.target.value))}
+        />
+      ) : (
+        <div className="md-input-rendered">
+          {text.trim().length > 0 ? (
+            <MarkdownContent text={text} />
+          ) : (
+            <span className="md-input-empty">No content.</span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// An emptied text input clears the member rather than storing an empty string.
+function clearedOr(text: string): string | undefined {
+  return text.length === 0 ? undefined : text;
+}
+
+// A text member's value. Anything that is not a string reads as empty, so a shape
+// mismatch shows as an empty field rather than as "[object Object]".
+function readText(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}

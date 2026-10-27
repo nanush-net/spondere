@@ -71,3 +71,45 @@
 .graph-canvas .react-flow__edge.selected .react-flow__edge-path {
   stroke: var(--color-info);
 }
+
+/* Back-edge: the edge that closes a loop, in the detail color. Which edges these
+   are comes from validation - a back-edge is found by loop shape, so the canvas
+   reads the answer rather than working out loop structure of its own. The rule
+   sits after the selected rule so a selected back-edge keeps the selection color,
+   and it names the path directly so it wins over the default edge stroke. */
+.graph-canvas .react-flow__edge .spondere-edge--back.react-flow__edge-path {
+  stroke: var(--color-detail);
+}
+
+.graph-canvas .react-flow__edge.selected .spondere-edge--back.react-flow__edge-path {
+  stroke: var(--color-info);
+}
+
+/* A waypoint handle: an HTML dot over the SVG line, so it keeps its size at any
+   zoom. The hit area is larger than the dot, because a 7px target is a precision
+   task; the visible circle is drawn with the pseudo-element. */
+.spondere-edge__waypoint {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-pill);
+  cursor: grab;
+  pointer-events: all;
+}
+
+.spondere-edge__waypoint::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-detail);
+}
+
+.spondere-edge__waypoint:hover::after {
+  background: var(--color-detail);
+}
+
+.spondere-edge__waypoint:active {
+  cursor: grabbing;
+}

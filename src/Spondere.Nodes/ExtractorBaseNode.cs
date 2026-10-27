@@ -147,16 +147,4 @@ public abstract class ExtractorBaseNode : INode
             && key.ValueKind == JsonValueKind.String
                 ? key.GetString()
                 : null;
-
-    /// <summary>Reads the innermost iteration from an event's nested loop context.</summary>
-    /// <remarks>An item flattens to a single iteration, the last one entered. Inert for alpha - loops do not exist.</remarks>
-    /// <param name="loopContext">The event's nested loop context, or null.</param>
-    /// <returns>The innermost iteration number, or null outside a loop.</returns>
-    protected static int? InnermostIteration(IReadOnlyList<LoopContextEntry>? loopContext)
-    {
-        if (loopContext is null || loopContext.Count == 0)
-            return null;
-
-        return loopContext[^1].Iteration;
-    }
 }

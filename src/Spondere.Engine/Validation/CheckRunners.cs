@@ -118,6 +118,58 @@ internal static class CheckRunners
         return null;
     }
 
+    /// <summary>Runs the illegal cycle check across a graph.</summary>
+    /// <param name="nodes">The graph's nodes.</param>
+    /// <param name="edges">The graph's edges.</param>
+    /// <returns>The first issue found, or null when the check passed.</returns>
+    internal static ValidationIssue? RunLoopCycle(
+        IReadOnlyList<GraphNode> nodes,
+        IReadOnlyList<GraphEdge> edges)
+        => LoopChecks.CheckIllegalCycle(
+            nodes, edges, LoopBlockStructure.GraphLoopTopologies.Compute(nodes, edges)).FirstOrDefault();
+
+    /// <summary>Runs the loop entry source check across a graph.</summary>
+    /// <param name="nodes">The graph's nodes.</param>
+    /// <param name="edges">The graph's edges.</param>
+    /// <returns>The first issue found, or null when the check passed.</returns>
+    internal static ValidationIssue? RunLoopEntrySource(
+        IReadOnlyList<GraphNode> nodes,
+        IReadOnlyList<GraphEdge> edges)
+        => LoopChecks.CheckLoopEntrySource(
+            nodes, edges, LoopBlockStructure.GraphLoopTopologies.Compute(nodes, edges)).FirstOrDefault();
+
+    /// <summary>Runs the loop exit condition check across a graph.</summary>
+    /// <param name="nodes">The graph's nodes.</param>
+    /// <param name="edges">The graph's edges.</param>
+    /// <returns>The first issue found, or null when the check passed.</returns>
+    internal static ValidationIssue? RunLoopExitCondition(
+        IReadOnlyList<GraphNode> nodes,
+        IReadOnlyList<GraphEdge> edges)
+        => LoopChecks.CheckLoopExitCondition(nodes, edges).FirstOrDefault();
+
+    /// <summary>Runs the loop exit pairing check across a graph.</summary>
+    /// <param name="nodes">The graph's nodes.</param>
+    /// <param name="edges">The graph's edges.</param>
+    /// <returns>The first issue found, or null when the check passed.</returns>
+    internal static ValidationIssue? RunLoopExitPairing(
+        IReadOnlyList<GraphNode> nodes,
+        IReadOnlyList<GraphEdge> edges)
+        => LoopChecks.CheckLoopExitPairing(
+            nodes, LoopBlockStructure.GraphLoopTopologies.Compute(nodes, edges)).FirstOrDefault();
+
+    /// <summary>Runs the loop input starvation check across a graph.</summary>
+    /// <param name="nodes">The graph's nodes.</param>
+    /// <param name="edges">The graph's edges.</param>
+    /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
+    /// <returns>The first issue found, or null when the check passed.</returns>
+    internal static ValidationIssue? RunLoopInputStarvation(
+        IReadOnlyList<GraphNode> nodes,
+        IReadOnlyList<GraphEdge> edges,
+        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId)
+        => LoopChecks.CheckLoopInputStarvation(
+            nodes, edges, nodeDescriptorsByNodeId,
+            LoopBlockStructure.GraphLoopTopologies.Compute(nodes, edges)).FirstOrDefault();
+
     /// <summary>Runs the control binding checks and returns the first issue of one check.</summary>
     /// <remarks>
     /// The binding checks are set-level, so they run together and the caller takes the first issue of the one
