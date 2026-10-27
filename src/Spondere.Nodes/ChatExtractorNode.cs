@@ -5,7 +5,6 @@ using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
-using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Nodes;
@@ -18,7 +17,7 @@ namespace Spondere.Nodes;
 /// Tool call and tool result extraction is dormant: no tool node exists yet, so no event supplies those
 /// item types.
 /// </remarks>
-public sealed class ChatExtractorNode : ExtractorBaseNode
+public sealed class ChatExtractorNode : EventStreamReaderNode
 {
     /// <summary>The trigger key the chat projection's message input carries.</summary>
     private const string MessageInputTriggerKey = "message-input";
@@ -31,6 +30,9 @@ public sealed class ChatExtractorNode : ExtractorBaseNode
 
     /// <summary>The input port controlling whether tool call items enter the context window.</summary>
     public static readonly InputPort<BoolFlag> IncludeToolCalls = new("include_tool_calls", Required: false);
+
+    /// <summary>The output port carrying the produced context window.</summary>
+    public static readonly OutputPort<LlmContext> Context = new("context");
 
     /// <summary>The node's descriptor.</summary>
     /// <value>Declares three input ports, one output port, and the stream-access capability. Never null.</value>
@@ -54,9 +56,10 @@ public sealed class ChatExtractorNode : ExtractorBaseNode
     /// Always reads user input, completed inference, and partial inference. Thinking events are added when
     /// the thinking flag is set; tool call and tool result events are added when the tool flag is set.
     /// </remarks>
+    /// <param name="context">The node's execution context. Carries the inclusion flags.</param>
     /// <param name="filter">The populated filter.</param>
     /// <returns>Null when the filter is populated, or a failed result when an inclusion flag cannot be read.</returns>
-    protected override NodeResult? TryBuildContextFilter(INodeContext context, out EventFilter filter)
+    protected override NodeResult? TryBuildReadFilter(INodeContext context, out EventFilter filter)
     {
         var inputReader = this.ReadInputs(context)
             .Get(IncludeThinking, out BoolFlag includeThinking)
@@ -91,6 +94,59 @@ public sealed class ChatExtractorNode : ExtractorBaseNode
         return null;
     }
 
+    /// <summary>Resolves each content-bearing event's payload and groups the events into runs.</summary>
+    /// <remarks>
+    /// One run per run id, with items ordered by sequence. Runs keep first-appearance order, and a run with
+    /// no mapped item is dropped.
+    /// A content reference that does not resolve is a defect: content is content-addressed and append-only,
+    /// so a dangling reference means the store lost content. The node fails rather than skipping it.
+    /// </remarks>
+    /// <param name="context">The node's execution context. The extractor reads no config here.</param>
+    /// <param name="events">The events the filter matched, in append order.</param>
+    /// <param name="access">The stream access the node read with, for resolving content.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>A completed result carrying the context window, or a failed result naming the content reference that did not resolve.</returns>
+    protected override async Task<NodeResult> BuildResultAsync(
+        INodeContext context,
+        IReadOnlyList<EventEnvelope> events,
+        IEventStreamAccess access,
+        CancellationToken cancellationToken)
+    {
+        List<LlmContextRun> runs = [];
+
+        foreach (IGrouping<Guid?, EventEnvelope> group in events.GroupBy(e => e.RunId))
+        {
+            List<LlmContextItem> items = [];
+
+            foreach (EventEnvelope envelope in group.OrderBy(e => e.Seq ?? 0))
+            {
+                if (!TryGetContentRef(envelope, out string contentRef))
+                    continue;
+
+                ReadOnlyMemory<byte>? content = await access.GetContentAsync(contentRef, cancellationToken);
+                if (content is null)
+                    return NodeResult.Fail(
+                        $"Content '{contentRef}' not found; the Event Stream references a dangling content_ref.");
+
+                LlmContextItem? item = MapItem(envelope, contentRef, content.Value);
+                if (item is not null)
+                    items.Add(item);
+            }
+
+            if (items.Count == 0)
+                continue;
+
+            runs.Add(new LlmContextRun
+            {
+                RunId = group.Key?.ToString() ?? string.Empty,
+                StartSeq = items[0].Seq,
+                Items = items
+            });
+        }
+
+        return NodeResult.SetOutputPort(Context, new LlmContext { Runs = runs }).Complete();
+    }
+
     /// <summary>Maps one content-bearing event to a context item.</summary>
     /// <remarks>
     /// Every chat item type is text. A binary item type, from a future extractor, resolves to the content
@@ -100,7 +156,7 @@ public sealed class ChatExtractorNode : ExtractorBaseNode
     /// <param name="contentRef">The content reference the payload was resolved from.</param>
     /// <param name="content">The resolved content bytes, decoded as UTF-8 text.</param>
     /// <returns>The context item, or null when the event contributes nothing to the context window.</returns>
-    protected override LlmContextItem? MapItem(EventEnvelope envelope, string contentRef, ReadOnlyMemory<byte> content)
+    private LlmContextItem? MapItem(EventEnvelope envelope, string contentRef, ReadOnlyMemory<byte> content)
     {
         string? itemType = ItemTypeFor(envelope);
         if (itemType is null)
@@ -147,7 +203,7 @@ public sealed class ChatExtractorNode : ExtractorBaseNode
     /// <param name="envelope">The trigger event to resolve.</param>
     /// <returns>The user input item type when the key names the message input; null otherwise.</returns>
     private static string? UserInputTypeFor(EventEnvelope envelope) =>
-        ReadTriggerKey(envelope) == MessageInputTriggerKey
+        ReadEnvelopeDataField(envelope, EventDataFields.TriggerKey) == MessageInputTriggerKey
             ? LlmContextItemTypes.UserInput
             : null;
 }
