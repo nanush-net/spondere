@@ -2,6 +2,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Projections;
 using Spondere.Config;
 using Spondere.Core.Entities;
+using Spondere.Core.Graphs;
 
 namespace Spondere.Engine.Validation;
 
@@ -26,12 +27,14 @@ internal static class ControlBindingChecks
     /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
     /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
     /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
+    /// <param name="labelsByNodeId">The display label per node id, so an issue names a node the way the canvas shows it.</param>
     /// <returns>One issue per defect found. Empty when every binding holds.</returns>
     internal static IReadOnlyList<ValidationIssue> CheckControlBindings(
         ControlTriggerBindings? controlTriggerBindings,
         IReadOnlyList<string>? projections,
         IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>>? controlsByProjectionId,
-        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId)
+        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
+        IReadOnlyDictionary<string, string> labelsByNodeId)
     {
         List<ValidationIssue> issues = [];
 
@@ -58,19 +61,19 @@ internal static class ControlBindingChecks
 
             nodeDescriptorsByNodeId.TryGetValue(binding.TriggerNodeId, out NodeDescriptor? triggerDescriptor);
 
-            ValidationIssue? nodeIssue = CheckControlBindingNodeId(binding, triggerDescriptor);
+            ValidationIssue? nodeIssue = CheckControlBindingNodeId(binding, triggerDescriptor, labelsByNodeId);
             if (nodeIssue is not null)
             {
                 issues.Add(nodeIssue);
                 continue;
             }
 
-            ValidationIssue? payloadIssue = CheckControlBindingPayloadType(binding, descriptor, triggerDescriptor!);
+            ValidationIssue? payloadIssue = CheckControlBindingPayloadType(binding, descriptor, triggerDescriptor!, labelsByNodeId);
             if (payloadIssue is not null)
                 issues.Add(payloadIssue);
         }
 
-        issues.AddRange(CheckControlBindingNodeUnique(placed));
+        issues.AddRange(CheckControlBindingNodeUnique(placed, labelsByNodeId));
 
         return issues;
     }
@@ -110,17 +113,19 @@ internal static class ControlBindingChecks
     /// </remarks>
     /// <param name="binding">The binding to check.</param>
     /// <param name="triggerDescriptor">The bound node's descriptor, or null when the graph has no such node.</param>
+    /// <param name="labelsByNodeId">The display label per node id.</param>
     /// <returns>An issue naming the missing node or the non-trigger node, or null when the node can be invoked.</returns>
     private static ValidationIssue? CheckControlBindingNodeId(
         ControlTriggerBinding binding,
-        NodeDescriptor? triggerDescriptor)
+        NodeDescriptor? triggerDescriptor,
+        IReadOnlyDictionary<string, string> labelsByNodeId)
     {
         if (triggerDescriptor is null)
         {
             return new ValidationIssue(
                 "control-binding-node-exists",
                 null,
-                $"control '{binding.ControlId}' is bound to node '{binding.TriggerNodeId}', which does not exist in the graph",
+                $"control '{binding.ControlId}' is bound to node '{NodeLabel.For(binding.TriggerNodeId, labelsByNodeId)}', which does not exist in the graph",
                 "Bind the control to a trigger node in the graph, or add the node the binding names.");
         }
 
@@ -129,7 +134,7 @@ internal static class ControlBindingChecks
             return new ValidationIssue(
                 "control-binding-node-exists",
                 null,
-                $"control '{binding.ControlId}' is bound to node '{binding.TriggerNodeId}', which is not a trigger",
+                $"control '{binding.ControlId}' is bound to node '{NodeLabel.For(binding.TriggerNodeId, labelsByNodeId)}', which is not a trigger",
                 "Bind the control to a trigger node, or replace the node with a trigger that takes the control's payload.");
         }
 
@@ -148,11 +153,13 @@ internal static class ControlBindingChecks
     /// <param name="binding">The binding to check.</param>
     /// <param name="controlDescriptor">The control's controlDescriptor.</param>
     /// <param name="triggerDescriptor">The bound trigger node's controlDescriptor.</param>
+    /// <param name="labelsByNodeId">The display label per node id.</param>
     /// <returns>An issue naming the payload type the node does not carry, or null when an output port carries it.</returns>
     private static ValidationIssue? CheckControlBindingPayloadType(
         ControlTriggerBinding binding,
         ProjectionControlDescriptor controlDescriptor,
-        NodeDescriptor triggerDescriptor)
+        NodeDescriptor triggerDescriptor,
+        IReadOnlyDictionary<string, string> labelsByNodeId)
     {
         bool carriesPayload = triggerDescriptor.OutputPorts
             .Any(port => port.TypeName == controlDescriptor.PayloadTypeName);
@@ -164,7 +171,7 @@ internal static class ControlBindingChecks
         return new ValidationIssue(
             "control-binding-payload-type",
             null,
-            $"control '{binding.ControlId}' produces '{controlDescriptor.PayloadTypeName}', which node '{binding.TriggerNodeId}' does not output (it outputs '{carriedTypes}')",
+            $"control '{binding.ControlId}' produces '{controlDescriptor.PayloadTypeName}', which node '{NodeLabel.For(binding.TriggerNodeId, labelsByNodeId)}' does not output (it outputs '{carriedTypes}')",
             "Bind the control to a trigger node whose output port carries the control's payload type.");
     }
 
@@ -175,9 +182,11 @@ internal static class ControlBindingChecks
     /// projections is allowed: each projection fires its own run.
     /// </remarks>
     /// <param name="placed">The bindings whose control id resolved to exactly one declared projection.</param>
+    /// <param name="labelsByNodeId">The display label per node id.</param>
     /// <returns>One issue per binding that repeats a node already bound within its projection. Empty when every node is bound once per projection.</returns>
     private static IReadOnlyList<ValidationIssue> CheckControlBindingNodeUnique(
-        IReadOnlyList<(ControlTriggerBinding Binding, string ProjectionId, ProjectionControlDescriptor Descriptor)> placed)
+        IReadOnlyList<(ControlTriggerBinding Binding, string ProjectionId, ProjectionControlDescriptor Descriptor)> placed,
+        IReadOnlyDictionary<string, string> labelsByNodeId)
     {
         List<ValidationIssue> issues = [];
 
@@ -194,7 +203,7 @@ internal static class ControlBindingChecks
                 issues.Add(new ValidationIssue(
                     "control-binding-node-unique",
                     null,
-                    $"node '{byNode.Key}' is bound more than once in projection '{byProjection.Key}' by controls '{controlIds}'",
+                    $"node '{NodeLabel.For(byNode.Key, labelsByNodeId)}' is bound more than once in projection '{byProjection.Key}' by controls '{controlIds}'",
                     "Bind each control to its own trigger node within a projection."));
             }
         }

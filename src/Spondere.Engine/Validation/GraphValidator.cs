@@ -45,6 +45,10 @@ internal static class GraphValidator
         List<ValidationIssue> issues = [];
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId = NodeDescriptorResolver.ResolveNodeDescriptors(nodes, nodeRegistry);
 
+        // Built once and shared: every check names a node the way the canvas does, and resolving the labels per
+        // check would recompute the same dictionary four times.
+        Dictionary<string, string> labelsByNodeId = NodeLabel.Build(nodes);
+
         foreach (GraphNode node in nodes)
         {
             ValidationIssue? issue = NodeRegistrationChecks.CheckNodeTypeRegistered(node, nodeDescriptorsByNodeId[node.NodeId]);
@@ -61,7 +65,7 @@ internal static class GraphValidator
         {
             (bool sourceExists, bool targetExists) = NodeDescriptorResolver.ResolveEdgeEndpointExistence(edge, nodeDescriptorsByNodeId);
 
-            ValidationIssue? endpointsIssue = EdgeChecks.CheckEdgeNodeIds(edge, sourceExists, targetExists);
+            ValidationIssue? endpointsIssue = EdgeChecks.CheckEdgeNodeIds(edge, sourceExists, targetExists, labelsByNodeId);
             if (endpointsIssue is not null)
             {
                 issues.Add(endpointsIssue);
@@ -73,7 +77,7 @@ internal static class GraphValidator
             (PortDescriptor? sourcePort, PortDescriptor? targetPort) = NodeDescriptorResolver.ResolveEdgePortDescriptors(edge, source!, target!);
             if (sourcePort is null || targetPort is null)
             {
-                issues.Add(EdgeChecks.CheckEdgePortNames(edge, sourcePort, targetPort)!);
+                issues.Add(EdgeChecks.CheckEdgePortNames(edge, sourcePort, targetPort, labelsByNodeId)!);
                 continue;
             }
 
@@ -83,7 +87,7 @@ internal static class GraphValidator
         }
 
         issues.AddRange(ControlBindingChecks.CheckControlBindings(
-            controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId));
+            controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId));
 
         LoopBlockStructure.GraphLoopTopologies loopTopologies =
             LoopBlockStructure.GraphLoopTopologies.Compute(nodes, edges);
@@ -179,25 +183,26 @@ internal static class GraphValidator
         IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>>? controlsByProjectionId = null)
     {
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId = NodeDescriptorResolver.ResolveNodeDescriptors(nodes, nodeRegistry);
+        Dictionary<string, string> labelsByNodeId = NodeLabel.Build(nodes);
 
         return checkName switch
         {
             "node-type-registered" => CheckRunners.RunNodeTypeRegistered(nodes, nodeDescriptorsByNodeId),
-            "edge-node-exists" => CheckRunners.RunEdgeNodeExists(edges, nodeDescriptorsByNodeId),
-            "edge-port-exists" => CheckRunners.RunEdgePortExists(edges, nodeDescriptorsByNodeId),
+            "edge-node-exists" => CheckRunners.RunEdgeNodeExists(edges, nodeDescriptorsByNodeId, labelsByNodeId),
+            "edge-port-exists" => CheckRunners.RunEdgePortExists(edges, nodeDescriptorsByNodeId, labelsByNodeId),
             "edge-type-match" => CheckRunners.RunEdgeTypeMatch(edges, nodeDescriptorsByNodeId),
             "config-value-kind" => CheckRunners.RunConfigValueKind(nodes, nodeDescriptorsByNodeId, typeRegistry),
             "control-binding-control-id" => CheckRunners.RunControlBinding(
-                controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId,
+                controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId,
                 issue => issue.Check == "control-binding-control-id"),
             "control-binding-node-exists" => CheckRunners.RunControlBinding(
-                controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId,
+                controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId,
                 issue => issue.Check == "control-binding-node-exists"),
             "control-binding-payload-type" => CheckRunners.RunControlBinding(
-                controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId,
+                controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId,
                 issue => issue.Check == "control-binding-payload-type"),
             "control-binding-node-unique" => CheckRunners.RunControlBinding(
-                controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId,
+                controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId,
                 issue => issue.Check == "control-binding-node-unique"),
             "loop-cycle" => CheckRunners.RunLoopCycle(nodes, edges),
             "loop-entry-source" => CheckRunners.RunLoopEntrySource(nodes, edges),

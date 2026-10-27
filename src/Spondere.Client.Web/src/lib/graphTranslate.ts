@@ -187,9 +187,9 @@ export function generateNodeId(): string {
 
 // The config a freshly placed node starts with: every input whose type leaves
 // surfacing to the author starts surfaced, so a new node needs no authoring
-// before its values reach the config surface. A type that surfaces itself or
-// never surfaces contributes nothing, so a node with no author-decided input
-// starts with no config at all. Returns null in that case.
+// before its values reach the config surface. A type that surfaces itself, never
+// surfaces, or is graph-only contributes nothing, so a node with no
+// author-decided input starts with no config at all. Returns null in that case.
 export function initialSurfacingOf(descriptor: NodeDescriptorDto | null): NodeConfig | null {
   if (!descriptor) return null;
 
@@ -198,7 +198,8 @@ export function initialSurfacingOf(descriptor: NodeDescriptorDto | null): NodeCo
       (port) =>
         port.typeDefinition != null &&
         !port.typeDefinition.supportsPool &&
-        port.typeDefinition.supportsEmbedded,
+        port.typeDefinition.supportsEmbedded &&
+        !port.typeDefinition.isGraphOnly,
     )
     .map((port) => port.name);
 

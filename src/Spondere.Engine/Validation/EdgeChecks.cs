@@ -12,20 +12,26 @@ namespace Spondere.Engine.Validation;
 internal static class EdgeChecks
 {
     /// <summary>Checks that an edge's endpoint nodes exist in the graph.</summary>
+    /// <remarks>A missing endpoint has no node to name, so the issue names it by its short id alone.</remarks>
     /// <param name="edge">The edge to check.</param>
     /// <param name="sourceExists">Whether the source node exists.</param>
     /// <param name="targetExists">Whether the target node exists.</param>
+    /// <param name="labelsByNodeId">The display label per node id.</param>
     /// <returns>An issue naming every missing endpoint, or null when both endpoints exist.</returns>
-    internal static ValidationIssue? CheckEdgeNodeIds(GraphEdge edge, bool sourceExists, bool targetExists)
+    internal static ValidationIssue? CheckEdgeNodeIds(
+        GraphEdge edge,
+        bool sourceExists,
+        bool targetExists,
+        IReadOnlyDictionary<string, string> labelsByNodeId)
     {
         if (sourceExists && targetExists)
             return null;
 
         string missing = !sourceExists && !targetExists
-            ? $"'{edge.SourceNodeId}', '{edge.TargetNodeId}'"
+            ? $"'{NodeLabel.For(edge.SourceNodeId, labelsByNodeId)}', '{NodeLabel.For(edge.TargetNodeId, labelsByNodeId)}'"
             : !sourceExists
-                ? $"'{edge.SourceNodeId}'"
-                : $"'{edge.TargetNodeId}'";
+                ? $"'{NodeLabel.For(edge.SourceNodeId, labelsByNodeId)}'"
+                : $"'{NodeLabel.For(edge.TargetNodeId, labelsByNodeId)}'";
 
         return new ValidationIssue(
             "edge-node-exists",
@@ -38,17 +44,22 @@ internal static class EdgeChecks
     /// <param name="edge">The edge to check.</param>
     /// <param name="sourcePort">The resolved source port, or null when the node declares no port under the wired name.</param>
     /// <param name="targetPort">The resolved target port, or null when the node declares no port under the wired name.</param>
+    /// <param name="labelsByNodeId">The display label per node id.</param>
     /// <returns>An issue naming every missing port, or null when both ports exist.</returns>
-    internal static ValidationIssue? CheckEdgePortNames(GraphEdge edge, PortDescriptor? sourcePort, PortDescriptor? targetPort)
+    internal static ValidationIssue? CheckEdgePortNames(
+        GraphEdge edge,
+        PortDescriptor? sourcePort,
+        PortDescriptor? targetPort,
+        IReadOnlyDictionary<string, string> labelsByNodeId)
     {
         if (sourcePort is not null && targetPort is not null)
             return null;
 
         string missing = sourcePort is null && targetPort is null
-            ? $"on '{edge.SourceNodeId}': '{edge.SourcePort}', on '{edge.TargetNodeId}': '{edge.TargetPort}'"
+            ? $"on '{NodeLabel.For(edge.SourceNodeId, labelsByNodeId)}': '{edge.SourcePort}', on '{NodeLabel.For(edge.TargetNodeId, labelsByNodeId)}': '{edge.TargetPort}'"
             : sourcePort is null
-                ? $"on '{edge.SourceNodeId}': '{edge.SourcePort}'"
-                : $"on '{edge.TargetNodeId}': '{edge.TargetPort}'";
+                ? $"on '{NodeLabel.For(edge.SourceNodeId, labelsByNodeId)}': '{edge.SourcePort}'"
+                : $"on '{NodeLabel.For(edge.TargetNodeId, labelsByNodeId)}': '{edge.TargetPort}'";
 
         return new ValidationIssue(
             "edge-port-exists",

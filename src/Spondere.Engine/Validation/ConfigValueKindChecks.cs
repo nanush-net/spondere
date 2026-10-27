@@ -57,8 +57,11 @@ internal static class ConfigValueKindChecks
     /// <summary>Checks one value field against the value kind its type carries.</summary>
     /// <remarks>
     /// A field whose type carries no value kind cannot be supplied by config at all, so declaring it promises a
-    /// value the pipeline can never deliver. Surfacing is not a mistake to report: a value field follows the
-    /// same author choice a port does, so listing it in the node's surfaced inputs is the normal state.
+    /// value the pipeline can never deliver. Surfacing is not a mistake to report for an ordinary embedded type:
+    /// a value field follows the same author choice a port does, so listing it in the node's surfaced inputs is
+    /// the normal state.
+    /// A graph-only type is the exception: surfacing is exactly what its declaration forbids, so a surfacing
+    /// choice on it reports rather than being silently ignored.
     /// </remarks>
     /// <param name="node">The node the field belongs to.</param>
     /// <param name="field">The value field to check.</param>
@@ -74,8 +77,17 @@ internal static class ConfigValueKindChecks
             return new ValidationIssue(
                 "config-value-kind",
                 $"{node.NodeId}.{field.Name}",
-                $"value field '{field.Name}' carries type '{field.TypeName}', which takes no config value",
+                $"node '{NodeLabel.Of(node)}' has value field '{field.Name}' carrying type '{field.TypeName}', which takes no config value",
                 "Remove the value field, or use a type that carries a pool reference or an embedded value.");
+        }
+
+        if (typeDefinition.IsGraphOnly && node.Config?.SurfacedInputs.Contains(field.Name) == true)
+        {
+            return new ValidationIssue(
+                "config-value-kind",
+                $"{node.NodeId}.{field.Name}",
+                $"node '{NodeLabel.Of(node)}' has value field '{field.Name}' carrying graph-only type '{field.TypeName}', which never reaches a profile, but the node surfaces it",
+                "Unsurface the field; a graph-only value is set on the graph and no profile can override it.");
         }
 
         return null;
@@ -101,7 +113,7 @@ internal static class ConfigValueKindChecks
             return new ValidationIssue(
                 "config-value-kind",
                 $"{node.NodeId}.{port.Name}",
-                $"input '{port.Name}' carries type '{port.TypeName}', which takes no config value, but the node sets one",
+                $"node '{NodeLabel.Of(node)}' has input '{port.Name}' carrying type '{port.TypeName}', which takes no config value, but the node sets one",
                 "Remove the value from the node config; this input is supplied by its port.");
         }
 
@@ -110,8 +122,17 @@ internal static class ConfigValueKindChecks
             return new ValidationIssue(
                 "config-value-kind",
                 $"{node.NodeId}.{port.Name}",
-                $"input '{port.Name}' carries pool type '{port.TypeName}', which always surfaces, but the node sets a surfacing choice",
+                $"node '{NodeLabel.Of(node)}' has input '{port.Name}' carrying pool type '{port.TypeName}', which always surfaces, but the node sets a surfacing choice",
                 "Remove the input from the node's surfaced inputs; a pool input surfaces without being flagged.");
+        }
+
+        if (typeDefinition.IsGraphOnly && authorSurfaced)
+        {
+            return new ValidationIssue(
+                "config-value-kind",
+                $"{node.NodeId}.{port.Name}",
+                $"node '{NodeLabel.Of(node)}' has input '{port.Name}' carrying graph-only type '{port.TypeName}', which never reaches a profile, but the node surfaces it",
+                "Remove the input from the node's surfaced inputs; a graph-only value is set on the graph and no profile can override it.");
         }
 
         return null;

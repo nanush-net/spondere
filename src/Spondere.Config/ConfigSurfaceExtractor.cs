@@ -70,7 +70,7 @@ internal static class ConfigSurfaceExtractor
                 issues.Add(new ConfigIssue(
                     node.NodeId,
                     "node-type-not-registered",
-                    $"Node type '{node.NodeType}' is not registered (node '{node.NodeId}'). Register or install the node type."));
+                    $"Node '{NodeLabel.Of(node)}' has type '{node.NodeType}', which is not registered. Register or install the node type."));
                 continue;
             }
 
@@ -98,6 +98,24 @@ internal static class ConfigSurfaceExtractor
 
                 if (!typeDefinition.IsSurfaced)
                     continue;
+
+                // A graph-only input takes the same route a graph-only value field does: the graph
+                // value alone, resolved as fixed, and nothing emitted without one.
+                if (typeDefinition.IsGraphOnly)
+                {
+                    if (node.Config?.Values.ContainsKey(port.Name) != true)
+                        continue;
+
+                    inputs.Add(CreateConfigInput(
+                        node,
+                        port,
+                        typeDefinition,
+                        nodeDefaults,
+                        node.DisplayName ?? node.NodeType,
+                        fixedValue: true,
+                        claim));
+                    continue;
+                }
 
                 // An author-decided input surfaces when the author flagged it. When the
                 // author left it unflagged, the input still surfaces if the author set a
@@ -131,6 +149,19 @@ internal static class ConfigSurfaceExtractor
                 }
 
                 TypeDefinition typeDefinition = typeRegistry.ResolveDefinition(field.TypeName);
+
+                // A graph-only field belongs to the graph alone, so the graph value is its only
+                // route and it resolves as a fixed value. With no graph value the field's
+                // declared default applies at the node, so there is nothing to emit.
+                if (typeDefinition.IsGraphOnly)
+                {
+                    if (node.Config?.Values.ContainsKey(field.Name) != true)
+                        continue;
+
+                    inputs.Add(CreateValueFieldConfigInput(
+                        node, field, typeDefinition, fixedValue: true, claim));
+                    continue;
+                }
 
                 // A value field follows the same rule as a port: the author flags it to surface
                 // it. Unflagged with no value set, there is nothing to emit; unflagged with a

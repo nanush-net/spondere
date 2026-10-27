@@ -22,6 +22,16 @@ public sealed record TypeDefinition
     /// <remarks>This means a field in the node inspector or config profile or config override.</remarks>
     public bool SupportsEmbedded { get; init; }
 
+    /// <summary>Whether the type's value belongs to the graph alone, out of every profile's reach.</summary>
+    /// <remarks>
+    /// A graph-only type is authoring structure rather than instance configuration: its value is set on the graph
+    /// and a profile can never override it. The graph value resolves as a fixed value, and with none set the
+    /// field's declared default applies.
+    /// The type still carries an embedded value, so the graph author enters it in the node inspector; what it
+    /// does not carry is a surfacing choice, because surfacing is what would put the value in a profile.
+    /// </remarks>
+    public bool IsGraphOnly { get; init; }
+
     /// <summary>The label human-facing surfaces show for the type.</summary>
     /// <value>Null means the type name. Display only: it is never the pool key and never a wire value.</value>
     public string? DisplayName { get; init; }
@@ -45,12 +55,16 @@ public sealed record TypeDefinition
     public IReadOnlyList<EmbeddedField> Fields { get; init; } = [];
 
     /// <summary>Whether the type surfaces in the configuration surface.</summary>
-    /// <value>A pool type always surfaces, because its pool membership is system-level context. An embedded type surfaces when the graph author flags it.</value>
+    /// <value>A pool type always surfaces, because its pool membership is system-level context. An embedded type surfaces when the graph author flags it, unless the type is graph-only.</value>
+    /// <remarks>
+    /// A graph-only type reports surfaced because it carries an embedded value the config pipeline must be able to
+    /// deliver. Its reach stops at the graph value, which is what <see cref="IsAuthorSurfaced"/> reports.
+    /// </remarks>
     public bool IsSurfaced => SupportsPool || SupportsEmbedded;
 
     /// <summary>Whether the graph author decides the type's surfacing.</summary>
-    /// <value>Only an embedded type leaves the choice to the author; a pool type always surfaces and a port-only type never does.</value>
-    public bool IsAuthorSurfaced => !SupportsPool && SupportsEmbedded;
+    /// <value>Only an embedded type that is not graph-only leaves the choice to the author; a pool type always surfaces, and a port-only or graph-only type never does.</value>
+    public bool IsAuthorSurfaced => !SupportsPool && SupportsEmbedded && !IsGraphOnly;
 
     /// <summary>The type's name.</summary>
     /// <value>Derived from <see cref="ClrType"/>. No separate declaration is needed.</value>

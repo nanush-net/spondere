@@ -244,12 +244,14 @@ export interface DeleteArchetypeResult {
 
 export type DeleteArchetypeStatus = "Deleted" | "Referenced" | "Missing";
 
-// Surfacing is derived from the two value-kind flags, not sent: a pool type
-// always surfaces, an embedded type surfaces when the author flags it, and a
-// type with neither never surfaces.
+// Surfacing is derived from the value-kind flags, not sent: a pool type always
+// surfaces, an embedded type surfaces when the author flags it, and a type with
+// neither never surfaces. A graph-only type carries an embedded value the graph
+// alone supplies, so it never surfaces and no profile reaches it.
 export interface TypeDefinitionDto {
   supportsPool: boolean;
   supportsEmbedded: boolean;
+  isGraphOnly: boolean;
   // The members of the type's embedded value, in display order. Empty when the
   // type carries none. This is the type's whole statement of its value's shape:
   // each member names the record member it enters and the widget that enters it.
@@ -261,7 +263,7 @@ export interface TypeDefinitionDto {
 // the browser never derives it.
 export interface EmbeddedFieldDto {
   key: string;
-  // "TextBox" | "MdBox" | "CheckBox" | "IntField" | "FloatField"
+  // "TextBox" | "MdBox" | "CheckBox" | "IntField" | "FloatField" | "VariableName"
   widget: string;
 }
 

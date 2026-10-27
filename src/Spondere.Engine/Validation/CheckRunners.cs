@@ -36,15 +36,17 @@ internal static class CheckRunners
     /// <summary>Runs the endpoint existence check across a graph.</summary>
     /// <param name="edges">The graph's edges.</param>
     /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
+    /// <param name="labelsByNodeId">The display label per node id.</param>
     /// <returns>The first issue found, or null when the check passed.</returns>
     internal static ValidationIssue? RunEdgeNodeExists(
         IReadOnlyList<GraphEdge> edges,
-        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId)
+        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
+        IReadOnlyDictionary<string, string> labelsByNodeId)
     {
         foreach (GraphEdge edge in edges)
         {
             (bool sourceExists, bool targetExists) = NodeDescriptorResolver.ResolveEdgeEndpointExistence(edge, nodeDescriptorsByNodeId);
-            ValidationIssue? issue = EdgeChecks.CheckEdgeNodeIds(edge, sourceExists, targetExists);
+            ValidationIssue? issue = EdgeChecks.CheckEdgeNodeIds(edge, sourceExists, targetExists, labelsByNodeId);
             if (issue is not null)
                 return issue;
         }
@@ -55,10 +57,12 @@ internal static class CheckRunners
     /// <remarks>Port existence assumes the endpoint nodes exist. An edge with a missing endpoint belongs to the node existence check, so it is skipped here.</remarks>
     /// <param name="edges">The graph's edges.</param>
     /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
+    /// <param name="labelsByNodeId">The display label per node id.</param>
     /// <returns>The first issue found, or null when the check passed.</returns>
     internal static ValidationIssue? RunEdgePortExists(
         IReadOnlyList<GraphEdge> edges,
-        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId)
+        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
+        IReadOnlyDictionary<string, string> labelsByNodeId)
     {
         foreach (GraphEdge edge in edges)
         {
@@ -66,7 +70,7 @@ internal static class CheckRunners
                 continue;
 
             if (sourcePort is null || targetPort is null)
-                return EdgeChecks.CheckEdgePortNames(edge, sourcePort, targetPort);
+                return EdgeChecks.CheckEdgePortNames(edge, sourcePort, targetPort, labelsByNodeId);
         }
         return null;
     }
@@ -180,6 +184,7 @@ internal static class CheckRunners
     /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
     /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
     /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
+    /// <param name="labelsByNodeId">The display label per node id.</param>
     /// <param name="matches">Selects the issues belonging to the check being run.</param>
     /// <returns>The first issue of the selected check, or null when that check passed.</returns>
     internal static ValidationIssue? RunControlBinding(
@@ -187,10 +192,11 @@ internal static class CheckRunners
         IReadOnlyList<string>? projections,
         IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>>? controlsByProjectionId,
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
+        IReadOnlyDictionary<string, string> labelsByNodeId,
         Func<ValidationIssue, bool> matches)
     {
         IReadOnlyList<ValidationIssue> issues = ControlBindingChecks.CheckControlBindings(
-            controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId);
+            controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId);
 
         return issues.FirstOrDefault(matches);
     }

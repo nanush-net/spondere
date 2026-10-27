@@ -32,10 +32,12 @@ public sealed record ControlBindingClaimDto(
 /// <remarks>Surfacing is derived on the server from the two value-kind flags, so the browser reads the flags and never a separate surfacing choice.</remarks>
 /// <param name="SupportsPool">Whether the type resolves from a pool.</param>
 /// <param name="SupportsEmbedded">Whether the type accepts an embedded value.</param>
+/// <param name="IsGraphOnly">Whether the type's value belongs to the graph alone, out of every profile's reach.</param>
 /// <param name="Fields">The members of the type's embedded value, in display order. Empty when the type carries none.</param>
 public sealed record TypeDefinitionDto(
     bool SupportsPool,
     bool SupportsEmbedded,
+    bool IsGraphOnly,
     IReadOnlyList<EmbeddedFieldDto> Fields);
 
 /// <summary>One member of a type's embedded value on the wire.</summary>

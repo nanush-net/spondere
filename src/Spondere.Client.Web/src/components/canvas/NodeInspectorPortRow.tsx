@@ -153,10 +153,15 @@ function portStateOf(facts: {
 
 // Whether the graph author decides this type's surfacing. A pool type always
 // surfaces, so the author has no choice; a type with neither value kind never
-// surfaces, so the author has none either.
+// surfaces, and a graph-only type is out of every profile's reach, so the author
+// has none either.
 function isAuthorSurfaced(typeDefinition: TypeDefinitionDto | null): boolean {
   if (!typeDefinition) return false;
-  return !typeDefinition.supportsPool && typeDefinition.supportsEmbedded;
+  return (
+    !typeDefinition.supportsPool &&
+    typeDefinition.supportsEmbedded &&
+    !typeDefinition.isGraphOnly
+  );
 }
 
 // Derives every fact the row needs. Pure: same inputs, same view.

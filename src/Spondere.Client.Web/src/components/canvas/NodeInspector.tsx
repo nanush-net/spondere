@@ -33,6 +33,8 @@ const SURFACED_FIELD_MEANING =
   "Surfaced: this value is in the instance config, and the value set here is the default a profile may override.";
 const FIXED_FIELD_MEANING =
   "Fixed: the profile cannot set this value, so the node uses the value set here.";
+const GRAPH_ONLY_FIELD_MEANING =
+  "Fixed on the graph: this value is part of the graph's structure, so no profile carries it or overrides it.";
 
 interface NodeInspectorProps {
   editorKey: string;
@@ -438,24 +440,37 @@ interface ValueFieldRowProps {
 // unflagged, the profile cannot reach it and the value here is what the node uses.
 // The badge reports which of those is in force, so a field reads with the same
 // at-a-glance state a port card's badges give.
+//
+// A graph-only field carries no toggle at all: the type declares that no profile
+// reaches it, so offering the choice would offer a state validation rejects. The
+// badge stays, saying the value is fixed on the graph.
 function ValueFieldRow({ field, config, applyEdit }: ValueFieldRowProps) {
   const value = Object.prototype.hasOwnProperty.call(config?.values ?? {}, field.name)
     ? config?.values[field.name]
     : field.defaultValue;
   const surfaced = config?.surfacedInputs.includes(field.name) === true;
+  const graphOnly = field.typeDefinition?.isGraphOnly === true;
 
   return (
     <LabeledField
       label={humanizeName(field.name)}
       accessory={
         <div className="labeled-field__actions">
-          <SurfaceToggle
-            checked={surfaced}
-            onChange={(checked) => applyEdit({ kind: checked ? "surface" : "unsurface" })}
-          />
+          {!graphOnly && (
+            <SurfaceToggle
+              checked={surfaced}
+              onChange={(checked) => applyEdit({ kind: checked ? "surface" : "unsurface" })}
+            />
+          )}
           <Badge
             tone={surfaced ? "info" : "detail"}
-            tooltip={surfaced ? SURFACED_FIELD_MEANING : FIXED_FIELD_MEANING}
+            tooltip={
+              graphOnly
+                ? GRAPH_ONLY_FIELD_MEANING
+                : surfaced
+                  ? SURFACED_FIELD_MEANING
+                  : FIXED_FIELD_MEANING
+            }
           >
             {surfaced ? "configurable" : "fixed"}
           </Badge>

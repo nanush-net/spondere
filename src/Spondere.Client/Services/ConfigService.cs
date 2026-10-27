@@ -240,6 +240,7 @@ public sealed class ConfigService
     internal static TypeDefinitionDto ToTypeDefinitionDto(TypeDefinition definition) => new(
         definition.SupportsPool,
         definition.SupportsEmbedded,
+        definition.IsGraphOnly,
         definition.Fields
             .Select(field => new EmbeddedFieldDto(ToStorageKey(field.Name), field.Widget.ToString()))
             .ToList());

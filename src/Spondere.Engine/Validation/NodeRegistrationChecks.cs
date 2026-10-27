@@ -16,7 +16,7 @@ internal static class NodeRegistrationChecks
             : new ValidationIssue(
             "node-type-registered",
             node.NodeId,
-            $"node type '{node.NodeType}' is not registered",
+            $"node '{NodeLabel.Of(node)}' has type '{node.NodeType}', which is not registered",
             "Register/Install the node type or remove the node from the graph.");
     }
 }
