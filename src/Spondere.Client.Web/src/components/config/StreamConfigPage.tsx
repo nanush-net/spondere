@@ -1,10 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useConfigSurface } from "../../queries/useConfigSurface";
 import { useArchetype } from "../../queries/useArchetype";
 import { useStreamConfig, useApplyConfigOverride } from "../../queries/useStreamConfig";
 import { useConfigStore } from "../../store/configStore";
 import { ConfigHeader } from "./ConfigHeader";
 import { ConfigForm } from "./ConfigForm";
+import { Modal } from "../ui/Modal";
 import { isDirty, saveStreamOverrides, valueEquals } from "../../lib/configUtils";
 import { scopeKey } from "../../lib/scopeKey";
 import type { ConfigPageLayout, ConfigSurface, StreamConfigDto } from "../../types/wire";
@@ -30,6 +31,9 @@ export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigP
   const draft = useConfigStore((s) => s.streamDrafts[streamId]);
 
   const applyOverride = useApplyConfigOverride();
+
+  // The key awaiting a revert confirmation, or null when no confirmation is open.
+  const [revertingKey, setRevertingKey] = useState<string | null>(null);
 
   // Seed the edit buffer from the effective profile once it is available.
   // init* is a no-op when a buffer already exists, so this never clobbers
@@ -66,12 +70,17 @@ export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigP
 
   // Revert an override: confirm, then write a ConfigChanged back to the base
   // value (overrides are events; reverting is another event) and
-  // update the buffer to match.
+  // update the buffer to match. Requesting the revert only opens the
+  // confirmation; the write happens on confirm.
   const handleRevert = (key: string) => {
     if (!streamConfig) return;
-    if (!window.confirm("Revert this override? The field returns to the instance value.")) {
-      return;
-    }
+    setRevertingKey(key);
+  };
+
+  const handleConfirmRevert = () => {
+    const key = revertingKey;
+    if (!streamConfig || key === null) return;
+    setRevertingKey(null);
 
     const baseEntry = streamConfig.baseProfile.values[key];
     const baseValue = baseEntry?.value ?? null;
@@ -117,6 +126,17 @@ export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigP
         overriddenKeys={overriddenKeys}
         onRevert={handleRevert}
         onChange={handleChange}
+      />
+
+      <Modal
+        open={revertingKey !== null}
+        onClose={() => setRevertingKey(null)}
+        title="Revert override"
+        message="Revert this override? The field returns to the instance value."
+        buttons={[
+          { label: "Cancel", onClick: () => setRevertingKey(null) },
+          { label: "Revert", tone: "primary", onClick: handleConfirmRevert },
+        ]}
       />
     </div>
   );

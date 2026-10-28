@@ -1,6 +1,7 @@
 import { ChevronRight, ChevronDown, Plus, Settings } from 'lucide-react';
 import { IconButton } from '../ui/IconButton';
 import { Badge } from '../ui/Badge';
+import { InputModal } from '../ui/InputModal';
 import { useState, type MouseEvent } from 'react';
 import { StreamRow } from './StreamRow';
 import { useEnsurePromoted } from './useEnsurePromoted';
@@ -34,6 +35,7 @@ export function RosterInstanceRow({ promoted, streams, onOpenStream, onOpenConfi
   const statuses = useStreamStatuses();
   const ensurePromoted = useEnsurePromoted(promoted, instance, roster);
   const [expanded, setExpanded] = useState(false);
+  const [namingStream, setNamingStream] = useState(false);
 
   const displayName = instance?.name ?? 'Unnamed instance';
   const isRunning = streams.some((stream) => isActiveStatus(statuses[stream.id] ?? null));
@@ -42,10 +44,11 @@ export function RosterInstanceRow({ promoted, streams, onOpenStream, onOpenConfi
     if (instance) onOpenConfig(instance.id, instance.archetypeRef, displayName);
   };
 
-  const handleNewStream = async () => {
+  // The new stream's name is the only thing the create call needs, so the modal
+  // collects it and the submit creates. Cancel closes without creating.
+  const handleCreateStream = async (name: string) => {
     if (!instance) return;
-    const name = window.prompt('Stream name');
-    if (!name) return;
+    setNamingStream(false);
     await roster.invoke('CreateStream', name, instance.id);
   };
 
@@ -82,7 +85,7 @@ export function RosterInstanceRow({ promoted, streams, onOpenStream, onOpenConfi
           </Badge>
         </div>
         <div className="instance-row-actions" onClick={stopToggle}>
-          <IconButton icon={Plus} tooltip="New stream" size={20} iconSize={13} onClick={handleNewStream} disabled={!instance} />
+          <IconButton icon={Plus} tooltip="New stream" size={20} iconSize={13} onClick={() => setNamingStream(true)} disabled={!instance} />
           <IconButton icon={Settings} tooltip="Instance settings" size={20} iconSize={13} onClick={handleOpenConfig} disabled={!instance} />
         </div>
       </div>
@@ -93,6 +96,15 @@ export function RosterInstanceRow({ promoted, streams, onOpenStream, onOpenConfi
           ))}
         </div>
       )}
+
+      <InputModal
+        open={namingStream}
+        onClose={() => setNamingStream(false)}
+        title="New stream"
+        label="Stream name"
+        submitLabel="Create"
+        onSubmit={(name) => void handleCreateStream(name)}
+      />
     </div>
   );
 }

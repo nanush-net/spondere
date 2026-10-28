@@ -20,6 +20,7 @@ import { useInstanceProfileIssues } from '../../queries/useInstanceProfileIssues
 import { PromotedBadge } from '../ui/PromotedBadge';
 import { ConfigIssueBadge } from '../ui/ConfigIssueBadge';
 import { Modal } from '../ui/Modal';
+import { InputModal } from '../ui/InputModal';
 import type { Promoted, EventStream, Instance } from '../../types/wire';
 
 interface CatalogInstanceCardProps {
@@ -55,6 +56,7 @@ export function CatalogInstanceCard({
   const { data: profileIssues } = useInstanceProfileIssues(instance.id);
   const [expanded, setExpanded] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [namingStream, setNamingStream] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
   const displayName = instance.name ?? 'Unnamed instance';
@@ -71,9 +73,10 @@ export function CatalogInstanceCard({
     onOpenConfig(instance.id, instance.archetypeRef, displayName);
   };
 
-  const handleNewStream = async () => {
-    const name = window.prompt('Stream name');
-    if (!name) return;
+  // Creating a stream expands the card, so the new stream is visible where it
+  // landed rather than hidden behind a collapsed section.
+  const handleCreateStream = async (name: string) => {
+    setNamingStream(false);
     await roster.invoke('CreateStream', name, instance.id);
     setExpanded(true);
   };
@@ -176,7 +179,7 @@ export function CatalogInstanceCard({
               size="s"
               variant="ghost"
               icon={Plus}
-              onClick={handleNewStream}
+              onClick={() => setNamingStream(true)}
               className="instance-streams-new"
             >
               New stream
@@ -200,6 +203,15 @@ export function CatalogInstanceCard({
           { label: 'Cancel', onClick: () => setConfirmDelete(false) },
           { label: 'Archive', tone: 'danger', onClick: () => void handleDeleteInstance() },
         ]}
+      />
+
+      <InputModal
+        open={namingStream}
+        onClose={() => setNamingStream(false)}
+        title="New stream"
+        label="Stream name"
+        submitLabel="Create"
+        onSubmit={(name) => void handleCreateStream(name)}
       />
     </div>
   );

@@ -76,3 +76,21 @@
   font-size: var(--font-size-xxxs);
   color: var(--color-text-subtle);
 }
+
+/* Single-value input modal (InputModal): one labelled field above the action
+   row. The spacing matches the message body's, so a modal reads the same
+   whether its body is a sentence or a field. */
+.input-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-4xl);
+  min-width: 0;
+}
+
+.input-modal-field__label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-s);
+  color: var(--color-text-subtle);
+}

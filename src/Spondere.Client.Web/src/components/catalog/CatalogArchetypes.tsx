@@ -47,6 +47,9 @@ export function CatalogArchetypes({
   const saveArchetype = useSaveArchetype();
   const { roster } = useHubs();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // A refused import creates nothing, so there is no entity to report on - the
+  // failure is reported in a notice instead.
+  const [importFailed, setImportFailed] = useState(false);
 
   // Create the entity first (the client process mints the ID), then
   // open its editor with the real ID. No browser-minted IDs.
@@ -66,7 +69,7 @@ export function CatalogArchetypes({
     );
 
     if (!imported) {
-      window.alert('Could not import: the file is not a valid archetype.');
+      setImportFailed(true);
       return;
     }
 
@@ -156,6 +159,14 @@ export function CatalogArchetypes({
           </div>
         )}
       </section>
+
+      <Modal
+        open={importFailed}
+        onClose={() => setImportFailed(false)}
+        title="Import failed"
+        message="Could not import: the file is not a valid archetype."
+        buttons={[{ label: "Close", onClick: () => setImportFailed(false) }]}
+      />
     </div>
   );
 }

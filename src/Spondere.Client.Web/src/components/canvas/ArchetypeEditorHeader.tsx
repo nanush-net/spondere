@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { PanelLeft, PanelLeftClose, PanelRight, PanelRightClose, Check, Save, Download, Upload } from "lucide-react";
 import { IconButton } from "../ui/IconButton";
 import { EditableName } from "../ui/EditableName";
@@ -11,6 +11,7 @@ import { editorHistory } from "../../lib/editorHistory";
 import { exportArchetypeDocument } from "../../lib/exportImport";
 import { importArchetypeFile } from "../../lib/importArchetype";
 import { ValidationBadge } from "./ValidationBadge";
+import { Modal } from "../ui/Modal";
 
 interface ArchetypeEditorHeaderProps {
   editorKey: string;
@@ -41,6 +42,9 @@ export function ArchetypeEditorHeader({
   const createArchetype = useCreateArchetype();
   const { roster } = useHubs();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // A refused import creates nothing and opens no editor, so the failure is
+  // reported in a notice rather than against an entity.
+  const [importFailed, setImportFailed] = useState(false);
 
   const name = editorDoc?.name ?? "";
   const nodeCount = editorDoc?.nodes.length ?? 0;
@@ -67,7 +71,7 @@ export function ArchetypeEditorHeader({
     );
 
     if (!imported) {
-      window.alert("Could not import: the file is not a valid archetype.");
+      setImportFailed(true);
       return;
     }
 
@@ -121,6 +125,14 @@ export function ArchetypeEditorHeader({
       <ValidationBadge editorKey={editorKey} />
 
       <IconButton icon={inspectorVisible ? PanelRightClose : PanelRight} tooltip="Toggle inspector" framed active={inspectorVisible} className="archetype-editor-header__inspector-toggle" onClick={onToggleInspector} />
+
+      <Modal
+        open={importFailed}
+        onClose={() => setImportFailed(false)}
+        title="Import failed"
+        message="Could not import: the file is not a valid archetype."
+        buttons={[{ label: "Close", onClick: () => setImportFailed(false) }]}
+      />
     </div>
   );
 }

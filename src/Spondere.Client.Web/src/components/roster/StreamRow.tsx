@@ -1,11 +1,13 @@
 import { Trash2 } from 'lucide-react';
 import { IconButton } from '../ui/IconButton';
 import { Badge } from '../ui/Badge';
+import { Modal } from '../ui/Modal';
 import { RuntimeToggleButton } from '../ui/RuntimeToggleButton';
 import type { EventStream } from '../../types/wire';
 import { useHubs } from '../../connection/HubContext';
 import { useStreamStatus, isActiveStatus } from '../../queries/useStreamStatus';
 import { EditableName } from '../ui/EditableName';
+import { useState } from 'react';
 
 interface StreamRowProps {
   stream: EventStream;
@@ -15,9 +17,12 @@ interface StreamRowProps {
 export function StreamRow({ stream, onOpen }: StreamRowProps) {
   const { roster } = useHubs();
   const status = useStreamStatus(stream.id);
+  const [confirmArchive, setConfirmArchive] = useState(false);
 
-  const handleDelete = async () => {
-    if (!window.confirm(`Archive "${stream.name}"? The event tape is preserved on disk.`)) return;
+  // Archiving drops the stream from the roster but keeps its tape on disk, so
+  // the confirmation says so - the asymmetry is the point, not a detail.
+  const handleArchive = async () => {
+    setConfirmArchive(false);
     await roster.invoke('DeleteStream', stream.id);
   };
 
@@ -36,8 +41,19 @@ export function StreamRow({ stream, onOpen }: StreamRowProps) {
       </div>
       <div className="stream-row-actions">
         <RuntimeToggleButton streamId={stream.id} />
-        <IconButton icon={Trash2} tooltip="Archive stream" size={20} iconSize={12} onClick={handleDelete} />
+        <IconButton icon={Trash2} tooltip="Archive stream" size={20} iconSize={12} onClick={() => setConfirmArchive(true)} />
       </div>
+
+      <Modal
+        open={confirmArchive}
+        onClose={() => setConfirmArchive(false)}
+        title="Archive stream"
+        message={`Archive "${stream.name}"? The event tape is preserved on disk.`}
+        buttons={[
+          { label: 'Cancel', onClick: () => setConfirmArchive(false) },
+          { label: 'Archive', tone: 'danger', onClick: () => void handleArchive() },
+        ]}
+      />
     </div>
   );
 }
