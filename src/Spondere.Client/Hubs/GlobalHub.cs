@@ -358,7 +358,8 @@ public sealed class GlobalHub : Hub
             p.Direction.ToString(),
             p.Convergence.ToString(),
             p.Required,
-            typeDefinition);
+            typeDefinition,
+            p.Tooltip);
     }
 
     /// <summary>Gets an instance.</summary>

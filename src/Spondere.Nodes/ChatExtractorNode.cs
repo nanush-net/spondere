@@ -23,16 +23,22 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
     private const string MessageInputTriggerKey = "message-input";
 
     /// <summary>The input port that activates the node.</summary>
-    public static readonly InputPort<ActivationSignal> Activation = new("activation");
+    public static readonly InputPort<ActivationSignal> Activation = new("activation",
+        tooltip: "The activation that starts the read of the Event Stream");
 
     /// <summary>The input port controlling whether thinking items enter the context window.</summary>
-    public static readonly InputPort<BoolFlag> IncludeThinking = new("include_thinking", Required: false);
+    public static readonly InputPort<BoolFlag> IncludeThinking = new("include_thinking",
+        required: false,
+        tooltip: "Whether the conversation's thinking items enter the context window; defaults to true");
 
     /// <summary>The input port controlling whether tool call items enter the context window.</summary>
-    public static readonly InputPort<BoolFlag> IncludeToolCalls = new("include_tool_calls", Required: false);
+    public static readonly InputPort<BoolFlag> IncludeToolCalls = new("include_tool_calls",
+        required: false,
+        tooltip: "Whether the conversation's tool call and tool result items enter the context window; defaults to true");
 
     /// <summary>The output port carrying the produced context window.</summary>
-    public static readonly OutputPort<LlmContext> Context = new("context");
+    public static readonly OutputPort<LlmContext> Context = new("context",
+        tooltip: "The conversation's Llm Context window, grouped into runs and ordered by sequence");
 
     /// <summary>The node's descriptor.</summary>
     /// <value>Declares three input ports, one output port, and the stream-access capability. Never null.</value>

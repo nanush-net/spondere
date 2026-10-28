@@ -24,17 +24,23 @@ public sealed class LoopExit : INode
 {
     /// <summary>The input port carrying the loop's continue condition.</summary>
     /// <value>Converges under Or semantics, so the node fires on whichever branch delivers.</value>
-    public static readonly InputPort<BoolFlag> Condition = new(LoopNodeNames.ExitConditionPort, Convergence: ConvergenceSemantics.Or);
+    public static readonly InputPort<BoolFlag> Condition = new(LoopNodeNames.ExitConditionPort,
+        convergence: ConvergenceSemantics.Or,
+        tooltip: "The pass's continue condition; true runs another pass, false leaves the loop");
 
     /// <summary>The input port carrying the loop's declared maximum.</summary>
     /// <value>Optional. A connected delivery wins, otherwise a config-surfaced value; unset means unbounded.</value>
-    public static readonly InputPort<IntValue> Max = new(LoopNodeNames.ExitMaxPort, Required: false);
+    public static readonly InputPort<IntValue> Max = new(LoopNodeNames.ExitMaxPort,
+        required: false,
+        tooltip: "The loop's pass limit; a pass at or past it leaves the loop even on a true condition");
 
     /// <summary>The output port carrying the out-of-loop continuation activation.</summary>
-    public static readonly OutputPort<ActivationSignal> Continue = new(LoopNodeNames.ExitContinuePort);
+    public static readonly OutputPort<ActivationSignal> Continue = new(LoopNodeNames.ExitContinuePort,
+        tooltip: "The activation that continues the chain after the loop");
 
     /// <summary>The output port carrying the back-edge activation.</summary>
-    public static readonly OutputPort<ActivationSignal> Loop = new(LoopNodeNames.ExitLoopPort);
+    public static readonly OutputPort<ActivationSignal> Loop = new(LoopNodeNames.ExitLoopPort,
+        tooltip: "The activation that routes the pass back to the loop entry");
 
     /// <summary>The node author's default values for free-form inputs.</summary>
     /// <value>Always null. The node takes no free-form inputs.</value>

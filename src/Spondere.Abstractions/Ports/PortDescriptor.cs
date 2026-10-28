@@ -11,10 +11,12 @@ namespace Spondere.Abstractions.Ports;
 /// <param name="Convergence">How the port converges values from multiple connected sources. Applies to an input port.</param>
 /// <param name="PersistAcrossRuns">Whether the port's buffered value survives a completed run. Applies to an input port.</param>
 /// <param name="Required">Whether the node requires a value on the port. Applies to an input port.</param>
+/// <param name="Tooltip">What the port carries, as the canvas shows it on hover. Empty when the port declares no hint.</param>
 public sealed record PortDescriptor(
     string Name,
     string TypeName,
     PortDirection Direction,
     ConvergenceSemantics Convergence = ConvergenceSemantics.And,
     bool PersistAcrossRuns = false,
-    bool Required = true);
+    bool Required = true,
+    string Tooltip = "");

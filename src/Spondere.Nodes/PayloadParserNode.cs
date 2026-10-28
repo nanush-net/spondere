@@ -17,7 +17,8 @@ namespace Spondere.Nodes;
 public abstract class PayloadParserNode<T> : INode where T : class, IGraphType
 {
     /// <summary>The input port carrying the trigger's payload.</summary>
-    public static readonly InputPort<Payload> PayloadInput = new("payload");
+    public static readonly InputPort<Payload> PayloadInput = new("payload",
+        tooltip: "The trigger's raw payload, which the node parses into its output value");
 
     /// <summary>The node's descriptor.</summary>
     /// <value>Supplied by the subclass. Never null.</value>

@@ -1,6 +1,6 @@
 import { ScalarInput } from "./ScalarInput";
 import { LabeledField } from "./LabeledField";
-import { humanizeName } from "./fieldLabels";
+import { humanizeName } from "../../lib/humanize";
 import type { EmbeddedFieldDto } from "../../types/wire";
 
 interface FieldsInputProps {

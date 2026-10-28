@@ -20,7 +20,8 @@ namespace Spondere.Nodes;
 public abstract class WriteVariableBase : INode
 {
     /// <summary>The output port that continues the chain.</summary>
-    public static readonly OutputPort<ActivationSignal> Activation = new("activation");
+    public static readonly OutputPort<ActivationSignal> Activation = new("activation",
+        tooltip: "The activation that continues the chain once the variable is written");
 
     /// <summary>The value field carrying the variable's name.</summary>
     /// <value>Defaults to an empty name, which fails the node when it reaches execution.</value>
@@ -92,7 +93,8 @@ public abstract class WriteVariableBase : INode
 public sealed class WriteStringVariable : WriteVariableBase
 {
     /// <summary>The input port carrying the value to write. The port gates the node.</summary>
-    public static readonly InputPort<StringValue> Value = new("value");
+    public static readonly InputPort<StringValue> Value = new("value",
+        tooltip: "The text to write to the named string variable; its arrival fires the node");
 
     /// <summary>The node's descriptor.</summary>
     /// <value>Declares one input port, one output port, and one value field. Never null.</value>
@@ -126,7 +128,8 @@ public sealed class WriteStringVariable : WriteVariableBase
 public sealed class WriteIntVariable : WriteVariableBase
 {
     /// <summary>The input port carrying the value to write. The port gates the node.</summary>
-    public static readonly InputPort<IntValue> Value = new("value");
+    public static readonly InputPort<IntValue> Value = new("value",
+        tooltip: "The number to write to the named integer variable; its arrival fires the node");
 
     /// <summary>The node's descriptor.</summary>
     /// <value>Declares one input port, one output port, and one value field. Never null.</value>
@@ -160,7 +163,8 @@ public sealed class WriteIntVariable : WriteVariableBase
 public sealed class WriteBoolVariable : WriteVariableBase
 {
     /// <summary>The input port carrying the value to write. The port gates the node.</summary>
-    public static readonly InputPort<BoolFlag> Value = new("value");
+    public static readonly InputPort<BoolFlag> Value = new("value",
+        tooltip: "The flag to write to the named boolean variable; its arrival fires the node");
 
     /// <summary>The node's descriptor.</summary>
     /// <value>Declares one input port, one output port, and one value field. Never null.</value>

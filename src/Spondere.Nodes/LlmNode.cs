@@ -24,10 +24,10 @@ namespace Spondere.Nodes;
 public sealed class LlmNode : INode
 {
     /// <summary>The input port carrying the composed inference request.</summary>
-    public static readonly InputPort<LlmInferenceRequest> InferenceRequest = new("llm_inference_request");
+    public static readonly InputPort<LlmInferenceRequest> InferenceRequest = new("llm_inference_request", tooltip: "Spondere LLM inference request format type created by the Request Builder Node");
 
     /// <summary>The output port carrying the inference response.</summary>
-    public static readonly OutputPort<LlmInferenceResponse> InferenceResponse = new("llm_inference_response");
+    public static readonly OutputPort<LlmInferenceResponse> InferenceResponse = new("llm_inference_response", tooltip: "A single response returned from inference, in Spodenere's Llm Inference Response format");
 
     /// <summary>The node author's default values for free-form inputs.</summary>
     /// <value>Always null. The node takes no free-form inputs.</value>

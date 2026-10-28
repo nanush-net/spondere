@@ -24,14 +24,18 @@ public sealed class LoopEntry : INode
 {
     /// <summary>The input port that activates the node.</summary>
     /// <value>Converges under Or semantics, so the node fires on whichever source delivers.</value>
-    public static readonly InputPort<ActivationSignal> Input = new(LoopNodeNames.EntryInputPort, Convergence: ConvergenceSemantics.Or);
+    public static readonly InputPort<ActivationSignal> Input = new(LoopNodeNames.EntryInputPort,
+        convergence: ConvergenceSemantics.Or,
+        tooltip: "The activation that starts a pass of the loop body, from the chain before the loop or from the back-edge");
 
     /// <summary>The output port that starts the loop body.</summary>
-    public static readonly OutputPort<ActivationSignal> ToLoopBody = new(LoopNodeNames.EntryLoopBodyPort);
+    public static readonly OutputPort<ActivationSignal> ToLoopBody = new(LoopNodeNames.EntryLoopBodyPort,
+        tooltip: "The activation that starts one pass of the loop body");
 
     /// <summary>The output port carrying the current iteration count.</summary>
     /// <value>Zero-based, so the loop's first pass reports zero.</value>
-    public static readonly OutputPort<IntValue> Iteration = new(LoopNodeNames.EntryIterationPort);
+    public static readonly OutputPort<IntValue> Iteration = new(LoopNodeNames.EntryIterationPort,
+        tooltip: "The zero-based count of the pass the loop is beginning");
 
     /// <summary>The node author's default values for free-form inputs.</summary>
     /// <value>Always null. The node takes no free-form inputs.</value>

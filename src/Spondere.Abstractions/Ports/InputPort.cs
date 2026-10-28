@@ -25,19 +25,26 @@ public sealed class InputPort<T> where T : Types.IGraphType
     /// <value>Set at construction, default false. When true the buffered value is kept across a completed run; a stopped run resets it with every other buffer.</value>
     public bool PersistAcrossRuns { get; }
 
+    /// <summary>What the port carries, as the canvas shows it on hover.</summary>
+    /// <value>Set at construction, empty by default. One sentence describing the value the port receives; the canvas pairs it with the port's name and type.</value>
+    public string Tooltip { get; }
+
     /// <summary>Creates an input port handle.</summary>
     /// <param name="name">Port name. Matches the target port name used by graph edges.</param>
-    /// <param name="Required">Whether the node requires a value on the port. Default true.</param>
-    /// <param name="Convergence">Convergence semantics for multiple connected sources. Default <see cref="ConvergenceSemantics.And"/>.</param>
-    /// <param name="PersistAcrossRuns">Whether the port's buffered value survives a completed run. Default false.</param>
-    public InputPort(string name, bool Required = true,
-        ConvergenceSemantics Convergence = ConvergenceSemantics.And,
-        bool PersistAcrossRuns = false)
+    /// <param name="required">Whether the node requires a value on the port. Default true.</param>
+    /// <param name="convergence">Convergence semantics for multiple connected sources. Default <see cref="ConvergenceSemantics.And"/>.</param>
+    /// <param name="persistAcrossRuns">Whether the port's buffered value survives a completed run. Default false.</param>
+    /// <param name="tooltip">What the port carries, as the canvas shows it on hover. Default empty.</param>
+    public InputPort(string name, bool required = true,
+        ConvergenceSemantics convergence = ConvergenceSemantics.And,
+        bool persistAcrossRuns = false,
+        string tooltip = "")
     {
         Name = name;
-        this.Required = Required;
-        this.Convergence = Convergence;
-        this.PersistAcrossRuns = PersistAcrossRuns;
+        this.Required = required;
+        this.Convergence = convergence;
+        this.PersistAcrossRuns = persistAcrossRuns;
+        this.Tooltip = tooltip;
     }
 
     /// <summary>The wire type name for the port.</summary>
@@ -47,5 +54,5 @@ public sealed class InputPort<T> where T : Types.IGraphType
     /// <summary>Produces the port's data-model descriptor.</summary>
     /// <returns>A descriptor for the port with <see cref="PortDirection.Input"/>. Never null.</returns>
     public PortDescriptor ToDescriptor() => new(
-        Name, TypeName, PortDirection.Input, Convergence, PersistAcrossRuns, Required);
+        Name, TypeName, PortDirection.Input, Convergence, PersistAcrossRuns, Required, Tooltip);
 }

@@ -15,7 +15,7 @@ import { InspectorCard } from "./InspectorCard";
 import { SurfaceToggle } from "./SurfaceToggle";
 import { FieldWidget } from "../config/FieldWidget";
 import { LabeledField } from "../config/LabeledField";
-import { humanizeName } from "../config/fieldLabels";
+import { humanizeName } from "../../lib/humanize";
 import { VariableOptionsContext } from "../config/VariableNameInput";
 import { ConfigSection } from "../config/ConfigSection";
 import { VariablePanel, variableOptionsFor } from "./VariablePanel";

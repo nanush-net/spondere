@@ -22,7 +22,8 @@ namespace Spondere.Nodes;
 public abstract class ReadVariableBase : EventStreamReaderNode
 {
     /// <summary>The input port that activates the node.</summary>
-    public static readonly InputPort<ActivationSignal> Activation = new("activation");
+    public static readonly InputPort<ActivationSignal> Activation = new("activation",
+        tooltip: "The activation that starts the read of the named variable");
 
     /// <summary>The value field carrying the variable's name.</summary>
     /// <value>Defaults to an empty name, which fails the node when it reaches execution.</value>
@@ -145,7 +146,8 @@ public abstract class ReadVariableBase : EventStreamReaderNode
 public sealed class ReadStringVariable : ReadVariableBase
 {
     /// <summary>The output port carrying the read value.</summary>
-    public static readonly OutputPort<StringValue> Value = new("value");
+    public static readonly OutputPort<StringValue> Value = new("value",
+        tooltip: "The text of the named string variable's latest write");
 
     /// <summary>The node's descriptor.</summary>
     /// <value>Declares one input port, one output port, one value field, and the stream-access capability. Never null.</value>
@@ -170,7 +172,8 @@ public sealed class ReadStringVariable : ReadVariableBase
 public sealed class ReadIntVariable : ReadVariableBase
 {
     /// <summary>The output port carrying the read value.</summary>
-    public static readonly OutputPort<IntValue> Value = new("value");
+    public static readonly OutputPort<IntValue> Value = new("value",
+        tooltip: "The number from the named integer variable's latest write");
 
     /// <summary>The node's descriptor.</summary>
     /// <value>Declares one input port, one output port, one value field, and the stream-access capability. Never null.</value>
@@ -201,7 +204,8 @@ public sealed class ReadIntVariable : ReadVariableBase
 public sealed class ReadBoolVariable : ReadVariableBase
 {
     /// <summary>The output port carrying the read value.</summary>
-    public static readonly OutputPort<BoolFlag> Value = new("value");
+    public static readonly OutputPort<BoolFlag> Value = new("value",
+        tooltip: "The flag from the named boolean variable's latest write");
 
     /// <summary>The node's descriptor.</summary>
     /// <value>Declares one input port, one output port, one value field, and the stream-access capability. Never null.</value>

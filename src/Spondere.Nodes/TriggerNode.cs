@@ -19,7 +19,8 @@ public sealed class TriggerNode : INode
         new("binding", Default: new TriggerRef { PoolEntryId = "" });
 
     /// <summary>The output port carrying the trigger's payload.</summary>
-    public static readonly OutputPort<ActivationSignal> ActivationSignalOut = new("activation");
+    public static readonly OutputPort<ActivationSignal> ActivationSignalOut = new("activation",
+        tooltip: "The activation emitted when the bound trigger definition fires");
 
     /// <summary>The node's descriptor.</summary>
     /// <value>Declares no input port, one output port, the trigger mark, and one value field. Never null.</value>

@@ -18,19 +18,24 @@ namespace Spondere.Nodes;
 public sealed class RequestBuilderNode : INode
 {
     /// <summary>The input port carrying the context window.</summary>
-    public static readonly InputPort<LlmContext> Context = new("context");
+    public static readonly InputPort<LlmContext> Context = new("context",
+        tooltip: "The conversation's Llm Context window, built by the Chat Extractor Node");
 
     /// <summary>The input port carrying the model to invoke.</summary>
-    public static readonly InputPort<ModelRef> Model = new("model");
+    public static readonly InputPort<ModelRef> Model = new("model",
+        tooltip: "The model the request is dispatched to, resolved from the model pool");
 
     /// <summary>The input port carrying the system prompt.</summary>
-    public static readonly InputPort<SystemPrompt> SystemPrompt = new("system_prompt");
+    public static readonly InputPort<SystemPrompt> SystemPrompt = new("system_prompt",
+        tooltip: "The system prompt carried inline on the request");
 
     /// <summary>The input port carrying the sampling parameters.</summary>
-    public static readonly InputPort<InferenceParameters> Parameters = new("parameters");
+    public static readonly InputPort<InferenceParameters> Parameters = new("parameters",
+        tooltip: "The sampling parameters the request is dispatched with");
 
     /// <summary>The output port carrying the composed request.</summary>
-    public static readonly OutputPort<LlmInferenceRequest> Request = new("request");
+    public static readonly OutputPort<LlmInferenceRequest> Request = new("request",
+        tooltip: "The composed request, ready for the Llm Node to dispatch");
 
     /// <summary>The node author's default values for free-form inputs.</summary>
     /// <value>Always null. The node takes no free-form inputs; its inputs arrive on its ports.</value>

@@ -19,7 +19,8 @@ public sealed record PortDescriptorDto(
     string Direction,
     string Convergence,
     bool Required,
-    TypeDefinitionDto? TypeDefinition);
+    TypeDefinitionDto? TypeDefinition,
+    string Tooltip);
 
 /// <summary>A value field on the wire.</summary>
 /// <remarks>A value field is not a port: it carries no direction and no edge, so it travels beside the ports rather than among them.</remarks>

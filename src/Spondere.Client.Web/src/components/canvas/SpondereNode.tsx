@@ -10,7 +10,8 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import { ACTIVATION_SIGNAL_TYPE, type SpondereNodeData } from "../../lib/graphTranslate";
-import { humanizeName } from "../config/fieldLabels";
+import { humanizeName, titleCaseName } from "../../lib/humanize";
+import type { PortDescriptorDto } from "../../types/wire";
 import { Tooltip } from "../ui/Tooltip";
 
 // Ports carry no per-type color. Many types are planned, user-authored types
@@ -91,6 +92,15 @@ function collectConnected(
   return ids;
 }
 
+// The hover hint for one port: its name and carried type, then what it carries.
+// Both name and type are title-cased so the line reads as a title, and the
+// description is dropped when the port declares none - a port with nothing to
+// say still tells the author its name and type.
+function portTooltip(port: PortDescriptorDto): string {
+  const heading = `${titleCaseName(port.name)} (${titleCaseName(port.typeName)})`;
+  return port.tooltip.length > 0 ? `${heading}: ${port.tooltip}` : heading;
+}
+
 // Connected fills solid; a compatible port takes the drag accent. The accent is
 // added last and its rule sits later in the stylesheet, so it wins when a port
 // is both.
@@ -122,10 +132,19 @@ export function SpondereNode({ data }: NodeProps<Node<SpondereNodeData>>) {
   return (
     <div className="spondere-node">
       <div className="spondere-node__header">
-        <div className="spondere-node__identity">
-          <span className="spondere-node__label">{data.displayName ?? data.nodeType}</span>
-          <span className="spondere-node__type">{data.nodeType}</span>
-        </div>
+        {/* The description rides the identity block alone. Wrapping the whole
+            header would put this trigger around the issue badge's own, and a
+            hover over the badge would answer with two hints at once. */}
+        <Tooltip
+          content={descriptor?.description}
+          side="top"
+          contentClassName="spondere-node__header-tooltip"
+        >
+          <div className="spondere-node__identity">
+            <span className="spondere-node__label">{data.displayName ?? data.nodeType}</span>
+            <span className="spondere-node__type">{data.nodeType}</span>
+          </div>
+        </Tooltip>
         {issues.length > 0 && (
           <Tooltip
             content={issues.map((issue) => (
@@ -146,34 +165,50 @@ export function SpondereNode({ data }: NodeProps<Node<SpondereNodeData>>) {
       <div className="spondere-node__ports">
         <div className="spondere-node__column spondere-node__column--inputs">
           {inputPorts.map((port) => (
-            <div className="spondere-node__port spondere-node__port--input" key={port.name}>
-              <Handle
-                id={port.name}
-                type="target"
-                position={Position.Left}
-                className={handleClassName(
-                  isCompatible(port.typeName, "target", highlight),
-                  connectedInputs.has(port.name),
-                )}
-              />
-              <span className="spondere-node__port-name">{humanizeName(port.name)}</span>
-            </div>
+            <Tooltip
+              key={port.name}
+              content={portTooltip(port)}
+              side="left"
+              contentClassName="spondere-node__port-tooltip"
+              disabled={highlight.inProgress}
+            >
+              <div className="spondere-node__port spondere-node__port--input">
+                <Handle
+                  id={port.name}
+                  type="target"
+                  position={Position.Left}
+                  className={handleClassName(
+                    isCompatible(port.typeName, "target", highlight),
+                    connectedInputs.has(port.name),
+                  )}
+                />
+                <span className="spondere-node__port-name">{humanizeName(port.name)}</span>
+              </div>
+            </Tooltip>
           ))}
         </div>
         <div className="spondere-node__column spondere-node__column--outputs">
           {outputPorts.map((port) => (
-            <div className="spondere-node__port spondere-node__port--output" key={port.name}>
-              <span className="spondere-node__port-name">{humanizeName(port.name)}</span>
-              <Handle
-                id={port.name}
-                type="source"
-                position={Position.Right}
-                className={handleClassName(
-                  isCompatible(port.typeName, "source", highlight),
-                  connectedOutputs.has(port.name),
-                )}
-              />
-            </div>
+            <Tooltip
+              key={port.name}
+              content={portTooltip(port)}
+              side="right"
+              contentClassName="spondere-node__port-tooltip"
+              disabled={highlight.inProgress}
+            >
+              <div className="spondere-node__port spondere-node__port--output">
+                <span className="spondere-node__port-name">{humanizeName(port.name)}</span>
+                <Handle
+                  id={port.name}
+                  type="source"
+                  position={Position.Right}
+                  className={handleClassName(
+                    isCompatible(port.typeName, "source", highlight),
+                    connectedOutputs.has(port.name),
+                  )}
+                />
+              </div>
+            </Tooltip>
           ))}
         </div>
       </div>

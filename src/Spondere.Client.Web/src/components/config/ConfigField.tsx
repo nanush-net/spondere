@@ -3,7 +3,7 @@ import { Tooltip } from "../ui/Tooltip";
 import { IconButton } from "../ui/IconButton";
 import { FieldWidget } from "./FieldWidget";
 import { PoolEntryPicker } from "./PoolEntryPicker";
-import { humanizeName } from "./fieldLabels";
+import { humanizeName } from "../../lib/humanize";
 import type { ConfigInputDto, ConfigIssueDto } from "../../types/wire";
 
 interface ConfigFieldProps {

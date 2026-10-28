@@ -14,6 +14,10 @@ interface TooltipProps {
   side?: "top" | "right" | "bottom" | "left";
   sideOffset?: number;
   contentClassName?: string; // extra class appended to the shared tooltip style
+  // Pins the tooltip closed without unmounting the trigger. For a hint that must
+  // not appear during an interaction the trigger itself drives - a connection
+  // drag over a port - where removing the trigger would break that interaction.
+  disabled?: boolean;
 }
 
 // The shared tooltip. One shape for every hover hint in the app: a Radix
@@ -26,11 +30,12 @@ export function Tooltip({
   side = "top",
   sideOffset = 4,
   contentClassName,
+  disabled = false,
 }: TooltipProps) {
   const contentClass = cx("spondere-tooltip-content", contentClassName);
 
   return (
-    <RadixTooltip>
+    <RadixTooltip open={disabled ? false : undefined}>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <TooltipPortal>
         <TooltipContent className={contentClass} side={side} sideOffset={sideOffset}>

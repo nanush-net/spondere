@@ -1,6 +1,6 @@
 import { ConfigField } from "./ConfigField";
 import { ConfigSection } from "./ConfigSection";
-import { humanizeName } from "./fieldLabels";
+import { humanizeName } from "../../lib/humanize";
 import { groupBy } from "../../lib/groupBy";
 import type {
   ConfigInputDto,

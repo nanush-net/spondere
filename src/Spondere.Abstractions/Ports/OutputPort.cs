@@ -13,11 +13,17 @@ public sealed class OutputPort<T> where T : Types.IGraphType
     /// <value>Set at construction. Matched against the source port name of a graph edge. Not checked for uniqueness at construction time.</value>
     public string Name { get; }
 
+    /// <summary>What the port carries, as the canvas shows it on hover.</summary>
+    /// <value>Set at construction, empty by default. One sentence describing the value the port emits; the canvas pairs it with the port's name and type.</value>
+    public string Tooltip { get; }
+
     /// <summary>Creates an output port handle.</summary>
     /// <param name="name">Port name. Matches the source port name used by graph edges.</param>
-    public OutputPort(string name)
+    /// <param name="tooltip">What the port carries, as the canvas shows it on hover. Default empty.</param>
+    public OutputPort(string name, string tooltip = "")
     {
         Name = name;
+        Tooltip = tooltip;
     }
 
     /// <summary>The wire type name for the port.</summary>
@@ -27,5 +33,5 @@ public sealed class OutputPort<T> where T : Types.IGraphType
     /// <summary>Produces the port's data-model descriptor.</summary>
     /// <returns>A descriptor for the port with <see cref="PortDirection.Output"/>. Never null.</returns>
     public PortDescriptor ToDescriptor() => new(
-        Name, TypeName, PortDirection.Output);
+        Name, TypeName, PortDirection.Output, Tooltip: Tooltip);
 }

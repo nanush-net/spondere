@@ -9,6 +9,7 @@ import { usePoolTypes, usePoolsByType, type PoolGroup, type PoolTypeGroup } from
 import { useCreatePool, useDeletePool, useRemovePoolEntry, useRenamePool } from "../../queries/usePoolMutations";
 import { PoolEntryPanel } from "./PoolEntryPanel";
 import { cx } from "../../lib/cx";
+import { humanizeTypeName } from "../../lib/humanize";
 
 // A destructive action awaiting confirmation. Deleting a pool discards its
 // entries, and removing an entry breaks any reference bound to it, so both ask
@@ -260,16 +261,6 @@ function PoolTypeGroupSection({
         ))}
     </div>
   );
-}
-
-// A type name is machine text: "ModelRef", "StringValue". Split on the capitals
-// and space the words, so a heading reads as a name rather than as an
-// identifier. An acronym stays intact ("LLMRef" -> "LLM Ref") and a name with no
-// capitals is returned as-is.
-export function humanizeTypeName(typeName: string): string {
-  return typeName
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2");
 }
 
 interface PoolInventoryRowProps {

@@ -148,6 +148,7 @@ export interface PortDescriptorDto {
   convergence: "And" | "Or";
   required: boolean;
   typeDefinition: TypeDefinitionDto | null; // null when type not registered
+  tooltip: string; // what the port carries, shown on hover; empty when the port declares no hint
 }
 
 export interface NodeDescriptorListDto {

@@ -14,14 +14,16 @@ namespace Spondere.Nodes;
 public sealed class BoolConstant : INode
 {
     /// <summary>The input port that activates the node.</summary>
-    public static readonly InputPort<ActivationSignal> Activation = new("activation");
+    public static readonly InputPort<ActivationSignal> Activation = new("activation",
+        tooltip: "The activation that makes the node emit its constant");
 
     /// <summary>The value field carrying the constant.</summary>
     /// <value>Defaults to true. A profile value overrides the default.</value>
     public static readonly ValueField<BoolFlag> Value = new("value", Default: new BoolFlag { Value = true });
 
     /// <summary>The output port carrying the constant.</summary>
-    public static readonly OutputPort<BoolFlag> BoolOut = new("bool");
+    public static readonly OutputPort<BoolFlag> BoolOut = new("bool",
+        tooltip: "The fixed boolean flag the node's value field holds");
 
     /// <summary>The node author's default values for free-form inputs.</summary>
     /// <value>Always null. The constant lives in the node's value field.</value>

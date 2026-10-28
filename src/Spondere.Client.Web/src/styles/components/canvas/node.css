@@ -97,6 +97,19 @@
   white-space: nowrap;
 }
 
+/* A port hint carries a sentence, so cap the width and let it wrap. */
+.spondere-node__port-tooltip {
+  max-width: 240px;
+  line-height: 1.5;
+}
+
+/* The node's description is a sentence or two, so it takes a wider cap than a
+   port hint and wraps to keep the node it describes in view. */
+.spondere-node__header-tooltip {
+  max-width: 280px;
+  line-height: 1.5;
+}
+
 /* Handles are hollow at rest - type is carried by the port label, not a hue
    React Flow's default left:0 / right:0 centres each on its port
    row's edge, which is the node's edge. */

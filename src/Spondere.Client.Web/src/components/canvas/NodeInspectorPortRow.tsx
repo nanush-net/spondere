@@ -3,7 +3,7 @@ import { Tooltip } from "../ui/Tooltip";
 import { Badge } from "../ui/Badge";
 import { ChevronRight } from "lucide-react";
 import { FieldWidget, isPoolOnly } from "../config/FieldWidget";
-import { humanizeName } from "../config/fieldLabels";
+import { humanizeName } from "../../lib/humanize";
 import { InspectorCard } from "./InspectorCard";
 import { SurfaceToggle } from "./SurfaceToggle";
 import type {

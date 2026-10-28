@@ -9,7 +9,8 @@ namespace Spondere.Nodes;
 
 public sealed class StringTriggerNode : INode
 {
-    public static readonly OutputPort<StringValue> StringOut = new("string");
+    public static readonly OutputPort<StringValue> StringOut = new("string",
+        tooltip: "The text the trigger received as its payload");
 
     public static readonly ValueField<TriggerRef> Binding =
         new("binding", Default: new TriggerRef { PoolEntryId = "" });
