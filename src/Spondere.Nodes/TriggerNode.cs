@@ -25,7 +25,7 @@ public sealed class TriggerNode : INode
     /// <value>Declares no input port, one output port, the trigger mark, and one value field. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Spondere",
+        Category: "Triggers",
         Description: "Trigger shell - fires on invocation and emits the trigger's payload.",
         InputPorts: [],
         OutputPorts: [ActivationSignalOut.ToDescriptor()],
