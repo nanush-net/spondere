@@ -276,7 +276,7 @@
 
 .instance-card-name {
   font-family: var(--font-body);
-  font-size: 0.85rem;
+  font-size: var(--font-size-m);
   color: var(--color-text);
   min-width: 0;
   overflow: hidden;
@@ -319,7 +319,7 @@
 /* The archetype badge shrinks from the shared default and truncates rather than
    widening its column. */
 .instance-card-badge {
-  font-size: var(--font-size-xxxs);
+  font-size: var(--font-size-badge-compact);
   padding: 0 var(--space-xs);
   max-width: 100%;
   overflow: hidden;

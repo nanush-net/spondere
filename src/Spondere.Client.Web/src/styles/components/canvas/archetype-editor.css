@@ -27,7 +27,7 @@
 
 .archetype-editor-header__name {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
   letter-spacing: 0.06em;
   color: var(--color-text);
 }
@@ -50,7 +50,7 @@
    config edits keep it. Sits right of the header action buttons. */
 .validation-badge {
   font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-badge-status);
   letter-spacing: var(--letter-spacing-m);
   color: var(--color-primary);
   border: 1px solid var(--color-primary-deep);

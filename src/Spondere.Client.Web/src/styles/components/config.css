@@ -53,7 +53,7 @@
    from the mono metadata fields to its right by size and weight. */
 .config-header-title {
   font-family: var(--font-body);
-  font-size: 0.95rem;
+  font-size: var(--font-size-m);
   color: var(--color-text);
   flex: none;
 }
@@ -73,14 +73,14 @@
 
 .config-header-eyebrow {
   font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-eyebrow);
   letter-spacing: var(--letter-spacing-s);
   color: var(--color-text-subtle);
 }
 
 .config-header-name {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
   letter-spacing: 0.06em;
   color: var(--color-text);
 }
@@ -147,13 +147,20 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
+  border-bottom: 1px solid var(--color-hairline);
+  padding: var(--space-m);
 }
 
 /* Left accent stripe, absolutely positioned in the section body's left gutter
-   so it adds no layout shift. Info color when the field is overridden by a
-   stream; danger color when the field has a validation error (error wins when
-   both apply - the error rule follows the override rule). */
-.config-field--overridden::before,
+   so it adds no layout shift. Two states mark the field, one hue each: info
+   when this level carries a value of its own rather than inheriting one from
+   below, and danger when the field has a validation error. Error wins when both
+   apply - the error rule follows the value rule.
+
+   One class covers both routes to a value of one's own: an instance profile
+   setting and a stream override. The form decides which fields are marked, so
+   the stripe and the group heading that mirrors it cannot disagree. */
+.config-field--set::before,
 .config-field--error::before {
   content: "";
   position: absolute;
@@ -164,7 +171,7 @@
   border-radius: var(--radius-s);
 }
 
-.config-field--overridden::before {
+.config-field--set::before {
   background: var(--color-info);
 }
 
@@ -259,13 +266,20 @@
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
   letter-spacing: var(--letter-spacing-m);
+  color: var(--color-text-subtle);
+}
+
+/* A group holding at least one field that carries its own value. The heading
+   takes the same affordance hue the field's stripe uses, so a collapsed group
+   still answers "is anything set in here" without being opened. A group whose
+   fields all inherit keeps the ordinary heading color. */
+.config-subsection-label--marked {
   color: var(--color-info);
 }
 
 .config-subsection-body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xxl);
   padding-left: var(--space-m);
 }
 

@@ -2,6 +2,7 @@ import { ConfigField } from "./ConfigField";
 import { ConfigSection } from "./ConfigSection";
 import { humanizeName } from "../../lib/humanize";
 import { groupBy } from "../../lib/groupBy";
+import { isSetValue } from "../../lib/configUtils";
 import type {
   ConfigInputDto,
   ConfigIssueDto,
@@ -75,6 +76,23 @@ export function ConfigForm({
   const issuesByKey = buildIssuesByKey(issues);
   const sections = buildSections({ ...surface, inputs }, layout, inputByKey);
 
+  // Whether a field carries its own value at this level rather than inheriting
+  // one from below. This is the union of the two marks a field can carry, so a
+  // group's heading color cannot disagree with the stripes inside it: a group is
+  // marked exactly when at least one of its fields is.
+  //
+  // A bound field never draws a stripe - a control owns it, so it takes no value
+  // here - and must not mark its group either, or a heading would light up with
+  // nothing marked beneath it.
+  const holdsOwnValue = (key: string) => {
+    const input = inputByKey.get(key);
+    if (!input || input.controlBinding !== null) return false;
+    return overriddenKeys.has(key) || (onUnset !== undefined && isSetValue(values[key]));
+  };
+
+  const anyMarked = (items: RenderItem[]) =>
+    items.some(({ input }) => holdsOwnValue(input.key));
+
   const renderItems = (items: RenderItem[]) =>
     items.map(({ input, label }) => (
       <ConfigField
@@ -85,6 +103,7 @@ export function ConfigForm({
         source={sources[input.key] ?? null}
         issues={issuesByKey.get(input.key) ?? []}
         overridden={overriddenKeys.has(input.key)}
+        marked={holdsOwnValue(input.key)}
         onRevert={() => onRevert(input.key)}
         onUnset={onUnset ? () => onUnset(input.key) : undefined}
         onChange={onChange}
@@ -113,6 +132,7 @@ export function ConfigForm({
                 variant="subsection"
                 label={subsection.label}
                 collapsible
+                marked={anyMarked(subsection.items)}
               >
                 {renderItems(subsection.items)}
               </ConfigSection>

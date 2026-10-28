@@ -11,7 +11,7 @@
   padding: 0.15rem 0.75rem;
   letter-spacing: 0.04em;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
   border: 1px solid transparent;
   margin-right: 0.45rem;
   margin-bottom: 0.1rem;
@@ -50,7 +50,7 @@
    ----------------------------------------------------------------------- */
 
 .viewport-flexlayout .flexlayout__tab_button {
-  font-size: 0.62rem;
+  font-size: var(--font-size-xxs);
   padding: 0.1rem 0.5rem;
   margin-right: 0.25rem;
   border-radius: var(--radius-s);

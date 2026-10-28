@@ -10,7 +10,7 @@
 
 .thinking-trace-title {
   font-family: var(--font-mono);
-  font-size: var(--font-size-s);
+  font-size: var(--font-size-xxs);
   letter-spacing: var(--letter-spacing-s);
   background: transparent;
 }
@@ -20,5 +20,5 @@
   border: none;
   padding: 0;
   color: var(--color-text-subtle);
-  font-size: var(--font-size-l);
+  font-size: var(--font-size-m);
 }

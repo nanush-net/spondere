@@ -156,7 +156,6 @@
 .pool-group-name {
   font-family: var(--font-body);
   font-size: var(--font-size-m);
-  font-weight: 700;
   color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -246,7 +245,7 @@
 }
 
 .pool-row-scope {
-  font-size: var(--font-size-xxxs);
+  font-size: var(--font-size-badge-compact);
 }
 
 /* Entry counts are figures, so they sit in mono and stay tabular down the

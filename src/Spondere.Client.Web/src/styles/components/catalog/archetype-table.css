@@ -180,7 +180,7 @@
 
 .archetype-row-name {
   font-family: var(--font-body);
-  font-size: 0.85rem;
+  font-size: var(--font-size-m);
   color: var(--color-text);
   min-width: 0;
   overflow: hidden;

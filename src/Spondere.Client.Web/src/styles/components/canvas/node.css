@@ -36,7 +36,7 @@
 }
 
 .spondere-node__label {
-  font-size: var(--font-size-xxs);
+  font-size: var(--font-size-node-label);
   font-weight: 700;
   letter-spacing: var(--letter-spacing-s);
   color: var(--color-text);
@@ -46,7 +46,7 @@
 }
 
 .spondere-node__type {
-  font-size: var(--font-size-xxxs);
+  font-size: var(--font-size-node-detail);
   color: var(--color-text-subtle);
   white-space: nowrap;
   overflow: hidden;
@@ -91,7 +91,7 @@
 
 .spondere-node__port-name {
   padding: 0 var(--space-m);
-  font-size: var(--font-size-xxxs);
+  font-size: var(--font-size-node-detail);
   color: var(--color-text-subtle);
   /* One line per label - the node grows to fit rather than wrapping the name. */
   white-space: nowrap;
@@ -171,7 +171,7 @@
   border-radius: var(--radius-pill);
   background: var(--color-danger);
   color: var(--color-on-primary);
-  font-size: var(--font-size-xxxs);
+  font-size: var(--font-size-node-detail);
   line-height: 14px;
   text-align: center;
   flex: none;

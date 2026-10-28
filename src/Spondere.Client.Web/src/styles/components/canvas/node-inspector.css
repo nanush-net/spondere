@@ -132,15 +132,15 @@
   border-bottom: none;
 }
 
-/* The heading is a name, not a machine label: the body face at 14px bold, the
-   same treatment the pool type headings use. The card states it once, so every
-   card's heading reads the same whether it is plain text or a fold trigger. */
+/* The heading is a name, not a machine label: the body face at body size and
+   regular weight. The card states it once, so every card's heading reads the
+   same whether it is plain text or a fold trigger. */
 .inspector-card__title {
   flex: 1;
   min-width: 0;
   font-family: var(--font-body);
   font-size: var(--font-size-m);
-  font-weight: 700;
+  font-weight: 400;
   color: var(--color-text);
 }
 
@@ -152,12 +152,21 @@
   white-space: nowrap;
 }
 
+/* The fold trigger is a button, and a button does not inherit font-weight: the
+   global reset passes family, size, and color but leaves weight to the browser's
+   own button rule. A declaration always beats inheritance, so the heading's
+   weight stops at the trigger and its label would render at the browser's weight
+   instead of the card's. Inheriting weight here lets the heading's own rule
+   reach the text it styles, whether the card's title is a fold trigger or plain
+   text. Only weight is named - family and size already arrive through the reset,
+   and the shorthand would also drag in line-height and change the band's height. */
 .inspector-card__trigger {
   display: flex;
   align-items: center;
   gap: var(--space-s);
   width: 100%;
   min-width: 0;
+  font-weight: inherit;
   text-align: left;
 }
 

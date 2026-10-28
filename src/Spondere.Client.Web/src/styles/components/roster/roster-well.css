@@ -23,7 +23,7 @@
 
 .roster-panel-title {
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
   letter-spacing: 0.04em;
   color: var(--color-text-subtle);
 }

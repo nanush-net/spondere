@@ -90,15 +90,28 @@
   /* -----------------------------------------------------------------------
      Font sizes (free-stepped)
      ----------------------------------------------------------------------- */
-  --font-size-xxxs: 8px;
-  --font-size-xxs: 10px;
-  --font-size-xs: 11px;
-  --font-size-s: 12px;
-  --font-size-m: 14px;
-  --font-size-l: 16px;
-  --font-size-xl: 18px;
-  --font-size-xxl: 20px;
-  --font-size-xxxl: 22px;
+  --font-size-exs: 8px;
+  --font-size-xxxs: 10px;
+  --font-size-xxs: 12px;
+  --font-size-xs: 13px;
+  --font-size-s: 14px;
+  --font-size-m: 16px;
+  --font-size-l: 18px;
+  --font-size-xl: 20px;
+  --font-size-xxl: 22px;
+  --font-size-xxxl: 24px;
+  --font-size-exl: 26px;
+
+  /* Role sizes, not steps. These surfaces hold their size while the scale
+     around them moves: the eyebrow is a quiet label above a name, a canvas node
+     is a fixed box whose text must not grow its footprint, and a badge is a chip
+     read beside dense chrome rather than as body text. */
+  --font-size-eyebrow: 11px;
+  --font-size-node-label: 10px;
+  --font-size-node-detail: 8px;
+  --font-size-badge: 10px;
+  --font-size-badge-compact: 8px;
+  --font-size-badge-status: 11px;
 
   /* -----------------------------------------------------------------------
      Letter spacing

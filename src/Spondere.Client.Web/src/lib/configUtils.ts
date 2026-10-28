@@ -1,6 +1,12 @@
 import type { ConfigDraft } from "../store/configStore";
 import type { ConfigEntry, Profile, StreamConfigDto } from "../types/wire";
 
+// Whether a level holds a value for a key, as opposed to inheriting one from the
+// level below. An explicit null is not a value: it reads as "nothing set here".
+export function isSetValue(value: unknown): boolean {
+  return value !== undefined && value !== null;
+}
+
 // Structural equality for config values. Replaces JSON.stringify comparisons
 // that are order-sensitive and fail for undefined. Config values are
 // primitives, plain objects, or arrays - no functions, no cycles.

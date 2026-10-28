@@ -7,7 +7,7 @@
    bar use for active state). */
 .editable-name-input {
   font-family: var(--font-body);
-  font-size: 0.78rem;
+  font-size: var(--font-size-s);
   line-height: 1.4;
   color: var(--color-text);
   background: var(--color-bg-2);

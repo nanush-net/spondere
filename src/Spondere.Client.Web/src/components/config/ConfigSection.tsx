@@ -8,6 +8,10 @@ interface ConfigSectionProps {
   // "section" is a top-level container; "subsection" is a nested group inside
   // one (the per-node groups of the Default container).
   variant?: "section" | "subsection";
+  // The group holds at least one field carrying its own value, so its heading
+  // takes the affordance hue. A group whose fields all inherit reads in the
+  // ordinary heading color, so the color itself answers "is anything set here".
+  marked?: boolean;
   children: ReactNode;
 }
 
@@ -36,14 +40,16 @@ export function ConfigSection({
   label,
   collapsible,
   variant = "section",
+  marked = false,
   children,
 }: ConfigSectionProps) {
   const cls = CLASSES[variant];
+  const labelClass = marked ? `${cls.label} ${cls.label}--marked` : cls.label;
 
   if (!collapsible) {
     return (
       <div className={cls.root}>
-        <span className={cls.label}>{label}</span>
+        <span className={labelClass}>{label}</span>
         <div className={cls.body}>{children}</div>
       </div>
     );
@@ -53,7 +59,7 @@ export function ConfigSection({
     <Collapsible.Root className={cls.root} defaultOpen>
       <Collapsible.Trigger className={cls.trigger}>
         <ChevronRight className={cls.caret} size={12} />
-        <span className={cls.label}>{label}</span>
+        <span className={labelClass}>{label}</span>
       </Collapsible.Trigger>
       <Collapsible.Content className={cls.body}>{children}</Collapsible.Content>
     </Collapsible.Root>

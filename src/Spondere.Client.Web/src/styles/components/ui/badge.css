@@ -11,7 +11,7 @@
 
 /* Shapes */
 .badge--tag {
-  font-size: var(--font-size-xxs);
+  font-size: var(--font-size-badge);
   border-radius: var(--radius-s);
   padding: 0 var(--space-xs);
 }
@@ -21,7 +21,7 @@
    height does not follow the surface's, and enough horizontal padding that the
    word does not touch the frame. */
 .badge--pill {
-  font-size: var(--font-size-xxxs);
+  font-size: var(--font-size-badge-compact);
   line-height: 1.2;
   border-radius: var(--radius-pill);
   padding: 1px var(--space-s);

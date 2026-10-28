@@ -32,7 +32,7 @@
 
 .chat-message-name {
   font-family: var(--font-body);
-  font-size: var(--font-size-l);
+  font-size: var(--font-size-m);
   /* Bold: the face has no 550. An author name is a label on the message, so it
      takes the heavier of the two available weights rather than a synthesized
      in-between. */
@@ -42,7 +42,7 @@
 
 .chat-message-time {
   font-family: var(--font-mono);
-  font-size: var(--font-size-m);
+  font-size: var(--font-size-s);
   letter-spacing: var(--letter-spacing-s);
   color: var(--color-text-subtle);
 }
@@ -68,7 +68,7 @@
   padding: 0.4rem 0.6rem;
   border-radius: var(--radius-m);
   font-family: var(--font-body);
-  font-size: var(--font-size-xl);
+  font-size: var(--font-size-l);
   font-weight: 400;
   line-height: 1.75;
   color: var(--color-text);
@@ -88,7 +88,7 @@
 .chat-message-label {
   display: block;
   font-family: var(--font-mono);
-  font-size: var(--font-size-s);
+  font-size: var(--font-size-xxs);
   letter-spacing: var(--letter-spacing-m);
   color: var(--color-text-subtle);
   margin-bottom: 2px;

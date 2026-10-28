@@ -55,7 +55,7 @@
 .instance-row-name {
   color: var(--color-text);
   font-family: var(--font-body);
-  font-size: 0.82rem;
+  font-size: var(--font-size-s);
   text-align: left;
   /* Size to content (not fill) so the following chips sit right against the
      name, left-aligned, instead of being pushed to the row's right edge. */

@@ -28,7 +28,7 @@
    mono context fields to its right by size and weight. */
 .viewport-header-title {
   font-family: var(--font-body);
-  font-size: 0.95rem;
+  font-size: var(--font-size-m);
   color: var(--color-text);
   flex: none;
 }
@@ -42,14 +42,14 @@
 
 .viewport-header-eyebrow {
   font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-eyebrow);
   letter-spacing: var(--letter-spacing-s);
   color: var(--color-text-subtle);
 }
 
 .viewport-header-name {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
   letter-spacing: 0.06em;
   color: var(--color-text);
 }

@@ -35,7 +35,7 @@
   border: none;
   color: var(--color-text-muted);
   font-family: var(--font-body);
-  font-size: 0.78rem;
+  font-size: var(--font-size-s);
   text-align: left;
   cursor: pointer;
   padding: 0;

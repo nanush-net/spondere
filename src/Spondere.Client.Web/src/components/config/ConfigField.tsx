@@ -4,6 +4,7 @@ import { IconButton } from "../ui/IconButton";
 import { FieldWidget } from "./FieldWidget";
 import { PoolEntryPicker } from "./PoolEntryPicker";
 import { humanizeName } from "../../lib/humanize";
+import { isSetValue } from "../../lib/configUtils";
 import type { ConfigInputDto, ConfigIssueDto } from "../../types/wire";
 
 interface ConfigFieldProps {
@@ -15,6 +16,11 @@ interface ConfigFieldProps {
   source: string | null;
   issues: ConfigIssueDto[];
   overridden: boolean;
+  // This field carries a value of its own rather than inheriting one from below,
+  // by either route: an instance profile setting or a stream override. Computed
+  // by the form, which also reads it to color the field's group heading, so the
+  // two cannot disagree.
+  marked: boolean;
   onRevert: () => void;
   // Absent where the level has no inherited value to fall back to.
   onUnset?: () => void;
@@ -46,6 +52,7 @@ export function ConfigField({
   source,
   issues,
   overridden,
+  marked,
   onRevert,
   onUnset,
   onChange,
@@ -66,7 +73,7 @@ export function ConfigField({
     );
   }
 
-  const isSet = value !== undefined && value !== null;
+  const isSet = isSetValue(value);
   const shown = isSet ? value : (input.graphDefaultValue ?? input.nodeDefaultValue);
 
   const isPoolOnly = typeDefinition.supportsPool && !typeDefinition.supportsEmbedded;
@@ -93,9 +100,14 @@ export function ConfigField({
 
   const hasError = issues.length > 0;
 
+  // The unset control exists where this level holds a value and the caller
+  // supplied a way to drop it. That is the instance-profile route to a marked
+  // field; the form's `marked` is the union of this and a stream override.
+  const canUnset = isSet && onUnset !== undefined;
+
   return (
     <div
-      className={`config-field${overridden ? " config-field--overridden" : ""}${
+      className={`config-field${marked ? " config-field--set" : ""}${
         hasError ? " config-field--error" : ""
       }`}
     >
@@ -153,7 +165,7 @@ export function ConfigField({
             />
           )}
 
-          {isSet && onUnset && (
+          {canUnset && (
             <IconButton
               icon={X}
               tooltip="Unset value - inherit from the level below"

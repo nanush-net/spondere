@@ -16,7 +16,7 @@
 .chat-input-error {
   flex-basis: 100%;
   font-family: var(--font-mono);
-  font-size: var(--font-size-xxs);
+  font-size: var(--font-size-xxxs);
   color: var(--color-danger);
 }
 
@@ -31,7 +31,7 @@
   padding: 0.4rem 0.6rem;
   color: var(--color-text);
   font-family: var(--font-body);
-  font-size: var(--font-size-m);
+  font-size: var(--font-size-s);
   line-height: 1.5;
   outline: none;
 }
@@ -53,7 +53,7 @@
   background: var(--color-primary-wash);
   color: var(--color-primary);
   font-family: var(--font-mono);
-  font-size: var(--font-size-s);
+  font-size: var(--font-size-xxs);
   letter-spacing: var(--letter-spacing-m);
 }
 
