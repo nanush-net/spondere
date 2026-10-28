@@ -45,11 +45,38 @@
   margin-bottom: var(--space-l);
 }
 
+/* The whole category name is the collapse control, so it is a button: full
+   width, left-aligned, and the caret sits before the label so the two read as
+   one affordance. Same arrangement as a pool group's header band. */
 .node-palette__category-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  width: 100%;
+  padding: var(--space-xxs) var(--space-xs);
+  margin: 0 calc(var(--space-xs) * -1);
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
   letter-spacing: var(--letter-spacing-s);
   color: var(--color-text-subtle);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s;
+}
+
+.node-palette__category-name:hover {
+  background: var(--color-bg-3);
+  color: var(--color-text);
+}
+
+.node-palette__category-caret {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
 }
 
 /* A flat label - no border, no card. The list can grow large, so entries stay
