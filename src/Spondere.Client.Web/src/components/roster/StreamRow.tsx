@@ -1,5 +1,6 @@
 import { Trash2 } from 'lucide-react';
 import { IconButton } from '../ui/IconButton';
+import { Badge } from '../ui/Badge';
 import { RuntimeToggleButton } from '../ui/RuntimeToggleButton';
 import type { EventStream } from '../../types/wire';
 import { useHubs } from '../../connection/HubContext';
@@ -23,17 +24,15 @@ export function StreamRow({ stream, onOpen }: StreamRowProps) {
   return (
     <div className="stream-row-card">
       <div className="stream-row-main">
-        <div
-          className={`status-dot ${
-            isActiveStatus(status) ? 'status-dot--running' : 'status-dot--idle'
-          }`}
-        />
         <EditableName
           value={stream.name}
           onCommit={(next) => roster.invoke('RenameStream', stream.id, next)}
           className="stream-row-name"
           onActivate={onOpen}
         />
+        <Badge tone={isActiveStatus(status) ? 'info' : 'neutral'} shape="pill">
+          {isActiveStatus(status) ? 'Running' : 'Idle'}
+        </Badge>
       </div>
       <div className="stream-row-actions">
         <RuntimeToggleButton streamId={stream.id} />

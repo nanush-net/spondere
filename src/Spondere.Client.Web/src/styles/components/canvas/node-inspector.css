@@ -58,9 +58,8 @@
 
 .node-inspector__category {
   font-family: var(--font-mono);
-  font-size: var(--font-size-xxxs);
-  letter-spacing: var(--letter-spacing-l);
-  text-transform: uppercase;
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-s);
   color: var(--color-text-subtle);
   border: 1px solid var(--color-hairline-strong);
   border-radius: var(--radius-s);
@@ -226,9 +225,8 @@
   flex: none;
   cursor: pointer;
   font-family: var(--font-mono);
-  font-size: var(--font-size-xxxs);
+  font-size: var(--font-size-xs);
   letter-spacing: var(--letter-spacing-m);
-  text-transform: uppercase;
   color: var(--color-text-subtle);
 }
 
@@ -250,9 +248,8 @@
   border: 1px solid var(--color-hairline-strong);
   border-radius: var(--radius-s);
   font-family: var(--font-mono);
-  font-size: var(--font-size-xxs);
+  font-size: var(--font-size-xs);
   letter-spacing: var(--letter-spacing-m);
-  text-transform: uppercase;
   color: var(--color-text-muted);
   background: var(--color-bg-3);
 }
@@ -287,13 +284,20 @@
 
 .node-inspector__issue-problem {
   font-family: var(--font-mono);
-  font-size: var(--font-size-xxs);
+  font-size: var(--font-size-s);
   color: var(--color-danger);
 }
 
+/* Same treatment as the docked report pane: one result set, so the same issue
+   must not read differently depending on which renderer the user looks at. */
 .node-inspector__issue-resolution {
   font-family: var(--font-mono);
-  font-size: var(--font-size-xxxs);
+  font-size: var(--font-size-s);
+  color: var(--color-text-muted);
+}
+
+.node-inspector__issue-resolution-label {
+  font-weight: 600;
   color: var(--color-text-subtle);
 }
 

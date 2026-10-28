@@ -191,7 +191,10 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
                 className="node-inspector__issue"
               >
                 <span className="node-inspector__issue-problem">{issue.problem}</span>
-                <span className="node-inspector__issue-resolution">{issue.resolution}</span>
+                <span className="node-inspector__issue-resolution">
+                  <span className="node-inspector__issue-resolution-label">Solution:</span>{" "}
+                  {issue.resolution}
+                </span>
               </div>
             ))}
           </div>
@@ -427,7 +430,7 @@ function ProjectionBindingCard({
               <option value="">Not bound</option>
               {selectable.map((node) => (
                 <option key={node.nodeId} value={node.nodeId}>
-                  {node.displayName ?? node.nodeType} · {node.nodeId}
+                  {node.displayName ?? node.nodeType} - {node.nodeId.slice(-4)}
                 </option>
               ))}
             </select>

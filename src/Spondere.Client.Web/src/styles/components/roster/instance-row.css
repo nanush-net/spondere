@@ -12,11 +12,20 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /* Keeps the run badge clear of the actions: the badge ends the name area, and
+     without this the two read as one cluster. */
+  gap: var(--space-m);
   border-radius: 5px;
   padding: 0.4rem 0.5rem;
   background: transparent;
   transition: background 0.12s;
-  cursor: default;
+  /* The card is the row's expand control, so it reads as clickable. */
+  cursor: pointer;
+}
+
+.instance-row-card:focus-visible {
+  outline: 1px solid var(--color-info);
+  outline-offset: -1px;
 }
 
 .instance-row-card:hover {
@@ -31,29 +40,23 @@
   min-width: 0;
 }
 
+/* Caret and name are plain spans: the card owns the click, so neither is a
+   control of its own. The caret is decoration on the card's toggle, and the name
+   is text - only the actions keep their own handlers. */
 .instance-row-caret {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 0.8rem;
-  background: transparent;
-  border: none;
   color: var(--color-text-subtle);
-  cursor: pointer;
-  padding: 0;
   flex: none;
-  font-size: 0.6rem;
 }
 
 .instance-row-name {
-  background: transparent;
-  border: none;
   color: var(--color-text);
   font-family: var(--font-body);
   font-size: 0.82rem;
   text-align: left;
-  cursor: pointer;
-  padding: 0;
   /* Size to content (not fill) so the following chips sit right against the
      name, left-aligned, instead of being pushed to the row's right edge. */
   flex: 0 1 auto;
@@ -61,6 +64,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The run badge sits at the far edge of the name area, so it reads as a state
+   of the row rather than as part of the name - and lands beside the actions. */
+.instance-row-badge {
+  margin-left: auto;
 }
 
 .instance-row-actions {

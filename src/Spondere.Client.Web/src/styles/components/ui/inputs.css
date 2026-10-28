@@ -9,8 +9,10 @@
    Markdown member (MdBox) - rendered markdown with its own edit toggle
    ----------------------------------------------------------------------- */
 
-/* The toggle sits above the box it switches, at the box's right edge, so the two
-   read as one control. */
+/* The toggle sits above the box it switches, starting at the box's left edge so
+   it follows the label above it. It is a control for this field, not an action
+   on the surface, so it reads from the same edge as the field's own name rather
+   than being pushed to the far side. */
 .md-member {
   display: flex;
   flex-direction: column;
@@ -20,7 +22,7 @@
 
 .md-member__actions {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 
 /* Fixed height (like a rows=6 textarea): content scrolls rather than growing

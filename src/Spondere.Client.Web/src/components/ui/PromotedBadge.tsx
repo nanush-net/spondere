@@ -13,7 +13,7 @@ export function PromotedBadge({
 }) {
   return (
     <Badge tone="primary" shape={shape} tooltip="Show instance in roster" className={className}>
-      promoted
+      Promoted
     </Badge>
   );
 }

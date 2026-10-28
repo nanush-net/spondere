@@ -11,8 +11,6 @@
   flex: none;
   background: transparent;
   border: none;
-  /* Reserved so the unframed active accent bar never shifts layout. */
-  border-left: 2px solid transparent;
   border-radius: var(--radius-s);
   color: var(--color-text-subtle);
   cursor: pointer;
@@ -34,15 +32,12 @@
   border-color: var(--color-info);
 }
 
-/* Active (toggles only): the info wash. */
+/* Active (toggles only): the info wash. An unframed toggle carries the wash
+   alone - it has no frame to light, and an accent on one edge reads as a
+   different control rather than as this one switched on. */
 .icon-button--active {
   background: var(--color-info-wash);
   color: var(--color-text);
-}
-
-/* Unframed active (the icon-bar toggle): a left accent bar. */
-.icon-button:not(.icon-button--framed).icon-button--active {
-  border-left-color: var(--color-info);
 }
 
 /* Framed active: the whole border lights up, uniformly. */

@@ -27,28 +27,30 @@
 .markdown-content h5,
 .markdown-content h6 {
   font-family: var(--font-body);
-  font-weight: 600;
+  /* Bold, not 600: Atkinson Hyperlegible has Regular and Bold only, so 600 would
+     be synthesized from Regular and render as a smeared approximation. */
+  font-weight: 700;
   line-height: 1.3;
   color: var(--color-text);
   margin: 0.8em 0 0.4em;
 }
 
 .markdown-content h1 {
-  font-size: var(--font-size-xxl);
+  font-size: var(--font-size-xxxl);
 }
 
 .markdown-content h2 {
-  font-size: var(--font-size-xl);
+  font-size: var(--font-size-xxl);
 }
 
 .markdown-content h3 {
-  font-size: var(--font-size-l);
+  font-size: var(--font-size-xl);
 }
 
 .markdown-content h4,
 .markdown-content h5,
 .markdown-content h6 {
-  font-size: var(--font-size-m);
+  font-size: var(--font-size-l);
 }
 
 .markdown-content ul,
@@ -85,7 +87,7 @@
 
 .markdown-content code {
   font-family: var(--font-mono);
-  font-size: var(--font-size-s);
+  font-size: var(--font-size-m);
   background: var(--color-bg-3);
   border-radius: var(--radius-s);
   padding: 0.1em 0.35em;
@@ -117,7 +119,7 @@
   margin-bottom: 4px;
   z-index: 10;
   font-family: var(--font-body);
-  font-size: var(--font-size-xxs);
+  font-size: var(--font-size-xs);
   color: var(--color-success);
   background: var(--color-bg-0);
   border: 1px solid var(--color-success);
@@ -141,7 +143,7 @@
   background: none;
   border-radius: 0;
   padding: 0;
-  font-size: var(--font-size-s);
+  font-size: var(--font-size-m);
   color: var(--color-editor-text);
 }
 
@@ -161,7 +163,7 @@
 .markdown-content table {
   border-collapse: collapse;
   margin: 0 0 0.6em;
-  font-size: var(--font-size-m);
+  font-size: var(--font-size-l);
 }
 
 .markdown-content th,
@@ -174,7 +176,10 @@
 .markdown-content th {
   background: var(--color-bg-3);
   color: var(--color-text-muted);
-  font-weight: 500;
+  /* Bold: the face has no 500, and a synthesized medium reads as a rendering
+     artifact rather than as emphasis. The background already separates a header
+     cell, so Bold here is a slight lift, not a shout. */
+  font-weight: 700;
 }
 
 .markdown-content img {

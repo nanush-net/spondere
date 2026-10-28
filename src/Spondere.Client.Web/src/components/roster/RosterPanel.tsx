@@ -15,7 +15,7 @@ export function RosterPanel({ onOpenStream, onOpenConfig }: RosterPanelProps) {
         return (
             <div className="roster-panel">
                 <div className="roster-panel-header">
-                    <span className="roster-panel-title">ROSTER</span>
+                    <span className="roster-panel-title">Roster</span>
                 </div>
                 {isError && (
                     <div className="roster-panel-body">
@@ -35,7 +35,7 @@ export function RosterPanel({ onOpenStream, onOpenConfig }: RosterPanelProps) {
     return (
         <div className="roster-panel">
             <div className="roster-panel-header">
-                <span className="roster-panel-title">ROSTER</span>
+                <span className="roster-panel-title">Roster</span>
             </div>
             <div className="roster-panel-body">
                 {data.promoted.map((promoted) => (

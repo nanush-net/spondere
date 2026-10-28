@@ -33,7 +33,7 @@ export function ViewportHeader({ stream, promoted, runStatus }: ViewportHeaderPr
       <span className="viewport-header-title">Stream</span>
       <span className="viewport-header-divider" />
       <div className="viewport-header-field">
-        <span className="viewport-header-eyebrow">STREAM NAME</span>
+        <span className="viewport-header-eyebrow">Stream Name</span>
         <EditableName
           value={streamName}
           onCommit={(next) => roster.invoke('RenameStream', stream.id, next)}
@@ -42,7 +42,7 @@ export function ViewportHeader({ stream, promoted, runStatus }: ViewportHeaderPr
       </div>
       <span className="viewport-header-divider" />
       <div className="viewport-header-field">
-        <span className="viewport-header-eyebrow">INSTANCE</span>
+        <span className="viewport-header-eyebrow">Instance</span>
         <span className="viewport-header-name">{instanceName}</span>
       </div>
       <span className="viewport-header-divider" />

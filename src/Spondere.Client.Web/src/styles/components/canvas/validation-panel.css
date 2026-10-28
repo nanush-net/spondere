@@ -25,9 +25,8 @@
 
 .validation-panel__group-title {
   font-family: var(--font-mono);
-  font-size: var(--font-size-xxs);
-  letter-spacing: var(--letter-spacing-l);
-  text-transform: uppercase;
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-s);
   color: var(--color-text-muted);
 }
 
@@ -58,12 +57,21 @@
 
 .validation-panel__problem {
   font-family: var(--font-mono);
-  font-size: var(--font-size-xxs);
+  font-size: var(--font-size-s);
   color: var(--color-danger);
 }
 
+/* The resolution is the part the user acts on, so it matches the problem's size
+   and reads at a usable colour - the label is the only thing that sets the two
+   apart. A resolution quieter than the problem inverts the row. */
 .validation-panel__resolution {
   font-family: var(--font-mono);
-  font-size: var(--font-size-xxxs);
+  font-size: var(--font-size-s);
+  color: var(--color-text-muted);
+}
+
+/* The word that marks the resolution as a fix rather than more of the problem. */
+.validation-panel__resolution-label {
+  font-weight: 600;
   color: var(--color-text-subtle);
 }

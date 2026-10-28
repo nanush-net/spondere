@@ -221,7 +221,6 @@ export function App() {
                 selectedTabId={selectedTab}
                 onOpenCatalogEntity={openCatalogEntity}
                 onOpenAdmin={openAdminViewport}
-                avatarInitials="MT"
               />
               <div className="app-shell-flexlayout">
                 <Layout

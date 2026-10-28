@@ -49,9 +49,8 @@
 
 .search-bar-tag-label {
   font-family: var(--font-mono);
-  font-size: var(--font-size-xxxs);
-  letter-spacing: var(--letter-spacing-l);
-  text-transform: uppercase;
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-s);
   color: var(--color-info);
   flex: none;
 }
@@ -198,8 +197,7 @@
 .search-suggestions-group {
   padding: var(--space-xs) var(--space-s) var(--space-xxs);
   font-family: var(--font-mono);
-  font-size: var(--font-size-xxxs);
-  letter-spacing: var(--letter-spacing-l);
-  text-transform: uppercase;
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-s);
   color: var(--color-text-subtle);
 }

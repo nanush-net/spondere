@@ -36,7 +36,22 @@
   fill: currentColor;
 }
 
+/* The minimap. React Flow resolves every part of it through its own custom
+   properties, so the whole surface is reachable from here - no props on the
+   component. The node rects read the same two colours the canvas nodes do, so
+   the minimap is a smaller picture of the graph rather than a separate palette.
+   The mask is the area outside the current viewport: it darkens toward the
+   surface background instead of React Flow's light default, which would read as
+   a hole in a dark UI. */
 .graph-canvas .react-flow__minimap {
+  --xy-minimap-background-color: var(--color-bg-1);
+  --xy-minimap-node-background-color: var(--color-bg-3);
+  --xy-minimap-node-stroke-color: var(--color-hairline-strong);
+  --xy-minimap-node-stroke-width: 1;
+  --xy-minimap-mask-background-color: var(--color-scrim);
+  --xy-minimap-mask-stroke-color: var(--color-hairline-strong);
+  --xy-minimap-mask-stroke-width: 1;
+
   background: var(--color-bg-1);
   border: 1px solid var(--color-hairline);
   border-radius: var(--radius-s);

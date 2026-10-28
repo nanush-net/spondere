@@ -46,7 +46,7 @@ export function ConfigHeader({
         </>
       )}
       <div className="config-header-field">
-        <span className="config-header-eyebrow">CONFIG</span>
+        <span className="config-header-eyebrow">Config</span>
         {onRenameTitle ? (
           <EditableName
             value={title}

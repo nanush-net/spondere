@@ -74,9 +74,8 @@
 
 .pools-inventory-title {
   font-family: var(--font-mono);
-  font-size: var(--font-size-xxs);
-  letter-spacing: var(--letter-spacing-l);
-  text-transform: uppercase;
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-s);
   color: var(--color-text-muted);
 }
 
@@ -215,7 +214,6 @@
    mistake for hover. */
 .pool-card--selected {
   background: var(--color-info-wash);
-  box-shadow: inset 2px 0 0 var(--color-info);
 }
 
 .pool-card--selected .pool-row:hover {
@@ -310,9 +308,8 @@
 
 .pool-field-label {
   font-family: var(--font-mono);
-  font-size: var(--font-size-xxxs);
-  letter-spacing: var(--letter-spacing-m);
-  text-transform: uppercase;
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-s);
   color: var(--color-text-subtle);
 }
 
@@ -518,9 +515,8 @@
   border-bottom: 1px solid var(--color-hairline);
   border-radius: var(--radius-m) var(--radius-m) 0 0;
   font-family: var(--font-mono);
-  font-size: var(--font-size-xxxs);
-  letter-spacing: var(--letter-spacing-l);
-  text-transform: uppercase;
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-s);
   color: var(--color-text-subtle);
 }
 
@@ -639,9 +635,8 @@
 
 .pool-entry-create-title {
   font-family: var(--font-mono);
-  font-size: var(--font-size-xxxs);
-  letter-spacing: var(--letter-spacing-l);
-  text-transform: uppercase;
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-s);
   color: var(--color-text-subtle);
 }
 

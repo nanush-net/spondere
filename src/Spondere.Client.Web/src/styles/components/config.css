@@ -1,5 +1,11 @@
 /* Spondere UI - Config page styles (shared by instance config + stream config) */
 
+/* The config surface is capped, matching the catalog viewports: a full-bleed form
+   on a wide screen strands every control's value far from its label. The column
+   starts at the pane's left edge rather than centring, so it lines up with the
+   catalog viewports and the header's own left edge. The header is full-bleed (it
+   is the pane's chrome), so the cap applies to the content beneath it, and both
+   sections share the one column. */
 .config-page {
   display: flex;
   flex-direction: column;
@@ -7,6 +13,15 @@
   width: 100%;
   overflow-y: auto;
   background: var(--color-bg-0);
+}
+
+.config-page__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxl);
+  width: 100%;
+  max-width: 1120px;
+  padding: var(--space-4xl);
 }
 
 .config-page-loading {
@@ -58,9 +73,8 @@
 
 .config-header-eyebrow {
   font-family: var(--font-mono);
-  font-size: var(--font-size-xxxs);
-  letter-spacing: var(--letter-spacing-l);
-  text-transform: uppercase;
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-s);
   color: var(--color-text-subtle);
 }
 
@@ -164,12 +178,14 @@
   opacity: 0.6;
 }
 
+/* Reads directly after the label it explains. No auto margin: the note belongs
+   to the name, and pushing it to the far edge puts it out of the reader's path
+   on a wide surface. */
 .config-field-bound-note {
   font-family: var(--font-mono);
-  font-size: var(--font-size-xxxs);
+  font-size: var(--font-size-s);
   letter-spacing: var(--letter-spacing-s);
   color: var(--color-text-subtle);
-  margin-left: auto;
 }
 
 .config-field-label-row {

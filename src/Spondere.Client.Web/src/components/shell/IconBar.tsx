@@ -15,7 +15,6 @@ interface IconBarProps {
   selectedTabId: string | null;
   onOpenCatalogEntity: (entity: CatalogEntity) => void;
   onOpenAdmin: () => void;
-  avatarInitials: string;
 }
 
 // The left icon bar. Every icon is a destination: roster toggles its border,
@@ -29,7 +28,6 @@ export function IconBar({
   selectedTabId,
   onOpenCatalogEntity,
   onOpenAdmin,
-  avatarInitials,
 }: IconBarProps) {
   return (
     <div className="icon-bar">
@@ -66,9 +64,6 @@ export function IconBar({
           iconSize={16}
           onClick={onOpenAdmin}
         />
-      </div>
-      <div className="icon-bar-avatar">
-        <span className="icon-bar-avatar-text">{avatarInitials}</span>
       </div>
     </div>
   );

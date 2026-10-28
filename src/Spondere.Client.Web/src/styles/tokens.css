@@ -9,7 +9,7 @@
      Fonts
      ----------------------------------------------------------------------- */
   --font-display: 'Marcellus', Georgia, serif;
-  --font-body: 'Open Sans', system-ui, sans-serif;
+  --font-body: 'Atkinson Hyperlegible', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', 'Cascadia Mono', monospace;
 
   /* -----------------------------------------------------------------------
@@ -98,6 +98,7 @@
   --font-size-l: 16px;
   --font-size-xl: 18px;
   --font-size-xxl: 20px;
+  --font-size-xxxl: 22px;
 
   /* -----------------------------------------------------------------------
      Letter spacing
@@ -112,7 +113,7 @@
   --radius-s: 4px;
   --radius-m: 6px;
   --radius-l: 10px;
-  --radius-pill: 999px;
+  --radius-pill: 8px;
 
   /* -----------------------------------------------------------------------
      Structural sizes

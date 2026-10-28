@@ -19,7 +19,6 @@
   border: 1px solid var(--button-accent-line);
   font-family: var(--font-mono);
   letter-spacing: var(--letter-spacing-m);
-  text-transform: uppercase;
   white-space: nowrap;
   flex: none;
   cursor: pointer;
@@ -32,13 +31,13 @@
 
 .button--s {
   padding: var(--space-xxs) var(--space-l);
-  font-size: var(--font-size-xxs);
+  font-size: var(--font-size-xs);
   line-height: 1.5;
 }
 
 .button--m {
   padding: var(--space-s) var(--space-xl);
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-s);
   line-height: 1.5;
 }
 

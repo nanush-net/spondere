@@ -48,7 +48,10 @@ export function ValidationReportPanel({ editorKey, onSelectNode }: ValidationRep
                 onClick={() => nodeId && onSelectNode(nodeId)}
               >
                 <span className="validation-panel__problem">{issue.problem}</span>
-                <span className="validation-panel__resolution">{issue.resolution}</span>
+                <span className="validation-panel__resolution">
+                  <span className="validation-panel__resolution-label">Solution:</span>{" "}
+                  {issue.resolution}
+                </span>
               </button>
             );
           })}

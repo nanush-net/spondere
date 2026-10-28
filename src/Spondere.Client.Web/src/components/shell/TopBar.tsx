@@ -4,7 +4,7 @@ export function TopBar() {
       <div className="top-bar-left">
         <div className="top-bar-brand">
           <img src="/favicon.svg" alt="Spondere" className="top-bar-logo" />
-          <span className="top-bar-brand-name">SPONDERE</span>
+          <span className="top-bar-brand-name">Spondere</span>
         </div>
       </div>
     </div>

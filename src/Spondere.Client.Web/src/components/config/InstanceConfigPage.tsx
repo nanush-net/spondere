@@ -103,24 +103,26 @@ export function InstanceConfigPage({
         onOpenArchetype={() => onOpenArchetype(archetypeId, archetype?.name ?? "Untitled")}
         onRenameTitle={(next) => renameInstance.mutate({ instanceId, name: next })}
       />
-      {/* Two sections: what the instance is (description), then how it runs
-          (profile). Each saves independently. */}
-      <InstanceDescriptionSection instanceId={instanceId} description={instance?.description} />
+      <div className="config-page__content">
+        {/* Two sections: what the instance is (description), then how it runs
+            (profile). Each saves independently. */}
+        <InstanceDescriptionSection instanceId={instanceId} description={instance?.description} />
 
-      <section className="instance-profile-section">
-        <header className="instance-profile-header">
-          <span className="instance-profile-title">Profile</span>
-        </header>
-        <ConfigForm
-          surface={surface}
-          layout={layout}
-          values={values}
-          sources={sources}
-          issues={[...surface.issues, ...(profileIssues ?? [])]}
-          onUnset={handleUnset}
-          onChange={handleChange}
-        />
-      </section>
+        <section className="instance-profile-section">
+          <header className="instance-profile-header">
+            <span className="instance-profile-title">Profile</span>
+          </header>
+          <ConfigForm
+            surface={surface}
+            layout={layout}
+            values={values}
+            sources={sources}
+            issues={[...surface.issues, ...(profileIssues ?? [])]}
+            onUnset={handleUnset}
+            onChange={handleChange}
+          />
+        </section>
+      </div>
     </div>
   );
 }

@@ -8,6 +8,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /* Keeps the run badge clear of the actions: the badge ends the name area, and
+     without this the two read as one cluster. */
+  gap: var(--space-m);
   border-radius: 5px;
   padding: 0.3rem 0.5rem;
   background: transparent;

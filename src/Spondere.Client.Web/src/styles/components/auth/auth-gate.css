@@ -43,10 +43,9 @@
 
 .auth-field-label {
   font-family: var(--font-mono);
-  font-size: var(--font-size-xxs);
+  font-size: var(--font-size-s);
   color: var(--color-text-subtle);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.03em;
 }
 
 .auth-field input {

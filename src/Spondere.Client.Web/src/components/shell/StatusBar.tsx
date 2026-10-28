@@ -1,12 +1,16 @@
 import { useConnectionState } from '../../queries/useConnectionState';
 import { useStreamStatuses, isActiveStatus } from '../../queries/useStreamStatus';
 import { useRuntimeStreams } from '../../queries/useRuntimeStreams';
+import { Badge, type BadgeTone } from '../ui/Badge';
+import type { ConnectionState } from '../../types/wire';
 
 const APP_VERSION = '0.1.0';
 
-// Status bar: browser-to-client connection (green/gray dot), engine run state
-// with a running-stream count, and the app version. Connection and stream
-// status come from the global (roster) scope.
+// Status bar: the server link state, the engine run state with a running-stream
+// count, and the app version. Both states come from the global (roster) scope.
+// Each is a labelled badge carrying a word - a state the user has to decode from
+// a colour is a state they cannot read, and a badge with no label makes them
+// guess what it describes.
 export function StatusBar() {
   const connection = useConnectionState();
   const statuses = useStreamStatuses();
@@ -15,31 +19,23 @@ export function StatusBar() {
   useRuntimeStreams();
 
   const runningCount = Object.values(statuses).filter(isActiveStatus).length;
-  const isConnected = connection === 'Connected';
+  const engineRunning = runningCount > 0;
 
   return (
     <div className="status-bar">
       <div className="status-bar-left">
         <div className="status-bar-group">
-          <div
-            className={`status-dot ${
-              isConnected ? 'status-dot--running' : 'status-dot--idle'
-            }`}
-          />
-          <span className="status-bar-text">
-            {isConnected ? 'connected' : connection.toLowerCase()}
-          </span>
+          <span className="status-bar-text">Server:</span>
+          <Badge tone={connectionTone(connection)} shape="pill">
+            {connection}
+          </Badge>
         </div>
+        <span className="status-bar-text">|</span>
         <div className="status-bar-group">
           <span className="status-bar-text">Engine:</span>
-          <span
-            className={`status-bar-accent ${
-              runningCount > 0 ? 'status-bar-accent--running' : ''
-            }`}
-          >
-            {runningCount > 0 ? 'running' : 'idle'}
-          </span>
-          <span className="status-bar-text">|</span>
+          <Badge tone={engineRunning ? 'primary' : 'neutral'} shape="pill">
+            {engineRunning ? 'Running' : 'Idle'}
+          </Badge>
           <span className="status-bar-text">
             {runningCount} {runningCount === 1 ? 'stream' : 'streams'}
           </span>
@@ -50,4 +46,19 @@ export function StatusBar() {
       </div>
     </div>
   );
+}
+
+// Connection state -> badge tone. Connected is the primary accent; a link that
+// is coming back up is cautionary; a broken link is danger.
+function connectionTone(connection: ConnectionState): BadgeTone {
+  switch (connection) {
+    case 'Connected':
+      return 'primary';
+    case 'Reconnecting':
+      return 'warning';
+    case 'Disconnected':
+      return 'danger';
+    default:
+      return 'neutral';
+  }
 }
