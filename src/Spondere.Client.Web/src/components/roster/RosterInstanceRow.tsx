@@ -4,7 +4,6 @@ import { Badge } from '../ui/Badge';
 import { InputModal } from '../ui/InputModal';
 import { useState, type MouseEvent } from 'react';
 import { StreamRow } from './StreamRow';
-import { useEnsurePromoted } from './useEnsurePromoted';
 import { useHubs } from '../../connection/HubContext';
 import { useInstance } from '../../queries/useInstance';
 import { useStreamStatuses, isActiveStatus } from '../../queries/useStreamStatus';
@@ -13,7 +12,7 @@ import type { Promoted, EventStream } from '../../types/wire';
 interface RosterInstanceRowProps {
   promoted: Promoted;
   streams: EventStream[];
-  onOpenStream: (stream: EventStream, promoted: Promoted) => void;
+  onOpenStream: (stream: EventStream) => void;
   onOpenConfig: (instanceId: string, archetypeId: string, title: string) => void;
 }
 
@@ -33,7 +32,6 @@ export function RosterInstanceRow({ promoted, streams, onOpenStream, onOpenConfi
   const { roster } = useHubs();
   const { data: instance } = useInstance(promoted.instanceRef);
   const statuses = useStreamStatuses();
-  const ensurePromoted = useEnsurePromoted(promoted, instance, roster);
   const [expanded, setExpanded] = useState(false);
   const [namingStream, setNamingStream] = useState(false);
 
@@ -50,11 +48,6 @@ export function RosterInstanceRow({ promoted, streams, onOpenStream, onOpenConfi
     if (!instance) return;
     setNamingStream(false);
     await roster.invoke('CreateStream', name, instance.id);
-  };
-
-  const handleOpenStream = async (stream: EventStream) => {
-    const promotedEntry = await ensurePromoted();
-    onOpenStream(stream, promotedEntry);
   };
 
   // Children that own their own gesture opt out of the card's toggle.
@@ -92,7 +85,7 @@ export function RosterInstanceRow({ promoted, streams, onOpenStream, onOpenConfi
       {expanded && (
         <div className="instance-row-streams">
           {streams.map((stream) => (
-            <StreamRow key={stream.id} stream={stream} onOpen={() => handleOpenStream(stream)} />
+            <StreamRow key={stream.id} stream={stream} onOpen={() => onOpenStream(stream)} />
           ))}
         </div>
       )}

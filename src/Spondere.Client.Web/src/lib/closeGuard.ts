@@ -48,7 +48,7 @@ export function resolveTabCloseTarget(model: Model, tabId: string): TabCloseTarg
     case TabComponents.config:
       return config.instanceId ? { kind: "instance-config", instanceId: config.instanceId } : null;
     case TabComponents.viewport:
-      return config.stream?.id ? { kind: "stream-config", streamId: config.stream.id } : null;
+      return config.streamId ? { kind: "stream-config", streamId: config.streamId } : null;
     default:
       return null;
   }

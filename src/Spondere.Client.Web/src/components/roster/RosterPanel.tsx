@@ -1,10 +1,10 @@
 import { RosterInstanceRow } from './RosterInstanceRow';
 import { useRoster } from '../../queries/useRoster';
 import { groupBy } from '../../lib/groupBy';
-import type { EventStream, Promoted } from '../../types/wire';
+import type { EventStream } from '../../types/wire';
 
 interface RosterPanelProps {
-  onOpenStream: (stream: EventStream, promoted: Promoted) => void;
+  onOpenStream: (stream: EventStream) => void;
   onOpenConfig: (instanceId: string, archetypeId: string, title: string) => void;
 }
 

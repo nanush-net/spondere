@@ -20,6 +20,7 @@ internal sealed class ClientDataLayout
     private const string CertsFolderName = "certs";
     private const string ContentFolderName = "content";
     private const string ServerPinFileName = "server-pin.txt";
+    private const string EditorLayoutFileName = "editor-layout.json";
 
     private readonly string _deviceRoot;
     private readonly string _cacheRoot;
@@ -48,6 +49,10 @@ internal sealed class ClientDataLayout
 
     /// <summary>File the server's certificate fingerprint is pinned in.</summary>
     internal string CertPinPath => Path.Combine(_deviceRoot, CertsFolderName, ServerPinFileName);
+
+    /// <summary>File the editor layout is saved in.</summary>
+    /// <value>The layout of this device's editor: which viewports are open and how they are arranged.</value>
+    internal string EditorLayoutFilePath => Path.Combine(_deviceRoot, EditorLayoutFileName);
 
     /// <summary>Directory holding the projection state cache.</summary>
     internal string CacheRoot => _cacheRoot;

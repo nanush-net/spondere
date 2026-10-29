@@ -27,6 +27,9 @@ export interface EventStream {
   id: string;
   name: string;
   instanceRef: string | null;
+  // The saved arrangement of the panes inside the viewport, as the FlexLayout
+  // model serialized to a string. Absent or null = the factory arrangement.
+  paneLayout?: string | null;
 }
 
 export interface Archetype {
@@ -168,6 +171,13 @@ export interface RosterDto {
   promoted: Promoted[];
   streams: EventStream[];
   // instances removed - the catalog has its own fetch (ListInstances).
+}
+
+// The editor layout as the client process stores it (GlobalHub.GetEditorLayout).
+// The layout is the FlexLayout model serialized as a string - the model's keys
+// are camelCase and the shared serializer would rename them.
+export interface EditorLayoutDto {
+  outerLayout: string;
 }
 
 export interface ProjectionState {

@@ -32,6 +32,7 @@ public sealed class GlobalHub : Hub
     private readonly RunService _runService;
     private readonly ConfigService _configService;
     private readonly CrashDraftService _crashDraftService;
+    private readonly EditorLayoutService _editorLayoutService;
     private readonly PoolService _poolService;
     private readonly SecretService _secrets;
     private readonly IInferenceAdapterRegistry _adapterRegistry;
@@ -45,6 +46,7 @@ public sealed class GlobalHub : Hub
         RunService runService,
         ConfigService configService,
         CrashDraftService crashDraftService,
+        EditorLayoutService editorLayoutService,
         PoolService poolService,
         SecretService secrets,
         IInferenceAdapterRegistry adapterRegistry,
@@ -57,6 +59,7 @@ public sealed class GlobalHub : Hub
         _runService = runService;
         _configService = configService;
         _crashDraftService = crashDraftService;
+        _editorLayoutService = editorLayoutService;
         _poolService = poolService;
         _secrets = secrets;
         _adapterRegistry = adapterRegistry;
@@ -269,6 +272,36 @@ public sealed class GlobalHub : Hub
     /// <returns>True when a draft was deleted; false when the archetype had none.</returns>
     public Task<bool> DeleteCrashDraft(string archetypeId)
         => Task.FromResult(_crashDraftService.DeleteDraft(archetypeId));
+
+    /// <summary>Gets this device's saved editor layout.</summary>
+    /// <remarks>
+    /// The scope is global: the layout belongs to the editor, not to a stream. The browser builds its model from
+    /// this before the first render. A layout that does not parse is answered with null, so the browser opens on
+    /// its factory layout rather than failing to start.
+    /// </remarks>
+    /// <returns>The saved layout, or null when there is none or it does not parse.</returns>
+    /// <exception cref="Exception">The layout file could not be read. The failure is logged and rethrown.</exception>
+    public async Task<EditorLayoutDto?> GetEditorLayout()
+    {
+        try
+        {
+            EditorLayoutFile? layout = await _editorLayoutService.LoadAsync(Context.ConnectionAborted);
+            return layout is null ? null : new EditorLayoutDto(layout.OuterLayout);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "GetEditorLayout failed");
+            throw;
+        }
+    }
+
+    /// <summary>Saves this device's editor layout.</summary>
+    /// <param name="outerLayout">The outer FlexLayout model, serialized as a string.</param>
+    /// <returns>A task that completes when the layout is saved.</returns>
+    public Task SaveEditorLayout(string outerLayout)
+        => _editorLayoutService.SaveAsync(
+            new EditorLayoutFile(outerLayout),
+            Context.ConnectionAborted);
 
     /// <summary>Gets every registered node type's descriptor.</summary>
     /// <remarks>Feeds the canvas palette, drag-time connection validation, and the node inspector's value rows.</remarks>

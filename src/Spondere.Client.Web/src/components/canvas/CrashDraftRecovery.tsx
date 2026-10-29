@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Modal, type ModalButton } from "../ui/Modal";
 import { useCrashDrafts, useDeleteDraft, useLoadDraft } from "../../queries/useCrashDraft";
 import { useEditorStore } from "../../store/editorStore";
+import { useHistoryStore } from "../../store/historyStore";
 import type { DraftEntryDto } from "../../types/wire";
 
 // Launch recovery prompt: a draft existing at launch means unsaved
@@ -26,12 +27,13 @@ export function CrashDraftRecovery({
     const draft = await loadDraft.mutateAsync(entry.archetypeId);
     if (!draft) return;
 
-    // Seed the editor with the draft content. The recovered state is unsaved
-    // (opens dirty) until the author saves. The draft's last-validated hash
-    // restores the badge.
+    // Recover means the draft wins: the document is overwritten even when the
+    // editor is already open, which openEditor would refuse. The recovered state
+    // is unsaved (opens dirty) until the author saves, and the draft's
+    // last-validated hash restores the badge.
     useEditorStore
       .getState()
-      .openEditor(
+      .recoverEditor(
         entry.archetypeId,
         draft.name,
         draft.graph,
@@ -39,8 +41,10 @@ export function CrashDraftRecovery({
         draft.lastValidatedHash,
         draft.projections,
         draft.controlTriggerBindings,
-        true,
       );
+    // The undo stack holds closures over the document just replaced, so an undo
+    // after recovery would write against the wrong copy.
+    useHistoryStore.getState().clear(entry.archetypeId);
     onOpenEditor(entry.archetypeId, draft.name);
     setDismissed(true);
   };

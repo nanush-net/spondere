@@ -146,7 +146,7 @@ public static class ClientServiceCollectionExtensions
     }
 
     /// <summary>Registers the services that own local files.</summary>
-    /// <remarks>The crash draft files live per device under the device root.</remarks>
+    /// <remarks>The crash draft files and the editor layout live per device under the device root.</remarks>
     /// <param name="services">The service collection to add to.</param>
     private static void AddLocalFileServices(IServiceCollection services)
     {
@@ -158,6 +158,10 @@ public static class ClientServiceCollectionExtensions
                 layout.BackupsRoot,
                 sp.GetRequiredService<ILogger<CrashDraftService>>());
         });
+
+        services.AddSingleton(sp => new EditorLayoutService(
+            sp.GetRequiredService<ClientDataLayout>().EditorLayoutFilePath,
+            sp.GetRequiredService<ILogger<EditorLayoutService>>()));
     }
 
     /// <summary>Registers the service that creates the shipped templates after a sign-in.</summary>

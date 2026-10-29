@@ -68,6 +68,19 @@ interface EditorState {
     dirty: boolean,
   ) => void;
 
+  // Overwrite an editor document from a recovered crash draft. openEditor no-ops
+  // on an editor that is already open; recovery means the draft wins, so this
+  // never no-ops. The recovered document is unsaved, so it opens dirty.
+  recoverEditor: (
+    editorKey: string,
+    name: string,
+    graph: ArchetypeGraph,
+    layout: ConfigPageLayout,
+    lastValidatedHash: string | null,
+    projections: string[] | null,
+    controlTriggerBindings: ControlTriggerBindings | null,
+  ) => void;
+
   // Close an editor (tab close).
   closeEditor: (editorKey: string) => void;
 
@@ -198,6 +211,30 @@ export const useEditorStore = create<EditorState>()((set) => ({
         }),
       };
     }),
+
+  // The draft wins: the document is replaced whole, whatever it held before.
+  recoverEditor: (
+    editorKey,
+    name,
+    graph,
+    layout,
+    lastValidatedHash,
+    projections,
+    controlTriggerBindings,
+  ) =>
+    set((s) => ({
+      editors: withDocument(s.editors, editorKey, {
+        name,
+        nodes: [...graph.nodes],
+        edges: [...graph.edges],
+        variables: [...(graph.variables ?? [])],
+        layout,
+        projections: [...(projections ?? [])],
+        controlTriggerBindings: [...(controlTriggerBindings?.bindings ?? [])],
+        isDirty: true,
+        lastValidatedHash,
+      }),
+    })),
 
   closeEditor: (editorKey) =>
     set((s) => {

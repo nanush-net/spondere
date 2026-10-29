@@ -1,13 +1,15 @@
-import { Layout, type ITabRenderValues, type TabNode } from 'flexlayout-react';
-import { useMemo } from 'react';
+import { Layout, type ITabRenderValues, type TabNode, type IJsonModel } from 'flexlayout-react';
+import { useMemo, useRef, useEffect } from 'react';
 import { createViewportModel } from '../../layout/viewportModel';
+import { fromJsonSafe, reconcilePanes } from '../../layout/layoutPersistence';
 import { renderTabIcon } from '../shell/tabIcons';
 import { useProjectionState } from '../../queries/useProjectionState';
 import { useRunStatus } from '../../queries/useRunStatus';
 import { useRoster } from '../../queries/useRoster';
 import { useInstance } from '../../queries/useInstance';
 import { useArchetype } from '../../queries/useArchetype';
-import type { EventStream, Promoted } from '../../types/wire';
+import { useSavePaneLayout } from '../../queries/useSavePaneLayout';
+import type { EventStream } from '../../types/wire';
 import { scopeKey } from '../../lib/scopeKey';
 import { ViewportHeader } from './ViewportHeader';
 import { TabComponents } from '../../layout/tabComponents';
@@ -17,14 +19,25 @@ import { ConfigUnsavedDot } from '../ui/UnsavedDot';
 import { LiveCanvasPane } from '../canvas/LiveCanvasPane';
 
 interface ViewportContentProps {
-  stream: EventStream;
-  promoted: Promoted;
+  streamId: string;
 }
 
 // The projection whose run status the header shows. A stream runs one projection
 // per id and the chat projection is the one that carries a run, so its status is
 // the stream's status. A stream without it shows none.
 const STATUS_PROJECTION_ID = 'chat';
+
+// A stream viewport tab. The tab's config carries the stream id and nothing
+// else, so the stream is resolved here from the roster - the surface that owns
+// it. A stream that is gone renders nothing; the tab is pruned with it.
+export function ViewportContent({ streamId }: ViewportContentProps) {
+  const { data: roster } = useRoster();
+  const stream = roster?.streams.find((candidate) => candidate.id === streamId);
+
+  if (!stream) return null;
+
+  return <ViewportBody stream={stream} />;
+}
 
 // Viewport content: the viewport-scoped owner of the projection subscription
 // (subscribed when the stream viewport opens, unsubscribed when it
@@ -35,19 +48,58 @@ const STATUS_PROJECTION_ID = 'chat';
 // The panes come from the archetype, not from this file: the stream's instance
 // names the archetype, and the archetype names the projections. The browser
 // never decides what a stream projects.
-export function ViewportContent({ stream, promoted }: ViewportContentProps) {
+function ViewportBody({ stream }: { stream: EventStream }) {
   const { data: instance } = useInstance(stream.instanceRef ?? '');
   const archetypeId = instance?.archetypeRef ?? '';
-  const { data: archetype } = useArchetype(archetypeId);
+  const { data: archetype, isFetched: archetypeFetched } = useArchetype(archetypeId);
 
-  const projections = archetype?.projections ?? [];
-  const model = useMemo(
-    () => createViewportModel(stream.id, projections),
-    // The projection list is the model's input; compare by value so a refetched
-    // archetype carrying the same list does not rebuild the layout.
+  // The saved arrangement is captured once, on the first build, and never read
+  // again. A roster refetch - a reconnect, for instance - delivers a new stream
+  // object carrying the arrangement as last saved; reading it here would reset
+  // the panes on screen to that saved state, throwing away whatever the user
+  // has arranged since.
+  const savedLayoutRef = useRef<IJsonModel | null | undefined>(undefined);
+
+  // The projection list arrives from the archetype query, so it is stable until
+  // that query refetches. Held here so the reconcile effect does not re-run on
+  // every render over a fresh empty array.
+  const projections = useMemo(() => archetype?.projections ?? [], [archetype]);
+  const projectionKey = projections.join('\u0000');
+
+  // Built once per stream, never rebuilt. A rebuild would re-apply the saved
+  // arrangement over the one on screen, so a projection list that changes after
+  // an archetype edit reaches the model through reconcile instead.
+  //
+  // The build waits for the archetype query to settle. On first render the
+  // projections are still empty, and a model built from them would be replaced a
+  // frame later - throwing away the arrangement restored into it. A failed fetch
+  // settles too: the viewport then builds with no projection panes rather than
+  // rendering nothing.
+  const model = useMemo(() => {
+    if (!archetypeFetched) return null;
+
+    savedLayoutRef.current = stream.paneLayout ? fromJsonSafe(stream.paneLayout) : null;
+    return createViewportModel(stream.id, projections, savedLayoutRef.current ?? undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [stream.id, projections.join('\u0000')],
-  );
+  }, [archetypeFetched, stream.id]);
+
+  // addTab and deleteTab fire onModelChange, so reconcile must not save its own
+  // output back over the arrangement it was given.
+  const reconcilingRef = useRef(false);
+
+  // Reconcile against what the archetype declares now, so an archetype edit
+  // lands in an open viewport. Also covers the first build: a restored
+  // arrangement is made to match the declared panes before it is shown.
+  useEffect(() => {
+    if (!model || !archetypeFetched) return;
+
+    reconcilingRef.current = true;
+    try {
+      reconcilePanes(model, stream.id, projections);
+    } finally {
+      reconcilingRef.current = false;
+    }
+  }, [model, archetypeFetched, stream.id, projectionKey, projections]);
 
   // The subscription fills the cache; the status is read from the projection's
   // own entry, which every push updates. Reading the subscribe result instead
@@ -55,13 +107,20 @@ export function ViewportContent({ stream, promoted }: ViewportContentProps) {
   useProjectionState(stream.id);
   const runStatus = useRunStatus(stream.id, STATUS_PROJECTION_ID);
   const assistantName = instance?.name ?? 'Assistant';
+  const savePaneLayout = useSavePaneLayout(stream.id);
+
+  if (!model) return null;
 
   return (
     <div className="viewport-content">
-      <ViewportHeader stream={stream} promoted={promoted} runStatus={runStatus} />
+      <ViewportHeader stream={stream} runStatus={runStatus} />
       <div className="viewport-flexlayout">
         <Layout
           model={model}
+          onModelChange={() => {
+            if (reconcilingRef.current) return;
+            savePaneLayout(model);
+          }}
           onRenderTab={(node: TabNode, renderValues: ITabRenderValues) => {
             renderTabIcon(node, renderValues);
 

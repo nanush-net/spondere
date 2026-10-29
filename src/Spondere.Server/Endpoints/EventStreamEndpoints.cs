@@ -25,6 +25,7 @@ internal static class EventStreamEndpoints
         app.MapGet("/streams", ListAsync);
         app.MapGet("/streams/{eventStreamId}", ReadAsync);
         app.MapPost("/streams/{eventStreamId}/rename", RenameAsync);
+        app.MapPost("/streams/{eventStreamId}/layout", UpdateLayoutAsync);
         app.MapPost("/streams/{eventStreamId}/append", AppendAsync);
         app.MapGet("/streams/{eventStreamId}/read-after/{seq}", ReadAfterAsync);
         app.MapGet("/streams/{eventStreamId}/read-all", ReadAllAsync);
@@ -74,6 +75,19 @@ internal static class EventStreamEndpoints
         string userId = AuthTokenValidator.UserIdOf(context);
         EventStream? renamed = await service.RenameAsync(userId, eventStreamId, request.Name, cancellationToken);
         return renamed is not null ? Results.Json(renamed) : Results.NotFound();
+    }
+
+    private static async Task<IResult> UpdateLayoutAsync(
+        string eventStreamId,
+        UpdateLayoutRequest request,
+        EventStreamService service,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        string userId = AuthTokenValidator.UserIdOf(context);
+        EventStream? updated = await service.UpdatePaneLayoutAsync(
+            userId, eventStreamId, request.PaneLayout, cancellationToken);
+        return updated is not null ? Results.Json(updated) : Results.NotFound();
     }
 
     private static async Task<IResult> AppendAsync(
@@ -156,5 +170,13 @@ internal static class EventStreamEndpoints
     {
         /// <summary>The stream's new display name.</summary>
         public string Name { get; set; } = string.Empty;
+    }
+
+    /// <summary>The request body for saving a stream's pane arrangement.</summary>
+    /// <remarks>Only the layout is caller-supplied; the service preserves the entity's other fields.</remarks>
+    private sealed class UpdateLayoutRequest
+    {
+        /// <summary>The arrangement as an opaque JSON string, or null to clear it.</summary>
+        public string? PaneLayout { get; set; }
     }
 }

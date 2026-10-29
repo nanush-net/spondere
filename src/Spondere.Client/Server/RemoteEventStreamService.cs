@@ -67,6 +67,27 @@ internal sealed class RemoteEventStreamService
         return JsonSerializer.Deserialize<EventStream>(response, SpondereJson.Options);
     }
 
+    /// <summary>Saves a stream's pane arrangement.</summary>
+    /// <remarks>The server mutates the metadata entity and preserves its other fields.</remarks>
+    /// <param name="eventStreamId">Id of the stream to update.</param>
+    /// <param name="paneLayout">The arrangement as an opaque JSON string, or null to clear it.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The updated stream, or null when the stream does not exist.</returns>
+    /// <exception cref="System.Net.Http.HttpRequestException">The response reports a failure status other than not found.</exception>
+    internal async Task<EventStream?> UpdatePaneLayoutAsync(
+        string eventStreamId,
+        string? paneLayout,
+        CancellationToken cancellationToken)
+    {
+        string body = JsonSerializer.Serialize(new { pane_layout = paneLayout }, SpondereJson.Options);
+        string? response = await _transport.TryPostAsync($"/streams/{eventStreamId}/layout", body, cancellationToken);
+
+        if (response is null)
+            return null;
+
+        return JsonSerializer.Deserialize<EventStream>(response, SpondereJson.Options);
+    }
+
     /// <summary>Reads a stream's metadata.</summary>
     /// <param name="eventStreamId">Id of the stream to read.</param>
     /// <param name="cancellationToken">Cancels the request.</param>

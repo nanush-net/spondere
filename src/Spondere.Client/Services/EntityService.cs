@@ -346,6 +346,22 @@ public sealed class EntityService
         return renamed;
     }
 
+    /// <summary>Saves an event stream's pane arrangement.</summary>
+    /// <remarks>
+    /// The arrangement is view state the user set, so it is written to the stream entity rather than kept beside it.
+    /// No event is raised: the browser that saved it already shows it, and a second browser picking up a stale
+    /// arrangement is rare enough to leave until a notifier exists.
+    /// </remarks>
+    /// <param name="eventStreamId">Id of the stream to update.</param>
+    /// <param name="paneLayout">The arrangement as an opaque JSON string, or null to clear it.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The updated stream, or null when it no longer exists, as a concurrent delete leaves it.</returns>
+    public Task<EventStream?> UpdateEventStreamPaneLayoutAsync(
+        string eventStreamId,
+        string? paneLayout,
+        CancellationToken cancellationToken)
+        => _eventStreamService.UpdatePaneLayoutAsync(eventStreamId, paneLayout, cancellationToken);
+
     /// <summary>Deletes an event stream's metadata entity.</summary>
     /// <remarks>The tape file remains on disk, because the audit trail is immutable. Raises the stream-deleted event so the roster can drop it.</remarks>
     /// <param name="eventStreamId">Id of the stream to delete.</param>

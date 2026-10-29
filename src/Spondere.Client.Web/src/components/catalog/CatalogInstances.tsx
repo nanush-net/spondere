@@ -9,7 +9,7 @@ import { groupBy } from '../../lib/groupBy';
 import type { EventStream, Promoted } from '../../types/wire';
 
 interface CatalogInstancesProps {
-  onOpenStream: (stream: EventStream, promoted: Promoted) => void;
+  onOpenStream: (stream: EventStream) => void;
   onOpenConfig: (instanceId: string, archetypeId: string, title: string) => void;
   onOpenArchetype: (archetypeId: string) => void;
   highlightedInstanceId: string | null;

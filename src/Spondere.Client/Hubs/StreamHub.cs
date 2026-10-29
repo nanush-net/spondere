@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.SignalR;
 using Spondere.Client.Projections;
 using Spondere.Client.Services;
 using Spondere.Core.Config;
+using Spondere.Core.Entities;
 
 namespace Spondere.Client.Hubs;
 
@@ -17,12 +18,18 @@ public sealed class StreamHub : Hub
     private readonly ProjectionService _projectionService;
     private readonly RunService _runService;
     private readonly StreamConfigService _streamConfigService;
+    private readonly EntityService _entityService;
 
-    public StreamHub(ProjectionService projectionService, RunService runService, StreamConfigService streamConfigService)
+    public StreamHub(
+        ProjectionService projectionService,
+        RunService runService,
+        StreamConfigService streamConfigService,
+        EntityService entityService)
     {
         _projectionService = projectionService;
         _runService = runService;
         _streamConfigService = streamConfigService;
+        _entityService = entityService;
     }
 
     /// <summary>Joins the stream's group, activates its projections, and returns their current state.</summary>
@@ -80,6 +87,19 @@ public sealed class StreamHub : Hub
         _runService.StopRun(streamId);
         return Task.CompletedTask;
     }
+
+    /// <summary>Saves the arrangement of the panes inside a stream's viewport.</summary>
+    /// <remarks>
+    /// The layout is opaque here: the browser serializes its model and sends the string, and nothing in this
+    /// process reads inside it. It rides the stream entity because it is an arrangement of panes the archetype
+    /// declares, not a standalone document.
+    /// </remarks>
+    /// <param name="streamId">Id of the stream to update.</param>
+    /// <param name="paneLayout">The arrangement as an opaque JSON string, or null to clear it.</param>
+    /// <returns>The updated stream, or null when it no longer exists.</returns>
+    public Task<EventStream?> UpdateStreamPaneLayout(string streamId, string? paneLayout)
+        => _entityService.UpdateEventStreamPaneLayoutAsync(
+            streamId, paneLayout, Context.ConnectionAborted);
 
     /// <summary>Gets a stream's effective config.</summary>
     /// <returns>The base profile, the recorded overrides, and the effective profile. Never null.</returns>

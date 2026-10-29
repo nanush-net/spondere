@@ -1,60 +1,30 @@
-import {
-  Layout,
-  Actions,
-  DockLocation,
-  TabNode,
-  type IJsonTabNode,
-  type Model,
-  type ITabRenderValues,
-} from 'flexlayout-react';
+import { Actions, TabNode, type Model } from 'flexlayout-react';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { TooltipProvider } from '@radix-ui/react-tooltip';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TopBar } from './TopBar';
 import { IconBar } from './IconBar';
 import { CATALOG_ENTITIES, type CatalogEntity } from './catalogEntities';
-import { RosterPanel } from '../roster/RosterPanel';
 import { StatusBar } from './StatusBar';
-import { ViewportContent } from '../viewport/ViewportContent';
 import { ViewportTabSync } from '../viewport/ViewportTabSync';
-import { InstanceConfigPage } from '../config/InstanceConfigPage';
-import { ConfigUnsavedDot, ArchetypeUnsavedDot } from '../ui/UnsavedDot';
-import { AdminViewport } from '../admin/AdminViewport';
-import { ArchetypesViewport } from '../catalog/ArchetypesViewport';
-import { InstancesViewport } from '../catalog/InstancesViewport';
-import { PoolsViewport } from '../catalog/PoolsViewport';
-import { ArchetypeEditorViewport } from '../canvas/ArchetypeEditorViewport';
-import { renderTabIcon } from './tabIcons';
+import { OuterLayout } from './OuterLayout';
 import { CloseGuardHost } from './CloseGuardHost';
 import { CrashDraftRecovery } from '../canvas/CrashDraftRecovery';
 import { createOuterModel } from '../../layout/outerModel';
+import { fromJsonSafe, pruneOuter } from '../../layout/layoutPersistence';
+import { openTab } from '../../layout/tabs';
 import { TabComponents } from '../../layout/tabComponents';
 import { useCatalogNavStore } from '../../store/catalogNavStore';
-import { scopeKey } from '../../lib/scopeKey';
 import { HubProvider, useHubs } from '../../connection/HubContext';
 import { useRoster } from '../../queries/useRoster';
-import type { EventStream, Promoted } from '../../types/wire';
+import { useInstances } from '../../queries/useInstances';
+import { useArchetypes } from '../../queries/useArchetypes';
+import type { EditorLayoutDto, EventStream } from '../../types/wire';
 import '../../styles/global.css';
 
-// Find-or-create a FlexLayout tab. If the tab exists, select it. Otherwise add
-// it to the active tabset (or the first tabset). No-op when no tabset exists.
-function openTab(model: Model, tab: IJsonTabNode): void {
-  const tabId = tab.id ?? '';
-  if (tabId) {
-    const existing = model.getNodeById(tabId);
-    if (existing) {
-      model.doAction(Actions.selectTab(tabId));
-      return;
-    }
-  }
-
-  const activeTabset = model.getActiveTabset();
-  const tabsetId =
-    activeTabset?.getId() ?? model.getRootRow()?.getChildren()[0]?.getId();
-  if (!tabsetId) return;
-
-  model.doAction(Actions.addTab(tab, tabsetId, DockLocation.CENTER, -1));
-}
+// Debounce window for the layout save. onModelChange fires per drag frame, so
+// the write follows the gesture rather than every step of it.
+const LAYOUT_SAVE_DEBOUNCE_MS = 500;
 
 // Whether the roster border tab is currently shown. FlexLayout hides a border
 // tab by deselecting it (the tab element gets display: none); selecting it
@@ -76,15 +46,6 @@ function selectedTabId(model: Model): string | null {
 }
 
 export function App() {
-  const [model] = useState<Model>(() => createOuterModel());
-  const modelRef = useRef(model);
-  modelRef.current = model;
-  // The one close path. CloseGuardHost fills this with the guard's close
-  // request; the Layout's onAction and the middle-click handler both call it.
-  const closeRequestRef = useRef<((tabId: string) => void) | null>(null);
-  const getModel = useCallback(() => modelRef.current, []);
-  const [rosterVisible, setRosterVisible] = useState(() => isRosterVisible(model));
-  const [selectedTab, setSelectedTab] = useState<string | null>(() => selectedTabId(model));
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -97,37 +58,151 @@ export function App() {
       }),
   );
 
-  // Toggle the roster border. selectTab flips the border's selected tab between
-  // shown and hidden.
-  const toggleRoster = useCallback(() => {
-    modelRef.current.doAction(Actions.selectTab('roster-tab'));
+  return (
+    <QueryClientProvider client={queryClient}>
+      <HubProvider queryClient={queryClient}>
+        <AppShell />
+      </HubProvider>
+    </QueryClientProvider>
+  );
+}
+
+// The shell. It owns the outer layout model: builds it from the saved layout
+// once the layout file and the roster are both in, saves it after each change,
+// and prunes tabs whose entity is gone. Everything that closes over the model
+// lives here, because a model the children hold separately would drift from the
+// one being saved.
+function AppShell() {
+  const { roster } = useHubs();
+  const { data: rosterData, isFetched: rosterFetched } = useRoster();
+  const { data: instances } = useInstances();
+  const { data: archetypes } = useArchetypes();
+
+  const [model, setModel] = useState<Model | null>(null);
+  const modelRef = useRef<Model | null>(null);
+
+  // The read settled, so a save can no longer write over a layout it never saw.
+  // It is set when the read returns and when it fails, never before: a failed
+  // read means this session starts from the factory layout, and the first
+  // change the user makes is then worth saving like any other.
+  const readSettledRef = useRef(false);
+  // addTab and deleteTab fire onModelChange, so prune's own output must not be
+  // saved back.
+  const suppressSaveRef = useRef(false);
+  const saveTimerRef = useRef<number | null>(null);
+
+  const [rosterVisible, setRosterVisible] = useState(false);
+  const [selectedTab, setSelectedTab] = useState<string | null>(null);
+  const closeRequestRef = useRef<((tabId: string) => void) | null>(null);
+
+  // The model exists once this component has rendered its layout. Every caller
+  // below runs from a rendered child, so a missing model is a wiring defect.
+  const requireModel = useCallback((): Model => {
+    const current = modelRef.current;
+    if (!current) throw new Error('The shell rendered before its layout model was built.');
+    return current;
+  }, []);
+
+  // Build the model once, from the saved layout and the roster. The roster is
+  // waited on because a restored viewport tab is only known to be renderable
+  // once the roster names its stream.
+  useEffect(() => {
+    if (modelRef.current || !rosterFetched) return;
+
+    const build = (savedLayout: string | null) => {
+      const saved = savedLayout ? fromJsonSafe(savedLayout) : null;
+      const built = createOuterModel(saved ?? undefined);
+      modelRef.current = built;
+      setModel(built);
+      setRosterVisible(isRosterVisible(built));
+      setSelectedTab(selectedTabId(built));
+    };
+
+    void roster
+      .invoke<EditorLayoutDto | null>('GetEditorLayout')
+      .then((saved) => {
+        build(saved?.outerLayout ?? null);
+        readSettledRef.current = true;
+      })
+      .catch(() => {
+        // The layout could not be read, so this session opens on the factory
+        // layout. Saves turn on with it: nothing was read, so there is no saved
+        // layout left to protect, and the user's next arrangement is the one
+        // worth keeping.
+        build(null);
+        readSettledRef.current = true;
+      });
+  }, [roster, rosterFetched]);
+
+  // Drop tabs whose stream, instance, or archetype is gone. Runs by action, once
+  // per data arrival and once when the model lands; FlexLayout removes a tabset
+  // emptied by a delete.
+  useEffect(() => {
+    if (!model || !rosterData || !instances || !archetypes) return;
+
+    suppressSaveRef.current = true;
+    try {
+      pruneOuter(model, {
+        streamIds: new Set(rosterData.streams.map((stream) => stream.id)),
+        instanceIds: new Set(instances.map((instance) => instance.id)),
+        archetypeIds: new Set(archetypes.map((archetype) => archetype.id)),
+      });
+    } finally {
+      suppressSaveRef.current = false;
+    }
+  }, [model, rosterData, instances, archetypes]);
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
+    };
   }, []);
 
   // Re-derive roster visibility and the selected tab after every layout action
   // (selectTab toggles the border). setState bails when the value is unchanged,
-  // so this stays cheap.
+  // so this stays cheap. The same callback debounces the save.
   const handleModelChange = useCallback(() => {
-    setRosterVisible(isRosterVisible(modelRef.current));
-    setSelectedTab(selectedTabId(modelRef.current));
-  }, []);
+    const current = modelRef.current;
+    if (!current) return;
 
-  // Open a viewport tab for a stream. If the tab already exists, select it.
-  // The stream and promoted data are passed via the tab config for the
-  // factory to read when rendering.
-  const openViewport = useCallback((stream: EventStream, promoted: Promoted) => {
-    openTab(modelRef.current, {
-      type: 'tab',
-      name: stream.name,
-      component: TabComponents.viewport,
-      id: `stream-${stream.id}`,
-      config: { stream, promoted },
-    });
-  }, []);
+    setRosterVisible(isRosterVisible(current));
+    setSelectedTab(selectedTabId(current));
+
+    if (!readSettledRef.current || suppressSaveRef.current) return;
+
+    if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(() => {
+      saveTimerRef.current = null;
+      void roster.invoke('SaveEditorLayout', JSON.stringify(current.toJson()));
+    }, LAYOUT_SAVE_DEBOUNCE_MS);
+  }, [roster]);
+
+  // Toggle the roster border. selectTab flips the border's selected tab between
+  // shown and hidden.
+  const toggleRoster = useCallback(() => {
+    requireModel().doAction(Actions.selectTab('roster-tab'));
+  }, [requireModel]);
+
+  // Open a viewport tab for a stream. If the tab already exists, select it. The
+  // config carries the stream id alone: the tab resolves the stream from the
+  // roster, so the layout holds no copy of it.
+  const openViewport = useCallback(
+    (stream: EventStream) => {
+      openTab(requireModel(), {
+        type: 'tab',
+        name: stream.name,
+        component: TabComponents.viewport,
+        id: `stream-${stream.id}`,
+        config: { streamId: stream.id },
+      });
+    },
+    [requireModel],
+  );
 
   // Open an instance config viewport (outer tab). One tab per instance.
   const openConfigViewport = useCallback(
     (instanceId: string, archetypeId: string, title: string) => {
-      openTab(modelRef.current, {
+      openTab(requireModel(), {
         type: 'tab',
         name: `Config: ${title}`,
         component: TabComponents.config,
@@ -135,42 +210,48 @@ export function App() {
         config: { instanceId, archetypeId, title },
       });
     },
-    [],
+    [requireModel],
   );
 
   // Open the admin viewport (outer tab). Single tab.
   const openAdminViewport = useCallback(() => {
-    openTab(modelRef.current, {
+    openTab(requireModel(), {
       type: 'tab',
       name: 'Admin',
       component: TabComponents.admin,
       id: ADMIN_TAB_ID,
     });
-  }, []);
+  }, [requireModel]);
 
   // Open a catalog entity's viewport (outer tab). One tab per entity; the tab
   // id is stable, so a second click selects the open tab rather than adding a
   // duplicate. The catalog itself is not a tab - the entity is the surface.
-  const openCatalogEntity = useCallback((entity: CatalogEntity) => {
-    openTab(modelRef.current, {
-      type: 'tab',
-      name: entity.label,
-      component: entity.component,
-      id: entity.tabId,
-    });
-  }, []);
+  const openCatalogEntity = useCallback(
+    (entity: CatalogEntity) => {
+      openTab(requireModel(), {
+        type: 'tab',
+        name: entity.label,
+        component: entity.component,
+        id: entity.tabId,
+      });
+    },
+    [requireModel],
+  );
 
   // Cross-pane navigation: from an instance to its archetype. Switches to the
   // Archetypes viewport and blinks the row, so the destination is findable.
-  const showArchetype = useCallback((archetypeId: string) => {
-    const entity = CATALOG_ENTITIES.find(
-      (candidate) => candidate.component === TabComponents.catalogArchetypes,
-    );
-    if (!entity) return;
+  const showArchetype = useCallback(
+    (archetypeId: string) => {
+      const entity = CATALOG_ENTITIES.find(
+        (candidate) => candidate.component === TabComponents.catalogArchetypes,
+      );
+      if (!entity) return;
 
-    openCatalogEntity(entity);
-    useCatalogNavStore.getState().highlightArchetype(archetypeId);
-  }, [openCatalogEntity]);
+      openCatalogEntity(entity);
+      useCatalogNavStore.getState().highlightArchetype(archetypeId);
+    },
+    [openCatalogEntity],
+  );
 
   // Switch to the Instances viewport scoped to one archetype. The filter is
   // set before the tab opens, so the destination renders already scoped rather
@@ -192,7 +273,7 @@ export function App() {
   // already exists before the editor opens.
   const openArchetypeEditor = useCallback(
     (archetypeId: string, name: string) => {
-      openTab(modelRef.current, {
+      openTab(requireModel(), {
         type: 'tab',
         name: name || 'Untitled',
         component: TabComponents.archetypeEditor,
@@ -200,160 +281,49 @@ export function App() {
         config: { archetypeId },
       });
     },
-    [],
+    [requireModel],
   );
 
+  // Nothing renders until the model is built, so the layout is restored before
+  // the first render rather than being replaced one frame later.
+  if (!model) return null;
+
   return (
-    <QueryClientProvider client={queryClient}>
-      <HubProvider queryClient={queryClient}>
-        <CloseGuardHost getModel={getModel} closeRequestRef={closeRequestRef} />
-        <CrashDraftRecovery
-          onOpenEditor={(archetypeId, name) => openArchetypeEditor(archetypeId, name)}
-        />
-        <AutoLanding openViewport={openViewport} />
-        <TooltipProvider delayDuration={400}>
-          <div className="app-shell">
-            <TopBar />
-            <div className="app-shell-middle">
-              <IconBar
-                rosterVisible={rosterVisible}
-                onToggleRoster={toggleRoster}
-                selectedTabId={selectedTab}
-                onOpenCatalogEntity={openCatalogEntity}
-                onOpenAdmin={openAdminViewport}
+    <>
+      <CloseGuardHost getModel={requireModel} closeRequestRef={closeRequestRef} />
+      <CrashDraftRecovery
+        onOpenEditor={(archetypeId, name) => openArchetypeEditor(archetypeId, name)}
+      />
+      <AutoLanding openViewport={openViewport} />
+      <TooltipProvider delayDuration={400}>
+        <div className="app-shell">
+          <TopBar />
+          <div className="app-shell-middle">
+            <IconBar
+              rosterVisible={rosterVisible}
+              onToggleRoster={toggleRoster}
+              selectedTabId={selectedTab}
+              onOpenCatalogEntity={openCatalogEntity}
+              onOpenAdmin={openAdminViewport}
+            />
+            <div className="app-shell-flexlayout">
+              <OuterLayout
+                model={model}
+                closeRequestRef={closeRequestRef}
+                onModelChange={handleModelChange}
+                onOpenStream={openViewport}
+                onOpenConfig={openConfigViewport}
+                onOpenArchetypeEditor={openArchetypeEditor}
+                onShowArchetype={showArchetype}
+                onShowInstancesOfArchetype={showInstancesOfArchetype}
               />
-              <div className="app-shell-flexlayout">
-                <Layout
-                  model={model}
-                  onAction={(action) => {
-                    // Every tab close routes through the one guard: halt the
-                    // action here, the guard closes (or prompts) instead.
-                    if (action.type === Actions.DELETE_TAB) {
-                      closeRequestRef.current?.(action.data.node);
-                      return undefined;
-                    }
-                    return action;
-                  }}
-                  onModelChange={handleModelChange}
-                  onRenderTab={(node: TabNode, renderValues: ITabRenderValues) => {
-                    renderTabIcon(node, renderValues);
-
-                    // Unsaved-changes indicator on the config viewport tab.
-                    // The dot subscribes to the store itself, so it
-                    // updates without re-rendering the layout.
-                    const config = node.getConfig();
-                    if (node.getComponent() === TabComponents.config && config?.instanceId) {
-                      renderValues.buttons.push(
-                        <ConfigUnsavedDot key="unsaved" scopeKey={scopeKey('instance', config.instanceId)} />,
-                      );
-                    }
-
-                    // Unsaved-changes indicator on the archetype editor tab - the
-                    // same dot, reading the editor document's dirty flag.
-                    if (node.getComponent() === TabComponents.archetypeEditor && config?.archetypeId) {
-                      renderValues.buttons.push(
-                        <ArchetypeUnsavedDot key="unsaved" editorKey={config.archetypeId} />,
-                      );
-                    }
-                  }}
-                  onAuxMouseClick={(node, event) => {
-                    // Middle-click closes a viewport tab (the same as the X).
-                    // Only the outer layout wires this - pane tabs inside a
-                    // stream viewport are untouched. Non-closeable tabs (the
-                    // roster border) are skipped.
-                    if (event.button !== 1) return;
-                    if (node instanceof TabNode && node.isCloseable()) {
-                      closeRequestRef.current?.(node.getId());
-                    }
-                  }}
-                  factory={(node) => {
-                    const component = node.getComponent();
-
-                    if (component === TabComponents.roster) {
-                      return (
-                        <RosterPanel
-                          onOpenStream={openViewport}
-                          onOpenConfig={openConfigViewport}
-                        />
-                      );
-                    }
-
-                    if (component === TabComponents.viewport) {
-                      const config = node.getConfig();
-                      if (config?.stream && config?.promoted) {
-                        return (
-                          <ViewportContent
-                            stream={config.stream}
-                            promoted={config.promoted}
-                          />
-                        );
-                      }
-                    }
-
-                    if (component === TabComponents.config) {
-                      const config = node.getConfig();
-                      if (config?.instanceId && config?.archetypeId) {
-                        return (
-                          <InstanceConfigPage
-                            instanceId={config.instanceId}
-                            archetypeId={config.archetypeId}
-                            title={config.title}
-                            onOpenArchetype={openArchetypeEditor}
-                          />
-                        );
-                      }
-                    }
-
-                    if (component === TabComponents.admin) {
-                      return <AdminViewport />;
-                    }
-
-                    if (component === TabComponents.catalogArchetypes) {
-                      return (
-                        <ArchetypesViewport
-                          onShowInstancesOfArchetype={showInstancesOfArchetype}
-                          onOpenArchetypeEditor={openArchetypeEditor}
-                        />
-                      );
-                    }
-
-                    if (component === TabComponents.catalogInstances) {
-                      return (
-                        <InstancesViewport
-                          onOpenStream={openViewport}
-                          onOpenConfig={openConfigViewport}
-                          onOpenArchetype={showArchetype}
-                        />
-                      );
-                    }
-
-                    if (component === TabComponents.catalogPools) {
-                      return <PoolsViewport />;
-                    }
-
-                    if (component === TabComponents.archetypeEditor) {
-                      const config = node.getConfig();
-                      if (config?.archetypeId) {
-                        return (
-                          <ArchetypeEditorViewport
-                            archetypeId={config.archetypeId}
-                            onOpenEditor={openArchetypeEditor}
-                          />
-                        );
-                      }
-                    }
-
-                    return <div>Unknown component: {component}</div>;
-                  }}
-                />
-              </div>
             </div>
-            <ViewportTabSync model={model} />
-            <StatusBar />
           </div>
-        </TooltipProvider>
-      </HubProvider>
-    </QueryClientProvider>
+          <ViewportTabSync model={model} />
+          <StatusBar />
+        </div>
+      </TooltipProvider>
+    </>
   );
 }
 
@@ -361,12 +331,11 @@ export function App() {
 // yet and promoted entries exist, create a stream for the first promoted
 // instance and open its viewport. Streams are the durable signal: once any
 // stream exists this is not a first run. Lives inside HubProvider so it can
-// read the roster and reach the hub. Interim - replaced by layout save/load.
-// Renders nothing.
+// read the roster and reach the hub. Renders nothing.
 function AutoLanding({
   openViewport,
 }: {
-  openViewport: (stream: EventStream, promoted: Promoted) => void;
+  openViewport: (stream: EventStream) => void;
 }) {
   const { roster } = useHubs();
   const { data: rosterData } = useRoster();
@@ -384,7 +353,7 @@ function AutoLanding({
     const firstPromoted = rosterData.promoted[0];
     void roster
       .invoke<EventStream>("CreateStream", "First run", firstPromoted.instanceRef)
-      .then((stream) => openViewport(stream, firstPromoted));
+      .then((stream) => openViewport(stream));
   }, [rosterData, roster, openViewport]);
 
   return null;

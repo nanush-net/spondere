@@ -89,7 +89,7 @@ internal sealed class EventStreamService
     }
 
     /// <summary>Renames a stream.</summary>
-    /// <remarks>Reads the metadata entity, changes its name, and writes it back, preserving the instance reference.</remarks>
+    /// <remarks>Reads the metadata entity, changes its name, and writes it back, preserving every other field.</remarks>
     /// <param name="userId">Id of the user the stream belongs to.</param>
     /// <param name="eventStreamId">Id of the stream to rename.</param>
     /// <param name="name">The new display name.</param>
@@ -107,8 +107,31 @@ internal sealed class EventStreamService
         if (existing is null)
             return null;
 
-        EventStream renamed = new(existing.Id, name, existing.InstanceRef);
+        EventStream renamed = new(existing.Id, name, existing.InstanceRef, existing.PaneLayout);
         return await entityStore.UpdateAsync(renamed, cancellationToken);
+    }
+
+    /// <summary>Saves a stream's pane arrangement.</summary>
+    /// <remarks>Reads the metadata entity, replaces its pane layout, and writes it back, preserving every other field.</remarks>
+    /// <param name="userId">Id of the user the stream belongs to.</param>
+    /// <param name="eventStreamId">Id of the stream to update.</param>
+    /// <param name="paneLayout">The arrangement as an opaque JSON string, or null to clear it.</param>
+    /// <param name="cancellationToken">Cancels the read and the write.</param>
+    /// <returns>The updated stream, or null when the stream does not exist, as a concurrent delete leaves it.</returns>
+    internal async ValueTask<EventStream?> UpdatePaneLayoutAsync(
+        string userId,
+        string eventStreamId,
+        string? paneLayout,
+        CancellationToken cancellationToken)
+    {
+        IEntityStore<EventStream> entityStore = _storeRegistry.GetEventStreamStore(userId);
+        EventStream? existing = await entityStore.ReadAsync(eventStreamId, cancellationToken);
+
+        if (existing is null)
+            return null;
+
+        EventStream updated = new(existing.Id, existing.Name, existing.InstanceRef, paneLayout);
+        return await entityStore.UpdateAsync(updated, cancellationToken);
     }
 
     /// <summary>Lists a user's streams.</summary>

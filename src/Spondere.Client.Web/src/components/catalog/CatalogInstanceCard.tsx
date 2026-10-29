@@ -27,7 +27,7 @@ interface CatalogInstanceCardProps {
   instance: Instance;
   promoted: Promoted | null;
   streams: EventStream[];
-  onOpenStream: (stream: EventStream, promoted: Promoted) => void;
+  onOpenStream: (stream: EventStream) => void;
   onOpenConfig: (instanceId: string, archetypeId: string, title: string) => void;
   archetypeName?: string;
   onOpenArchetype?: () => void;
@@ -81,9 +81,11 @@ export function CatalogInstanceCard({
     setExpanded(true);
   };
 
+  // Opening a stream puts its instance on the roster: the roster is the live
+  // surface, and a viewport opened from the catalog belongs there too.
   const handleOpenStream = async (stream: EventStream) => {
-    const promotedEntry = await ensurePromoted();
-    onOpenStream(stream, promotedEntry);
+    await ensurePromoted();
+    onOpenStream(stream);
   };
 
   const handlePromote = async () => {

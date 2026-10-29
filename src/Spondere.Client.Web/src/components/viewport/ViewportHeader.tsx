@@ -1,5 +1,4 @@
-import type { EventStream, Promoted } from '../../types/wire';
-import { useStreamName } from '../../queries/useStreamName';
+import type { EventStream } from '../../types/wire';
 import { useInstance } from '../../queries/useInstance';
 import { useStreamConfigIssues } from '../../queries/useStreamConfigIssues';
 import { useHubs } from '../../connection/HubContext';
@@ -10,18 +9,16 @@ import { RuntimeToggleButton } from '../ui/RuntimeToggleButton';
 
 interface ViewportHeaderProps {
   stream: EventStream;
-  promoted: Promoted;
   runStatus: string | null;
 }
 
 // Viewport header: the "Stream" title, then the stream and instance context,
 // each as an eyebrow over its name, followed by the stream's run status pill as
-// a further block. The stream name is editable in place and reads
-// the live name from the roster cache.
-export function ViewportHeader({ stream, promoted, runStatus }: ViewportHeaderProps) {
+// a further block. The stream name is editable in place; it is the roster's
+// entry, which the rename push replaces.
+export function ViewportHeader({ stream, runStatus }: ViewportHeaderProps) {
   const { roster } = useHubs();
-  const streamName = useStreamName(stream.id, stream.name);
-  const { data: instance } = useInstance(promoted.instanceRef);
+  const { data: instance } = useInstance(stream.instanceRef ?? '');
   const instanceName = instance?.name ?? 'Unnamed instance';
   // Structural validation of the stream's effective profile (base + overrides).
   // Warns when an override left the config invalid, mirroring the catalog's
@@ -35,7 +32,7 @@ export function ViewportHeader({ stream, promoted, runStatus }: ViewportHeaderPr
       <div className="viewport-header-field">
         <span className="viewport-header-eyebrow">Stream Name</span>
         <EditableName
-          value={streamName}
+          value={stream.name}
           onCommit={(next) => roster.invoke('RenameStream', stream.id, next)}
           className="viewport-header-name"
         />

@@ -1,9 +1,9 @@
 import { CatalogInstances } from './CatalogInstances';
 import { useCatalogNavStore } from '../../store/catalogNavStore';
-import type { EventStream, Promoted } from '../../types/wire';
+import type { EventStream } from '../../types/wire';
 
 interface InstancesViewportProps {
-  onOpenStream: (stream: EventStream, promoted: Promoted) => void;
+  onOpenStream: (stream: EventStream) => void;
   onOpenConfig: (instanceId: string, archetypeId: string, title: string) => void;
   // Switch to the Archetypes viewport and blink the given archetype.
   onOpenArchetype: (archetypeId: string) => void;
