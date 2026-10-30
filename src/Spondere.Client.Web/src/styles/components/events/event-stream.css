@@ -1,0 +1,329 @@
+/* Spondere UI - Event stream pane */
+
+/* The row's own left inset before its grid starts: the shared chip's horizontal
+   padding, the caret, and the gap after it. Declared on the pane so both the rows
+   and the table header read the same value; the header has no caret, so it pays
+   the inset itself to keep its labels over the columns. */
+.events-pane {
+  --event-row-inset: calc(0.5rem + 12px + 0.35rem);
+}
+
+/* The pane: the column labels above, the scrolling list below. The header is a
+   sibling of the scroll container rather than a sticky child of it, so it cannot
+   move with the list - no scroll position, however deep, reaches it. */
+.events-pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  background: var(--color-bg-0);
+}
+
+/* The list. One column, top to bottom, in tape order. No auto-scroll: the pane
+   never moves under a reader who is looking at an older event.
+   Rows are `flex: none` so the list scrolls instead of compressing: a row's height
+   is its content's height, and the overflow goes to the scrollbar. */
+.events-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-s);
+}
+
+/* One event. The header sits one elevation above the body, so the line reads as
+   the event's face and the body as what it opens onto. */
+.event-row {
+  flex: 0 0 auto;
+  border: 1px solid var(--color-hairline);
+  background: var(--color-bg-1);
+}
+
+/* The header is a button, and a button centers its text by default - the browser's
+   own rule, which the app's reset does not override. Every cell below inherits
+   that, so the alignment is set here, at the element it starts from. */
+.event-row .collapsible-chip-header {
+  padding: 0.25rem 0.5rem;
+  background: var(--color-bg-2);
+  text-align: left;
+  transition: background 0.12s;
+}
+
+/* Hover feedback on the row's face, the same wash the roster rows use. */
+.event-row .collapsible-chip-header:hover {
+  background: var(--color-info-wash);
+}
+
+.event-row .collapsible-chip-content {
+  background: var(--color-bg-1);
+}
+
+/* The column tracks, shared by the table header and every row so the two cannot
+   drift apart. Outcome, event, node name, node type, time, seq. The name flexes
+   wider than the type: a name is the author's label and the type is a fixed
+   vocabulary, so the name is the one that needs room. */
+.event-table-header,
+.event-row .collapsible-chip-header-content {
+  display: grid;
+  grid-template-columns:
+    12px
+    minmax(0, 1.3fr)
+    minmax(0, 1fr)
+    minmax(0, 0.8fr)
+    4.5rem
+    5.25rem
+    3.25rem;
+  align-items: center;
+  gap: var(--space-m);
+}
+
+/* The column labels. Outside the scroll container, so they hold their place while
+   the list scrolls under them. The padding matches the list's, so each heading
+   sits over its column. */
+.event-table-header {
+  flex: 0 0 auto;
+  /* A row's grid starts after the collapsible caret; the header has no caret, so
+     it pays the same inset in padding to keep each label over its column. */
+  padding: var(--space-s) var(--space-s) var(--space-xs)
+    calc(var(--space-s) + var(--event-row-inset));
+  background: var(--color-bg-1);
+  border-bottom: 1px solid var(--color-hairline);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-eyebrow);
+  letter-spacing: var(--letter-spacing-s);
+  color: var(--color-text-subtle);
+  text-align: left;
+}
+
+/* Nothing to list. Centred in the pane below the header, so an empty stream reads
+   as an empty table rather than as a blank surface. */
+.events-pane-empty {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+}
+
+/* The event type: the row's anchor, left-aligned, colored by who emits it.
+   Structural events are the engine's own lifecycle; semantic events are a node's
+   choice. The hue carries that difference, so the line needs no second column. */
+.event-row-type {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  letter-spacing: var(--letter-spacing-s);
+}
+
+.event-row-type--structural {
+  color: var(--color-info);
+}
+
+.event-row-type--semantic {
+  color: var(--color-detail);
+}
+
+/* The node the event belongs to: the type is a fixed vocabulary, the name is the
+   author's label. Both are one line; the name truncates first. */
+.event-row-node-type {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-text-subtle);
+}
+
+.event-row-node-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-body);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-text-muted);
+}
+
+.event-row-time,
+.event-row-seq {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-text-subtle);
+  white-space: nowrap;
+}
+
+/* Every column reads left-aligned inside its own track, so a value starts at the
+   same edge on every row. Stated on the cells as well as the header: a cell that
+   wraps or carries its own type scale would otherwise re-inherit the button's
+   centering. */
+.event-row-type,
+.event-row-node-type,
+.event-row-node-name,
+.event-row-content,
+.event-row-time,
+.event-row-seq {
+  text-align: left;
+}
+
+/* The content reference the event carries, if it carries one. It is a hover
+   target, so the column holds its width and the reference keeps its own scale. */
+.event-row-content {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* The outcome an event reports, drawn as a solid square: green for a success, red
+   for a failure, a muted fill for an event that reports neither. The square is
+   always present so the column holds its width on every row. */
+.event-row-outcome {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--color-hairline-strong);
+}
+
+.event-row-outcome--success {
+  background: var(--color-success);
+}
+
+.event-row-outcome--danger {
+  background: var(--color-danger);
+}
+
+/* The expanded body. Fields flow into columns so a wide pane spends its width
+   instead of stacking every field in one tall list; a narrow pane falls back to
+   one column on its own. */
+.event-row-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+
+.event-data-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-s) var(--space-xxl);
+  margin: 0;
+}
+
+/* Envelope identity closes the body, divided from the payload above it. */
+.event-row-identity {
+  padding-top: var(--space-s);
+  border-top: 1px solid var(--color-hairline);
+}
+
+/* One field: key above value, so a column holds whole fields rather than rows
+   that only line up while the key column is a fixed width. */
+.event-data-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.event-data-key {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-text-subtle);
+}
+
+/* The value is the tooltip's trigger, so it is the element that receives the
+   pointer. It is a dd in the document, not a control: the hover is the only
+   interaction, and the full value is what the tooltip carries. */
+.event-data-value {
+  display: block;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+  cursor: help;
+}
+
+.event-data-empty,
+.event-data-raw {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-text-subtle);
+}
+
+/* A payload that is not an object is shown as it arrived, wrapped. */
+.event-data-raw {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A content reference reads as an affordance: the hover card is the point of it. */
+.event-content-ref {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-primary);
+  cursor: help;
+  border-bottom: 1px dotted var(--color-primary-deep);
+}
+
+/* The hover card body. Wide enough to read a paragraph, capped so a long
+   response scrolls inside the card rather than growing past the viewport. */
+.spondere-hover-card-content {
+  max-width: 32rem;
+  max-height: 20rem;
+  overflow: auto;
+  padding: var(--space-m);
+  background: var(--color-bg-3);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  z-index: 10000;
+}
+
+.spondere-hover-card-arrow {
+  fill: var(--color-bg-3);
+}
+
+.event-content-preview {
+  min-width: 14rem;
+}
+
+/* The content the reference names. Body face at reading size: this is prose the
+   reader came to read, not an identifier to scan. */
+.event-content-text {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  line-height: 1.5;
+  color: var(--color-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.event-content-note {
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  color: var(--color-text-subtle);
+}
+
+/* The full reference, under the content it names: the trigger shows the tail, and
+   the whole value stays reachable here. Mono, because an id is read character by
+   character. */
+.event-content-ref-full {
+  margin-top: var(--space-s);
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--color-hairline);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-text-subtle);
+  overflow-wrap: anywhere;
+}

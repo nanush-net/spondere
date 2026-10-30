@@ -14,6 +14,7 @@ export const TabComponents = {
   catalogPools: 'catalog-pools',
   // Inner pane tabs.
   chat: 'chat',
+  events: 'events',
   liveGraph: 'live-graph',
   configOverrides: 'config-overrides',
   // A projection the archetype declares that has no dedicated renderer yet.
@@ -27,6 +28,7 @@ export type TabComponent = (typeof TabComponents)[keyof typeof TabComponents];
 // for it, so hiding it would misreport what the stream runs.
 const projectionComponentMap: Record<string, TabComponent> = {
   chat: TabComponents.chat,
+  events: TabComponents.events,
 };
 
 // Projection id -> the tab component rendering it.

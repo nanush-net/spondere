@@ -61,6 +61,9 @@ internal enum ValueSource
     /// <summary>A field of the event's data payload, such as the content reference or the model.</summary>
     EventDataField,
 
+    /// <summary>The event's whole data payload, as raw JSON text.</summary>
+    EventData,
+
     /// <summary>A field of the content stream's identity, such as the node id or the run id.</summary>
     StreamField,
 

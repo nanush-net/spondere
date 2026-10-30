@@ -31,4 +31,27 @@ public static class StructuralEventTypes
 
     /// <summary>Emitted when stream config changes.</summary>
     public const string ConfigChanged = "Spondere.ConfigChanged";
+
+    /// <summary>Every structural type name.</summary>
+    /// <value>Built from the constants above, so the names have one source. Never null.</value>
+    public static IReadOnlySet<string> Names { get; } = new HashSet<string>
+    {
+        StreamCreated,
+        RunStarted,
+        NodeStarted,
+        NodeCompleted,
+        NodeAborted,
+        RunAborted,
+        RunCompleted,
+        ConfigChanged,
+    };
+
+    /// <summary>Reports whether an event type name is one the engine emits.</summary>
+    /// <remarks>
+    /// Both event families are namespaced <c>Spondere.*</c>, so the name alone does not say who emits it. A
+    /// reader that distinguishes them asks here rather than keeping its own copy of the names.
+    /// </remarks>
+    /// <param name="type">The event type name to test.</param>
+    /// <returns>True when the name is a structural type; false otherwise.</returns>
+    public static bool IsStructural(string type) => Names.Contains(type);
 }

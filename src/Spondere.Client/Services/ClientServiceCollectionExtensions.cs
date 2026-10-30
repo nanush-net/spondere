@@ -205,6 +205,11 @@ public static class ClientServiceCollectionExtensions
                 ChatProjectionDefinition.DisplayName,
                 ChatProjectionDefinition.Create,
                 ChatProjectionDefinition.Controls);
+            registry.Register(
+                EventsProjectionDefinition.ProjectionId,
+                EventsProjectionDefinition.DisplayName,
+                EventsProjectionDefinition.Create,
+                EventsProjectionDefinition.Controls);
             return registry;
         });
 

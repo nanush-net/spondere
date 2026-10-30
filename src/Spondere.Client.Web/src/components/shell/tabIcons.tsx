@@ -7,6 +7,7 @@ import {
   Users,
   CassetteTape,
   Layers,
+  ListTree,
   Workflow,
 } from "lucide-react";
 import type { ComponentType } from "react";
@@ -29,6 +30,7 @@ export const TAB_ICONS: Partial<Record<TabComponent, ComponentType<{ size?: numb
   [TabComponents.catalogPools]: Boxes,
   // Inner pane tabs.
   [TabComponents.chat]: MessageSquare,
+  [TabComponents.events]: ListTree,
   [TabComponents.liveGraph]: LayoutGrid,
   [TabComponents.configOverrides]: SlidersHorizontal,
 };

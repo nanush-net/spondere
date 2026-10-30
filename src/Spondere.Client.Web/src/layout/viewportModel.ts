@@ -95,5 +95,7 @@ export function configOverridesPane(streamId: string): IJsonTabNode {
 }
 
 function projectionTabName(projectionId: string): string {
-  return projectionId === 'chat' ? 'Chat' : projectionId;
+  if (projectionId === 'chat') return 'Chat';
+  if (projectionId === 'events') return 'Events';
+  return projectionId;
 }

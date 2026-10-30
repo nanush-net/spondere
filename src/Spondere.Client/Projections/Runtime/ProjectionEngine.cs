@@ -35,6 +35,18 @@ internal sealed class ProjectionEngine
     private ProjectionState _state;
     private readonly List<IDisposable> _busSubscriptions = [];
 
+    /// <summary>The events held while state is loading, keyed by event stream id.</summary>
+    /// <value>
+    /// Key: the id of the stream the event was appended to. Value: the envelopes the bus delivered for that
+    /// stream, in arrival order. Empty once activation finishes. Never null.
+    /// </value>
+    private readonly Dictionary<string, List<EventEnvelope>> _pendingEvents = [];
+
+    /// <summary>The streams whose events are still being buffered rather than reduced.</summary>
+    /// <value>Empty once activation finishes. Never null.</value>
+    private readonly HashSet<string> _bufferingStreams = [];
+    private readonly Lock _pendingLock = new();
+
     /// <summary>Raised after state is mutated.</summary>
     internal event Action<ProjectionState, ProjectionChange>? StateChanged;
 
@@ -68,29 +80,89 @@ internal sealed class ProjectionEngine
         _refScanner = new ContentRefScanner(definition.StateShape);
     }
 
-    /// <summary>Activates the projection: loads or rebuilds state, subscribes to live events, and pins content.</summary>
+    /// <summary>Activates the projection: subscribes first, loads or rebuilds state, replays what arrived, and pins content.</summary>
+    /// <remarks>
+    /// The subscription comes before the load. Reading the stream takes time, and an event appended during the
+    /// read would otherwise be lost between the read's last sequence number and the subscription that starts
+    /// after it. Events that arrive while state is loading are buffered and reduced once the load is done.
+    /// The buffered replay does not notify: the caller gets one full change at the end, as before.
+    /// </remarks>
     /// <param name="cancellationToken">Cancels the activation.</param>
     internal async Task ActivateAsync(CancellationToken cancellationToken)
     {
+        SubscribeToStreams();
+
         foreach (string eventStreamId in _definition.EventStreamIds)
-        {
-            CacheData? cached = _cache.Load(eventStreamId, _definition.Id);
+            await LoadOrRebuildStateAsync(eventStreamId, cancellationToken);
 
-            if (cached is not null && cached.ProjectionConfigHash == _definition.ConfigHash)
-            {
-                await CatchUpAsync(eventStreamId, cached, cancellationToken);
-            }
-            else
-            {
-                await FullRebuildAsync(eventStreamId, cancellationToken);
-            }
-
-            IDisposable subscription = _busRegistry.GetOrCreate(eventStreamId).Subscribe(OnLiveEvent);
-            _busSubscriptions.Add(subscription);
-        }
+        ReplayPendingEvents();
 
         PinStateContentRefs();
         NotifyStateChanged(ProjectionChange.Full);
+    }
+
+    /// <summary>Subscribes to every stream's bus and starts buffering what arrives.</summary>
+    /// <remarks>Buffering is what makes the read that follows safe: a stream is marked before its subscription exists, so no event can slip past unrecorded.</remarks>
+    private void SubscribeToStreams()
+    {
+        lock (_pendingLock)
+        {
+            foreach (string eventStreamId in _definition.EventStreamIds)
+            {
+                _pendingEvents[eventStreamId] = [];
+                _bufferingStreams.Add(eventStreamId);
+            }
+        }
+
+        foreach (string eventStreamId in _definition.EventStreamIds)
+        {
+            IDisposable subscription = _busRegistry.GetOrCreate(eventStreamId).Subscribe(OnLiveEvent);
+            _busSubscriptions.Add(subscription);
+        }
+    }
+
+    /// <summary>Loads state from the cache and catches it up, or rebuilds it in full when the cache is missing or stale.</summary>
+    /// <param name="eventStreamId">Id of the stream to load.</param>
+    /// <param name="cancellationToken">Cancels the load.</param>
+    private async Task LoadOrRebuildStateAsync(string eventStreamId, CancellationToken cancellationToken)
+    {
+        CacheData? cached = _cache.Load(eventStreamId, _definition.Id);
+
+        if (cached is not null && cached.ProjectionConfigHash == _definition.ConfigHash)
+        {
+            await CatchUpAsync(eventStreamId, cached, cancellationToken);
+        }
+        else
+        {
+            await FullRebuildAsync(eventStreamId, cancellationToken);
+        }
+    }
+
+    /// <summary>Reduces the events that arrived during the load, dropping those the load already covered, and ends buffering.</summary>
+    /// <remarks>
+    /// The load brought state up to its last sequence number, so an event at or below that number is already
+    /// reduced and reducing it again would duplicate it. The comparison is the whole deduplication rule, and it
+    /// is the same one the catch-up read uses.
+    /// </remarks>
+    private void ReplayPendingEvents()
+    {
+        lock (_pendingLock)
+        {
+            foreach (KeyValuePair<string, List<EventEnvelope>> entry in _pendingEvents)
+            {
+                foreach (EventEnvelope envelope in entry.Value)
+                {
+                    if (envelope.Seq is not null && envelope.Seq.Value <= _state.LastSeq)
+                        continue;
+
+                    _reducer.ReduceEvent(_state, entry.Key, envelope);
+                }
+
+                entry.Value.Clear();
+            }
+
+            _bufferingStreams.Clear();
+        }
     }
 
     /// <summary>Deactivates the projection: unsubscribes, unbinds streams, unpins content, and writes the cache.</summary>
@@ -120,7 +192,31 @@ internal sealed class ProjectionEngine
         _streamBinder.BindStream(contentStream);
     }
 
+    /// <summary>Handles one event from the bus: buffers it during activation, reduces it otherwise.</summary>
+    /// <remarks>
+    /// Buffering is decided under the lock and the envelope is copied into the buffer there, so the switch from
+    /// buffering to reducing happens exactly once and no event is both buffered and reduced or neither.
+    /// </remarks>
+    /// <param name="eventStreamId">Id of the stream the event was appended to.</param>
+    /// <param name="envelope">The appended event.</param>
     private void OnLiveEvent(string eventStreamId, EventEnvelope envelope)
+    {
+        lock (_pendingLock)
+        {
+            if (_bufferingStreams.Contains(eventStreamId))
+            {
+                _pendingEvents[eventStreamId].Add(envelope);
+                return;
+            }
+        }
+
+        ReduceAndNotify(eventStreamId, envelope);
+    }
+
+    /// <summary>Reduces one live event into state and reports the change.</summary>
+    /// <param name="eventStreamId">Id of the stream the event was appended to.</param>
+    /// <param name="envelope">The event to reduce.</param>
+    private void ReduceAndNotify(string eventStreamId, EventEnvelope envelope)
     {
         ProjectionChange change = _reducer.ReduceEvent(_state, eventStreamId, envelope);
         PinStateContentRefs();

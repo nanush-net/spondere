@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Spondere.Abstractions.Events;
 using Spondere.Core.Events;
+using Spondere.Core.Persistence;
 
 namespace Spondere.Client.Projections;
 
@@ -24,6 +25,7 @@ internal static class FieldValueExtractor
         {
             ValueSource.EventEnvelopeField => ExtractEnvelopeField(envelope, mapping.SourceFieldName),
             ValueSource.EventDataField => ExtractDataField(envelope, mapping.SourceFieldName),
+            ValueSource.EventData => ExtractDataPayload(envelope),
             ValueSource.StreamField => ExtractStreamField(streamNodeId, streamRunId, mapping.SourceFieldName),
             ValueSource.EventStreamId => eventStreamId,
             _ => null,
@@ -88,15 +90,55 @@ internal static class FieldValueExtractor
         return fieldName.ToLowerInvariant() switch
         {
             "type" => envelope.Type,
+            "kind" => ClassifyEventKind(envelope),
             "schema_version" => envelope.SchemaVersion,
             "timestamp" => envelope.Timestamp,
             "run_id" => envelope.RunId?.ToString(),
             "parent_run_id" => envelope.ParentRunId?.ToString(),
             "node_id" => envelope.NodeId,
             "node_type" => envelope.NodeType,
+            "loop_context" => ExtractLoopContext(envelope),
             "seq" => envelope.Seq?.ToString(),
             _ => null,
         };
+    }
+
+    /// <summary>Reads the event's whole data payload as raw JSON text.</summary>
+    /// <remarks>
+    /// The payload is handed on as text rather than as fields, so a projection can carry an event whose
+    /// type it knows nothing about and a renderer can parse it once. Every emitter writes a flat bag of
+    /// scalars today, but nothing here depends on that.
+    /// </remarks>
+    /// <param name="envelope">The envelope to read, or null.</param>
+    /// <returns>The payload as JSON text, or null when the envelope carries no payload.</returns>
+    private static string? ExtractDataPayload(EventEnvelope? envelope)
+    {
+        if (envelope?.Data is not JsonElement payload)
+            return null;
+
+        return payload.ValueKind == JsonValueKind.Null ? null : payload.GetRawText();
+    }
+
+    /// <summary>Reads the event's loop context as raw JSON text.</summary>
+    /// <param name="envelope">The envelope to read, or null.</param>
+    /// <returns>The loop context array as JSON text, or null when the event is outside a loop.</returns>
+    private static string? ExtractLoopContext(EventEnvelope? envelope)
+    {
+        if (envelope?.LoopContext is not { Count: > 0 } loopContext)
+            return null;
+
+        return JsonSerializer.Serialize(loopContext, SpondereJson.Options);
+    }
+
+    /// <summary>Classifies the event by who emits its type.</summary>
+    /// <param name="envelope">The envelope to classify, or null.</param>
+    /// <returns>"structural" when the engine emits the type, "semantic" otherwise, or null when the envelope is absent.</returns>
+    private static string? ClassifyEventKind(EventEnvelope? envelope)
+    {
+        if (envelope is null)
+            return null;
+
+        return StructuralEventTypes.IsStructural(envelope.Type) ? "structural" : "semantic";
     }
 
     /// <summary>Reads a field of the event's data payload by name.</summary>

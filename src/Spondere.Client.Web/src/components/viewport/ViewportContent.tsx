@@ -17,6 +17,7 @@ import { ChatView } from '../chat/ChatView';
 import { StreamConfigPage } from '../config/StreamConfigPage';
 import { ConfigUnsavedDot } from '../ui/UnsavedDot';
 import { LiveCanvasPane } from '../canvas/LiveCanvasPane';
+import { EventsPane } from '../events/EventsPane';
 
 interface ViewportContentProps {
   streamId: string;
@@ -140,6 +141,15 @@ function ViewportBody({ stream }: { stream: EventStream }) {
                   projectionId={node.getConfig()?.projectionId ?? STATUS_PROJECTION_ID}
                   instanceRef={stream.instanceRef}
                   assistantName={assistantName}
+                />
+              );
+            }
+            if (component === TabComponents.events) {
+              return (
+                <EventsPane
+                  streamId={stream.id}
+                  projectionId={node.getConfig()?.projectionId ?? 'events'}
+                  archetypeId={archetypeId}
                 />
               );
             }
