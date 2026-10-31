@@ -1,7 +1,9 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Spondere.Abstractions;
 using Spondere.Abstractions.Inference;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Projections;
@@ -542,7 +544,7 @@ public sealed class GlobalHub : Hub
     /// <param name="typeName">The type name to filter by.</param>
     /// <param name="scope">The scope to read. Null merges both scopes.</param>
     /// <returns>The pools. Empty when none exist. Never null.</returns>
-    public async Task<IReadOnlyList<PoolDescriptorDto>> GetPools(string typeName, PoolType? scope)
+    public async Task<IReadOnlyList<PoolDescriptorDto>> GetPools(string typeName, ComponentScope? scope)
     {
         IReadOnlyList<PoolDescriptor> pools = await _poolService.ListPoolsAsync(
             typeName, scope, Context.ConnectionAborted);
@@ -567,7 +569,7 @@ public sealed class GlobalHub : Hub
     /// <returns>True when a credential is stored where the endpoint dispatches. The value is never returned.</returns>
     public async Task<bool> HasEndpointSecret(string poolId, string endpointEntryId)
     {
-        PoolType scope = await RequirePoolScopeAsync(poolId);
+        ComponentScope scope = await RequirePoolScopeAsync(poolId);
         return await _secrets.HasAsync(scope, endpointEntryId, Context.ConnectionAborted);
     }
 
@@ -582,7 +584,7 @@ public sealed class GlobalHub : Hub
     /// <returns>A task that completes when the credential is written.</returns>
     public async Task SetEndpointSecret(string poolId, string endpointEntryId, string apiKey)
     {
-        PoolType scope = await RequirePoolScopeAsync(poolId);
+        ComponentScope scope = await RequirePoolScopeAsync(poolId);
         await _secrets.SetAsync(scope, endpointEntryId, apiKey, Context.ConnectionAborted);
     }
 
@@ -592,7 +594,7 @@ public sealed class GlobalHub : Hub
     /// <returns>True when a credential was removed; false when the endpoint had none.</returns>
     public async Task<bool> ClearEndpointSecret(string poolId, string endpointEntryId)
     {
-        PoolType scope = await RequirePoolScopeAsync(poolId);
+        ComponentScope scope = await RequirePoolScopeAsync(poolId);
         return await _secrets.DeleteAsync(scope, endpointEntryId, Context.ConnectionAborted);
     }
 
@@ -600,14 +602,14 @@ public sealed class GlobalHub : Hub
     /// <param name="poolId">The pool's immutable id.</param>
     /// <returns>The pool's scope.</returns>
     /// <exception cref="InvalidOperationException">Neither scope holds the pool.</exception>
-    private async Task<PoolType> RequirePoolScopeAsync(string poolId)
+    private async Task<ComponentScope> RequirePoolScopeAsync(string poolId)
     {
         PoolDescriptor? descriptor = await _poolService.FindPoolAsync(poolId, Context.ConnectionAborted);
 
         if (descriptor is null)
             throw new InvalidOperationException($"Pool '{poolId}' was not found in any scope.");
 
-        return descriptor.PoolType;
+        return descriptor.ComponentScope;
     }
 
     /// <summary>Creates a pool.</summary>
@@ -615,7 +617,7 @@ public sealed class GlobalHub : Hub
     /// <param name="scope">The pool's scope.</param>
     /// <param name="name">The pool's display name.</param>
     /// <returns>The created pool descriptor. Never null.</returns>
-    public async Task<PoolDescriptorDto> CreatePool(string typeName, PoolType scope, string name)
+    public async Task<PoolDescriptorDto> CreatePool(string typeName, ComponentScope scope, string name)
     {
         PoolDescriptor descriptor = await _poolService.CreatePoolAsync(
             typeName, scope, name, Context.ConnectionAborted);
@@ -720,7 +722,7 @@ public sealed class GlobalHub : Hub
     }
 
     private static PoolDescriptorDto ToPoolDescriptorDto(PoolDescriptor descriptor) =>
-        new(descriptor.Id, descriptor.Name, descriptor.TypeName, descriptor.PoolType);
+        new(descriptor.Id, descriptor.Name, descriptor.TypeName, descriptor.ComponentScope);
 
     private static PoolEntryDto ToPoolEntryDto(PoolEntry entry) =>
         new(entry.Id, entry.Properties);

@@ -1,4 +1,6 @@
+using Spondere.Abstractions;
 using Spondere.Abstractions.Inference;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Types;
 
 namespace Spondere.Client.Services;
@@ -36,7 +38,7 @@ public sealed class SecretService
     /// <param name="endpointEntryId">The endpoint entry's id, unqualified.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The credential, or null when the endpoint has none.</returns>
-    public Task<string?> GetAsync(PoolType scope, string endpointEntryId, CancellationToken cancellationToken)
+    public Task<string?> GetAsync(ComponentScope scope, string endpointEntryId, CancellationToken cancellationToken)
         => StoreOf(scope).GetAsync(endpointEntryId, cancellationToken);
 
     /// <summary>Reports whether an endpoint has a credential, in the store for its scope.</summary>
@@ -44,7 +46,7 @@ public sealed class SecretService
     /// <param name="endpointEntryId">The endpoint entry's id, unqualified.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>True when the endpoint that dispatches with this credential has one stored.</returns>
-    public Task<bool> HasAsync(PoolType scope, string endpointEntryId, CancellationToken cancellationToken)
+    public Task<bool> HasAsync(ComponentScope scope, string endpointEntryId, CancellationToken cancellationToken)
         => StoreOf(scope).HasAsync(endpointEntryId, cancellationToken);
 
     /// <summary>Stores an endpoint's credential in the store for its scope.</summary>
@@ -53,7 +55,7 @@ public sealed class SecretService
     /// <param name="apiKey">The credential to store.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <exception cref="ArgumentException"><paramref name="apiKey"/> is null or empty, or the id is unusable.</exception>
-    public Task SetAsync(PoolType scope, string endpointEntryId, string apiKey, CancellationToken cancellationToken)
+    public Task SetAsync(ComponentScope scope, string endpointEntryId, string apiKey, CancellationToken cancellationToken)
         => StoreOf(scope).SetAsync(endpointEntryId, apiKey, cancellationToken);
 
     /// <summary>Moves an endpoint's credential when its entry id changes.</summary>
@@ -62,7 +64,7 @@ public sealed class SecretService
     /// <param name="toEntryId">The entry id to store it under.</param>
     /// <param name="cancellationToken">Cancels the move.</param>
     /// <returns>True when a credential was moved; false when the source endpoint had none.</returns>
-    public Task<bool> MoveAsync(PoolType scope, string fromEntryId, string toEntryId, CancellationToken cancellationToken)
+    public Task<bool> MoveAsync(ComponentScope scope, string fromEntryId, string toEntryId, CancellationToken cancellationToken)
         => StoreOf(scope).MoveAsync(fromEntryId, toEntryId, cancellationToken);
 
     /// <summary>Removes an endpoint's credential from the store for its scope.</summary>
@@ -70,13 +72,13 @@ public sealed class SecretService
     /// <param name="endpointEntryId">The endpoint entry's id, unqualified.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>True when a credential was removed; false when the endpoint had none.</returns>
-    public Task<bool> DeleteAsync(PoolType scope, string endpointEntryId, CancellationToken cancellationToken)
+    public Task<bool> DeleteAsync(ComponentScope scope, string endpointEntryId, CancellationToken cancellationToken)
         => StoreOf(scope).DeleteAsync(endpointEntryId, cancellationToken);
 
-    private ISecretStore StoreOf(PoolType scope) => scope switch
+    private ISecretStore StoreOf(ComponentScope scope) => scope switch
     {
-        PoolType.Local => _localStore,
-        PoolType.Server => _serverStore,
+        ComponentScope.Local => _localStore,
+        ComponentScope.Server => _serverStore,
         _ => throw new InvalidOperationException($"Unknown pool scope '{scope}'.")
     };
 }

@@ -1,3 +1,5 @@
+using Spondere.Abstractions;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
 using Spondere.Config;
@@ -39,7 +41,7 @@ public sealed class PoolService : IPoolEntryProvider
     /// <param name="scope">The scope to read. Null merges both scopes.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The merged entries. Empty when no pool holds entries. Never null.</returns>
-    public async Task<IReadOnlyList<PoolEntry>> GetEntriesAsync(string typeName, PoolType? scope, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<PoolEntry>> GetEntriesAsync(string typeName, ComponentScope? scope, CancellationToken cancellationToken)
     {
         string cacheKey = CacheKey(typeName, scope);
 
@@ -62,7 +64,7 @@ public sealed class PoolService : IPoolEntryProvider
 
         List<PoolEntry> entries = [];
         foreach (PoolDescriptor pool in pools)
-            entries.AddRange(await StoreOf(pool.PoolType).GetEntriesAsync(pool.Id, cancellationToken));
+            entries.AddRange(await StoreOf(pool.ComponentScope).GetEntriesAsync(pool.Id, cancellationToken));
 
         await _cacheLock.WaitAsync(cancellationToken);
         try
@@ -87,7 +89,7 @@ public sealed class PoolService : IPoolEntryProvider
         if (descriptor is null)
             return [];
 
-        return await StoreOf(descriptor.PoolType).GetEntriesAsync(poolId, cancellationToken);
+        return await StoreOf(descriptor.ComponentScope).GetEntriesAsync(poolId, cancellationToken);
     }
 
     /// <summary>Lists the pools of a type within a scope.</summary>
@@ -95,7 +97,7 @@ public sealed class PoolService : IPoolEntryProvider
     /// <param name="scope">The scope to read. Null merges both scopes.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The pools. Empty when none exist. Never null.</returns>
-    public async Task<IReadOnlyList<PoolDescriptor>> ListPoolsAsync(string typeName, PoolType? scope, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<PoolDescriptor>> ListPoolsAsync(string typeName, ComponentScope? scope, CancellationToken cancellationToken)
     {
         await _cacheLock.WaitAsync(cancellationToken);
         try
@@ -110,10 +112,10 @@ public sealed class PoolService : IPoolEntryProvider
 
         List<PoolDescriptor> merged = [];
 
-        if (scope is null or PoolType.Local)
+        if (scope is null or ComponentScope.Local)
             merged.AddRange(await _localStore.ListPoolsAsync(typeName, cancellationToken));
 
-        if (scope is null or PoolType.Server)
+        if (scope is null or ComponentScope.Server)
             merged.AddRange(await _serverStore.ListPoolsAsync(typeName, cancellationToken));
 
         await _cacheLock.WaitAsync(cancellationToken);
@@ -142,7 +144,7 @@ public sealed class PoolService : IPoolEntryProvider
     /// <param name="name">The pool's display name.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>The created pool descriptor. Never null.</returns>
-    public async Task<PoolDescriptor> CreatePoolAsync(string typeName, PoolType scope, string name, CancellationToken cancellationToken)
+    public async Task<PoolDescriptor> CreatePoolAsync(string typeName, ComponentScope scope, string name, CancellationToken cancellationToken)
     {
         PoolDescriptor descriptor = await StoreOf(scope).CreatePoolAsync(name, typeName, scope, cancellationToken);
         await InvalidateCacheAsync();
@@ -157,7 +159,7 @@ public sealed class PoolService : IPoolEntryProvider
     public async Task RenamePoolAsync(string poolId, string newName, CancellationToken cancellationToken)
     {
         PoolDescriptor descriptor = await RequirePoolAsync(poolId, cancellationToken);
-        await StoreOf(descriptor.PoolType).RenamePoolAsync(poolId, newName, cancellationToken);
+        await StoreOf(descriptor.ComponentScope).RenamePoolAsync(poolId, newName, cancellationToken);
         await InvalidateCacheAsync();
     }
 
@@ -168,7 +170,7 @@ public sealed class PoolService : IPoolEntryProvider
     public async Task DeletePoolAsync(string poolId, CancellationToken cancellationToken)
     {
         PoolDescriptor descriptor = await RequirePoolAsync(poolId, cancellationToken);
-        await StoreOf(descriptor.PoolType).DeletePoolAsync(poolId, cancellationToken);
+        await StoreOf(descriptor.ComponentScope).DeletePoolAsync(poolId, cancellationToken);
         await InvalidateCacheAsync();
     }
 
@@ -182,7 +184,7 @@ public sealed class PoolService : IPoolEntryProvider
         PoolDescriptor descriptor = await RequirePoolAsync(poolId, cancellationToken);
         EnsureValidEntry(descriptor, entry);
 
-        await StoreOf(descriptor.PoolType).AddEntryAsync(
+        await StoreOf(descriptor.ComponentScope).AddEntryAsync(
             poolId, EndpointPoolTypeDefinition.NormalizeEntry(entry), cancellationToken);
         await InvalidateCacheAsync();
     }
@@ -197,7 +199,7 @@ public sealed class PoolService : IPoolEntryProvider
         PoolDescriptor descriptor = await RequirePoolAsync(poolId, cancellationToken);
         EnsureValidEntry(descriptor, entry);
 
-        await StoreOf(descriptor.PoolType).UpdateEntryAsync(
+        await StoreOf(descriptor.ComponentScope).UpdateEntryAsync(
             poolId, EndpointPoolTypeDefinition.NormalizeEntry(entry), cancellationToken);
         await InvalidateCacheAsync();
     }
@@ -214,12 +216,12 @@ public sealed class PoolService : IPoolEntryProvider
         PoolDescriptor descriptor = await RequirePoolAsync(poolId, cancellationToken);
         EnsureValidEntry(descriptor, entry);
 
-        await StoreOf(descriptor.PoolType).RenameEntryAsync(
+        await StoreOf(descriptor.ComponentScope).RenameEntryAsync(
             poolId, originalId, EndpointPoolTypeDefinition.NormalizeEntry(entry), cancellationToken);
         await InvalidateCacheAsync();
 
         if (descriptor.TypeName == nameof(EndpointRef) && entry.Id != originalId)
-            await _secrets.MoveAsync(descriptor.PoolType, originalId, entry.Id, cancellationToken);
+            await _secrets.MoveAsync(descriptor.ComponentScope, originalId, entry.Id, cancellationToken);
     }
 
     /// <summary>Reads a single entry from a pool.</summary>
@@ -233,7 +235,7 @@ public sealed class PoolService : IPoolEntryProvider
         if (descriptor is null)
             return null;
 
-        return await StoreOf(descriptor.PoolType).GetEntryAsync(poolId, entryId, cancellationToken);
+        return await StoreOf(descriptor.ComponentScope).GetEntryAsync(poolId, entryId, cancellationToken);
     }
 
     /// <summary>Removes an entry from a pool and, for an endpoint, its stored credential.</summary>
@@ -250,11 +252,11 @@ public sealed class PoolService : IPoolEntryProvider
     public async Task RemoveEntryAsync(string poolId, string entryId, CancellationToken cancellationToken)
     {
         PoolDescriptor descriptor = await RequirePoolAsync(poolId, cancellationToken);
-        await StoreOf(descriptor.PoolType).RemoveEntryAsync(poolId, entryId, cancellationToken);
+        await StoreOf(descriptor.ComponentScope).RemoveEntryAsync(poolId, entryId, cancellationToken);
         await InvalidateCacheAsync();
 
         if (descriptor.TypeName == nameof(EndpointRef))
-            await _secrets.DeleteAsync(descriptor.PoolType, entryId, cancellationToken);
+            await _secrets.DeleteAsync(descriptor.ComponentScope, entryId, cancellationToken);
     }
 
     private async Task<PoolDescriptor> RequirePoolAsync(string poolId, CancellationToken cancellationToken)
@@ -326,14 +328,14 @@ public sealed class PoolService : IPoolEntryProvider
                 $"Type '{descriptor.TypeName}' declares no property '{undeclared}'.");
     }
 
-    private IPoolStore StoreOf(PoolType scope) => scope switch
+    private IPoolStore StoreOf(ComponentScope scope) => scope switch
     {
-        PoolType.Local => _localStore,
-        PoolType.Server => _serverStore,
+        ComponentScope.Local => _localStore,
+        ComponentScope.Server => _serverStore,
         _ => throw new InvalidOperationException($"Unknown pool scope '{scope}'.")
     };
 
-    private static string CacheKey(string typeName, PoolType? scope) => $"{typeName}|{scope?.ToString() ?? "all"}";
+    private static string CacheKey(string typeName, ComponentScope? scope) => $"{typeName}|{scope?.ToString() ?? "all"}";
 
     private async Task InvalidateCacheAsync()
     {

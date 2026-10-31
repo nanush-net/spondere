@@ -1,3 +1,5 @@
+using Spondere.Abstractions;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Types;
 using Spondere.Core.Persistence;
 using Spondere.Inference;
@@ -20,7 +22,7 @@ internal static class PoolEndpoints
         app.MapPost("/pools", async (CreatePoolRequest body, CancellationToken ct) =>
         {
             PoolDescriptor created = await store.CreatePoolAsync(
-                body.Name, body.TypeName, body.PoolType, ct);
+                body.Name, body.TypeName, body.ComponentScope, ct);
 
             return Results.Json(created);
         });
@@ -160,7 +162,7 @@ internal static class PoolEndpoints
     }
 
     /// <summary>Request body for creating a pool.</summary>
-    internal sealed record CreatePoolRequest(string Name, string TypeName, PoolType PoolType);
+    internal sealed record CreatePoolRequest(string Name, string TypeName, ComponentScope ComponentScope);
 
     /// <summary>Request body for renaming a pool.</summary>
     internal sealed record RenamePoolRequest(string Name);

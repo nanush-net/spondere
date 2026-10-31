@@ -1,3 +1,5 @@
+using Spondere.Abstractions;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Types;
 
 namespace Spondere.Client.Hubs;
@@ -7,7 +9,7 @@ public sealed record PoolDescriptorDto(
     string Id,
     string Name,
     string TypeName,
-    PoolType PoolType);
+    ComponentScope ComponentScope);
 
 /// <summary>One pool entry on the wire.</summary>
 public sealed record PoolEntryDto(

@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Spondere.Abstractions;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Types;
 
 namespace Spondere.Core.Persistence;
@@ -26,11 +28,11 @@ public sealed class FilePoolStore : IPoolStore
     /// <summary>Creates a pool.</summary>
     /// <param name="name">The pool's display name.</param>
     /// <param name="typeName">The type name the pool holds entries for.</param>
-    /// <param name="poolType">The pool's scope.</param>
+    /// <param name="componentScope">The pool's scope.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>The created pool descriptor. Never null.</returns>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is signalled.</exception>
-    public async Task<PoolDescriptor> CreatePoolAsync(string name, string typeName, PoolType poolType, CancellationToken cancellationToken)
+    public async Task<PoolDescriptor> CreatePoolAsync(string name, string typeName, ComponentScope componentScope, CancellationToken cancellationToken)
     {
         await _writeGate.WaitAsync(cancellationToken);
         try
@@ -42,7 +44,7 @@ public sealed class FilePoolStore : IPoolStore
                 Id = Guid.NewGuid().ToString("N"),
                 Name = name,
                 TypeName = typeName,
-                PoolType = poolType
+                ComponentScope = componentScope
             };
 
             registry.Add(descriptor);

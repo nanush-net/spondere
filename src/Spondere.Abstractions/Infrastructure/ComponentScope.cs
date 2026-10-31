@@ -1,7 +1,7 @@
-namespace Spondere.Abstractions.Types;
+namespace Spondere.Abstractions.Infrastructure;
 
 /// <summary>The source a pool's entries come from.</summary>
-public enum PoolType
+public enum ComponentScope
 {
     /// <summary>A pool owned by the user and held per device.</summary>
     Local,

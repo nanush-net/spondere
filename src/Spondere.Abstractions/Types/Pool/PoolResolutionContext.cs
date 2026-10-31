@@ -1,3 +1,5 @@
+using Spondere.Abstractions.Infrastructure;
+
 namespace Spondere.Abstractions.Types;
 
 /// <summary>What a pool definition needs to validate and resolve one reference.</summary>
@@ -17,9 +19,9 @@ public sealed class PoolResolutionContext
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     public PoolResolutionContext(
         string typeName,
-        PoolType scope,
+        ComponentScope scope,
         IReadOnlyList<PoolEntry> entries,
-        Func<string, PoolType?, CancellationToken, Task<IReadOnlyList<PoolEntry>>> getEntriesAsync)
+        Func<string, ComponentScope?, CancellationToken, Task<IReadOnlyList<PoolEntry>>> getEntriesAsync)
     {
         TypeName = typeName ?? throw new ArgumentNullException(nameof(typeName));
         Scope = scope;
@@ -32,7 +34,7 @@ public sealed class PoolResolutionContext
 
     /// <summary>The pool scope the resolution runs in.</summary>
     /// <value>Every entry in <see cref="Entries"/> belongs to this scope.</value>
-    public PoolType Scope { get; }
+    public ComponentScope Scope { get; }
 
     /// <summary>The type's own entries, within <see cref="Scope"/>.</summary>
     /// <value>Never null. Empty when no pool of the type exists in the scope.</value>
@@ -41,5 +43,5 @@ public sealed class PoolResolutionContext
     /// <summary>Reads another type's entries.</summary>
     /// <value>Never null. A null scope argument means both scopes merged.</value>
     /// <remarks>Cancellation is the caller's token; a definition passes it through.</remarks>
-    public Func<string, PoolType?, CancellationToken, Task<IReadOnlyList<PoolEntry>>> GetEntriesAsync { get; }
+    public Func<string, ComponentScope?, CancellationToken, Task<IReadOnlyList<PoolEntry>>> GetEntriesAsync { get; }
 }

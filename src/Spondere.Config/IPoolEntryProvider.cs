@@ -1,3 +1,5 @@
+using Spondere.Abstractions;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Types;
 
 namespace Spondere.Config;
@@ -15,12 +17,12 @@ public interface IPoolEntryProvider
     /// <param name="scope">The scope to read. Null merges both scopes.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The merged entries. Empty when no pool holds entries. Never null.</returns>
-    Task<IReadOnlyList<PoolEntry>> GetEntriesAsync(string typeName, PoolType? scope, CancellationToken cancellationToken);
+    Task<IReadOnlyList<PoolEntry>> GetEntriesAsync(string typeName, ComponentScope? scope, CancellationToken cancellationToken);
 
     /// <summary>Lists the pools of one type within a scope.</summary>
     /// <param name="typeName">The type name to look up.</param>
     /// <param name="scope">The scope to read. Null merges both scopes.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The pools. Empty when none exist. Never null.</returns>
-    Task<IReadOnlyList<PoolDescriptor>> ListPoolsAsync(string typeName, PoolType? scope, CancellationToken cancellationToken);
+    Task<IReadOnlyList<PoolDescriptor>> ListPoolsAsync(string typeName, ComponentScope? scope, CancellationToken cancellationToken);
 }

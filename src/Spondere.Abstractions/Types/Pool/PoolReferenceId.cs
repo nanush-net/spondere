@@ -1,3 +1,5 @@
+using Spondere.Abstractions.Infrastructure;
+
 namespace Spondere.Abstractions.Types;
 
 /// <summary>The qualified form of a pool reference id.</summary>
@@ -16,7 +18,7 @@ public static class PoolReferenceId
     /// <param name="entryId">The entry's id within that scope. Cannot be null or empty.</param>
     /// <returns>The qualified id. Never null.</returns>
     /// <exception cref="ArgumentException"><paramref name="entryId"/> is null, empty, or already qualified.</exception>
-    public static string Qualify(PoolType scope, string entryId)
+    public static string Qualify(ComponentScope scope, string entryId)
     {
         if (string.IsNullOrEmpty(entryId))
             throw new ArgumentException("An entry id cannot be empty.", nameof(entryId));
@@ -32,7 +34,7 @@ public static class PoolReferenceId
     /// <param name="scope">The scope the reference names, when the split succeeds.</param>
     /// <param name="entryId">The entry id within that scope, when the split succeeds.</param>
     /// <returns>True when the id is qualified and names a known scope; false otherwise.</returns>
-    public static bool TrySplit(string? referenceId, out PoolType scope, out string entryId)
+    public static bool TrySplit(string? referenceId, out ComponentScope scope, out string entryId)
     {
         scope = default;
         entryId = "";
@@ -47,10 +49,10 @@ public static class PoolReferenceId
         string token = referenceId[..separatorIndex];
         string id = referenceId[(separatorIndex + 1)..];
 
-        PoolType? parsed = token switch
+        ComponentScope? parsed = token switch
         {
-            "local" => PoolType.Local,
-            "server" => PoolType.Server,
+            "local" => ComponentScope.Local,
+            "server" => ComponentScope.Server,
             _ => null
         };
 
@@ -109,17 +111,17 @@ public static class PoolReferenceId
     /// <summary>Reads the scope a qualified reference id names.</summary>
     /// <param name="referenceId">The reference id to read.</param>
     /// <returns>The scope, or null when the id is not qualified with a known scope.</returns>
-    public static PoolType? ScopeOf(string? referenceId) =>
-        TrySplit(referenceId, out PoolType scope, out _) ? scope : null;
+    public static ComponentScope? ScopeOf(string? referenceId) =>
+        TrySplit(referenceId, out ComponentScope scope, out _) ? scope : null;
 
     /// <summary>The token a scope is written as.</summary>
     /// <param name="scope">The scope.</param>
     /// <returns>The lower-case token. Never null.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="scope"/> is not a known scope.</exception>
-    public static string ScopeToken(PoolType scope) => scope switch
+    public static string ScopeToken(ComponentScope scope) => scope switch
     {
-        PoolType.Local => "local",
-        PoolType.Server => "server",
+        ComponentScope.Local => "local",
+        ComponentScope.Server => "server",
         _ => throw new ArgumentOutOfRangeException(nameof(scope), scope, "Unknown pool scope.")
     };
 }

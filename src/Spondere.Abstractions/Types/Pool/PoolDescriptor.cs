@@ -1,3 +1,5 @@
+using Spondere.Abstractions.Infrastructure;
+
 namespace Spondere.Abstractions.Types;
 
 /// <summary>A pool's identity and metadata.</summary>
@@ -16,5 +18,5 @@ public sealed record PoolDescriptor
     public required string TypeName { get; init; }
 
     /// <summary>The pool's scope.</summary>
-    public required PoolType PoolType { get; init; }
+    public required ComponentScope ComponentScope { get; init; }
 }

@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Spondere.Abstractions;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Types;
 using Spondere.Core.Persistence;
 
@@ -23,13 +25,13 @@ internal sealed class RemotePoolStore : IPoolStore
     /// <summary>Creates a pool.</summary>
     /// <param name="name">The pool's display name.</param>
     /// <param name="typeName">The type name the pool holds entries for.</param>
-    /// <param name="poolType">The pool's scope.</param>
+    /// <param name="componentScope">The pool's scope.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>The created pool descriptor. Never null.</returns>
     /// <exception cref="HttpRequestException">The server reports a failure status.</exception>
-    public async Task<PoolDescriptor> CreatePoolAsync(string name, string typeName, PoolType poolType, CancellationToken cancellationToken)
+    public async Task<PoolDescriptor> CreatePoolAsync(string name, string typeName, ComponentScope componentScope, CancellationToken cancellationToken)
     {
-        CreatePoolRequest body = new(name, typeName, poolType);
+        CreatePoolRequest body = new(name, typeName, componentScope);
         string response = await _transport.PostAsync(
             RoutePrefix, JsonSerializer.Serialize(body, SpondereJson.Options), cancellationToken);
 
@@ -142,7 +144,7 @@ internal sealed class RemotePoolStore : IPoolStore
            ?? throw new InvalidOperationException($"The server returned no {typeof(T).Name}.");
 
     /// <summary>Request body for creating a pool.</summary>
-    internal sealed record CreatePoolRequest(string Name, string TypeName, PoolType PoolType);
+    internal sealed record CreatePoolRequest(string Name, string TypeName, ComponentScope ComponentScope);
 
     /// <summary>Request body for renaming a pool.</summary>
     internal sealed record RenamePoolRequest(string Name);

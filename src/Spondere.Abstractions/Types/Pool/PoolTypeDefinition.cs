@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
+using Spondere.Abstractions.Infrastructure;
 
 namespace Spondere.Abstractions.Types;
 
@@ -77,7 +78,7 @@ public abstract class PoolTypeDefinition<T> : IPoolTypeDefinition where T : IGra
 
         string qualifiedId = GetReferenceId(reference);
 
-        if (!PoolReferenceId.TrySplit(qualifiedId, out PoolType referenceScope, out string entryId))
+        if (!PoolReferenceId.TrySplit(qualifiedId, out ComponentScope referenceScope, out string entryId))
         {
             return Task.FromResult(PoolValidationResult.Invalid(
                 $"'{qualifiedId}' is not a qualified pool reference. Expected 'local/<entry-id>' or 'server/<entry-id>'; pick the entry again from the pool list."));

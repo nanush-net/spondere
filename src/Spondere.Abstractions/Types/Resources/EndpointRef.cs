@@ -1,3 +1,5 @@
+using Spondere.Abstractions.Infrastructure;
+
 namespace Spondere.Abstractions.Types.Resources;
 
 /// <summary>An endpoint reference: where inference is dispatched and which adapter serializes it.</summary>
@@ -23,7 +25,7 @@ public sealed record EndpointRef : IGraphType, IPoolReference
 
     /// <summary>The pool scope the entry lives in.</summary>
     /// <value>Filled by pool validation. Meaningful only once resolved.</value>
-    public PoolType Scope { get; init; }
+    public ComponentScope Scope { get; init; }
 
     /// <summary>The type metadata for the reference.</summary>
     public static TypeDefinition TypeDefinition =>

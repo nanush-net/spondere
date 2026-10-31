@@ -1,4 +1,6 @@
+using Spondere.Abstractions;
 using Spondere.Abstractions.Inference;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
 using Spondere.Core.Persistence;
@@ -36,11 +38,11 @@ internal sealed class ServerEndpointResolver
             ?? throw new InvalidOperationException(
                 $"Model '{request.Model}' carries no endpoint. A server-scope request must name one.");
 
-        if (!PoolReferenceId.TrySplit(incoming.PoolEntryId, out PoolType scope, out string entryId))
+        if (!PoolReferenceId.TrySplit(incoming.PoolEntryId, out ComponentScope scope, out string entryId))
             throw new InvalidOperationException(
                 $"Endpoint reference '{incoming.PoolEntryId}' is not qualified. Expected 'server/<entry-id>'.");
 
-        if (scope != PoolType.Server)
+        if (scope != ComponentScope.Server)
             throw new InvalidOperationException(
                 $"Endpoint reference '{incoming.PoolEntryId}' names the {PoolReferenceId.ScopeToken(scope)} scope. The server dispatches server-scope endpoints only.");
 
@@ -53,7 +55,7 @@ internal sealed class ServerEndpointResolver
 
         PoolResolutionContext context = new(
             nameof(EndpointRef),
-            PoolType.Server,
+            ComponentScope.Server,
             entries,
             ReadEntriesAsync);
 
@@ -84,7 +86,7 @@ internal sealed class ServerEndpointResolver
     /// <returns>The entries. Never null.</returns>
     private async Task<IReadOnlyList<PoolEntry>> ReadEntriesAsync(
         string typeName,
-        PoolType? scope,
+        ComponentScope? scope,
         CancellationToken cancellationToken)
     {
         IReadOnlyList<PoolDescriptor> pools = await _poolStore.ListPoolsAsync(typeName, cancellationToken);

@@ -2,7 +2,7 @@ using Spondere.Core.Persistence;
 
 namespace Spondere.Server.Stores;
 
-/// <summary>What the generic entity store cannot know about one entity type.</summary>
+/// <summary>What the generic entity store needs to know about one entity type.</summary>
 /// <remarks>
 /// Supplies how to read an entity's id and how to match it against a store filter. This keeps the file-backed
 /// store generic and type-agnostic while the entity-specific logic lives in one place per type.

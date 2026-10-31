@@ -1,3 +1,4 @@
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Types;
 
 namespace Spondere.Abstractions.Types;
@@ -12,10 +13,10 @@ public interface IPoolStore
     /// <summary>Creates a pool.</summary>
     /// <param name="name">The pool's display name.</param>
     /// <param name="typeName">The type name the pool holds entries for.</param>
-    /// <param name="poolType">The pool's scope.</param>
+    /// <param name="componentScope">The pool's scope.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>The created pool descriptor. Never null.</returns>
-    Task<PoolDescriptor> CreatePoolAsync(string name, string typeName, PoolType poolType, CancellationToken cancellationToken);
+    Task<PoolDescriptor> CreatePoolAsync(string name, string typeName, ComponentScope componentScope, CancellationToken cancellationToken);
 
     /// <summary>Renames a pool.</summary>
     /// <param name="poolId">The pool's immutable id.</param>

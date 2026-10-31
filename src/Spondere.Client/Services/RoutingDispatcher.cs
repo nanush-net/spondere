@@ -1,5 +1,7 @@
+using Spondere.Abstractions;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Inference;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
 
@@ -41,8 +43,8 @@ internal sealed class RoutingDispatcher : IInferenceDispatcher
 
         IInferenceDispatcher dispatcher = endpoint.Scope switch
         {
-            PoolType.Local => _local,
-            PoolType.Server => _server,
+            ComponentScope.Local => _local,
+            ComponentScope.Server => _server,
             _ => throw new InvalidOperationException(
                 $"Endpoint reference '{endpoint.PoolEntryId}' carries an unknown scope '{endpoint.Scope}'.")
         };
