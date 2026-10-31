@@ -30,6 +30,9 @@
 **/bin/
 **/obj/
 **/appsettings.local.json
+**/appsettings.Development.json
+**/.env
+**/.env.*
 
 # TypeScript build info. Both tsconfigs redirect this into node_modules/.tmp;
 # this guards a tsconfig that does not.
