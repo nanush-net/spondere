@@ -90,13 +90,9 @@ export function ProjectDetail({ projectId, onOpenStream }: ProjectDetailProps) {
       </div>
 
       <div className="project-detail-body">
-        <ProjectSection title="File Access">
-          <FileAccessSection projectId={project.id} rules={rules ?? []} />
-        </ProjectSection>
+        <FileAccessSection projectId={project.id} rules={rules ?? []} />
 
-        <ProjectSection title="Directives">
-          <DirectivesSection project={project} />
-        </ProjectSection>
+        <DirectivesSection project={project} />
 
         <ProjectSection title="Memory">
           <MemorySection project={project} />
