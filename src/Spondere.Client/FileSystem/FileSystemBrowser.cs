@@ -1,20 +1,21 @@
-namespace Spondere.Client.Services;
+namespace Spondere.Client.FileSystem;
 
 /// <summary>Lists directories on the machine this process runs on.</summary>
 /// <remarks>
-/// Read-only: it returns names and structure and never file content. The paths it lists are the user's own
-/// filesystem, reached at config time as user authority, so no policy is consulted here.
+/// This is read-only. It returns names and structure and never file content. The paths it lists belong to the user's
+/// own filesystem, reached at config time as user authority, so no policy is consulted here.
 /// <para>
-/// A server-side browser is a future sibling of this type, not a second copy of it: the wire type and the
-/// traversal guard are shared concerns, and only the machine they resolve against differs.
+/// This is the data source for the in-browser picker, and the fallback whenever the operating system's own dialog
+/// cannot open - see <see cref="IPathPicker"/>. It stays in service alongside the native picker rather than being
+/// replaced by it.
 /// </para>
 /// </remarks>
 public sealed class FileSystemBrowser
 {
     /// <summary>Lists a directory's entries by name and kind, with the path to go up to.</summary>
     /// <remarks>
-    /// Synchronous because the platform offers no asynchronous directory enumeration, so there is nothing to
-    /// await. Content is never read. The parent path comes from here rather than from the caller because the
+    /// This is synchronous because the platform offers no asynchronous directory enumeration, so there is nothing to
+    /// await. Content is never read. The parent path is computed here rather than by the caller, because the
     /// platform's separator and root are this process's business.
     /// </remarks>
     /// <param name="path">Directory to list. Must be an absolute, canonical path.</param>

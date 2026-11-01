@@ -1,9 +1,9 @@
-namespace Spondere.Client.Services;
+namespace Spondere.Client.FileSystem;
 
 /// <summary>One entry in a directory listing.</summary>
 /// <remarks>
-/// Carries name and kind only. A listing never returns file content: the picker selects locations, and reading
-/// content is the gate's business, not a config-time surface's.
+/// This carries a name and a kind only. A listing never returns file content, because the picker selects locations
+/// and reading content is the gate's business.
 /// </remarks>
 public sealed record FileSystemEntry
 {

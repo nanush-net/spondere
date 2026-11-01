@@ -82,6 +82,20 @@ export interface ArchiveProjectResult {
   runningStreamNames: string[];
 }
 
+// How a request to the machine's own folder dialog ended. Mirrors the client's
+// PathPickStatus. "Unavailable" is an expected outcome - a machine with no desktop
+// session, or a browser that is not on the same machine as the client process -
+// and the surface falls back to the in-browser picker for it.
+export type PathPickStatus = 'Picked' | 'Cancelled' | 'Unavailable' | 'Busy' | 'Failed';
+
+// The outcome of one request to the machine's folder dialog. Path is set only for
+// "Picked"; Reason is set for the two outcomes a person may need to act on.
+export interface PathPickResult {
+  status: PathPickStatus;
+  path: string | null;
+  reason: string | null;
+}
+
 // One entry in a directory listing. Name and kind only: a listing never returns
 // file content.
 export interface FileSystemEntry {

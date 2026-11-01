@@ -11,6 +11,7 @@ using Spondere.Abstractions.Triggers;
 using Spondere.Client.Auth;
 using Spondere.Client.Configuration;
 using Spondere.Client.Events;
+using Spondere.Client.FileSystem;
 using Spondere.Client.Hubs;
 using Spondere.Client.Policy;
 using Spondere.Client.Projections;
@@ -53,6 +54,7 @@ public static class ClientServiceCollectionExtensions
         AddPoolServices(services);
         AddSecretServices(services);
         AddProjectPolicyServices(services);
+        AddPathPicker(services);
         AddLocalFileServices(services);
         AddTemplateBootstrap(services);
         AddConfigServices(services);
@@ -176,6 +178,30 @@ public static class ClientServiceCollectionExtensions
             sp.GetRequiredService<ClientDataLayout>()));
 
         services.AddSingleton<Func<Guid?>>(sp => () => sp.GetRequiredService<AuthService>().GetUserId());
+    }
+
+    /// <summary>Registers the path picker for this platform.</summary>
+    /// <remarks>
+    /// The operating system's own folder dialog is the only thing that can hand back an absolute path the gate can
+    /// canonicalize and enforce, and it is the one part of location selection that differs per platform. The platform
+    /// is therefore chosen here, once, and no caller knows which implementation it holds.
+    /// <para>
+    /// A platform with no picker gets <see cref="NoPathPicker"/>, which reports the dialog as unavailable and sends
+    /// the caller to the in-browser picker. An unknown platform is therefore a fallback rather than a startup
+    /// failure.
+    /// </para>
+    /// </remarks>
+    /// <param name="services">The service collection to add to.</param>
+    private static void AddPathPicker(IServiceCollection services)
+    {
+        if (OperatingSystem.IsWindows())
+            services.AddSingleton<IPathPicker, WindowsPathPicker>();
+        else if (OperatingSystem.IsMacOS())
+            services.AddSingleton<IPathPicker, MacPathPicker>();
+        else if (OperatingSystem.IsLinux())
+            services.AddSingleton<IPathPicker, LinuxPathPicker>();
+        else
+            services.AddSingleton<IPathPicker, NoPathPicker>();
     }
 
     /// <summary>Registers the services that own local files.</summary>

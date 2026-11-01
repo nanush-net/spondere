@@ -1,10 +1,10 @@
-namespace Spondere.Client.Services;
+namespace Spondere.Client.FileSystem;
 
 /// <summary>One directory listing: where it came from, how to go up, and what it holds.</summary>
 /// <remarks>
-/// The listing carries its own parent path because the client process is the one that knows the platform's
-/// separator and the filesystem's root. A surface that worked the parent out itself would be a second owner of
-/// path semantics, and would get it wrong on the first platform it did not anticipate.
+/// The listing carries its own parent path because the client process is the one that knows the platform's separator
+/// and the filesystem's root. A surface that worked the parent out for itself would be a second owner of path
+/// semantics.
 /// </remarks>
 public sealed record DirectoryListing
 {

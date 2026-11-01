@@ -8,6 +8,7 @@ import { Tooltip } from '../ui/Tooltip';
 import { AddCard } from './AddCard';
 import { FileSystemPickerModal } from './FileSystemPickerModal';
 import { ProjectSection } from './ProjectSection';
+import { useFolderPicker } from './useFolderPicker';
 import { queryKeys } from '../../queries/keys';
 import type { PathRule } from '../../types/wire';
 
@@ -58,24 +59,18 @@ function ruleWithChoice(rule: PathRule, choice: RuleAccessChoice): PathRule {
 export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) {
   const { roster } = useHubs();
   const queryClient = useQueryClient();
-  // The path of the rule whose location is being picked, so a browse fills that
-  // row rather than adding another. The path is held rather than the rule, so the
-  // row's current settings are read when the choice lands, not when it opened.
-  // Null means no browse is in flight; the add path is its own state.
-  const [pickingFor, setPickingFor] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  const picker = useFolderPicker();
 
   const writeRules = async (next: PathRule[]) => {
     await roster.invoke('WritePathRules', projectId, next);
     await queryClient.invalidateQueries({ queryKey: queryKeys.pathRules(projectId) });
   };
 
-  // A rule names a path that already exists, so adding one starts at the picker:
-  // the path is chosen, not typed. The rule it writes allows read-write across
-  // what is under the path, which is the broadest thing a rule can say and the
+  // A rule names a folder that already exists, so adding one starts at the picker:
+  // the location is chosen, not typed. The rule it writes allows read-write across
+  // what is under the folder, which is the broadest thing a rule can say and the
   // setting a user can then narrow from the row itself.
   const addRule = async (path: string, includeSubfolders: boolean) => {
-    setAdding(false);
     await writeRules([
       ...rules.filter((rule) => rule.path !== path),
       { path, type: 'Allow', includeSubfolders, access: 'ReadWrite' },
@@ -90,10 +85,6 @@ export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) 
   // editing a field. The replacement goes last, which is what makes it win over
   // the rule it replaces: the store collapses two rules naming one path to the
   // last one given.
-  //
-  // The subfolders argument is the setting the change carries. A typed path keeps
-  // the rule's own setting; a picked one takes the picker's, because the picker
-  // offers that choice as part of choosing a location.
   const commitPath = async (previousPath: string, nextPath: string, includeSubfolders: boolean) => {
     const trimmed = nextPath.trim();
     if (trimmed.length === 0) return;
@@ -119,29 +110,35 @@ export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) 
     );
   };
 
-  // The picker serves two origins: adding a rule, and changing one row's path.
-  // Which one opened it decides where the choice lands.
-  const handlePicked = (path: string, includeSubfolders: boolean) => {
-    if (pickingFor !== null) {
-      const previousPath = pickingFor;
-      setPickingFor(null);
-      void commitPath(previousPath, path, includeSubfolders);
+  // Both origins - adding a rule and changing one row's path - ask the same
+  // question, so both go through the one picker hook. What differs is where the
+  // answer lands.
+  const requestFolder = async (previousPath: string | null, startPath: string, includeSubfolders: boolean) => {
+    const choice = await picker.pick({
+      title: previousPath === null ? 'Add a path rule' : 'Change the rule path',
+      startPath,
+      includeSubfolders,
+    });
+
+    if (choice === null) return;
+
+    if (previousPath === null) {
+      await addRule(choice.path, choice.includeSubfolders);
       return;
     }
 
-    void addRule(path, includeSubfolders);
+    await commitPath(previousPath, choice.path, choice.includeSubfolders);
   };
 
-  const browsingRule = rules.find((rule) => rule.path === pickingFor);
-
-  // The picker sits outside the section, not in its body: the body is unmounted
-  // while the section is folded, and the add card that opens it is in that body.
   return (
     <>
       <ProjectSection title="File Access" count={rules.length}>
-        <AddCard label="Add rule" onClick={() => setAdding(true)} />
+        <AddCard
+          label="Add rule"
+          onClick={() => void requestFolder(null, homeStartPath(rules), true)}
+        />
 
-        {rules.length === 0 && !adding && (
+        {rules.length === 0 && (
           <p className="project-section-empty">
             No rules. A stream reaches only the paths this project allows.
           </p>
@@ -152,7 +149,7 @@ export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) 
             key={rule.path}
             rule={rule}
             onPathCommit={(next) => void commitPath(rule.path, next, rule.includeSubfolders)}
-            onBrowse={() => setPickingFor(rule.path)}
+            onBrowse={() => void requestFolder(rule.path, rule.path, rule.includeSubfolders)}
             onChoiceChange={(choice) => void changeChoice(rule.path, choice)}
             onSubfoldersChange={(include) => void changeSubfolders(rule.path, include)}
             onRemove={() => void removeRule(rule.path)}
@@ -160,18 +157,25 @@ export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) 
         ))}
       </ProjectSection>
 
+      {/* The in-browser picker, used only when this machine cannot present its own
+          dialog. It sits outside the section so a folded section does not unmount
+          the surface that is answering. */}
       <FileSystemPickerModal
-        open={adding || pickingFor !== null}
-        onClose={() => {
-          setAdding(false);
-          setPickingFor(null);
-        }}
-        title={pickingFor !== null ? 'Change path' : 'Add path rule'}
-        initialIncludeSubfolders={browsingRule?.includeSubfolders ?? true}
-        onSelect={handlePicked}
+        open={picker.fallbackOpen}
+        onClose={picker.closeFallback}
+        title="Choose a folder"
+        initialIncludeSubfolders={picker.fallbackIncludeSubfolders}
+        initialPath={picker.fallbackStartPath}
+        onSelect={picker.resolveFallback}
       />
     </>
   );
+}
+
+// Where a new rule's dialog opens. The first rule's folder is a better guess than
+// the filesystem root, and an empty list lets the platform decide.
+function homeStartPath(rules: PathRule[]): string {
+  return rules[0]?.path ?? '';
 }
 
 interface RuleRowProps {
@@ -288,7 +292,7 @@ function RuleRow({
         open={confirmingRemove}
         onClose={() => setConfirmingRemove(false)}
         title="Remove rule"
-        message={`Are you sure you want to remove the access rule for "${rule.path}"? The access rule it provide will be removed.`}
+        message={`Remove the rule for "${rule.path}"? Streams in this project lose the access it grants.`}
         buttons={[
           { label: 'Cancel', onClick: () => setConfirmingRemove(false) },
           {

@@ -11,6 +11,9 @@ interface FileSystemPickerModalProps {
   // under the path; picking a path for an existing rule starts from what that rule
   // already says, so browsing never changes a setting the user did not touch.
   initialIncludeSubfolders?: boolean;
+  // The directory to open at. Empty or absent opens at the user's home directory,
+  // which the client process resolves - the browser never guesses at a path.
+  initialPath?: string;
   // Called with the chosen path and whether the choice covers subfolders.
   onSelect: (path: string, includeSubfolders: boolean) => void;
 }
@@ -30,6 +33,7 @@ export function FileSystemPickerModal({
   onClose,
   title,
   initialIncludeSubfolders = true,
+  initialPath,
   onSelect,
 }: FileSystemPickerModalProps) {
   const { roster } = useHubs();
@@ -37,13 +41,14 @@ export function FileSystemPickerModal({
   const [error, setError] = useState<string | null>(null);
   const [includeSubfolders, setIncludeSubfolders] = useState(initialIncludeSubfolders);
 
-  // Open on the user's home directory. The empty path asks the client process for
-  // it, so the browser never guesses at a machine-specific path.
+  // Open where the caller asked, or at the user's home directory when it named no
+  // start point. An empty path asks the client process for the home directory, so
+  // the browser never guesses at a machine-specific path.
   useEffect(() => {
     if (!open) return;
     setError(null);
     setIncludeSubfolders(initialIncludeSubfolders);
-    void browse('');
+    void browse(initialPath ?? '');
     // The initial state is read when the modal opens, not on every render: a
     // caller that recomputes it must not reset a checkbox the user just changed.
     // eslint-disable-next-line react-hooks/exhaustive-deps

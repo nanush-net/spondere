@@ -7,9 +7,6 @@ interface ProjectSectionProps {
   // How many items the section holds. Stays visible while folded, so a folded
   // section still says what is in it.
   count?: number;
-  // Open on first render. Every section is folded by default, so the surface
-  // reads as a list of folds rather than a wall of content.
-  defaultOpen?: boolean;
   children: ReactNode;
 }
 
@@ -24,15 +21,10 @@ interface ProjectSectionProps {
 // The header carries nothing but the fold and the count. An action that makes one
 // of the section's items belongs with those items, in the body, where the new one
 // will appear.
-export function ProjectSection({
-  title,
-  count,
-  defaultOpen = false,
-  children,
-}: ProjectSectionProps) {
+export function ProjectSection({ title, count, children }: ProjectSectionProps) {
   return (
     <section className="project-section">
-      <Collapsible.Root defaultOpen={defaultOpen}>
+      <Collapsible.Root>
         <header className="project-section-header">
           <Collapsible.Trigger className="project-section-trigger">
             <ChevronRight className="project-section-caret" size={12} />

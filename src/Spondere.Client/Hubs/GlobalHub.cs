@@ -9,6 +9,7 @@ using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Projections;
 using Spondere.Abstractions.Types;
 using Spondere.Client.Auth;
+using Spondere.Client.FileSystem;
 using Spondere.Client.Policy;
 using Spondere.Client.Projections;
 using Spondere.Client.Services;
@@ -41,6 +42,7 @@ public sealed class GlobalHub : Hub
     private readonly PoolService _poolService;
     private readonly SecretService _secrets;
     private readonly FileSystemBrowser _fileSystemBrowser;
+    private readonly IPathPicker _pathPicker;
     private readonly PathPolicyStore _pathPolicyStore;
     private readonly KbBindingService _kbBindingService;
     private readonly Func<Guid?> _userIdProvider;
@@ -59,6 +61,7 @@ public sealed class GlobalHub : Hub
         PoolService poolService,
         SecretService secrets,
         FileSystemBrowser fileSystemBrowser,
+        IPathPicker pathPicker,
         PathPolicyStore pathPolicyStore,
         KbBindingService kbBindingService,
         Func<Guid?> userIdProvider,
@@ -76,6 +79,7 @@ public sealed class GlobalHub : Hub
         _poolService = poolService;
         _secrets = secrets;
         _fileSystemBrowser = fileSystemBrowser;
+        _pathPicker = pathPicker;
         _pathPolicyStore = pathPolicyStore;
         _kbBindingService = kbBindingService;
         _userIdProvider = userIdProvider;
@@ -444,8 +448,9 @@ public sealed class GlobalHub : Hub
 
     /// <summary>Lists a directory on this machine, by name and kind.</summary>
     /// <remarks>
-    /// The picker's data source. Read-only and content-free: it lists locations for selection and never returns
-    /// file content. No policy is consulted, because browsing at config time is the user acting as user.
+    /// This is the data source for the in-browser picker. It is read-only and returns no file content, because it
+    /// lists locations for selection. No policy is consulted, because browsing at config time is the user acting as
+    /// the user.
     /// </remarks>
     /// <param name="path">Directory to list. An empty string lists the user's home directory.</param>
     /// <returns>The listing, carrying the listed path, its parent, and its entries. Never null.</returns>
@@ -454,6 +459,52 @@ public sealed class GlobalHub : Hub
     public Task<DirectoryListing> BrowseClientDirectory(string path)
         => Task.FromResult(_fileSystemBrowser.ListDirectory(
             path.Length > 0 ? path : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
+
+    /// <summary>Asks this machine for a folder, using the operating system's own dialog.</summary>
+    /// <remarks>
+    /// This is the native counterpart to <see cref="BrowseClientDirectory"/>. Only the machine's own dialog produces
+    /// the absolute path the gate canonicalizes and enforces.
+    /// <para>
+    /// A browser running on another machine is answered with <see cref="PathPickStatus.Unavailable"/> and the dialog
+    /// is not shown, because the dialog belongs to this machine's desktop. The caller then falls back to the
+    /// in-browser picker, which is drawn where the user is.
+    /// </para>
+    /// </remarks>
+    /// <param name="title">The dialog's caption.</param>
+    /// <param name="startPath">The folder the dialog opens at, or an empty string to let the platform choose.</param>
+    /// <returns>The outcome. Never null.</returns>
+    public Task<PathPickResult> PickClientFolder(string title, string startPath)
+    {
+        if (!IsLocalBrowser())
+        {
+            return Task.FromResult(PathPickResult.Unavailable(
+                "The browser is not on this machine, so its folder dialog is not where you are looking."));
+        }
+
+        PathPickRequest request = new(
+            title,
+            string.IsNullOrWhiteSpace(startPath) ? null : startPath);
+
+        return _pathPicker.PickAsync(request, Context.ConnectionAborted);
+    }
+
+    /// <summary>Reports whether the calling browser is on the machine this process runs on.</summary>
+    /// <remarks>
+    /// The dialog belongs to this machine, so the question only makes sense for a browser running on it. Any address
+    /// that cannot be shown to be loopback is treated as remote, because a wrong guess would put the dialog on the
+    /// wrong screen.
+    /// </remarks>
+    /// <returns>True when the caller reached this hub over a loopback address.</returns>
+    private bool IsLocalBrowser()
+    {
+        string? address = Context.GetHttpContext()?.Connection.RemoteIpAddress?.ToString();
+
+        if (address is null)
+            return false;
+
+        return System.Net.IPAddress.TryParse(address, out System.Net.IPAddress? parsed)
+            && System.Net.IPAddress.IsLoopback(parsed);
+    }
 
     /// <summary>Reads a project by id.</summary>
     /// <param name="projectId">Id of the project to read.</param>
