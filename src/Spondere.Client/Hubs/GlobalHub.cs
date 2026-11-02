@@ -8,10 +8,13 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Projections;
 using Spondere.Abstractions.Types;
+using Spondere.Client.Auth;
+using Spondere.Client.Policy;
 using Spondere.Client.Projections;
 using Spondere.Client.Services;
 using Spondere.Config;
 using Spondere.Core.Config;
+using Spondere.Core.Content;
 using Spondere.Core.Entities;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
@@ -37,6 +40,10 @@ public sealed class GlobalHub : Hub
     private readonly EditorLayoutService _editorLayoutService;
     private readonly PoolService _poolService;
     private readonly SecretService _secrets;
+    private readonly FileSystemBrowser _fileSystemBrowser;
+    private readonly PathPolicyStore _pathPolicyStore;
+    private readonly KbBindingService _kbBindingService;
+    private readonly Func<Guid?> _userIdProvider;
     private readonly IInferenceAdapterRegistry _adapterRegistry;
     private readonly NodeRegistry _nodeRegistry;
     private readonly TypeRegistry _typeRegistry;
@@ -51,6 +58,10 @@ public sealed class GlobalHub : Hub
         EditorLayoutService editorLayoutService,
         PoolService poolService,
         SecretService secrets,
+        FileSystemBrowser fileSystemBrowser,
+        PathPolicyStore pathPolicyStore,
+        KbBindingService kbBindingService,
+        Func<Guid?> userIdProvider,
         IInferenceAdapterRegistry adapterRegistry,
         NodeRegistry nodeRegistry,
         TypeRegistry typeRegistry,
@@ -64,6 +75,10 @@ public sealed class GlobalHub : Hub
         _editorLayoutService = editorLayoutService;
         _poolService = poolService;
         _secrets = secrets;
+        _fileSystemBrowser = fileSystemBrowser;
+        _pathPolicyStore = pathPolicyStore;
+        _kbBindingService = kbBindingService;
+        _userIdProvider = userIdProvider;
         _adapterRegistry = adapterRegistry;
         _nodeRegistry = nodeRegistry;
         _typeRegistry = typeRegistry;
@@ -118,7 +133,7 @@ public sealed class GlobalHub : Hub
             CancellationToken ct = Context.ConnectionAborted;
 
             Task<IReadOnlyList<Promoted>> promotedTask = _entityService.ListPromotedAsync(ct);
-            Task<IReadOnlyList<EventStream>> streamsTask = _entityService.ListEventStreamsAsync(null, ct);
+            Task<IReadOnlyList<EventStream>> streamsTask = _entityService.ListEventStreamsAsync(null, null, ct);
 
             await Task.WhenAll(promotedTask, streamsTask);
 
@@ -415,10 +430,157 @@ public sealed class GlobalHub : Hub
 
     /// <summary>Creates a stream.</summary>
     /// <param name="name">The stream's display name.</param>
-    /// <param name="instanceRef">The instance the stream relates to, or null.</param>
+    /// <param name="instanceRef">Id of the instance the stream relates to.</param>
+    /// <param name="projectRef">Id of the project the stream belongs to.</param>
     /// <returns>The created stream. Never null.</returns>
-    public Task<EventStream> CreateStream(string name, string? instanceRef)
-        => _entityService.CreateEventStreamAsync(name, instanceRef, Context.ConnectionAborted);
+    public Task<EventStream> CreateStream(string name, string instanceRef, string projectRef)
+        => _entityService.CreateEventStreamAsync(name, instanceRef, projectRef, Context.ConnectionAborted);
+
+    /// <summary>Lists every project.</summary>
+    /// <remarks>The roster's new-stream action needs the project list to offer as a selection.</remarks>
+    /// <returns>The projects. Empty when none exist. Never null.</returns>
+    public Task<IReadOnlyList<Project>> ListProjects()
+        => _entityService.ListProjectsAsync(Context.ConnectionAborted);
+
+    /// <summary>Lists a directory on this machine, by name and kind.</summary>
+    /// <remarks>
+    /// The picker's data source. Read-only and content-free: it lists locations for selection and never returns
+    /// file content. No policy is consulted, because browsing at config time is the user acting as user.
+    /// </remarks>
+    /// <param name="path">Directory to list. An empty string lists the user's home directory.</param>
+    /// <returns>The listing, carrying the listed path, its parent, and its entries. Never null.</returns>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is not an absolute canonical path.</exception>
+    /// <exception cref="DirectoryNotFoundException"><paramref name="path"/> names no directory.</exception>
+    public Task<DirectoryListing> BrowseClientDirectory(string path)
+        => Task.FromResult(_fileSystemBrowser.ListDirectory(
+            path.Length > 0 ? path : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
+
+    /// <summary>Reads a project by id.</summary>
+    /// <param name="projectId">Id of the project to read.</param>
+    /// <returns>The project, or null when it does not exist.</returns>
+    public Task<Project?> GetProject(string projectId)
+        => _entityService.GetProjectAsync(projectId, Context.ConnectionAborted);
+
+    /// <summary>Creates a project with no directives, no blackboard, and no knowledge base slots.</summary>
+    /// <remarks>The one-click create the projects pane uses; every other field is edited on the detail surface.</remarks>
+    /// <param name="name">The project's display name.</param>
+    /// <returns>The created project. Never null.</returns>
+    public Task<Project> CreateProject(string name)
+        => _entityService.CreateProjectAsync(name, [], string.Empty, [], Context.ConnectionAborted);
+
+    /// <summary>Renames a project, preserving every other field.</summary>
+    /// <param name="projectId">Id of the project to rename.</param>
+    /// <param name="name">The new display name.</param>
+    /// <returns>The renamed project, or null when it does not exist.</returns>
+    public async Task<Project?> RenameProject(string projectId, string name)
+    {
+        Project? existing = await _entityService.GetProjectAsync(projectId, Context.ConnectionAborted);
+
+        if (existing is null)
+            return null;
+
+        Project renamed = new(
+            existing.Id, name, existing.Directives, existing.BlackboardPath, existing.KbSlots);
+
+        return await _entityService.UpdateProjectAsync(renamed, Context.ConnectionAborted);
+    }
+
+    /// <summary>Replaces a project's directives, preserving every other field.</summary>
+    /// <param name="projectId">Id of the project to update.</param>
+    /// <param name="directives">The directives to store.</param>
+    /// <returns>The updated project, or null when it does not exist.</returns>
+    public Task<Project?> UpdateProjectDirectives(string projectId, IReadOnlyList<Directive> directives)
+        => UpdateProjectAsync(projectId, project => new Project(
+            project.Id, project.Name, directives, project.BlackboardPath, project.KbSlots));
+
+    /// <summary>Sets a project's blackboard path, preserving every other field.</summary>
+    /// <param name="projectId">Id of the project to update.</param>
+    /// <param name="blackboardPath">Path of the blackboard file, or an empty string to clear it.</param>
+    /// <returns>The updated project, or null when it does not exist.</returns>
+    public Task<Project?> UpdateProjectBlackboardPath(string projectId, string blackboardPath)
+        => UpdateProjectAsync(projectId, project => new Project(
+            project.Id, project.Name, project.Directives, blackboardPath, project.KbSlots));
+
+    /// <summary>Reads a project's filesystem rules from the policy folder.</summary>
+    /// <param name="projectId">Id of the project whose rules are read.</param>
+    /// <returns>The rules. Empty when the project has none. Never null.</returns>
+    /// <exception cref="InvalidOperationException">No user is signed in.</exception>
+    public Task<IReadOnlyList<PathRule>> GetPathRules(string projectId)
+        => _pathPolicyStore.ReadRulesAsync(RequireUserId(), projectId, Context.ConnectionAborted);
+
+    /// <summary>Replaces a project's filesystem rules as one atomic write.</summary>
+    /// <remarks>The only rule write path: the policy folder's single entry point is what a future signing scheme gates.</remarks>
+    /// <param name="projectId">Id of the project whose rules are replaced.</param>
+    /// <param name="rules">The rules to store.</param>
+    /// <returns>A task that completes when the rules are written.</returns>
+    /// <exception cref="InvalidOperationException">No user is signed in.</exception>
+    public Task WritePathRules(string projectId, IReadOnlyList<PathRule> rules)
+        => _pathPolicyStore.WriteRulesAsync(RequireUserId(), projectId, rules, Context.ConnectionAborted);
+
+    /// <summary>Binds a knowledge base slot to local paths.</summary>
+    /// <param name="projectId">Id of the project holding the slot.</param>
+    /// <param name="slotName">Name of the slot to bind.</param>
+    /// <param name="paths">The local paths to bind.</param>
+    /// <returns>The outcome. Never null.</returns>
+    /// <exception cref="InvalidOperationException">No user is signed in.</exception>
+    public Task<KbBindResult> BindKb(string projectId, string slotName, IReadOnlyList<string> paths)
+        => _kbBindingService.BindKbAsync(
+            RequireUserId(), projectId, slotName, paths, Context.ConnectionAborted);
+
+    /// <summary>Clears a knowledge base slot's binding, leaving its path rules in place.</summary>
+    /// <param name="projectId">Id of the project holding the slot.</param>
+    /// <param name="slotName">Name of the slot to unbind.</param>
+    /// <returns>The outcome. Never null.</returns>
+    /// <exception cref="InvalidOperationException">No user is signed in.</exception>
+    public Task<KbBindResult> UnbindKb(string projectId, string slotName)
+        => _kbBindingService.UnbindKbAsync(
+            RequireUserId(), projectId, slotName, Context.ConnectionAborted);
+
+    /// <summary>Archives a project and everything that depends on it.</summary>
+    /// <remarks>
+    /// The active-run check happens here, in the client process, before the server is asked: a project with a
+    /// run in flight is refused with the streams named, so the browser can tell the user to stop them first. The
+    /// server route is user-scoped and performs the cascade; it does not check runs itself.
+    /// </remarks>
+    /// <param name="projectId">Id of the project to archive.</param>
+    /// <returns>The outcome. Never null.</returns>
+    public async Task<ArchiveProjectResult> ArchiveProject(string projectId)
+    {
+        IReadOnlyList<EventStream> streams = await _entityService.ListEventStreamsAsync(
+            null, projectId, Context.ConnectionAborted);
+
+        List<string> running = streams
+            .Where(stream => _runService.HasActiveRun(stream.Id))
+            .Select(stream => stream.Name)
+            .ToList();
+
+        if (running.Count > 0)
+            return ArchiveProjectResult.Blocked(running);
+
+        bool archived = await _entityService.ArchiveProjectAsync(projectId, Context.ConnectionAborted);
+        return archived ? ArchiveProjectResult.Archived() : ArchiveProjectResult.Missing();
+    }
+
+    /// <summary>Reads the signed-in user's id, which keys the policy folder.</summary>
+    /// <returns>The user id as text. Never null.</returns>
+    /// <exception cref="InvalidOperationException">No user is signed in.</exception>
+    private string RequireUserId()
+        => _userIdProvider()?.ToString()
+            ?? throw new InvalidOperationException("A project operation needs a signed-in user.");
+
+    /// <summary>Read-modify-writes a project through the one mutation path.</summary>
+    /// <param name="projectId">Id of the project to update.</param>
+    /// <param name="rebuild">Builds the replacement from the stored project.</param>
+    /// <returns>The updated project, or null when it does not exist.</returns>
+    private async Task<Project?> UpdateProjectAsync(string projectId, Func<Project, Project> rebuild)
+    {
+        Project? existing = await _entityService.GetProjectAsync(projectId, Context.ConnectionAborted);
+
+        if (existing is null)
+            return null;
+
+        return await _entityService.UpdateProjectAsync(rebuild(existing), Context.ConnectionAborted);
+    }
 
     /// <summary>Creates an instance from an archetype and a profile.</summary>
     /// <param name="archetypeRef">Id of the archetype to build from.</param>
@@ -481,10 +643,10 @@ public sealed class GlobalHub : Hub
         => _entityService.RenameEventStreamAsync(streamId, name, Context.ConnectionAborted);
 
     /// <summary>Deletes a stream's metadata entity.</summary>
-    /// <param name="streamId">Id of the stream to delete.</param>
-    /// <returns>True when the entity was deleted; false when it did not exist.</returns>
-    public Task<bool> DeleteStream(string streamId)
-        => _entityService.DeleteEventStreamAsync(streamId, Context.ConnectionAborted);
+    /// <param name="streamId">Id of the stream to archive.</param>
+    /// <returns>True when the entity was archived; false when it did not exist.</returns>
+    public Task<bool> ArchiveStream(string streamId)
+        => _entityService.ArchiveEventStreamAsync(streamId, Context.ConnectionAborted);
 
     /// <summary>Gets an archetype's config surface.</summary>
     /// <param name="archetypeId">Id of the archetype.</param>

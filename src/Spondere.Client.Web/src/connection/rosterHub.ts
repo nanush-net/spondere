@@ -3,7 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { queryKeys } from "../queries/keys";
 import { invalidateInstanceStreamConfigs } from "../queries/streamConfigCache";
 import { createHub } from "./createHub";
-import type { RosterDto, Promoted, Instance, EventStream } from "../types/wire";
+import type { RosterDto, Promoted, Instance, EventStream, Project } from "../types/wire";
 
 // Creates the RosterHub connection. Sets up push event handlers
 // that merge into TanStack Query cache. Returns the started connection.
@@ -31,7 +31,7 @@ export function createRosterConnection(
 
   connection.on(
     "RosterUpdated",
-    (entityType: string, entity: Promoted | Instance | EventStream) => {
+    (entityType: string, entity: Promoted | Instance | EventStream | Project) => {
       switch (entityType) {
         case "Promoted":
           queryClient.setQueryData<RosterDto>(queryKeys.roster(), (old) => {
@@ -52,6 +52,11 @@ export function createRosterConnection(
           break;
         case "Archetype":
           queryClient.invalidateQueries({ queryKey: queryKeys.archetypes() });
+          break;
+        case "Project":
+          // Projects are not roster data, so a created project reaches the
+          // projects cache instead of a roster list.
+          queryClient.invalidateQueries({ queryKey: queryKeys.projects() });
           break;
       }
     },

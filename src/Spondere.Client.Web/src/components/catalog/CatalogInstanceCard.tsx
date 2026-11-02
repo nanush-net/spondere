@@ -20,7 +20,7 @@ import { useInstanceProfileIssues } from '../../queries/useInstanceProfileIssues
 import { PromotedBadge } from '../ui/PromotedBadge';
 import { ConfigIssueBadge } from '../ui/ConfigIssueBadge';
 import { Modal } from '../ui/Modal';
-import { InputModal } from '../ui/InputModal';
+import { NewStreamModal } from '../roster/NewStreamModal';
 import type { Promoted, EventStream, Instance } from '../../types/wire';
 
 interface CatalogInstanceCardProps {
@@ -75,9 +75,8 @@ export function CatalogInstanceCard({
 
   // Creating a stream expands the card, so the new stream is visible where it
   // landed rather than hidden behind a collapsed section.
-  const handleCreateStream = async (name: string) => {
+  const handleStreamCreated = (_stream: EventStream) => {
     setNamingStream(false);
-    await roster.invoke('CreateStream', name, instance.id);
     setExpanded(true);
   };
 
@@ -207,13 +206,11 @@ export function CatalogInstanceCard({
         ]}
       />
 
-      <InputModal
+      <NewStreamModal
         open={namingStream}
         onClose={() => setNamingStream(false)}
-        title="New stream"
-        label="Stream name"
-        submitLabel="Create"
-        onSubmit={(name) => void handleCreateStream(name)}
+        instanceId={instance.id}
+        onCreated={handleStreamCreated}
       />
     </div>
   );

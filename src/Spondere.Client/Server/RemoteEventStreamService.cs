@@ -23,30 +23,48 @@ internal sealed class RemoteEventStreamService
     /// <summary>Creates a stream.</summary>
     /// <remarks>The server mints the id, persists the metadata entity, initializes the tape, and writes the stream-created event.</remarks>
     /// <param name="name">The stream's display name.</param>
-    /// <param name="instanceRef">The instance the stream relates to, or null.</param>
+    /// <param name="instanceRef">Id of the instance the stream relates to.</param>
+    /// <param name="projectRef">Id of the project the stream belongs to.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>The created stream. Never null.</returns>
-    /// <exception cref="System.Net.Http.HttpRequestException">The response reports a failure status.</exception>
-    internal async Task<EventStream> CreateAsync(string name, string? instanceRef, CancellationToken cancellationToken)
+    /// <exception cref="System.Net.Http.HttpRequestException">The response reports a failure status, as a reference naming no existing entity does.</exception>
+    internal async Task<EventStream> CreateAsync(
+        string name,
+        string instanceRef,
+        string projectRef,
+        CancellationToken cancellationToken)
     {
-        string body = JsonSerializer.Serialize(new { name, instance_ref = instanceRef }, SpondereJson.Options);
+        string body = JsonSerializer.Serialize(
+            new { name, instance_ref = instanceRef, project_ref = projectRef },
+            SpondereJson.Options);
+
         string response = await _transport.PostAsync("/streams", body, cancellationToken);
-        return JsonSerializer.Deserialize<EventStream>(response, SpondereJson.Options)!;
+        return Deserialize<EventStream>(response);
     }
 
-    /// <summary>Lists streams, optionally filtered by instance.</summary>
-    /// <param name="instanceRef">Instance reference to filter by, or null to list every stream.</param>
+    /// <summary>Lists streams, optionally filtered by instance and project.</summary>
+    /// <param name="instanceRef">Instance reference to filter by, or null to leave it unfiltered.</param>
+    /// <param name="projectRef">Project reference to filter by, or null to leave it unfiltered.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>The matching streams. Empty when none match. Never null.</returns>
     /// <exception cref="System.Net.Http.HttpRequestException">The response reports a failure status.</exception>
-    internal async Task<IReadOnlyList<EventStream>> ListAsync(string? instanceRef, CancellationToken cancellationToken)
+    internal async Task<IReadOnlyList<EventStream>> ListAsync(
+        string? instanceRef,
+        string? projectRef,
+        CancellationToken cancellationToken)
     {
-        string path = instanceRef is not null
-            ? $"/streams?instance_ref={Uri.EscapeDataString(instanceRef)}"
-            : "/streams";
+        List<string> predicates = new();
+
+        if (instanceRef is not null)
+            predicates.Add($"instance_ref={Uri.EscapeDataString(instanceRef)}");
+
+        if (projectRef is not null)
+            predicates.Add($"project_ref={Uri.EscapeDataString(projectRef)}");
+
+        string path = predicates.Count > 0 ? $"/streams?{string.Join("&", predicates)}" : "/streams";
 
         string response = await _transport.GetAsync(path, cancellationToken);
-        return JsonSerializer.Deserialize<List<EventStream>>(response, SpondereJson.Options)!;
+        return Deserialize<List<EventStream>>(response);
     }
 
     /// <summary>Renames a stream.</summary>
@@ -103,11 +121,31 @@ internal sealed class RemoteEventStreamService
         return JsonSerializer.Deserialize<EventStream>(response, SpondereJson.Options);
     }
 
-    /// <summary>Deletes a stream's metadata entity.</summary>
-    /// <remarks>The tape file remains on disk, because the audit trail is immutable.</remarks>
-    /// <param name="eventStreamId">Id of the stream to delete.</param>
+    /// <summary>Archives a stream's metadata entity and its tape.</summary>
+    /// <param name="eventStreamId">Id of the stream to archive.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
-    /// <returns>True when the entity was deleted; false when it did not exist.</returns>
-    internal Task<bool> DeleteAsync(string eventStreamId, CancellationToken cancellationToken)
+    /// <returns>True when the entity was archived; false when it did not exist.</returns>
+    internal Task<bool> ArchiveAsync(string eventStreamId, CancellationToken cancellationToken)
         => _transport.DeleteAsync($"/streams/{eventStreamId}", cancellationToken);
+
+    /// <summary>Archives a project and everything that depends on it.</summary>
+    /// <remarks>The server cascades: its streams, their tapes, and the content only they reference.</remarks>
+    /// <param name="projectId">Id of the project to archive.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>True when the project was archived; false when it did not exist.</returns>
+    internal Task<bool> ArchiveProjectAsync(string projectId, CancellationToken cancellationToken)
+        => _transport.DeleteAsync($"/projects/{projectId}", cancellationToken);
+
+    /// <summary>Deserializes a response body, refusing a body that carries no value.</summary>
+    /// <remarks>
+    /// The server answers a successful request with a body, so a body that does not deserialize is a defect on the
+    /// wire rather than an expected outcome. It is reported here instead of surfacing later as a null reference.
+    /// </remarks>
+    /// <typeparam name="T">The type to read.</typeparam>
+    /// <param name="json">The response body.</param>
+    /// <returns>The deserialized value. Never null.</returns>
+    /// <exception cref="InvalidOperationException">The body carries no value of the expected type.</exception>
+    private static T Deserialize<T>(string json)
+        => JsonSerializer.Deserialize<T>(json, SpondereJson.Options)
+           ?? throw new InvalidOperationException($"The server returned no {typeof(T).Name}.");
 }

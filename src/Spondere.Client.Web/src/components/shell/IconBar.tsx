@@ -1,4 +1,4 @@
-import { Users, ShieldUser } from 'lucide-react';
+import { Users, ShieldUser, FolderKanban } from 'lucide-react';
 import { IconButton } from '../ui/IconButton';
 import { CATALOG_ENTITIES, type CatalogEntity } from './catalogEntities';
 
@@ -9,6 +9,8 @@ const ADMIN_TAB_ID = 'admin';
 interface IconBarProps {
   rosterVisible: boolean;
   onToggleRoster: () => void;
+  projectsVisible: boolean;
+  onToggleProjects: () => void;
   // The selected outer tab's id, or null when none is selected. Every
   // destination in the strip is an outer tab, so this one value drives all of
   // their active states - admin included.
@@ -25,6 +27,8 @@ interface IconBarProps {
 export function IconBar({
   rosterVisible,
   onToggleRoster,
+  projectsVisible,
+  onToggleProjects,
   selectedTabId,
   onOpenCatalogEntity,
   onOpenAdmin,
@@ -40,6 +44,15 @@ export function IconBar({
           size={32}
           iconSize={16}
           onClick={onToggleRoster}
+        />
+        <IconButton
+          icon={FolderKanban}
+          tooltip="Projects"
+          tooltipSide="right"
+          active={projectsVisible}
+          size={32}
+          iconSize={16}
+          onClick={onToggleProjects}
         />
         <div className="icon-bar-separator" />
         {CATALOG_ENTITIES.map((entity) => (

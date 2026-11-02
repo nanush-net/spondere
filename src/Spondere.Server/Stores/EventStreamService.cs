@@ -42,18 +42,21 @@ internal sealed class EventStreamService
     /// <summary>Creates a stream: its metadata entity, its tape, and its first event.</summary>
     /// <param name="userId">Id of the user the stream belongs to.</param>
     /// <param name="name">The stream's display name.</param>
-    /// <param name="instanceRef">The instance the stream relates to, or null.</param>
+    /// <param name="instanceRef">Id of the instance the stream relates to. The caller holds it from the instance it is creating the stream for.</param>
+    /// <param name="projectRef">Id of the project the stream belongs to. The caller holds it from the project it is creating the stream in.</param>
     /// <param name="cancellationToken">Cancels the creation.</param>
     /// <returns>The created stream. Never null.</returns>
-    /// <exception cref="Exception">Tape initialization failed. The metadata entity is deleted before the error propagates.</exception>
+    /// <exception cref="IOException">The tape could not be initialized. The metadata entity is deleted before the error propagates.</exception>
+    /// <exception cref="UnauthorizedAccessException">The tape directory or file cannot be written. The metadata entity is deleted before the error propagates.</exception>
     internal async ValueTask<EventStream> CreateAsync(
         string userId,
         string name,
-        string? instanceRef,
+        string instanceRef,
+        string projectRef,
         CancellationToken cancellationToken)
     {
-        string eventStreamId = Guid.NewGuid().ToString("N");
-        EventStream eventStream = new(eventStreamId, name, instanceRef);
+        string eventStreamId = EntityIds.NewId();
+        EventStream eventStream = new(eventStreamId, name, instanceRef, projectRef);
 
         IEntityStore<EventStream> entityStore = _storeRegistry.GetEventStreamStore(userId);
         await entityStore.CreateAsync(eventStream, cancellationToken);
@@ -61,7 +64,7 @@ internal sealed class EventStreamService
         try
         {
             FileEventStreamStore tapeStore = GetOrAddTapeStore(userId, eventStreamId);
-            await tapeStore.InitializeAsync(cancellationToken);
+            await tapeStore.InitializeAsync(instanceRef, projectRef, cancellationToken);
         }
         catch (Exception ex)
         {
@@ -107,7 +110,7 @@ internal sealed class EventStreamService
         if (existing is null)
             return null;
 
-        EventStream renamed = new(existing.Id, name, existing.InstanceRef, existing.PaneLayout);
+        EventStream renamed = new(existing.Id, name, existing.InstanceRef, existing.ProjectRef, existing.PaneLayout);
         return await entityStore.UpdateAsync(renamed, cancellationToken);
     }
 
@@ -130,7 +133,9 @@ internal sealed class EventStreamService
         if (existing is null)
             return null;
 
-        EventStream updated = new(existing.Id, existing.Name, existing.InstanceRef, paneLayout);
+        EventStream updated = new(
+            existing.Id, existing.Name, existing.InstanceRef, existing.ProjectRef, paneLayout);
+
         return await entityStore.UpdateAsync(updated, cancellationToken);
     }
 
@@ -145,21 +150,40 @@ internal sealed class EventStreamService
         return _storeRegistry.GetEventStreamStore(userId).ListAsync(filter, cancellationToken);
     }
 
-    /// <summary>Deletes a stream's metadata entity.</summary>
-    /// <remarks>The tape file remains on disk, because the audit trail is immutable.</remarks>
+    /// <summary>Archives a stream's metadata entity and its tape.</summary>
+    /// <remarks>
+    /// Both the entity and the tape move to the archive mirror, so nothing is removed. The tape store is dropped
+    /// from the cache first, because a cached store would keep appending to a file that no longer sits at the live
+    /// path. A stream with no tape still archives: the entity is what carries the record.
+    /// </remarks>
     /// <param name="userId">Id of the user the stream belongs to.</param>
-    /// <param name="eventStreamId">Id of the stream to delete.</param>
-    /// <param name="cancellationToken">Cancels the delete.</param>
-    /// <returns>True when the entity was deleted; false when it did not exist.</returns>
-    internal async ValueTask<bool> DeleteAsync(string userId, string eventStreamId, CancellationToken cancellationToken)
+    /// <param name="eventStreamId">Id of the stream to archive.</param>
+    /// <param name="cancellationToken">Cancels the moves.</param>
+    /// <returns>True when the entity was archived; false when it did not exist.</returns>
+    internal async ValueTask<bool> ArchiveAsync(string userId, string eventStreamId, CancellationToken cancellationToken)
     {
         IEntityStore<EventStream> entityStore = _storeRegistry.GetEventStreamStore(userId);
-        bool deleted = await entityStore.DeleteAsync(eventStreamId, cancellationToken);
 
-        if (deleted)
-            _tapeStores.TryRemove((userId, eventStreamId), out _);
+        if (await entityStore.ReadAsync(eventStreamId, cancellationToken) is null)
+            return false;
 
-        return deleted;
+        // A cached tape store would keep appending to a file that no longer sits at the live path, so it is
+        // dropped before the move rather than after it.
+        _tapeStores.TryRemove((userId, eventStreamId), out _);
+
+        // A repeat archive finds the tape already moved, and a stream whose tape never landed has none to move.
+        // Either way the entity is what carries the record, so its move is what the result reports.
+        string tapePath = Path.Combine(_layout.EventStreamTapesRoot(userId), $"{eventStreamId}.jsonl");
+
+        if (File.Exists(tapePath))
+        {
+            await FileMover.MoveAsync(
+                tapePath,
+                Path.Combine(_layout.ArchiveEventStreamTapesRoot(userId), $"{eventStreamId}.jsonl"),
+                cancellationToken);
+        }
+
+        return await entityStore.DeleteAsync(eventStreamId, cancellationToken);
     }
 
     /// <summary>Appends an event to a stream's tape.</summary>

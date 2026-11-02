@@ -17,6 +17,7 @@ import { TabComponents } from '../../layout/tabComponents';
 import { useCatalogNavStore } from '../../store/catalogNavStore';
 import { HubProvider, useHubs } from '../../connection/HubContext';
 import { useRoster } from '../../queries/useRoster';
+import { useProjects } from '../../queries/useProjects';
 import { useInstances } from '../../queries/useInstances';
 import { useArchetypes } from '../../queries/useArchetypes';
 import type { EditorLayoutDto, EventStream } from '../../types/wire';
@@ -26,11 +27,11 @@ import '../../styles/global.css';
 // the write follows the gesture rather than every step of it.
 const LAYOUT_SAVE_DEBOUNCE_MS = 500;
 
-// Whether the roster border tab is currently shown. FlexLayout hides a border
-// tab by deselecting it (the tab element gets display: none); selecting it
-// shows the border. Derived from the model, never stored as its own flag.
-function isRosterVisible(model: Model): boolean {
-  const node = model.getNodeById('roster-tab');
+// Whether a sidebar border tab is currently shown. FlexLayout hides a border tab
+// by deselecting it (the tab element gets display: none); selecting it shows the
+// border. Derived from the model, never stored as its own flag.
+function isSidebarTabVisible(model: Model, tabId: string): boolean {
+  const node = model.getNodeById(tabId);
   return node instanceof TabNode && node.isSelected();
 }
 
@@ -77,6 +78,7 @@ function AppShell() {
   const { data: rosterData, isFetched: rosterFetched } = useRoster();
   const { data: instances } = useInstances();
   const { data: archetypes } = useArchetypes();
+  const { data: projects } = useProjects();
 
   const [model, setModel] = useState<Model | null>(null);
   const modelRef = useRef<Model | null>(null);
@@ -92,6 +94,7 @@ function AppShell() {
   const saveTimerRef = useRef<number | null>(null);
 
   const [rosterVisible, setRosterVisible] = useState(false);
+  const [projectsVisible, setProjectsVisible] = useState(false);
   const [selectedTab, setSelectedTab] = useState<string | null>(null);
   const closeRequestRef = useRef<((tabId: string) => void) | null>(null);
 
@@ -114,7 +117,8 @@ function AppShell() {
       const built = createOuterModel(saved ?? undefined);
       modelRef.current = built;
       setModel(built);
-      setRosterVisible(isRosterVisible(built));
+      setRosterVisible(isSidebarTabVisible(built, 'roster-tab'));
+      setProjectsVisible(isSidebarTabVisible(built, 'projects-tab'));
       setSelectedTab(selectedTabId(built));
     };
 
@@ -138,7 +142,7 @@ function AppShell() {
   // per data arrival and once when the model lands; FlexLayout removes a tabset
   // emptied by a delete.
   useEffect(() => {
-    if (!model || !rosterData || !instances || !archetypes) return;
+    if (!model || !rosterData || !instances || !archetypes || !projects) return;
 
     suppressSaveRef.current = true;
     try {
@@ -146,11 +150,12 @@ function AppShell() {
         streamIds: new Set(rosterData.streams.map((stream) => stream.id)),
         instanceIds: new Set(instances.map((instance) => instance.id)),
         archetypeIds: new Set(archetypes.map((archetype) => archetype.id)),
+        projectIds: new Set((projects ?? []).map((project) => project.id)),
       });
     } finally {
       suppressSaveRef.current = false;
     }
-  }, [model, rosterData, instances, archetypes]);
+  }, [model, rosterData, instances, archetypes, projects]);
 
   useEffect(() => {
     return () => {
@@ -165,7 +170,8 @@ function AppShell() {
     const current = modelRef.current;
     if (!current) return;
 
-    setRosterVisible(isRosterVisible(current));
+    setRosterVisible(isSidebarTabVisible(current, 'roster-tab'));
+    setProjectsVisible(isSidebarTabVisible(current, 'projects-tab'));
     setSelectedTab(selectedTabId(current));
 
     if (!readSettledRef.current || suppressSaveRef.current) return;
@@ -183,6 +189,12 @@ function AppShell() {
     requireModel().doAction(Actions.selectTab('roster-tab'));
   }, [requireModel]);
 
+  // Toggle the projects border tab. The sidebar holds two tabs in one border, so
+  // selecting this one shows the pane and hides the roster.
+  const toggleProjects = useCallback(() => {
+    requireModel().doAction(Actions.selectTab('projects-tab'));
+  }, [requireModel]);
+
   // Open a viewport tab for a stream. If the tab already exists, select it. The
   // config carries the stream id alone: the tab resolves the stream from the
   // roster, so the layout holds no copy of it.
@@ -194,6 +206,31 @@ function AppShell() {
         component: TabComponents.viewport,
         id: `stream-${stream.id}`,
         config: { streamId: stream.id },
+      });
+    },
+    [requireModel],
+  );
+
+  // Open a stream's viewport from its id. The project detail surface holds a
+  // reference, so it resolves the stream from the roster the way the layout does.
+  const openViewportById = useCallback(
+    (streamId: string) => {
+      const stream = rosterData?.streams.find((candidate) => candidate.id === streamId);
+      if (stream) openViewport(stream);
+    },
+    [rosterData, openViewport],
+  );
+
+  // Open a project's detail surface (outer tab). One tab per project; the id is
+  // stable, so a second click selects the open tab rather than adding a duplicate.
+  const openProject = useCallback(
+    (projectId: string, name: string) => {
+      openTab(requireModel(), {
+        type: 'tab',
+        name,
+        component: TabComponents.projectDetail,
+        id: `project-${projectId}`,
+        config: { projectId },
       });
     },
     [requireModel],
@@ -302,6 +339,8 @@ function AppShell() {
             <IconBar
               rosterVisible={rosterVisible}
               onToggleRoster={toggleRoster}
+              projectsVisible={projectsVisible}
+              onToggleProjects={toggleProjects}
               selectedTabId={selectedTab}
               onOpenCatalogEntity={openCatalogEntity}
               onOpenAdmin={openAdminViewport}
@@ -312,6 +351,8 @@ function AppShell() {
                 closeRequestRef={closeRequestRef}
                 onModelChange={handleModelChange}
                 onOpenStream={openViewport}
+                onOpenStreamById={openViewportById}
+                onOpenProject={openProject}
                 onOpenConfig={openConfigViewport}
                 onOpenArchetypeEditor={openArchetypeEditor}
                 onShowArchetype={showArchetype}
@@ -332,6 +373,10 @@ function AppShell() {
 // instance and open its viewport. Streams are the durable signal: once any
 // stream exists this is not a first run. Lives inside HubProvider so it can
 // read the roster and reach the hub. Renders nothing.
+//
+// The stream needs a project, and a first run has nobody to ask. It resolves the
+// default project - the first in the list, which onboarding created - and
+// creates silently. Every interactive creation prompts instead.
 function AutoLanding({
   openViewport,
 }: {
@@ -339,22 +384,25 @@ function AutoLanding({
 }) {
   const { roster } = useHubs();
   const { data: rosterData } = useRoster();
+  const { data: projects } = useProjects();
   const landedRef = useRef(false);
 
   useEffect(() => {
     if (landedRef.current) return;
-    if (!rosterData || rosterData.promoted.length === 0) return;
+    if (!rosterData || !projects) return;
+    if (rosterData.promoted.length === 0) return;
     if (rosterData.streams.length > 0) {
       landedRef.current = true;
       return;
     }
+    if (projects.length === 0) return;
 
     landedRef.current = true;
     const firstPromoted = rosterData.promoted[0];
     void roster
-      .invoke<EventStream>("CreateStream", "First run", firstPromoted.instanceRef)
+      .invoke<EventStream>("CreateStream", "First run", firstPromoted.instanceRef, projects[0].id)
       .then((stream) => openViewport(stream));
-  }, [rosterData, roster, openViewport]);
+  }, [rosterData, projects, roster, openViewport]);
 
   return null;
 }

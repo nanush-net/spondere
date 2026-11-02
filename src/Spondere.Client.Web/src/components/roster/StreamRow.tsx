@@ -19,11 +19,11 @@ export function StreamRow({ stream, onOpen }: StreamRowProps) {
   const status = useStreamStatus(stream.id);
   const [confirmArchive, setConfirmArchive] = useState(false);
 
-  // Archiving drops the stream from the roster but keeps its tape on disk, so
-  // the confirmation says so - the asymmetry is the point, not a detail.
+  // Archiving moves the stream and its tape to the archive folder, so the
+  // confirmation says the record is kept rather than deleted.
   const handleArchive = async () => {
     setConfirmArchive(false);
-    await roster.invoke('DeleteStream', stream.id);
+    await roster.invoke('ArchiveStream', stream.id);
   };
 
   return (
@@ -48,7 +48,7 @@ export function StreamRow({ stream, onOpen }: StreamRowProps) {
         open={confirmArchive}
         onClose={() => setConfirmArchive(false)}
         title="Archive stream"
-        message={`Archive "${stream.name}"? The event tape is preserved on disk.`}
+        message={`Archive "${stream.name}"? The stream and its event tape move to the archive folder.`}
         buttons={[
           { label: 'Cancel', onClick: () => setConfirmArchive(false) },
           { label: 'Archive', tone: 'danger', onClick: () => void handleArchive() },

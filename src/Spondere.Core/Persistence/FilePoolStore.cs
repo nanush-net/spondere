@@ -41,7 +41,7 @@ public sealed class FilePoolStore : IPoolStore
 
             PoolDescriptor descriptor = new()
             {
-                Id = Guid.NewGuid().ToString("N"),
+                Id = EntityIds.NewId(),
                 Name = name,
                 TypeName = typeName,
                 ComponentScope = componentScope

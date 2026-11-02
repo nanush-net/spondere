@@ -15,12 +15,14 @@ namespace Spondere.Server.Stores;
 internal sealed class FileEntityStore<T> : IEntityStore<T> where T : class
 {
     private readonly string _root;
+    private readonly string _archiveRoot;
     private readonly EntityTypeInfo<T> _typeInfo;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
 
-    internal FileEntityStore(string root, EntityTypeInfo<T> typeInfo)
+    internal FileEntityStore(string root, string archiveRoot, EntityTypeInfo<T> typeInfo)
     {
         _root = root;
+        _archiveRoot = archiveRoot;
         _typeInfo = typeInfo;
     }
 
@@ -98,10 +100,14 @@ internal sealed class FileEntityStore<T> : IEntityStore<T> where T : class
         }
     }
 
-    /// <summary>Deletes an entity by id.</summary>
+    /// <summary>Archives an entity by id, moving its file to the archive mirror.</summary>
+    /// <remarks>
+    /// The store archives its one file and nothing else: cascades and content belong to the archive service. A
+    /// delete that removes a file would be a defect, so this moves rather than deletes.
+    /// </remarks>
     /// <param name="id">The entity's id.</param>
-    /// <param name="cancellationToken">Cancels the delete.</param>
-    /// <returns>True when an entity was deleted; false when no entity held the id.</returns>
+    /// <param name="cancellationToken">Cancels the move.</param>
+    /// <returns>True when an entity was archived; false when no entity held the id.</returns>
     public async ValueTask<bool> DeleteAsync(string id, CancellationToken cancellationToken)
     {
         await _writeGate.WaitAsync(cancellationToken);
@@ -112,7 +118,7 @@ internal sealed class FileEntityStore<T> : IEntityStore<T> where T : class
             if (!File.Exists(path))
                 return false;
 
-            await Task.Run(() => File.Delete(path), cancellationToken);
+            await FileMover.MoveAsync(path, ArchiveFilePath(id), cancellationToken);
             return true;
         }
         finally
@@ -153,4 +159,6 @@ internal sealed class FileEntityStore<T> : IEntityStore<T> where T : class
     }
 
     private string GetFilePath(string id) => Path.Combine(_root, $"{id}.json");
+
+    private string ArchiveFilePath(string id) => Path.Combine(_archiveRoot, $"{id}.json");
 }

@@ -26,10 +26,83 @@ export interface Instance {
 export interface EventStream {
   id: string;
   name: string;
-  instanceRef: string | null;
+  // Always set: a stream cannot exist without an instance.
+  instanceRef: string;
+  // Always set: a stream cannot exist without a project.
+  projectRef: string;
   // The saved arrangement of the panes inside the viewport, as the FlexLayout
   // model serialized to a string. Absent or null = the factory arrangement.
   paneLayout?: string | null;
+}
+
+// A user-owned unit of work: organizes streams and carries the work's standing
+// data. Never carries tools, archetypes, or instances.
+export interface Project {
+  id: string;
+  name: string;
+  directives: Directive[];
+  // Path of the blackboard file. Empty when none is designated.
+  blackboardPath: string;
+  kbSlots: KbSlot[];
+}
+
+// One named set of standing instructions on a project.
+export interface Directive {
+  name: string;
+  text: string;
+}
+
+// A named knowledge base slot. An unbound slot stays visible and is not an
+// error until something reads it.
+export interface KbSlot {
+  name: string;
+  binding: KbBinding | null;
+}
+
+// Where a slot's content lives. Spondere stores locations, never content. The
+// scope names arrive verbatim from the C# ComponentScope enum.
+export interface KbBinding {
+  scope: "Local" | "Server";
+  paths: string[];
+}
+
+// One filesystem access rule for a (user, project) pair. The path is the rule's
+// identity. The type and access names arrive verbatim from the C# enums.
+export interface PathRule {
+  path: string;
+  type: "Allow" | "Deny";
+  includeSubfolders: boolean;
+  access: "ReadOnly" | "ReadWrite";
+}
+
+// The outcome of a project archive request. Blocked names the streams whose runs
+// stopped it, so the surface can say which ones to stop.
+export interface ArchiveProjectResult {
+  status: "Archived" | "Blocked" | "Missing";
+  runningStreamNames: string[];
+}
+
+// One entry in a directory listing. Name and kind only: a listing never returns
+// file content.
+export interface FileSystemEntry {
+  name: string;
+  isDirectory: boolean;
+  fullPath: string;
+}
+
+// A directory listing. The path and the parent come from the client process, so
+// the browser never works out a separator or a filesystem root itself.
+export interface DirectoryListing {
+  path: string;
+  parentPath: string | null;
+  entries: FileSystemEntry[];
+}
+
+// The outcome of a knowledge base bind or unbind. A refusal carries its reason
+// in words; nothing branches on a kind.
+export interface KbBindResult {
+  succeeded: boolean;
+  message: string | null;
 }
 
 export interface Archetype {
@@ -301,12 +374,13 @@ export interface PoolEntryDto {
 }
 
 // A pool's identity and metadata. The id is immutable and is what the entry
-// reads address; the name is a mutable display label.
+// reads address; the name is a mutable display label. The scope names arrive
+// verbatim from the C# ComponentScope enum.
 export interface PoolDescriptorDto {
   id: string;
   name: string;
   typeName: string;
-  poolType: string; // "Local" | "Server"
+  componentScope: "Local" | "Server";
 }
 
 // One editable property of a pool entry. The type declares these, so the entry

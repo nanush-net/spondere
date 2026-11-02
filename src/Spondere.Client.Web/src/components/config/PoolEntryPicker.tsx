@@ -67,14 +67,14 @@ export function PoolEntryPicker({ typeName, value, onChange }: PoolEntryPickerPr
               <Select.Group key={group.pool.id}>
                 <Select.Label className="modelref-picker-group-label">
                   <span>{group.pool.name}</span>
-                  <Badge tone={group.pool.poolType === "Server" ? "info" : "neutral"} shape="tag">
-                    {group.pool.poolType}
+                  <Badge tone={group.pool.componentScope === "Server" ? "info" : "neutral"} shape="tag">
+                    {group.pool.componentScope}
                   </Badge>
                 </Select.Label>
                 {group.entries.map((entry) => (
                   <Select.Item
-                    key={`${group.pool.poolType}/${entry.id}`}
-                    value={qualify(group.pool.poolType, entry.id)}
+                    key={`${group.pool.componentScope}/${entry.id}`}
+                    value={qualify(group.pool.componentScope, entry.id)}
                     className="modelref-picker-item"
                   >
                     <Select.ItemText>{displayNameOf(entry)}</Select.ItemText>
@@ -95,8 +95,8 @@ export function PoolEntryPicker({ typeName, value, onChange }: PoolEntryPickerPr
 // The qualified form of an entry id: scope prefix and a slash, the same shape
 // the C# side parses. Kept here as a string rather than imported, because the
 // browser has no reference to the C# helper and the format is one character.
-function qualify(poolType: string, entryId: string): string {
-  return `${poolType.toLowerCase()}/${entryId}`;
+function qualify(componentScope: string, entryId: string): string {
+  return `${componentScope.toLowerCase()}/${entryId}`;
 }
 
 function placeholderFor(isLoading: boolean, entryCount: number): string {

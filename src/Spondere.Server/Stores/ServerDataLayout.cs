@@ -20,6 +20,7 @@ internal sealed class ServerDataLayout
     private const string EventStreamEntitiesFolderName = "event-stream-entities";
     private const string EventStreamTapesFolderName = "event-stream-tapes";
     private const string ContentFolderName = "content";
+    private const string ProjectsFolderName = "projects";
     private const string CertsFolderName = "certs";
     private const string SecretsFolderName = "secrets";
     private const string PoolsFolderName = "pools";
@@ -27,6 +28,7 @@ internal sealed class ServerDataLayout
     private const string AuthTokensFileName = "auth-tokens.json";
     private const string PairingTokensFileName = "pairing-tokens.json";
     private const string SequenceCursorFileName = "seq.cursor";
+    private const string ArchiveFolderName = "archive";
 
     private readonly string _root;
 
@@ -93,4 +95,59 @@ internal sealed class ServerDataLayout
     /// <param name="userId">Id of the user.</param>
     /// <returns>The user's content directory. Never null.</returns>
     internal string ContentRoot(string userId) => Path.Combine(UserRoot(userId), ContentFolderName);
+
+    /// <summary>Gets the directory holding a user's project entities.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's project directory. Never null.</returns>
+    internal string ProjectsRoot(string userId) => Path.Combine(UserRoot(userId), ProjectsFolderName);
+
+    /// <summary>Gets the root of the archive.</summary>
+    /// <remarks>
+    /// The archive mirrors the live per-user structure exactly, keeping the <c>users</c> segment, so it is
+    /// browsable with ordinary tools and a restore is a move back.
+    /// </remarks>
+    /// <returns>The archive root. Never null.</returns>
+    internal string ArchiveRoot() => Path.Combine(_root, ArchiveFolderName);
+
+    /// <summary>Gets the archive mirror of a user's own directory.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's archive directory. Never null.</returns>
+    internal string ArchiveUserRoot(string userId) => Path.Combine(ArchiveRoot(), UsersFolderName, userId);
+
+    /// <summary>Gets the archive mirror of a user's archetype directory.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's archived archetype directory. Never null.</returns>
+    internal string ArchiveArchetypesRoot(string userId) => Path.Combine(ArchiveUserRoot(userId), ArchetypesFolderName);
+
+    /// <summary>Gets the archive mirror of a user's instance directory.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's archived instance directory. Never null.</returns>
+    internal string ArchiveInstancesRoot(string userId) => Path.Combine(ArchiveUserRoot(userId), InstancesFolderName);
+
+    /// <summary>Gets the archive mirror of a user's promotion directory.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's archived promotion directory. Never null.</returns>
+    internal string ArchivePromotedRoot(string userId) => Path.Combine(ArchiveUserRoot(userId), PromotedFolderName);
+
+    /// <summary>Gets the archive mirror of a user's project directory.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's archived project directory. Never null.</returns>
+    internal string ArchiveProjectsRoot(string userId) => Path.Combine(ArchiveUserRoot(userId), ProjectsFolderName);
+
+    /// <summary>Gets the archive mirror of a user's event stream entity directory.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's archived event stream entity directory. Never null.</returns>
+    internal string ArchiveEventStreamEntitiesRoot(string userId) =>
+        Path.Combine(ArchiveUserRoot(userId), EventStreamEntitiesFolderName);
+
+    /// <summary>Gets the archive mirror of a user's event stream tape directory.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's archived event stream tape directory. Never null.</returns>
+    internal string ArchiveEventStreamTapesRoot(string userId) =>
+        Path.Combine(ArchiveUserRoot(userId), EventStreamTapesFolderName);
+
+    /// <summary>Gets the archive mirror of a user's content directory.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's archived content directory. Never null.</returns>
+    internal string ArchiveContentRoot(string userId) => Path.Combine(ArchiveUserRoot(userId), ContentFolderName);
 }

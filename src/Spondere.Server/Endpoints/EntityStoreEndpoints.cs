@@ -22,13 +22,50 @@ internal static class EntityStoreEndpoints
         MapEntityStore<Archetype>(app, "archetypes", registry.GetArchetypeStore, a => a.Id);
         MapEntityStore<Instance>(app, "instances", registry.GetInstanceStore, i => i.Id);
         MapEntityStore<Promoted>(app, "promoted", registry.GetPromotedStore, p => p.Id);
+        // The project's delete route belongs to the archive surface, because archiving a project cascades.
+        MapEntityStore<Project>(app, "projects", registry.GetProjectStore, p => p.Id, mapsDelete: false);
     }
 
+    /// <summary>Maps the project archive and restore endpoints.</summary>
+    /// <remarks>
+    /// Archiving a project cascades, so it does not follow the generic delete route. The route performs no
+    /// active-run check: the client process is in the line of communication and refuses an archive while a run is
+    /// in flight, and this route is user-scoped and not directly reachable.
+    /// </remarks>
+    /// <param name="app">The application to map onto.</param>
+    /// <param name="archiveService">The service that owns archive semantics.</param>
+    internal static void MapArchiveEndpoints(this WebApplication app, ArchiveService archiveService)
+    {
+        app.MapDelete("/projects/{id}", async (string id, HttpContext ctx, CancellationToken ct) =>
+        {
+            string userId = AuthTokenValidator.UserIdOf(ctx);
+            bool archived = await archiveService.ArchiveProjectAsync(userId, id, ct);
+            return archived ? Results.Ok() : Results.NotFound();
+        });
+
+        app.MapPost("/projects/{id}/restore", async (string id, HttpContext ctx, CancellationToken ct) =>
+        {
+            string userId = AuthTokenValidator.UserIdOf(ctx);
+            bool restored = await archiveService.RestoreProjectAsync(userId, id, ct);
+            return restored ? Results.Ok() : Results.NotFound();
+        });
+    }
+
+    /// <summary>Maps the generic CRUD routes for one entity type.</summary>
+    /// <param name="app">The application to map onto.</param>
+    /// <param name="routePrefix">The route segment the entity type lives under.</param>
+    /// <param name="getStore">Resolves the store for a user.</param>
+    /// <param name="getId">Reads an entity's id.</param>
+    /// <param name="mapsDelete">
+    /// Whether this call registers the DELETE route. Pass false for an entity whose delete has side effects -
+    /// deleting a project also deletes its streams - because that entity registers its own route instead.
+    /// </param>
     private static void MapEntityStore<T>(
         WebApplication app,
         string routePrefix,
         Func<string, IEntityStore<T>> getStore,
-        Func<T, string> getId) where T : class
+        Func<T, string> getId,
+        bool mapsDelete = true) where T : class
     {
         app.MapPost($"/{routePrefix}", async (T entity, HttpContext ctx, CancellationToken ct) =>
         {
@@ -68,12 +105,17 @@ internal static class EntityStoreEndpoints
             return Results.Json(updated);
         });
 
+        if (!mapsDelete)
+            return;
+
+        // Delete is archive: the store moves the entity's file to the archive mirror and removes nothing. A
+        // cascade belongs to the archive service, so a type that cascades maps its own delete route.
         app.MapDelete($"/{routePrefix}/{{id}}", async (string id, HttpContext ctx, CancellationToken ct) =>
         {
             string userId = AuthTokenValidator.UserIdOf(ctx);
             IEntityStore<T> entityStore = getStore(userId);
-            bool deleted = await entityStore.DeleteAsync(id, ct);
-            return deleted ? Results.Ok() : Results.NotFound();
+            bool archived = await entityStore.DeleteAsync(id, ct);
+            return archived ? Results.Ok() : Results.NotFound();
         });
     }
 

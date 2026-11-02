@@ -35,8 +35,13 @@ internal sealed class FileEventStreamStore : IEventStreamStore
 
     /// <summary>Writes the stream-created event as the tape's first event.</summary>
     /// <remarks>Called at creation time. A tape that already exists belongs to a prior boot, so the stream is already initialized and this does nothing.</remarks>
+    /// <param name="instanceRef">Id of the instance the stream was created from.</param>
+    /// <param name="projectRef">Id of the project the stream was created in.</param>
     /// <param name="cancellationToken">Cancels the initialization.</param>
-    internal async Task InitializeAsync(CancellationToken cancellationToken)
+    internal async Task InitializeAsync(
+        string instanceRef,
+        string projectRef,
+        CancellationToken cancellationToken)
     {
         if (File.Exists(FilePath))
         {
@@ -56,7 +61,7 @@ internal sealed class FileEventStreamStore : IEventStreamStore
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
 
             long birthSeq = await _sequencer.Next(cancellationToken);
-            EventEnvelope streamCreated = CreateStreamCreatedEnvelope(birthSeq);
+            EventEnvelope streamCreated = CreateStreamCreatedEnvelope(birthSeq, instanceRef, projectRef);
 
             await using FileStream file = new(FilePath, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
             await using StreamWriter writer = new(file);
@@ -233,12 +238,15 @@ internal sealed class FileEventStreamStore : IEventStreamStore
 
     /// <summary>Builds the stream-created event with its sequence number.</summary>
     /// <remarks>
-    /// The data fields are null: the archetype hash rides the run-started event, and the instance and config
-    /// hashes need config machinery that does not exist yet.
+    /// The hashes are null: the archetype hash rides the run-started event, and the config hash needs config
+    /// machinery that does not exist yet. The instance and project references are known at creation, so the
+    /// birth record names both.
     /// </remarks>
     /// <param name="seq">Sequence number to record on the event.</param>
+    /// <param name="instanceRef">Id of the instance the stream was created from.</param>
+    /// <param name="projectRef">Id of the project the stream was created in.</param>
     /// <returns>The stream-created event. Never null.</returns>
-    private static EventEnvelope CreateStreamCreatedEnvelope(long seq) => WithSeq(
+    private static EventEnvelope CreateStreamCreatedEnvelope(long seq, string instanceRef, string projectRef) => WithSeq(
         new EventEnvelope(
             type: StructuralEventTypes.StreamCreated,
             schemaVersion: EventEnvelope.CurrentSchemaVersion,
@@ -249,7 +257,11 @@ internal sealed class FileEventStreamStore : IEventStreamStore
             nodeType: null,
             loopContext: null,
             seq: null,
-            data: new StreamCreatedData(instanceRef: null, archetypeHash: null, configHash: null)),
+            data: new StreamCreatedData(
+                instanceRef: instanceRef,
+                projectRef: projectRef,
+                archetypeHash: null,
+                configHash: null)),
         seq: seq);
 
     /// <summary>Returns a copy of an envelope with a sequence number.</summary>

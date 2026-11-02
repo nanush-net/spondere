@@ -1,5 +1,7 @@
 import { Layout, Actions, TabNode, type Model, type ITabRenderValues } from 'flexlayout-react';
 import { RosterPanel } from '../roster/RosterPanel';
+import { ProjectsPane } from '../projects/ProjectsPane';
+import { ProjectDetail } from '../projects/ProjectDetail';
 import { ViewportContent } from '../viewport/ViewportContent';
 import { InstanceConfigPage } from '../config/InstanceConfigPage';
 import { ConfigUnsavedDot, ArchetypeUnsavedDot } from '../ui/UnsavedDot';
@@ -19,6 +21,10 @@ interface OuterLayoutProps {
   closeRequestRef: { current: ((tabId: string) => void) | null };
   onModelChange: () => void;
   onOpenStream: (stream: EventStream) => void;
+  // Opens a stream's viewport from its id alone, as the project detail does: the
+  // surface holds a reference, not the entity.
+  onOpenStreamById: (streamId: string) => void;
+  onOpenProject: (projectId: string, name: string) => void;
   onOpenConfig: (instanceId: string, archetypeId: string, title: string) => void;
   onOpenArchetypeEditor: (archetypeId: string, name: string) => void;
   onShowArchetype: (archetypeId: string) => void;
@@ -33,6 +39,8 @@ export function OuterLayout({
   closeRequestRef,
   onModelChange,
   onOpenStream,
+  onOpenStreamById,
+  onOpenProject,
   onOpenConfig,
   onOpenArchetypeEditor,
   onShowArchetype,
@@ -86,6 +94,22 @@ export function OuterLayout({
 
         if (component === TabComponents.roster) {
           return <RosterPanel onOpenStream={onOpenStream} onOpenConfig={onOpenConfig} />;
+        }
+
+        if (component === TabComponents.projects) {
+          return <ProjectsPane onOpenProject={onOpenProject} />;
+        }
+
+        if (component === TabComponents.projectDetail) {
+          const config = node.getConfig();
+          if (config?.projectId) {
+            return (
+              <ProjectDetail
+                projectId={config.projectId}
+                onOpenStream={(streamId) => onOpenStreamById(streamId)}
+              />
+            );
+          }
         }
 
         if (component === TabComponents.viewport) {

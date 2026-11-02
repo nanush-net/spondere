@@ -1,0 +1,377 @@
+/* Spondere UI - Projects pane and project detail surface */
+
+/* -----------------------------------------------------------------------
+   Projects pane - sibling to the roster well
+   ----------------------------------------------------------------------- */
+
+.projects-pane {
+  background: var(--color-bg-0);
+  border-radius: var(--radius-l);
+  overflow: hidden;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.projects-pane-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.55rem 0.8rem 0.45rem;
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.projects-pane-title {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.04em;
+  color: var(--color-text-subtle);
+}
+
+.projects-pane-body {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0.2rem 0.4rem 0.6rem;
+}
+
+.projects-pane-error {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-danger);
+}
+
+.projects-pane-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  border-radius: var(--radius-s);
+  text-align: left;
+}
+
+.projects-pane-row:hover {
+  background: var(--color-bg-2);
+}
+
+.projects-pane-row-name {
+  flex: 1;
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projects-pane-row-pin {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  padding: 0 0.25rem;
+}
+
+.projects-pane-row-count {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+}
+
+/* -----------------------------------------------------------------------
+   Project detail - the main-area curation surface
+   ----------------------------------------------------------------------- */
+
+.project-detail {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--color-bg-0);
+  border-radius: var(--radius-l);
+  overflow: hidden;
+}
+
+.project-detail--error {
+  padding: 1rem;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-danger);
+}
+
+.project-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.project-detail-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.project-detail-name {
+  font-size: var(--font-size-l);
+  color: var(--color-text);
+}
+
+.project-detail-pin {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  padding: 0 0.25rem;
+}
+
+/* The content column is capped for the same reason the catalog surfaces cap
+   theirs: a full-bleed section row on a wide screen strands its controls far from
+   the text they belong to. The cap is the catalog's, so the project surface and
+   the entity surfaces read as one family. */
+.project-detail-body {
+  flex: 1;
+  overflow-y: auto;
+  width: 100%;
+  max-width: 1120px;
+  padding: 0.4rem 0.9rem 1.2rem;
+}
+
+/* -----------------------------------------------------------------------
+   Sections - folded by default, the fold always visible
+   ----------------------------------------------------------------------- */
+
+.project-section {
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.project-section-header {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.55rem 0;
+  text-align: left;
+}
+
+.project-section-caret {
+  display: flex;
+  color: var(--color-text-subtle);
+}
+
+.project-section-title {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.04em;
+  color: var(--color-text-subtle);
+}
+
+.project-section-body {
+  padding: 0 0 0.8rem 1.1rem;
+}
+
+.project-section-empty {
+  font-size: var(--font-size-s);
+  color: var(--color-text-subtle);
+  padding: 0.2rem 0;
+}
+
+/* -----------------------------------------------------------------------
+   Directives
+   ----------------------------------------------------------------------- */
+
+.project-directive {
+  margin-bottom: 0.7rem;
+}
+
+.project-directive-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.project-directive-name {
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+}
+
+/* -----------------------------------------------------------------------
+   Memory
+   ----------------------------------------------------------------------- */
+
+/* The label and its edit control sit together at the left, the gap between them
+   being the whole separation. Pushed to opposite edges they read as two unrelated
+   things, and the control is about the text beside it. */
+.project-memory-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.3rem;
+}
+
+.project-memory-label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  letter-spacing: 0.04em;
+  color: var(--color-text-subtle);
+}
+
+.project-memory-path {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+  word-break: break-all;
+}
+
+/* -----------------------------------------------------------------------
+   File Access
+   ----------------------------------------------------------------------- */
+
+.project-rule-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0;
+}
+
+.project-rule-path {
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-rule-meta {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+}
+
+/* -----------------------------------------------------------------------
+   Knowledge Bases
+   ----------------------------------------------------------------------- */
+
+.project-kb-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+
+.project-kb-name {
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+  min-width: 8rem;
+}
+
+.project-kb-state {
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-kb-state--unbound {
+  font-style: italic;
+}
+
+.project-kb-refusal {
+  font-size: var(--font-size-s);
+  color: var(--color-danger);
+  padding: 0.3rem 0;
+}
+
+/* -----------------------------------------------------------------------
+   Streams
+   ----------------------------------------------------------------------- */
+
+.project-stream-group {
+  margin-bottom: 0.6rem;
+}
+
+.project-stream-group-name {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  letter-spacing: 0.04em;
+  color: var(--color-text-subtle);
+  margin-bottom: 0.2rem;
+}
+
+.project-stream-row {
+  display: block;
+  width: 100%;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-s);
+  text-align: left;
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+}
+
+.project-stream-row:hover {
+  background: var(--color-bg-2);
+}
+
+/* -----------------------------------------------------------------------
+   Filesystem picker
+   ----------------------------------------------------------------------- */
+
+.fs-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.fs-picker-path {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-subtle);
+  word-break: break-all;
+}
+
+.fs-picker-error {
+  font-size: var(--font-size-s);
+  color: var(--color-danger);
+}
+
+.fs-picker-list {
+  max-height: 18rem;
+  overflow-y: auto;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  padding: 0.2rem;
+}
+
+.fs-picker-row {
+  display: block;
+  width: 100%;
+  padding: 0.25rem 0.4rem;
+  border-radius: var(--radius-s);
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+}
+
+.fs-picker-row:hover {
+  background: var(--color-bg-2);
+}
+
+.fs-picker-subfolders {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--font-size-s);
+  color: var(--color-text-subtle);
+}

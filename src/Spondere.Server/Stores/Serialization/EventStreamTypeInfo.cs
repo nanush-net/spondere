@@ -1,11 +1,10 @@
 using Spondere.Core.Entities;
-using Spondere.Core.Events;
 using Spondere.Core.Persistence;
 
 namespace Spondere.Server.Stores;
 
 /// <summary>Supplies the event stream store's entity-specific logic.</summary>
-/// <remarks>The store's id is the stream's own id. The only filter predicate is the instance reference.</remarks>
+/// <remarks>The store's id is the stream's own id. The filter predicates are the instance reference and the project reference.</remarks>
 internal sealed class EventStreamTypeInfo : EntityTypeInfo<EventStream>
 {
     /// <summary>Reads the stream's id.</summary>
@@ -22,8 +21,17 @@ internal sealed class EventStreamTypeInfo : EntityTypeInfo<EventStream>
     {
         foreach (KeyValuePair<string, string> predicate in filter.Predicates)
         {
-            if (predicate.Key == "instance_ref" && entity.InstanceRef != predicate.Value)
-                return false;
+            switch (predicate.Key)
+            {
+                case "instance_ref":
+                    if (entity.InstanceRef != predicate.Value)
+                        return false;
+                    break;
+                case "project_ref":
+                    if (entity.ProjectRef != predicate.Value)
+                        return false;
+                    break;
+            }
         }
 
         return true;

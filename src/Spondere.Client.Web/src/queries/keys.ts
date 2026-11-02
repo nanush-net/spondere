@@ -38,6 +38,10 @@ export const queryKeys = {
     ["instance", instanceId, "profileIssues"] as const,
   instances: () => ["instances"] as const,
   archetypes: () => ["archetypes"] as const,
+  projects: () => ["projects"] as const,
+  project: (projectId: string) => ["projects", projectId] as const,
+  // A project's filesystem rules, from the client's policy folder.
+  pathRules: (projectId: string) => ["projects", projectId, "pathRules"] as const,
   crashDrafts: () => ["crashDrafts"] as const,
   nodeDescriptors: () => ["nodeDescriptors"] as const,
   registeredProjections: () => ["projections"] as const,

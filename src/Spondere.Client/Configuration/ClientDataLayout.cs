@@ -18,6 +18,7 @@ internal sealed class ClientDataLayout
     private const string DraftsFolderName = "drafts";
     private const string BackupsFolderName = "backups";
     private const string CertsFolderName = "certs";
+    private const string PolicyFolderName = "policy";
     private const string ContentFolderName = "content";
     private const string ServerPinFileName = "server-pin.txt";
     private const string EditorLayoutFileName = "editor-layout.json";
@@ -53,6 +54,10 @@ internal sealed class ClientDataLayout
     /// <summary>File the editor layout is saved in.</summary>
     /// <value>The layout of this device's editor: which viewports are open and how they are arranged.</value>
     internal string EditorLayoutFilePath => Path.Combine(_deviceRoot, EditorLayoutFileName);
+
+    /// <summary>Directory holding the client policy folder: filesystem rules now, command, budget, and HITL configs later.</summary>
+    /// <remarks>A protected zone. The gate reads it as infrastructure and the UI writes it as user authority; no instance reaches it.</remarks>
+    internal string PolicyRoot => Path.Combine(_deviceRoot, PolicyFolderName);
 
     /// <summary>Directory holding the projection state cache.</summary>
     internal string CacheRoot => _cacheRoot;

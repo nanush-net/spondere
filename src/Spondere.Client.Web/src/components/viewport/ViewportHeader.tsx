@@ -1,5 +1,6 @@
 import type { EventStream } from '../../types/wire';
 import { useInstance } from '../../queries/useInstance';
+import { useProjects } from '../../queries/useProjects';
 import { useStreamConfigIssues } from '../../queries/useStreamConfigIssues';
 import { useHubs } from '../../connection/HubContext';
 import { EditableName } from '../ui/EditableName';
@@ -19,7 +20,11 @@ interface ViewportHeaderProps {
 export function ViewportHeader({ stream, runStatus }: ViewportHeaderProps) {
   const { roster } = useHubs();
   const { data: instance } = useInstance(stream.instanceRef ?? '');
+  const { data: projects } = useProjects();
   const instanceName = instance?.name ?? 'Unnamed instance';
+  // The project's name, read from the shared projects cache. The stream carries
+  // only the reference, so a rename anywhere reaches every open viewport.
+  const projectName = projects?.find((project) => project.id === stream.projectRef)?.name ?? 'Unknown project';
   // Structural validation of the stream's effective profile (base + overrides).
   // Warns when an override left the config invalid, mirroring the catalog's
   // instance-row indicator.
@@ -41,6 +46,11 @@ export function ViewportHeader({ stream, runStatus }: ViewportHeaderProps) {
       <div className="viewport-header-field">
         <span className="viewport-header-eyebrow">Instance</span>
         <span className="viewport-header-name">{instanceName}</span>
+      </div>
+      <span className="viewport-header-divider" />
+      <div className="viewport-header-field">
+        <span className="viewport-header-eyebrow">Project</span>
+        <span className="viewport-header-name">{projectName}</span>
       </div>
       <span className="viewport-header-divider" />
       <ConfigIssueBadge issues={configIssues ?? []} />

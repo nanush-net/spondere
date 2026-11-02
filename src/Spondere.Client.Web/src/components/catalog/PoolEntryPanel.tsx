@@ -64,15 +64,15 @@ export function PoolEntryPanel({
           />
           <div className="pools-detail-meta">
             <Badge
-              tone={pool.poolType === "Server" ? "info" : "neutral"}
+              tone={pool.componentScope === "Server" ? "info" : "neutral"}
               shape="tag"
               tooltip={
-                pool.poolType === "Server"
+                pool.componentScope === "Server"
                   ? "Server scope: shared across every instance on this machine."
                   : "Local scope: this machine only."
               }
             >
-              {pool.poolType}
+              {pool.componentScope}
             </Badge>
             <span className="pools-detail-type">{pool.typeName}</span>
             <span className="pools-detail-count">

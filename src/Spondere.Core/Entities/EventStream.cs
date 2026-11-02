@@ -12,9 +12,13 @@ public sealed record EventStream : ISpondereEntity
     /// <value>Set by the user.</value>
     public string Name { get; }
 
-    /// <summary>The instance the stream relates to.</summary>
-    /// <value>The instance id, or null when the stream is not tied to an instance.</value>
-    public string? InstanceRef { get; }
+    /// <summary>The id of the instance the stream relates to.</summary>
+    /// <value>Always set: a stream cannot exist without an instance.</value>
+    public string InstanceRef { get; }
+
+    /// <summary>The id of the project the stream belongs to.</summary>
+    /// <value>Always set: a stream cannot exist without a project.</value>
+    public string ProjectRef { get; }
 
     /// <summary>The saved arrangement of the panes inside the stream's viewport.</summary>
     /// <value>
@@ -28,13 +32,15 @@ public sealed record EventStream : ISpondereEntity
     /// <summary>Creates an event stream.</summary>
     /// <param name="id">Server-minted stream id.</param>
     /// <param name="name">Display name given by the user.</param>
-    /// <param name="instanceRef">Related instance id, or null.</param>
+    /// <param name="instanceRef">Id of the instance the stream relates to.</param>
+    /// <param name="projectRef">Id of the project the stream belongs to.</param>
     /// <param name="paneLayout">Saved pane arrangement, or null for the factory arrangement.</param>
-    public EventStream(string id, string name, string? instanceRef, string? paneLayout = null)
+    public EventStream(string id, string name, string instanceRef, string projectRef, string? paneLayout = null)
     {
         Id = id;
         Name = name;
         InstanceRef = instanceRef;
+        ProjectRef = projectRef;
         PaneLayout = paneLayout;
     }
 }
