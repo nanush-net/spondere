@@ -74,16 +74,30 @@ export function ProjectDetail({ projectId }: ProjectDetailProps) {
 
   return (
     <div className="project-detail">
-      <div className="project-detail-header">
-        <div className="project-detail-heading">
+      {/* The same header anatomy the stream and instance config viewports use: the
+          surface's name at the left, then the context it is showing as an eyebrow
+          over its name. A project's one context is the project itself. */}
+      <div className="viewport-header">
+        <span className="viewport-header-title">Project</span>
+        <span className="viewport-header-divider" />
+        <div className="viewport-header-field">
+          <span className="viewport-header-eyebrow">Project Name</span>
           <EditableName
             value={project.name}
             onCommit={(next) => void rename(next)}
-            className="project-detail-name"
+            className="viewport-header-name"
+            tooltip="Double-click to rename"
           />
-          {isDefault && <span className="project-detail-pin">default</span>}
         </div>
-        <Button variant="ghost" size="s" tone="danger" onClick={() => setConfirmArchive(true)}>
+        {isDefault && <span className="project-detail-pin">default</span>}
+        <span className="viewport-header-divider" />
+        <Button
+          variant="ghost"
+          size="s"
+          tone="danger"
+          className="project-detail-archive"
+          onClick={() => setConfirmArchive(true)}
+        >
           Archive
         </Button>
       </div>

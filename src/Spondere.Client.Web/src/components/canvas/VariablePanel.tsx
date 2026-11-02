@@ -93,7 +93,7 @@ export function VariablePanel({
   return (
     <CollapsibleSection title="Variables">
       {variableTypes.length > 0 && (
-        <CollapsibleSection title="Create Variable" nested>
+        <CollapsibleSection title="Create Variable">
           <div className="variable-add">
             <input
               className="text-input text-input--single"

@@ -118,9 +118,6 @@ export function ConfigForm({
           key={section.id}
           title={section.label}
           collapsible={section.collapsible}
-          // A field's accent stripe paints in the gutter beside it, so the body
-          // leaves that much room on its left.
-          bodyInset
         >
           {section.subsections.map((subsection) =>
             // A labelled subsection is a per-node group (Default container): its
@@ -132,9 +129,7 @@ export function ConfigForm({
               <CollapsibleSection
                 key={subsection.id}
                 title={subsection.label}
-                nested
                 marked={anyMarked(subsection.items)}
-                bodyInset
               >
                 {renderItems(subsection.items)}
               </CollapsibleSection>

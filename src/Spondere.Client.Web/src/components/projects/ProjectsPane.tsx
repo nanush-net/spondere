@@ -5,26 +5,34 @@ import { InputModal } from '../ui/InputModal';
 import { useQueryClient } from '@tanstack/react-query';
 import { useHubs } from '../../connection/HubContext';
 import { useProjects } from '../../queries/useProjects';
+import { useInstances } from '../../queries/useInstances';
 import { useRoster } from '../../queries/useRoster';
 import { queryKeys } from '../../queries/keys';
 import { useNavigation } from '../shell/NavigationContext';
+import { ProjectRow } from './ProjectRow';
+import { groupBy } from '../../lib/groupBy';
 import type { Project } from '../../types/wire';
 
 // The projects pane, sibling to the roster in the sidebar. The roster is
 // navigation (agent-first); this is curation (project-first). Same objects, two
 // doors.
 //
-// A row is a project's name and how many streams it holds. The count comes from
-// the one roster query every surface already reads - grouping client-side beats
-// a query per project.
+// A project folds open onto the instances its streams run on, and an instance
+// folds open onto its streams here. That is the roster's two-level fold read from
+// the project side: the roster answers "what is running", this answers "what does
+// this project hold".
 //
-// The default project is the one onboarding created, so it is the oldest; the
-// pane pins it first and lists the rest by name.
+// The counts and the grouping come from the one roster query every surface already
+// reads - grouping client-side beats a query per project.
+//
+// The default project is the one onboarding created, so it is the oldest; the pane
+// pins it first and lists the rest by name.
 export function ProjectsPane() {
-  const { openProject } = useNavigation();
+  const { openProject, openStream, openConfig } = useNavigation();
   const { roster } = useHubs();
   const queryClient = useQueryClient();
   const { data: projects, isLoading, isError } = useProjects();
+  const { data: instances } = useInstances();
   const { data: rosterData } = useRoster();
   const [naming, setNaming] = useState(false);
 
@@ -43,10 +51,8 @@ export function ProjectsPane() {
     );
   }
 
-  const streamCounts = new Map<string, number>();
-  for (const stream of rosterData?.streams ?? []) {
-    streamCounts.set(stream.projectRef, (streamCounts.get(stream.projectRef) ?? 0) + 1);
-  }
+  const streamsByProjectRef = groupBy(rosterData?.streams ?? [], (stream) => stream.projectRef);
+  const instancesById = new Map((instances ?? []).map((instance) => [instance.id, instance]));
 
   // The default project is pinned first: it is the one that existed before the
   // user made any, which is the only thing that makes it the default.
@@ -79,15 +85,16 @@ export function ProjectsPane() {
       </div>
       <div className="projects-pane-body">
         {ordered.map((project, index) => (
-          <button
+          <ProjectRow
             key={project.id}
-            className="projects-pane-row"
-            onClick={() => openProject(project.id, project.name)}
-          >
-            <span className="projects-pane-row-name">{project.name}</span>
-            {index === 0 && <span className="projects-pane-row-pin">default</span>}
-            <span className="projects-pane-row-count">{streamCounts.get(project.id) ?? 0}</span>
-          </button>
+            project={project}
+            streams={streamsByProjectRef.get(project.id) ?? []}
+            instancesById={instancesById}
+            isDefault={index === 0}
+            onOpenProject={() => openProject(project.id, project.name)}
+            onOpenStream={openStream}
+            onOpenConfig={openConfig}
+          />
         ))}
       </div>
 

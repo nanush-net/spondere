@@ -14,19 +14,11 @@ interface CollapsibleSectionProps {
   collapsible?: boolean;
   // Open on first render. Read once, when the section mounts.
   defaultOpen?: boolean;
-  // A group inside another section: the same band at the same size, indented one
-  // step, so the nesting reads from the left edge rather than from a second
-  // heading weight.
-  nested?: boolean;
   // Whether the group holds at least one field that carries its own value, which
   // tints the heading with the affordance hue - a folded group then still answers
   // "is anything set in here". A group whose fields all inherit keeps the
   // ordinary heading color.
   marked?: boolean;
-  // Room for contents that paint in the gutter beside them: a config field's
-  // accent stripe sits outside the field, so the body has to leave it that much
-  // room. Absent, the body sits flush with its heading.
-  bodyInset?: boolean;
   className?: string;
   children: ReactNode;
 }
@@ -42,22 +34,20 @@ interface CollapsibleSectionProps {
 // ordinary text color, so a section heading outranks the content beneath it
 // instead of reading as a quiet eyebrow above it.
 //
-// A sub-section is the same band one step in. It keeps the heading's size, so the
-// nesting is read from the left edge rather than from a smaller, quieter heading -
-// one primitive, one look, at two depths.
+// A sub-section is this same section, placed inside another one's body. Its band
+// keeps the heading's size and the body indents one step further, so depth is read
+// from the left edge rather than from a smaller, quieter heading - one primitive,
+// one look, at any depth.
 export function CollapsibleSection({
   title,
   count,
   collapsible = true,
   defaultOpen = true,
-  nested = false,
   marked = false,
-  bodyInset = false,
   className,
   children,
 }: CollapsibleSectionProps) {
-  const rootClass = cx("section", nested && "section--nested", className);
-  const bodyClass = cx("section__body", bodyInset && "section__body--inset");
+  const rootClass = cx("section", className);
   const titleClass = cx("section__title", marked && "section__title--marked");
 
   // The heading's contents, shared by the fold trigger and by a band that cannot
@@ -81,7 +71,7 @@ export function CollapsibleSection({
           <ChevronRight className="section__caret section__caret--placeholder" size={12} />
           {heading}
         </div>
-        <div className={bodyClass}>{children}</div>
+        <div className="section__body">{children}</div>
       </section>
     );
   }
@@ -96,7 +86,7 @@ export function CollapsibleSection({
             {heading}
           </Collapsible.Trigger>
         </div>
-        <Collapsible.Content className={bodyClass}>{children}</Collapsible.Content>
+        <Collapsible.Content className="section__body">{children}</Collapsible.Content>
       </section>
     </Collapsible.Root>
   );

@@ -99,13 +99,6 @@
   gap: var(--space-l);
 }
 
-/* A config field closes itself with a hairline and its own padding, so it needs
-   less room between it and its neighbour than a card does. One step, applied to
-   the fields and to the nested groups alike. */
-.config-form .section__body {
-  gap: var(--space-m);
-}
-
 /* -----------------------------------------------------------------------
    Field
    ----------------------------------------------------------------------- */

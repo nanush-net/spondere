@@ -41,28 +41,10 @@
   color: var(--color-danger);
 }
 
-.projects-pane-row {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  width: 100%;
-  padding: 0.35rem 0.5rem;
-  border-radius: var(--radius-s);
-  text-align: left;
-}
-
-.projects-pane-row:hover {
-  background: var(--color-bg-2);
-}
-
-.projects-pane-row-name {
-  flex: 1;
-  font-size: var(--font-size-s);
-  color: var(--color-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/* A project row is the roster's instance row: the fold, the caret, the name and
+   the trailing figure are that row's, so the two panes read as one list seen from
+   two sides rather than as two lists that happen to sit side by side. This file
+   owns only the two marks the roster has no use for. */
 
 .projects-pane-row-pin {
   font-family: var(--font-mono);
@@ -71,12 +53,27 @@
   border: 1px solid var(--color-hairline);
   border-radius: var(--radius-s);
   padding: 0 0.25rem;
+  flex: none;
 }
 
+/* The count is a figure, so it sits in mono and holds the row's far edge - the
+   place the roster's run badge takes, because it is the same kind of fact: what
+   the row's contents amount to at a glance. */
 .projects-pane-row-count {
   font-family: var(--font-mono);
   font-size: var(--font-size-xxs);
+  font-variant-numeric: tabular-nums;
   color: var(--color-text-subtle);
+  margin-left: auto;
+  flex: none;
+}
+
+/* A project with no streams yet says so where its instances would be, rather than
+   folding open onto nothing. */
+.projects-pane-empty {
+  font-size: var(--font-size-s);
+  color: var(--color-text-subtle);
+  padding: 0.2rem 0.5rem;
 }
 
 /* -----------------------------------------------------------------------
@@ -98,25 +95,12 @@
   color: var(--color-danger);
 }
 
-.project-detail-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
-  padding: 0.6rem 0.9rem;
-  border-bottom: 1px solid var(--color-hairline);
-}
-
-.project-detail-heading {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-}
-
-.project-detail-name {
-  font-size: var(--font-size-l);
-  color: var(--color-text);
+/* The header itself is the viewport header, shared with the stream and instance
+   config viewports. This surface owns only the two things the shared header has no
+   opinion about: the default marker, and the archive action held at the far edge -
+   it acts on the whole surface, so it sits apart from the name it acts on. */
+.project-detail-archive {
+  margin-left: auto;
 }
 
 .project-detail-pin {
@@ -155,6 +139,7 @@
   gap: var(--space-xs);
   width: 100%;
   padding: var(--space-s);
+  margin-top: var(--space-l);
   border: 1px dashed var(--color-hairline-strong);
   border-radius: var(--radius-s);
   color: var(--color-text-subtle);
@@ -413,10 +398,15 @@
    Knowledge base
    ----------------------------------------------------------------------- */
 
-/* The slot cards stack with the section's other items, so a folded card still reads
-   as one item among its siblings. */
-.project-knowledge-base .card {
-  margin-bottom: var(--space-s);
+/* The section's items sit in one wrapper here, because the refusal line and the
+   picker belong to the whole group rather than to any one slot. The wrapper spaces
+   its own items, so the add card sits the same distance from the first slot as every
+   other section's add card sits from its first item - the cards themselves carry no
+   margin, which would add to that spacing. */
+.project-knowledge-base {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
 }
 
 .project-knowledge-base-refusal {
