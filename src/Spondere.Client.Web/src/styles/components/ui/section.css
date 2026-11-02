@@ -1,0 +1,132 @@
+/* Spondere UI - Section (shared primitive) */
+
+/* One section: a band carrying the heading, closed by a hairline, with the
+   section's contents beneath it.
+
+   A section is a divider-separated band, not a card. The surface already frames
+   the items inside a section, and a frame around a frame would give every section
+   the same weight as the content it holds. Cards are the items; this is the group
+   around them.
+
+   The heading is a name, not a machine label: the body face at body size in the
+   ordinary text color, so it outranks what it names. */
+
+.section {
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+/* A sub-section is the same band one step in. The whole block moves - band, body
+   and the rule that closes it - so the nesting is read from the left edge. The
+   heading keeps its size: a smaller heading would say "less important" where the
+   structure only says "inside". */
+.section--nested {
+  padding-left: var(--space-m);
+}
+
+/* The band is one row: the caret, the name, and the count, in that order and all
+   inside the fold trigger, so the whole width folds on a click. Its own padding is
+   the whole space around the heading - the block above it adds none, so a folded
+   section is exactly its band. */
+.section__band {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  width: 100%;
+  padding: var(--space-m) 0;
+}
+
+.section__trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  /* A button does not inherit weight; without this the heading's own rule stops
+     at the trigger and the label renders at the browser's weight. */
+  font-weight: inherit;
+  cursor: pointer;
+}
+
+.section__caret {
+  display: flex;
+  flex: none;
+  color: var(--color-text-subtle);
+  transition: transform 120ms ease;
+}
+
+.section__trigger[data-state="open"] .section__caret {
+  transform: rotate(90deg);
+}
+
+.section__trigger:hover .section__caret {
+  color: var(--color-text);
+}
+
+/* A section the layout marks as always open has no fold, but its heading still
+   lines up with the headings above and below it. */
+.section__caret--placeholder {
+  visibility: hidden;
+}
+
+.section__title {
+  font-family: var(--font-body);
+  font-size: var(--font-size-m);
+  color: var(--color-text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A group holding at least one field that carries its own value. The heading
+   takes the same affordance hue the field's stripe uses, so a folded group still
+   answers "is anything set in here" without being opened. A group whose fields
+   all inherit keeps the ordinary heading color. */
+.section__title--marked {
+  color: var(--color-info);
+}
+
+/* A count is a figure, so it sits in mono and stays tabular. It stays visible
+   while the section is folded, so a folded section still says what it holds. It
+   follows the name with no growing space between them - the band's own gap is the
+   whole separation. */
+.section__count {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-subtle);
+  flex: none;
+}
+
+/* No indent by default: the items inside carry the structure, and indenting them
+   as well would frame a frame. Items are siblings, so they are separated by a gap
+   rather than by a divider. The bottom padding is what holds the contents off the
+   rule that closes the section. */
+.section__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  padding-bottom: var(--space-m);
+}
+
+/* Room in the left gutter for contents that paint beside themselves - a config
+   field's accent stripe sits outside the field, and without the gutter it would
+   hang outside the section's edge. */
+.section__body--inset {
+  padding-left: var(--space-m);
+}
+
+/* A closed collapsible marks its content `hidden`. That attribute's `display:
+   none` comes from the browser's own stylesheet, which the rule above overrides -
+   so the body would otherwise stay an empty padded box under every folded
+   section. */
+.section__body[hidden] {
+  display: none;
+}
+
+/* The last nested section closes on its parent's rule rather than drawing a
+   second one a few pixels above it. */
+.section__body > .section:last-child {
+  border-bottom: none;
+}

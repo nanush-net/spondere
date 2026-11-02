@@ -1,10 +1,8 @@
-import * as Collapsible from "@radix-ui/react-collapsible";
 import { Tooltip } from "../ui/Tooltip";
 import { Badge } from "../ui/Badge";
-import { ChevronRight } from "lucide-react";
+import { CollapsibleCard } from "../ui/CollapsibleCard";
 import { FieldWidget, isPoolOnly } from "../config/FieldWidget";
 import { humanizeName } from "../../lib/humanize";
-import { InspectorCard } from "./InspectorCard";
 import { SurfaceToggle } from "./SurfaceToggle";
 import type {
   GraphEdge,
@@ -254,67 +252,58 @@ export function PortRow({ view, applyEdit }: PortRowProps) {
   const { port, state, showValue } = view;
 
   return (
-    <Collapsible.Root asChild defaultOpen>
-      <InspectorCard
-        interactiveHeader
-        title={
-          /* The name is the fold trigger. The surfacing control sits outside it:
-             a checkbox click must not also collapse the card. */
-          <Collapsible.Trigger className="inspector-card__trigger">
-            <ChevronRight className="inspector-card__caret" size={13} />
-            <Tooltip content={port.typeName} side="right">
-              <span>
-                {humanizeName(port.name)}
-                {port.required && <span className="node-inspector__required"> *</span>}
-              </span>
-            </Tooltip>
-          </Collapsible.Trigger>
-        }
-        headerTrailing={
-          <>
-            {/* Reading order across the header: name, then the surfacing choice,
-                then the port's state badges at the right edge. */}
-            {view.canToggle && (
-              <SurfaceToggle
-                checked={view.state === "Surfaced"}
-                onChange={(checked) =>
-                  applyEdit({ kind: checked ? "surface" : "unsurface" })
-                }
-              />
-            )}
-
-            <PortBadges view={view} />
-          </>
-        }
-        bodyAs={Collapsible.Content}
-      >
-        {state === "Connected" && (
-          <span className="node-inspector__note">Value comes from the connected output</span>
-        )}
-        {state === "Unregistered" && (
-          <span className="node-inspector__note">Type is not registered</span>
-        )}
-        {view.valueKind === "pool" && !view.connected && (
-          <span className="node-inspector__note">
-            Set in the instance config - this type resolves only through a pool entry
+    <CollapsibleCard
+      title={
+        <Tooltip content={port.typeName} side="right">
+          <span>
+            {humanizeName(port.name)}
+            {port.required && <span className="node-inspector__required"> *</span>}
           </span>
-        )}
+        </Tooltip>
+      }
+      headerTrailing={
+        <>
+          {/* Reading order across the header: name, then the surfacing choice,
+              then the port's state badges at the right edge. The surfacing control
+              sits outside the fold trigger, so a checkbox click does not also
+              collapse the card. */}
+          {view.canToggle && (
+            <SurfaceToggle
+              checked={view.state === "Surfaced"}
+              onChange={(checked) => applyEdit({ kind: checked ? "surface" : "unsurface" })}
+            />
+          )}
 
-        {port.typeDefinition && showValue && (
-          <FieldWidget
-            typeDefinition={port.typeDefinition}
-            typeName={port.typeName}
-            value={view.value}
-            onChange={(next) =>
-              applyEdit(
-                state === "Surfaced" || state === "AutoSurfaced"
-                  ? { kind: "default", value: next }
-                  : { kind: "fix", value: next },
-              )
-            }
-          />
-        )}
-      </InspectorCard>
-    </Collapsible.Root>
+          <PortBadges view={view} />
+        </>
+      }
+    >
+      {state === "Connected" && (
+        <span className="node-inspector__note">Value comes from the connected output</span>
+      )}
+      {state === "Unregistered" && (
+        <span className="node-inspector__note">Type is not registered</span>
+      )}
+      {view.valueKind === "pool" && !view.connected && (
+        <span className="node-inspector__note">
+          Set in the instance config - this type resolves only through a pool entry
+        </span>
+      )}
+
+      {port.typeDefinition && showValue && (
+        <FieldWidget
+          typeDefinition={port.typeDefinition}
+          typeName={port.typeName}
+          value={view.value}
+          onChange={(next) =>
+            applyEdit(
+              state === "Surfaced" || state === "AutoSurfaced"
+                ? { kind: "default", value: next }
+                : { kind: "fix", value: next },
+            )
+          }
+        />
+      )}
+    </CollapsibleCard>
   );
 }

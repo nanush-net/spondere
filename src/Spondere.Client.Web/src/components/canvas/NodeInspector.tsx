@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import * as Collapsible from "@radix-ui/react-collapsible";
-import { ChevronRight, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useEditorStore, type EditorDocument } from "../../store/editorStore";
 import { useValidationStore } from "../../store/validationStore";
 import { useNodeDescriptors } from "../../queries/useNodeDescriptors";
@@ -11,13 +10,13 @@ import { Badge } from "../ui/Badge";
 import { EditableName } from "../ui/EditableName";
 import { IconButton } from "../ui/IconButton";
 import { derivePortView, editConfig, PortRow, type ConfigEdit } from "./NodeInspectorPortRow";
-import { InspectorCard } from "./InspectorCard";
+import { CollapsibleCard } from "../ui/CollapsibleCard";
 import { SurfaceToggle } from "./SurfaceToggle";
 import { FieldWidget } from "../config/FieldWidget";
 import { LabeledField } from "../config/LabeledField";
 import { humanizeName } from "../../lib/humanize";
 import { VariableOptionsContext } from "../config/VariableNameInput";
-import { ConfigSection } from "../config/ConfigSection";
+import { CollapsibleSection } from "../ui/CollapsibleSection";
 import { VariablePanel, variableOptionsFor } from "./VariablePanel";
 import type {
   NodeConfig,
@@ -222,29 +221,18 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
             The card folds like a port card, because it is the same object: a pane
             with several groups should let the author put one away. */}
         {valueFields.length > 0 && (
-          <Collapsible.Root asChild defaultOpen>
-            <InspectorCard
-              interactiveHeader
-              bodyAs={Collapsible.Content}
-              title={
-                <Collapsible.Trigger className="inspector-card__trigger">
-                  <ChevronRight className="inspector-card__caret" size={13} />
-                  <span>Node Fields</span>
-                </Collapsible.Trigger>
-              }
-            >
-              <VariableOptionsContext.Provider value={variableOptions}>
-                {valueFields.map((field) => (
-                  <ValueFieldRow
-                    key={field.name}
-                    field={field}
-                    config={config}
-                    applyEdit={(edit) => applyConfigEdit(field.name, edit)}
-                  />
-                ))}
-              </VariableOptionsContext.Provider>
-            </InspectorCard>
-          </Collapsible.Root>
+          <CollapsibleCard title="Node Fields">
+            <VariableOptionsContext.Provider value={variableOptions}>
+              {valueFields.map((field) => (
+                <ValueFieldRow
+                  key={field.name}
+                  field={field}
+                  config={config}
+                  applyEdit={(edit) => applyConfigEdit(field.name, edit)}
+                />
+              ))}
+            </VariableOptionsContext.Provider>
+          </CollapsibleCard>
         )}
       </div>
     </div>
@@ -322,7 +310,7 @@ function AssociationPanel({ editorKey, doc }: { editorKey: string; doc: EditorDo
   };
 
   return (
-    <ConfigSection label="Projections" collapsible>
+    <CollapsibleSection title="Projections">
       <div className="node-inspector__association">
         <select
           className="node-inspector__select node-inspector__select--compact"
@@ -362,7 +350,7 @@ function AssociationPanel({ editorKey, doc }: { editorKey: string; doc: EditorDo
           );
         })}
       </div>
-    </ConfigSection>
+    </CollapsibleSection>
   );
 }
 

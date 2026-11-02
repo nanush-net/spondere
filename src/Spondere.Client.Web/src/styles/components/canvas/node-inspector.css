@@ -7,7 +7,7 @@
   flex-direction: column;
   width: 280px;
   flex: none;
-  background: var(--color-bg-1);
+  background: var(--color-bg-0);
   border-left: 1px solid var(--color-hairline);
   overflow: hidden;
 }
@@ -82,126 +82,6 @@
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
   color: var(--color-text-subtle);
-}
-
-/* -----------------------------------------------------------------------
-   Inspector card
-
-   The one card every group of inputs sits in - each port, and the node's own
-   fields - following the pool-group anatomy: a tinted header band closed by a
-   hairline, with the group's contents in a body beneath it. Folded, the band
-   closes its own bottom edge, because with nothing below it a missing corner
-   would read as a bug.
-
-   Elevation: the pane is bg-1, so a card's body sits at bg-1 and its header band
-   one step up at bg-2. The cards are separated by a gap rather than by a divider,
-   because they are siblings, not one list.
-   ----------------------------------------------------------------------- */
-
-.inspector-card {
-  border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-s);
-  background: var(--color-bg-1);
-  overflow: hidden;
-  flex: none;
-}
-
-/* The header band: the card's heading, and whatever sits at its far edge - the
-   surfacing control, the badges, the fold trigger. The heading takes the spare
-   width, so the trailing items stay at the right edge at any pane width. */
-.inspector-card__head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-s);
-  padding: var(--space-xs) var(--space-s);
-  background: var(--color-bg-2);
-  border-bottom: 1px solid var(--color-hairline);
-  min-width: 0;
-  transition: background 0.12s;
-}
-
-/* Only a band that does something on a click reacts to the pointer. A band that
-   merely names its contents stays flat. */
-.inspector-card__head--interactive:hover {
-  background: var(--color-bg-3);
-}
-
-/* A folded card has no body, so its band is the whole card and the hairline under
-   it would separate it from nothing. Radix puts the state on the root. */
-.inspector-card[data-state="closed"] .inspector-card__head {
-  border-bottom: none;
-}
-
-/* The heading is a name, not a machine label: the body face at body size and
-   regular weight. The card states it once, so every card's heading reads the
-   same whether it is plain text or a fold trigger. */
-.inspector-card__title {
-  flex: 1;
-  min-width: 0;
-  font-family: var(--font-body);
-  font-size: var(--font-size-m);
-  font-weight: 400;
-  color: var(--color-text);
-}
-
-/* A long name truncates rather than pushing the trailing items out of the band. */
-.inspector-card__title > *,
-.inspector-card__title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The fold trigger is a button, and a button does not inherit font-weight: the
-   global reset passes family, size, and color but leaves weight to the browser's
-   own button rule. A declaration always beats inheritance, so the heading's
-   weight stops at the trigger and its label would render at the browser's weight
-   instead of the card's. Inheriting weight here lets the heading's own rule
-   reach the text it styles, whether the card's title is a fold trigger or plain
-   text. Only weight is named - family and size already arrive through the reset,
-   and the shorthand would also drag in line-height and change the band's height. */
-.inspector-card__trigger {
-  display: flex;
-  align-items: center;
-  gap: var(--space-s);
-  width: 100%;
-  min-width: 0;
-  font-weight: inherit;
-  text-align: left;
-}
-
-.inspector-card__caret {
-  color: var(--color-text-subtle);
-  flex: none;
-  transition: transform 120ms ease;
-}
-
-.inspector-card__trigger[data-state="open"] .inspector-card__caret {
-  transform: rotate(90deg);
-}
-
-.inspector-card__trailing {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  flex: none;
-  margin-left: auto;
-}
-
-.inspector-card__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-s);
-  padding: var(--space-m);
-  background: var(--color-bg-1);
-}
-
-/* A closed collapsible marks its content `hidden`. That attribute's `display:
-   none` comes from the browser's own stylesheet, which any author `display` rule
-   overrides - so the body's `display: flex` was resurrecting an empty padded box
-   under every collapsed card. Stated here so the rule wins. */
-.inspector-card__body[hidden] {
-  display: none;
 }
 
 .node-inspector__required {
@@ -318,8 +198,8 @@
    anatomy: a header band carrying the name, with the controls beneath it.
    ----------------------------------------------------------------------- */
 
-/* The section heading and the rule above it belong to ConfigSection, so this
-   block owns only the arrangement of what sits inside it. */
+/* The section heading and the rule above it belong to the section primitive, so
+   this block owns only the arrangement of what sits inside it. */
 .node-inspector__association {
   display: flex;
   flex-direction: column;

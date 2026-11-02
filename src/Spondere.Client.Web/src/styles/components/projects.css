@@ -88,7 +88,6 @@
   flex-direction: column;
   height: 100%;
   background: var(--color-bg-0);
-  border-radius: var(--radius-l);
   overflow: hidden;
 }
 
@@ -139,81 +138,6 @@
   width: 100%;
   max-width: 1120px;
   padding: 0.4rem 0.9rem 1.2rem;
-}
-
-/* -----------------------------------------------------------------------
-   Sections - folded by default, the fold always visible
-
-   A section is a divider-separated band, not a card: the surface already frames
-   the items inside each section, and a frame around a frame would give every
-   section the same weight as the content it holds.
-
-   The heading is a name, not a machine label - the body face at body size in the
-   ordinary text color, so it outranks what it names. The mono eyebrow treatment
-   belongs to machine text, and it left the loudest label on the surface reading
-   as the quietest thing on it.
-   ----------------------------------------------------------------------- */
-
-.project-section {
-  border-bottom: 1px solid var(--color-hairline);
-}
-
-/* The header is one band: the caret, the name, and the count, in that order and
-   all inside the fold trigger, so the whole width folds on a click. */
-.project-section-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-s);
-  width: 100%;
-  padding: 0.5rem 0;
-}
-
-.project-section-trigger {
-  display: flex;
-  align-items: center;
-  gap: var(--space-s);
-  flex: 1;
-  min-width: 0;
-  text-align: left;
-  /* A button does not inherit weight; without this the heading's own rule stops
-     at the trigger and the label renders at the browser's weight. */
-  font-weight: inherit;
-}
-
-.project-section-caret {
-  display: flex;
-  flex: none;
-  color: var(--color-text-subtle);
-  transition: transform 120ms ease;
-}
-
-.project-section-trigger[data-state="open"] .project-section-caret {
-  transform: rotate(90deg);
-}
-
-.project-section-trigger:hover .project-section-caret {
-  color: var(--color-text);
-}
-
-.project-section-title {
-  font-family: var(--font-body);
-  font-size: var(--font-size-m);
-  color: var(--color-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* A count is a figure, so it sits in mono and stays tabular. It stays visible
-   while the section is folded, so a folded section still says what it holds. It
-   follows the name with no growing space between them - the trigger's own gap is
-   the whole separation. */
-.project-section-count {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xxs);
-  font-variant-numeric: tabular-nums;
-  color: var(--color-text-subtle);
-  flex: none;
 }
 
 /* -----------------------------------------------------------------------
@@ -309,24 +233,8 @@
   color: var(--color-danger);
 }
 
-/* No indent: the cards inside carry the structure, and indenting them as well
-   would frame a frame. Items are siblings, so they are separated by a gap rather
-   than by a divider. */
-.project-section-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-s);
-  padding: 0 0 0.9rem;
-}
-
-/* A closed collapsible marks its content `hidden`. That attribute's `display:
-   none` comes from the browser's own stylesheet, which the rule above overrides -
-   so the body would otherwise stay an empty padded box under every folded
-   section. */
-.project-section-body[hidden] {
-  display: none;
-}
-
+/* A line of prose standing where a section's items would be: an empty section
+   explains itself in the body rather than growing a heading of its own. */
 .project-section-empty {
   font-size: var(--font-size-s);
   color: var(--color-text-subtle);

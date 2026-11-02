@@ -5,7 +5,7 @@ import type { NodeDescriptorDto } from "../../types/wire";
 import type { VariableOptions } from "../config/VariableNameInput";
 import type { EditorDocument } from "../../store/editorStore";
 import { useEditorStore } from "../../store/editorStore";
-import { ConfigSection } from "../config/ConfigSection";
+import { CollapsibleSection } from "../ui/CollapsibleSection";
 
 // The variable node's value type name, and the port a variable node carries its
 // value on: a writer declares it as an input, a reader as an output. Together they
@@ -91,9 +91,9 @@ export function VariablePanel({
   };
 
   return (
-    <ConfigSection label="Variables" collapsible>
+    <CollapsibleSection title="Variables">
       {variableTypes.length > 0 && (
-        <ConfigSection label="Create Variable" collapsible variant="subsection">
+        <CollapsibleSection title="Create Variable" nested>
           <div className="variable-add">
             <input
               className="text-input text-input--single"
@@ -121,7 +121,7 @@ export function VariablePanel({
               Add
             </Button>
           </div>
-        </ConfigSection>
+        </CollapsibleSection>
       )}
 
       {doc.variables.length === 0 ? (
@@ -179,7 +179,7 @@ export function VariablePanel({
           ))}
         </ul>
       )}
-    </ConfigSection>
+    </CollapsibleSection>
   );
 }
 

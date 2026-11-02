@@ -9,7 +9,7 @@ import { Modal } from '../ui/Modal';
 import { AddCard } from './AddCard';
 import { InlineAddForm } from './InlineAddForm';
 import { MarkdownField } from './MarkdownField';
-import { ProjectSection } from './ProjectSection';
+import { CollapsibleSection } from '../ui/CollapsibleSection';
 import { useHubs } from '../../connection/HubContext';
 import { queryKeys } from '../../queries/keys';
 import type { Directive, Project } from '../../types/wire';
@@ -60,7 +60,7 @@ export function DirectivesSection({ project }: DirectivesSectionProps) {
   };
 
   return (
-    <ProjectSection title="Directives" count={project.directives.length}>
+    <CollapsibleSection title="Directives" count={project.directives.length} defaultOpen={false}>
       {adding ? (
         <InlineAddForm
           title="New directive"
@@ -91,7 +91,7 @@ export function DirectivesSection({ project }: DirectivesSectionProps) {
           onRemove={() => remove(index)}
         />
       ))}
-    </ProjectSection>
+    </CollapsibleSection>
   );
 }
 

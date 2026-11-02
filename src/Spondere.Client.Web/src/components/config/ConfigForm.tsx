@@ -1,5 +1,6 @@
+import { Fragment } from "react";
 import { ConfigField } from "./ConfigField";
-import { ConfigSection } from "./ConfigSection";
+import { CollapsibleSection } from "../ui/CollapsibleSection";
 import { humanizeName } from "../../lib/humanize";
 import { groupBy } from "../../lib/groupBy";
 import { isSetValue } from "../../lib/configUtils";
@@ -113,32 +114,33 @@ export function ConfigForm({
   return (
     <div className="config-form">
       {sections.map((section) => (
-        <ConfigSection
+        <CollapsibleSection
           key={section.id}
-          label={section.label}
+          title={section.label}
           collapsible={section.collapsible}
+          // A field's accent stripe paints in the gutter beside it, so the body
+          // leaves that much room on its left.
+          bodyInset
         >
           {section.subsections.map((subsection) =>
-            // A labelled subsection is a per-node group (Default container):
-            // its own collapsible section. An unlabelled one is the authored
-            // section's own flat content - no nested heading.
+            // A labelled subsection is a per-node group (Default container): its
+            // own collapsible section, one step in. An unlabelled one is the
+            // authored section's own flat content - no nested heading.
             subsection.label === null ? (
-              <div className="config-subsection" key={subsection.id}>
-                {renderItems(subsection.items)}
-              </div>
+              <Fragment key={subsection.id}>{renderItems(subsection.items)}</Fragment>
             ) : (
-              <ConfigSection
+              <CollapsibleSection
                 key={subsection.id}
-                variant="subsection"
-                label={subsection.label}
-                collapsible
+                title={subsection.label}
+                nested
                 marked={anyMarked(subsection.items)}
+                bodyInset
               >
                 {renderItems(subsection.items)}
-              </ConfigSection>
+              </CollapsibleSection>
             ),
           )}
-        </ConfigSection>
+        </CollapsibleSection>
       ))}
     </div>
   );

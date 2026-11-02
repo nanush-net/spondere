@@ -99,43 +99,11 @@
   gap: var(--space-l);
 }
 
-.config-section {
-  display: flex;
-  flex-direction: column;
+/* A config field closes itself with a hairline and its own padding, so it needs
+   less room between it and its neighbour than a card does. One step, applied to
+   the fields and to the nested groups alike. */
+.config-form .section__body {
   gap: var(--space-m);
-  padding: var(--space-m) 0;
-  border-bottom: 1px solid var(--color-hairline);
-}
-
-.config-section-trigger {
-  display: flex;
-  align-items: center;
-  gap: var(--space-s);
-}
-
-.config-section-caret {
-  color: var(--color-text-subtle);
-  transition: transform 120ms ease;
-}
-
-.config-section-trigger[data-state="open"] .config-section-caret {
-  transform: rotate(90deg);
-}
-
-/* Sentence case: the label is a name, not a chip. The mono face and the letter
-   spacing still separate it from the values beneath it. */
-.config-section-label {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-s);
-  letter-spacing: var(--letter-spacing-m);
-  color: var(--color-text-subtle);
-}
-
-.config-section-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xxl);
-  padding-left: var(--space-m);
 }
 
 /* -----------------------------------------------------------------------
@@ -236,51 +204,6 @@
   height: 12px;
   accent-color: var(--color-primary);
   cursor: pointer;
-}
-
-/* A collapsible per-node group within a section (the Default container). The
-   authored section's own items render flat (no heading), directly in the
-   section body. */
-.config-subsection {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-m);
-}
-
-.config-subsection-trigger {
-  display: flex;
-  align-items: center;
-  gap: var(--space-s);
-}
-
-.config-subsection-caret {
-  color: var(--color-text-subtle);
-  transition: transform 120ms ease;
-}
-
-.config-subsection-trigger[data-state="open"] .config-subsection-caret {
-  transform: rotate(90deg);
-}
-
-.config-subsection-label {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-  letter-spacing: var(--letter-spacing-m);
-  color: var(--color-text-subtle);
-}
-
-/* A group holding at least one field that carries its own value. The heading
-   takes the same affordance hue the field's stripe uses, so a collapsed group
-   still answers "is anything set in here" without being opened. A group whose
-   fields all inherit keeps the ordinary heading color. */
-.config-subsection-label--marked {
-  color: var(--color-info);
-}
-
-.config-subsection-body {
-  display: flex;
-  flex-direction: column;
-  padding-left: var(--space-m);
 }
 
 /* The field's Edit toggle is the shared Button; Revert and Unset are the shared

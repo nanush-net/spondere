@@ -176,14 +176,14 @@
    padding and is not closed by a trailing line.
    A compound value's members are not stacked this way: they belong to one port, and a
    line between them would cut the port's value into what looks like several inputs. */
-.inspector-card__body > .labeled-field + .labeled-field {
+.card__body > .labeled-field + .labeled-field {
   border-top: 1px solid var(--color-hairline);
   padding-top: var(--space-m);
 }
 
 /* The body's own gap would add to that padding and leave each line sitting in a gap
    twice the size of the space around it. */
-.inspector-card__body:has(> .labeled-field) {
+.card__body:has(> .labeled-field) {
   gap: 0;
 }
 

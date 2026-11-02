@@ -7,7 +7,7 @@ import { Modal } from '../ui/Modal';
 import { Tooltip } from '../ui/Tooltip';
 import { AddCard } from './AddCard';
 import { FileSystemPickerModal } from './FileSystemPickerModal';
-import { ProjectSection } from './ProjectSection';
+import { CollapsibleSection } from '../ui/CollapsibleSection';
 import { useFolderPicker } from './useFolderPicker';
 import { queryKeys } from '../../queries/keys';
 import type { PathRule } from '../../types/wire';
@@ -132,7 +132,7 @@ export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) 
 
   return (
     <>
-      <ProjectSection title="File Access" count={rules.length}>
+      <CollapsibleSection title="File Access" count={rules.length} defaultOpen={false}>
         <AddCard
           label="Add rule"
           onClick={() => void requestFolder(null, homeStartPath(rules), true)}
@@ -155,7 +155,7 @@ export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) 
             onRemove={() => void removeRule(rule.path)}
           />
         ))}
-      </ProjectSection>
+      </CollapsibleSection>
 
       {/* The in-browser picker, used only when this machine cannot present its own
           dialog. It sits outside the section so a folded section does not unmount
