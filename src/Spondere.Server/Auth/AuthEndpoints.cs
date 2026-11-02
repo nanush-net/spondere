@@ -1,5 +1,8 @@
 using System.Security.Cryptography;
 using Spondere.Core.Crypto;
+using Spondere.Core.Entities;
+using Spondere.Core.Persistence;
+using Spondere.Server.Stores;
 
 namespace Spondere.Server.Auth;
 
@@ -20,11 +23,13 @@ internal static class AuthEndpoints
     /// <param name="tokens">The auth token registry.</param>
     /// <param name="throttle">The login throttle.</param>
     /// <param name="logger">The logger for auth lifecycle events.</param>
+    /// <param name="stores">The store registry, which the default project is created through.</param>
     internal static void MapAuthEndpoints(
         this WebApplication app,
         UserStore users,
         AuthTokenRegistry tokens,
         LoginThrottle throttle,
+        StoreRegistry stores,
         ILogger logger)
     {
         app.MapGet("/auth/status", () => Results.Json(new AuthStatusBody(users.HasUsers())));
@@ -45,6 +50,8 @@ internal static class AuthEndpoints
                     body.Email.Trim(),
                     derivation.HashString,
                     ct);
+
+                await CreateDefaultProjectAsync(stores, user.UserId.ToString(), ct);
 
                 string authToken = await tokens.IssueAsync(user.UserId, ct);
                 logger.LogInformation("Onboarded user {UserId} as {Role}", user.UserId, user.Role);
@@ -100,6 +107,26 @@ internal static class AuthEndpoints
                 user.UserId,
                 Convert.ToBase64String(PasswordHasher.ReadSalt(user.PasswordHash))));
         });
+    }
+
+    /// <summary>Creates the project a new user starts in.</summary>
+    /// <remarks>
+    /// An ordinary project: renamable, carrying no directives, no blackboard, and no knowledge base slots. It
+    /// exists first, which is the only thing that makes it the default.
+    /// </remarks>
+    /// <param name="stores">The store registry.</param>
+    /// <param name="userId">Id of the user the project belongs to.</param>
+    /// <param name="ct">Cancels the write.</param>
+    private static async Task CreateDefaultProjectAsync(StoreRegistry stores, string userId, CancellationToken ct)
+    {
+        Project project = new(
+            EntityIds.NewId(),
+            "Default Project",
+            directives: [],
+            blackboardPath: string.Empty,
+            knowledgeBaseSlots: []);
+
+        await stores.GetProjectStore(userId).CreateAsync(project, ct);
     }
 
     /// <summary>Request body for onboarding.</summary>

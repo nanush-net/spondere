@@ -94,3 +94,11 @@
   letter-spacing: var(--letter-spacing-s);
   color: var(--color-text-subtle);
 }
+
+/* A rejected submit, stated under the fields that produced it. The modal stays
+   open on a failure, so the reason belongs where the draft is. */
+.input-modal-error {
+  display: block;
+  font-size: var(--font-size-s);
+  color: var(--color-danger);
+}

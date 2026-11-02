@@ -12,18 +12,18 @@ import { GraphCanvas } from "./GraphCanvas";
 import { NodeInspector } from "./NodeInspector";
 import { NodeContextMenu } from "./NodeContextMenu";
 import { ValidationReportPanel } from "./ValidationReportPanel";
+import { useNavigation } from "../shell/NavigationContext";
 
 interface ArchetypeEditorViewportProps {
   archetypeId: string; // the editor key
-  // Open the editor for a newly imported archetype (its server-minted id).
-  onOpenEditor: (archetypeId: string, name: string) => void;
 }
 
 // Archetype editor viewport (outer tab). Fixed flex layout: a header bar, a
 // docked palette (left), the canvas filling the rest, and a docked inspector
 // (right). Seeds the edit store from the fetched archetype and renders
 // from the store, not the query.
-export function ArchetypeEditorViewport({ archetypeId, onOpenEditor }: ArchetypeEditorViewportProps) {
+export function ArchetypeEditorViewport({ archetypeId }: ArchetypeEditorViewportProps) {
+  const { openArchetypeEditor } = useNavigation();
   const [paletteVisible, setPaletteVisible] = useState(true);
   const [inspectorVisible, setInspectorVisible] = useState(true); // open by default
   const [draggedType, setDraggedType] = useState<string | null>(null);
@@ -102,7 +102,7 @@ export function ArchetypeEditorViewport({ archetypeId, onOpenEditor }: Archetype
         inspectorVisible={inspectorVisible}
         onTogglePalette={() => setPaletteVisible((visible) => !visible)}
         onToggleInspector={() => setInspectorVisible((visible) => !visible)}
-        onImported={onOpenEditor}
+        onImported={openArchetypeEditor}
       />
       <div className="archetype-editor__body">
         <NodePalette visible={paletteVisible} onDragStart={setDraggedType} />

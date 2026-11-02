@@ -87,6 +87,12 @@ builder.Services.AddSingleton(sp => new EventStreamService(
     sp.GetRequiredService<ServerDataLayout>(),
     sp.GetRequiredService<ILogger<EventStreamService>>()));
 
+builder.Services.AddSingleton(sp => new ArchiveService(
+    sp.GetRequiredService<StoreRegistry>(),
+    sp.GetRequiredService<ServerDataLayout>(),
+    sp.GetRequiredService<EventStreamService>(),
+    sp.GetRequiredService<ILogger<ArchiveService>>()));
+
 // Inference dispatch hosting. The endpoint, the adapter, and the credential all
 // come from the request's resolved model reference, looked up in this server's
 // own pool. Nothing on the wire supplies a URL.
@@ -122,12 +128,14 @@ app.MapAuthEndpoints(
     userStore,
     authTokenRegistry,
     loginThrottle,
+    storeRegistry,
     app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("AuthEndpoints"));
 
 app.MapEventStreamEndpoints(app.Services.GetRequiredService<EventStreamService>());
 app.MapContentStoreEndpoints();
 app.MapInferenceEndpoints();
 app.MapStoreEndpoints(storeRegistry);
+app.MapArchiveEndpoints(app.Services.GetRequiredService<ArchiveService>());
 app.MapPoolEndpoints(poolStore);
 app.MapPairingEndpoints(pairingTokens, userStore, serverCertificate);
 app.MapSecretEndpoints(secretStore, userStore);

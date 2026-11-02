@@ -1,0 +1,591 @@
+/* Spondere UI - Projects pane and project detail surface */
+
+/* -----------------------------------------------------------------------
+   Projects pane - sibling to the roster well
+   ----------------------------------------------------------------------- */
+
+.projects-pane {
+  background: var(--color-bg-0);
+  border-radius: var(--radius-l);
+  overflow: hidden;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.projects-pane-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.55rem 0.8rem 0.45rem;
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.projects-pane-title {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.04em;
+  color: var(--color-text-subtle);
+}
+
+.projects-pane-body {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0.2rem 0.4rem 0.6rem;
+}
+
+.projects-pane-error {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-danger);
+}
+
+.projects-pane-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  border-radius: var(--radius-s);
+  text-align: left;
+}
+
+.projects-pane-row:hover {
+  background: var(--color-bg-2);
+}
+
+.projects-pane-row-name {
+  flex: 1;
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projects-pane-row-pin {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  padding: 0 0.25rem;
+}
+
+.projects-pane-row-count {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+}
+
+/* -----------------------------------------------------------------------
+   Project detail - the main-area curation surface
+   ----------------------------------------------------------------------- */
+
+.project-detail {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--color-bg-0);
+  border-radius: var(--radius-l);
+  overflow: hidden;
+}
+
+.project-detail--error {
+  padding: 1rem;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-danger);
+}
+
+.project-detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.project-detail-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.project-detail-name {
+  font-size: var(--font-size-l);
+  color: var(--color-text);
+}
+
+.project-detail-pin {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  padding: 0 0.25rem;
+}
+
+/* The content column is capped for the same reason the catalog surfaces cap
+   theirs: a full-bleed section row on a wide screen strands its controls far from
+   the text they belong to. The cap is the catalog's, so the project surface and
+   the entity surfaces read as one family. */
+.project-detail-body {
+  flex: 1;
+  overflow-y: auto;
+  width: 100%;
+  max-width: 1120px;
+  padding: 0.4rem 0.9rem 1.2rem;
+}
+
+/* -----------------------------------------------------------------------
+   Sections - folded by default, the fold always visible
+
+   A section is a divider-separated band, not a card: the surface already frames
+   the items inside each section, and a frame around a frame would give every
+   section the same weight as the content it holds.
+
+   The heading is a name, not a machine label - the body face at body size in the
+   ordinary text color, so it outranks what it names. The mono eyebrow treatment
+   belongs to machine text, and it left the loudest label on the surface reading
+   as the quietest thing on it.
+   ----------------------------------------------------------------------- */
+
+.project-section {
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+/* The header is one band: the caret, the name, and the count, in that order and
+   all inside the fold trigger, so the whole width folds on a click. */
+.project-section-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  width: 100%;
+  padding: 0.5rem 0;
+}
+
+.project-section-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  /* A button does not inherit weight; without this the heading's own rule stops
+     at the trigger and the label renders at the browser's weight. */
+  font-weight: inherit;
+}
+
+.project-section-caret {
+  display: flex;
+  flex: none;
+  color: var(--color-text-subtle);
+  transition: transform 120ms ease;
+}
+
+.project-section-trigger[data-state="open"] .project-section-caret {
+  transform: rotate(90deg);
+}
+
+.project-section-trigger:hover .project-section-caret {
+  color: var(--color-text);
+}
+
+.project-section-title {
+  font-family: var(--font-body);
+  font-size: var(--font-size-m);
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A count is a figure, so it sits in mono and stays tabular. It stays visible
+   while the section is folded, so a folded section still says what it holds. It
+   follows the name with no growing space between them - the trigger's own gap is
+   the whole separation. */
+.project-section-count {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-subtle);
+  flex: none;
+}
+
+/* -----------------------------------------------------------------------
+   Add card - the affordance at the top of a section's items
+
+   Framed and dashed, so it reads as an addition rather than as an item that
+   already exists. It sits in the body with the items it makes: the section header
+   carries the fold and the count, and nothing else.
+   ----------------------------------------------------------------------- */
+
+.project-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  width: 100%;
+  padding: var(--space-s);
+  border: 1px dashed var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  color: var(--color-text-subtle);
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+
+.project-add:hover {
+  background: var(--color-primary-wash);
+  border-color: var(--color-primary-deep);
+  color: var(--color-text);
+}
+
+.project-add-label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-s);
+}
+
+/* The open add form. A card rather than a modal, because the item it creates is
+   one line of the same list. It takes the solid border an existing item does not,
+   so an open form never reads as one more item already in the list. */
+.project-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  padding: var(--space-m);
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+}
+
+.project-add-form-title {
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+}
+
+.project-add-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+.project-add-form-label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  letter-spacing: var(--letter-spacing-m);
+  color: var(--color-text-subtle);
+}
+
+.project-add-form-input {
+  width: 100%;
+  padding: var(--space-xs) var(--space-s);
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+}
+
+.project-add-form-input:focus {
+  outline: none;
+  border-color: var(--color-info);
+}
+
+.project-add-form-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.project-add-form-error {
+  font-size: var(--font-size-s);
+  color: var(--color-danger);
+}
+
+/* No indent: the cards inside carry the structure, and indenting them as well
+   would frame a frame. Items are siblings, so they are separated by a gap rather
+   than by a divider. */
+.project-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  padding: 0 0 0.9rem;
+}
+
+/* A closed collapsible marks its content `hidden`. That attribute's `display:
+   none` comes from the browser's own stylesheet, which the rule above overrides -
+   so the body would otherwise stay an empty padded box under every folded
+   section. */
+.project-section-body[hidden] {
+  display: none;
+}
+
+.project-section-empty {
+  font-size: var(--font-size-s);
+  color: var(--color-text-subtle);
+  padding: 0.2rem 0;
+}
+
+/* -----------------------------------------------------------------------
+   Memory
+   ----------------------------------------------------------------------- */
+
+/* The label and its edit control sit together at the left, the gap between them
+   being the whole separation. Pushed to opposite edges they read as two unrelated
+   things, and the control is about the text beside it. */
+.project-memory-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.3rem;
+}
+
+.project-memory-label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  letter-spacing: 0.04em;
+  color: var(--color-text-subtle);
+}
+
+.project-memory-path {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+  word-break: break-all;
+}
+
+/* -----------------------------------------------------------------------
+   File Access
+
+   One rule is one framed row: the path it names, then what it grants, then
+   whether that covers what is under it. The frame is what makes a rule a thing
+   rather than a line of text, and the row is the rule's whole surface - a rule
+   carries three settings and no body, so a card with a band would have a heading
+   with nothing to head.
+
+   The controls are one definition shared by every row, so the path fields and the
+   access selects line up down the column and a glance down it answers "what can
+   this project reach, and how".
+   ----------------------------------------------------------------------- */
+
+/* The row wraps rather than squeezing: the path is the one control that has to
+   stay readable, so it keeps a floor and the other controls drop to the next line
+   when the pane is too narrow to hold them beside it. Alignment down the column
+   still holds, because everything but the path is a fixed width - the path takes
+   whatever the others leave. */
+.project-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-m);
+  padding: var(--space-s) var(--space-m);
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  transition: background 0.12s;
+}
+
+.project-rule:hover {
+  background: var(--color-bg-2);
+}
+
+/* Each control keeps its own label above it, so a row reads the same way a config
+   field does - a name over the thing it names - rather than asking the reader to
+   infer which control is which from its position. */
+.project-rule-path,
+.project-rule-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+/* The path takes the spare width and never drops below a readable floor. */
+.project-rule-path {
+  flex: 1 1 16rem;
+}
+
+.project-rule-field {
+  flex: none;
+  width: 8.5rem;
+}
+
+.project-rule-label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  letter-spacing: var(--letter-spacing-m);
+  color: var(--color-text-subtle);
+}
+
+/* A path is machine text, so it reads in mono. Editable in place: the path is the
+   rule's identity, and a mistyped one is fixed here rather than removed and
+   re-entered. */
+.project-rule-path-input {
+  width: 100%;
+  padding: var(--space-xs) var(--space-s);
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+  text-overflow: ellipsis;
+}
+
+.project-rule-path-input:focus {
+  outline: none;
+  border-color: var(--color-info);
+}
+
+.project-rule-select {
+  width: 100%;
+  padding: var(--space-xs) var(--space-s);
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+}
+
+.project-rule-select:focus {
+  outline: none;
+  border-color: var(--color-info);
+}
+
+/* The checkbox sits at the bottom of the row with the controls it belongs to, so
+   its box lines up with their fields rather than floating above them. */
+.project-rule-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex: none;
+  padding-bottom: var(--space-xs);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.project-rule-check input[type="checkbox"] {
+  width: 13px;
+  height: 13px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+  margin: 0;
+}
+
+.project-rule-check-label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-muted);
+}
+
+/* The row's own actions, always visible: browsing for a path is the control a
+   user reaches for while reading the row, and a control that appears only on
+   hover has to be found by hovering first. The remove action is destructive, but
+   it asks before it acts, so it does not need to hide to stay safe. */
+.project-rule-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-xxs);
+  flex: none;
+  margin-left: auto;
+  padding-bottom: var(--space-xxs);
+}
+
+/* -----------------------------------------------------------------------
+   Knowledge base
+   ----------------------------------------------------------------------- */
+
+/* The slot cards stack with the section's other items, so a folded card still reads
+   as one item among its siblings. */
+.project-knowledge-base .card {
+  margin-bottom: var(--space-s);
+}
+
+.project-knowledge-base-refusal {
+  font-size: var(--font-size-s);
+  color: var(--color-danger);
+  padding: 0.3rem 0;
+}
+
+/* The note under a slot's rows: the scope the model carries but alpha does not
+   serve. Quiet, because it explains a control rather than reporting a problem. */
+.project-knowledge-base-note {
+  margin: var(--space-xs) 0 0;
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+}
+
+/* -----------------------------------------------------------------------
+   Streams
+
+   The section renders the catalog's instance table, so its styling is that
+   table's - one definition shared by both surfaces rather than a second copy
+   that drifts from it.
+   ----------------------------------------------------------------------- */
+
+.project-streams {
+  margin-top: var(--space-xs);
+}
+
+/* -----------------------------------------------------------------------
+   Filesystem picker
+   ----------------------------------------------------------------------- */
+
+.fs-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.fs-picker-path {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-subtle);
+  word-break: break-all;
+}
+
+.fs-picker-error {
+  font-size: var(--font-size-s);
+  color: var(--color-danger);
+}
+
+.fs-picker-list {
+  max-height: 18rem;
+  overflow-y: auto;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  padding: 0.2rem;
+}
+
+.fs-picker-row {
+  display: block;
+  width: 100%;
+  padding: 0.25rem 0.4rem;
+  border-radius: var(--radius-s);
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+}
+
+.fs-picker-row:hover {
+  background: var(--color-bg-2);
+}
+
+.fs-picker-subfolders {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--font-size-s);
+  color: var(--color-text-subtle);
+}

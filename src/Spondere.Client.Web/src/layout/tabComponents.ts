@@ -4,10 +4,13 @@
 export const TabComponents = {
   // Outer viewport tabs.
   roster: 'roster',
+  projects: 'projects',
   viewport: 'viewport',
   config: 'config',
   admin: 'admin',
   archetypeEditor: 'archetype-editor',
+  // One per project, opened from the projects pane.
+  projectDetail: 'project-detail',
   // Catalog entity viewports. One per entity, each its own outer tab.
   catalogArchetypes: 'catalog-archetypes',
   catalogInstances: 'catalog-instances',

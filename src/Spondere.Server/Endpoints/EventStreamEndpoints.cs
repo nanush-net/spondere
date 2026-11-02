@@ -29,7 +29,7 @@ internal static class EventStreamEndpoints
         app.MapPost("/streams/{eventStreamId}/append", AppendAsync);
         app.MapGet("/streams/{eventStreamId}/read-after/{seq}", ReadAfterAsync);
         app.MapGet("/streams/{eventStreamId}/read-all", ReadAllAsync);
-        app.MapDelete("/streams/{eventStreamId}", DeleteAsync);
+        app.MapDelete("/streams/{eventStreamId}", ArchiveAsync);
     }
 
     private static async Task<IResult> CreateAsync(
@@ -39,7 +39,9 @@ internal static class EventStreamEndpoints
         CancellationToken cancellationToken)
     {
         string userId = AuthTokenValidator.UserIdOf(context);
-        EventStream eventStream = await service.CreateAsync(userId, request.Name, request.InstanceRef, cancellationToken);
+        EventStream eventStream = await service.CreateAsync(
+            userId, request.Name, request.InstanceRef, request.ProjectRef, cancellationToken);
+
         return Results.Json(eventStream);
     }
 
@@ -125,15 +127,15 @@ internal static class EventStreamEndpoints
         return Results.Json(lines);
     }
 
-    private static async Task<IResult> DeleteAsync(
+    private static async Task<IResult> ArchiveAsync(
         string eventStreamId,
         EventStreamService service,
         HttpContext context,
         CancellationToken cancellationToken)
     {
         string userId = AuthTokenValidator.UserIdOf(context);
-        bool deleted = await service.DeleteAsync(userId, eventStreamId, cancellationToken);
-        return deleted ? Results.Ok() : Results.NotFound();
+        bool archived = await service.ArchiveAsync(userId, eventStreamId, cancellationToken);
+        return archived ? Results.Ok() : Results.NotFound();
     }
 
     private static EntityStoreFilter? BuildFilter(HttpContext context)
@@ -154,14 +156,17 @@ internal static class EventStreamEndpoints
     }
 
     /// <summary>The request body for stream creation.</summary>
-    /// <remarks>Only the name and the instance reference are caller-supplied; the service mints the id.</remarks>
+    /// <remarks>Only the name and the two references are caller-supplied; the service mints the id.</remarks>
     private sealed class CreateStreamRequest
     {
         /// <summary>The stream's display name.</summary>
         public string Name { get; set; } = string.Empty;
 
-        /// <summary>The instance the stream relates to, or null.</summary>
-        public string? InstanceRef { get; set; }
+        /// <summary>Id of the instance the stream relates to.</summary>
+        public string InstanceRef { get; set; } = string.Empty;
+
+        /// <summary>Id of the project the stream belongs to.</summary>
+        public string ProjectRef { get; set; } = string.Empty;
     }
 
     /// <summary>The request body for stream rename.</summary>

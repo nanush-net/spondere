@@ -8,10 +8,14 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Projections;
 using Spondere.Abstractions.Types;
+using Spondere.Client.Auth;
+using Spondere.Client.FileSystem;
+using Spondere.Client.Policy;
 using Spondere.Client.Projections;
 using Spondere.Client.Services;
 using Spondere.Config;
 using Spondere.Core.Config;
+using Spondere.Core.Content;
 using Spondere.Core.Entities;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
@@ -37,6 +41,11 @@ public sealed class GlobalHub : Hub
     private readonly EditorLayoutService _editorLayoutService;
     private readonly PoolService _poolService;
     private readonly SecretService _secrets;
+    private readonly FileSystemBrowser _fileSystemBrowser;
+    private readonly IPathPicker _pathPicker;
+    private readonly PathPolicyStore _pathPolicyStore;
+    private readonly KnowledgeBaseBindingService _knowledgeBaseBindingService;
+    private readonly Func<Guid?> _userIdProvider;
     private readonly IInferenceAdapterRegistry _adapterRegistry;
     private readonly NodeRegistry _nodeRegistry;
     private readonly TypeRegistry _typeRegistry;
@@ -51,6 +60,11 @@ public sealed class GlobalHub : Hub
         EditorLayoutService editorLayoutService,
         PoolService poolService,
         SecretService secrets,
+        FileSystemBrowser fileSystemBrowser,
+        IPathPicker pathPicker,
+        PathPolicyStore pathPolicyStore,
+        KnowledgeBaseBindingService knowledgeBaseBindingService,
+        Func<Guid?> userIdProvider,
         IInferenceAdapterRegistry adapterRegistry,
         NodeRegistry nodeRegistry,
         TypeRegistry typeRegistry,
@@ -64,6 +78,11 @@ public sealed class GlobalHub : Hub
         _editorLayoutService = editorLayoutService;
         _poolService = poolService;
         _secrets = secrets;
+        _fileSystemBrowser = fileSystemBrowser;
+        _pathPicker = pathPicker;
+        _pathPolicyStore = pathPolicyStore;
+        _knowledgeBaseBindingService = knowledgeBaseBindingService;
+        _userIdProvider = userIdProvider;
         _adapterRegistry = adapterRegistry;
         _nodeRegistry = nodeRegistry;
         _typeRegistry = typeRegistry;
@@ -118,7 +137,7 @@ public sealed class GlobalHub : Hub
             CancellationToken ct = Context.ConnectionAborted;
 
             Task<IReadOnlyList<Promoted>> promotedTask = _entityService.ListPromotedAsync(ct);
-            Task<IReadOnlyList<EventStream>> streamsTask = _entityService.ListEventStreamsAsync(null, ct);
+            Task<IReadOnlyList<EventStream>> streamsTask = _entityService.ListEventStreamsAsync(null, null, ct);
 
             await Task.WhenAll(promotedTask, streamsTask);
 
@@ -415,10 +434,265 @@ public sealed class GlobalHub : Hub
 
     /// <summary>Creates a stream.</summary>
     /// <param name="name">The stream's display name.</param>
-    /// <param name="instanceRef">The instance the stream relates to, or null.</param>
+    /// <param name="instanceRef">Id of the instance the stream relates to.</param>
+    /// <param name="projectRef">Id of the project the stream belongs to.</param>
     /// <returns>The created stream. Never null.</returns>
-    public Task<EventStream> CreateStream(string name, string? instanceRef)
-        => _entityService.CreateEventStreamAsync(name, instanceRef, Context.ConnectionAborted);
+    public Task<EventStream> CreateStream(string name, string instanceRef, string projectRef)
+        => _entityService.CreateEventStreamAsync(name, instanceRef, projectRef, Context.ConnectionAborted);
+
+    /// <summary>Lists every project.</summary>
+    /// <remarks>The roster's new-stream action needs the project list to offer as a selection.</remarks>
+    /// <returns>The projects. Empty when none exist. Never null.</returns>
+    public Task<IReadOnlyList<Project>> ListProjects()
+        => _entityService.ListProjectsAsync(Context.ConnectionAborted);
+
+    /// <summary>Lists a directory on this machine, by name and kind.</summary>
+    /// <remarks>
+    /// This is the data source for the in-browser picker. It is read-only and returns no file content, because it
+    /// lists locations for selection. No policy is consulted, because browsing at config time is the user acting as
+    /// the user.
+    /// </remarks>
+    /// <param name="path">Directory to list. An empty string lists the user's home directory.</param>
+    /// <returns>The listing, carrying the listed path, its parent, and its entries. Never null.</returns>
+    /// <exception cref="ArgumentException"><paramref name="path"/> is not an absolute canonical path.</exception>
+    /// <exception cref="DirectoryNotFoundException"><paramref name="path"/> names no directory.</exception>
+    public Task<DirectoryListing> BrowseClientDirectory(string path)
+        => Task.FromResult(_fileSystemBrowser.ListDirectory(
+            path.Length > 0 ? path : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
+
+    /// <summary>Asks this machine for a folder, using the operating system's own dialog.</summary>
+    /// <remarks>
+    /// This is the native counterpart to <see cref="BrowseClientDirectory"/>. Only the machine's own dialog produces
+    /// the absolute path the gate canonicalizes and enforces.
+    /// <para>
+    /// A browser running on another machine is answered with <see cref="PathPickStatus.Unavailable"/> and the dialog
+    /// is not shown, because the dialog belongs to this machine's desktop. The caller then falls back to the
+    /// in-browser picker, which is drawn where the user is.
+    /// </para>
+    /// </remarks>
+    /// <param name="title">The dialog's caption.</param>
+    /// <param name="startPath">The folder the dialog opens at, or an empty string to let the platform choose.</param>
+    /// <returns>The outcome. Never null.</returns>
+    public Task<PathPickResult> PickClientFolder(string title, string startPath)
+    {
+        if (!IsLocalBrowser())
+        {
+            return Task.FromResult(PathPickResult.Unavailable(
+                "The browser is not on this machine, so its folder dialog is not where you are looking."));
+        }
+
+        PathPickRequest request = new(
+            title,
+            string.IsNullOrWhiteSpace(startPath) ? null : startPath);
+
+        return _pathPicker.PickAsync(request, Context.ConnectionAborted);
+    }
+
+    /// <summary>Reports whether the calling browser is on the machine this process runs on.</summary>
+    /// <remarks>
+    /// The dialog belongs to this machine, so the question only makes sense for a browser running on it. Any address
+    /// that cannot be shown to be loopback is treated as remote, because a wrong guess would put the dialog on the
+    /// wrong screen.
+    /// </remarks>
+    /// <returns>True when the caller reached this hub over a loopback address.</returns>
+    private bool IsLocalBrowser()
+    {
+        string? address = Context.GetHttpContext()?.Connection.RemoteIpAddress?.ToString();
+
+        if (address is null)
+            return false;
+
+        return System.Net.IPAddress.TryParse(address, out System.Net.IPAddress? parsed)
+            && System.Net.IPAddress.IsLoopback(parsed);
+    }
+
+    /// <summary>Reads a project by id.</summary>
+    /// <param name="projectId">Id of the project to read.</param>
+    /// <returns>The project, or null when it does not exist.</returns>
+    public Task<Project?> GetProject(string projectId)
+        => _entityService.GetProjectAsync(projectId, Context.ConnectionAborted);
+
+    /// <summary>Creates a project with no directives, no blackboard, and no knowledge base slots.</summary>
+    /// <remarks>The one-click create the projects pane uses; every other field is edited on the detail surface.</remarks>
+    /// <param name="name">The project's display name.</param>
+    /// <returns>The created project. Never null.</returns>
+    public Task<Project> CreateProject(string name)
+        => _entityService.CreateProjectAsync(name, [], string.Empty, [], Context.ConnectionAborted);
+
+    /// <summary>Renames a project, preserving every other field.</summary>
+    /// <param name="projectId">Id of the project to rename.</param>
+    /// <param name="name">The new display name.</param>
+    /// <returns>The renamed project, or null when it does not exist.</returns>
+    public async Task<Project?> RenameProject(string projectId, string name)
+    {
+        Project? existing = await _entityService.GetProjectAsync(projectId, Context.ConnectionAborted);
+
+        if (existing is null)
+            return null;
+
+        Project renamed = new(
+            existing.Id, name, existing.Directives, existing.BlackboardPath, existing.KnowledgeBaseSlots);
+
+        return await _entityService.UpdateProjectAsync(renamed, Context.ConnectionAborted);
+    }
+
+    /// <summary>Replaces a project's directives, preserving every other field.</summary>
+    /// <param name="projectId">Id of the project to update.</param>
+    /// <param name="directives">The directives to store.</param>
+    /// <returns>The updated project, or null when it does not exist.</returns>
+    public Task<Project?> UpdateProjectDirectives(string projectId, IReadOnlyList<Directive> directives)
+        => UpdateProjectAsync(projectId, project => new Project(
+            project.Id, project.Name, directives, project.BlackboardPath, project.KnowledgeBaseSlots));
+
+    /// <summary>Sets a project's blackboard path, preserving every other field.</summary>
+    /// <param name="projectId">Id of the project to update.</param>
+    /// <param name="blackboardPath">Path of the blackboard file, or an empty string to clear it.</param>
+    /// <returns>The updated project, or null when it does not exist.</returns>
+    public Task<Project?> UpdateProjectBlackboardPath(string projectId, string blackboardPath)
+        => UpdateProjectAsync(projectId, project => new Project(
+            project.Id, project.Name, project.Directives, blackboardPath, project.KnowledgeBaseSlots));
+
+    /// <summary>Reads a project's filesystem rules from the policy folder.</summary>
+    /// <param name="projectId">Id of the project whose rules are read.</param>
+    /// <returns>The rules. Empty when the project has none. Never null.</returns>
+    /// <exception cref="InvalidOperationException">No user is signed in.</exception>
+    public Task<IReadOnlyList<PathRule>> GetPathRules(string projectId)
+        => _pathPolicyStore.ReadRulesAsync(RequireUserId(), projectId, Context.ConnectionAborted);
+
+    /// <summary>Replaces a project's filesystem rules as one atomic write.</summary>
+    /// <remarks>The only rule write path: the policy folder's single entry point is what a future signing scheme gates.</remarks>
+    /// <param name="projectId">Id of the project whose rules are replaced.</param>
+    /// <param name="rules">The rules to store.</param>
+    /// <returns>A task that completes when the rules are written.</returns>
+    /// <exception cref="InvalidOperationException">No user is signed in.</exception>
+    public Task WritePathRules(string projectId, IReadOnlyList<PathRule> rules)
+        => _pathPolicyStore.WriteRulesAsync(RequireUserId(), projectId, rules, Context.ConnectionAborted);
+
+    /// <summary>Adds one location to a knowledge base slot.</summary>
+    /// <remarks>The binding is the slot's own record of what it reads. It creates no filesystem access rule.</remarks>
+    /// <param name="projectId">Id of the project holding the slot.</param>
+    /// <param name="slotName">Name of the slot to bind the location to.</param>
+    /// <param name="scope">The component the location resolves on.</param>
+    /// <param name="path">The location to bind.</param>
+    /// <param name="mode">Whether the location is included in the slot's content or excluded from it.</param>
+    /// <param name="includeSubfolders">Whether the binding covers everything under the location.</param>
+    /// <returns>The outcome. Never null.</returns>
+    public Task<KnowledgeBaseBindResult> AddKnowledgeBaseBinding(
+        string projectId,
+        string slotName,
+        ComponentScope scope,
+        string path,
+        KnowledgeBaseBindingMode mode,
+        bool includeSubfolders)
+        => _knowledgeBaseBindingService.AddKnowledgeBaseBindingAsync(
+            projectId, slotName, scope, path, mode, includeSubfolders, Context.ConnectionAborted);
+
+    /// <summary>Removes one binding from a knowledge base slot.</summary>
+    /// <param name="projectId">Id of the project holding the slot.</param>
+    /// <param name="slotName">Name of the slot holding the binding.</param>
+    /// <param name="scope">The component the location resolves on.</param>
+    /// <param name="path">The bound location to remove.</param>
+    /// <returns>The outcome. Never null.</returns>
+    public Task<KnowledgeBaseBindResult> RemoveKnowledgeBaseBinding(
+        string projectId,
+        string slotName,
+        ComponentScope scope,
+        string path)
+        => _knowledgeBaseBindingService.RemoveKnowledgeBaseBindingAsync(
+            projectId, slotName, scope, path, Context.ConnectionAborted);
+
+    /// <summary>Replaces one knowledge base binding's location, mode, and coverage.</summary>
+    /// <remarks>Passing the binding's current location as the new one changes only its mode and coverage.</remarks>
+    /// <param name="projectId">Id of the project holding the slot.</param>
+    /// <param name="slotName">Name of the slot holding the binding.</param>
+    /// <param name="scope">The component the current location resolves on.</param>
+    /// <param name="path">The bound location to replace.</param>
+    /// <param name="newPath">The location to bind in its place.</param>
+    /// <param name="mode">Whether the replacement is included in the slot's content or excluded from it.</param>
+    /// <param name="includeSubfolders">Whether the replacement covers everything under the new location.</param>
+    /// <returns>The outcome. Never null.</returns>
+    public Task<KnowledgeBaseBindResult> ReplaceKnowledgeBaseBinding(
+        string projectId,
+        string slotName,
+        ComponentScope scope,
+        string path,
+        string newPath,
+        KnowledgeBaseBindingMode mode,
+        bool includeSubfolders)
+        => _knowledgeBaseBindingService.ReplaceKnowledgeBaseBindingAsync(
+            projectId, slotName, scope, path, newPath, mode, includeSubfolders, Context.ConnectionAborted);
+
+    /// <summary>Adds an unbound knowledge base slot to a project.</summary>
+    /// <remarks>A slot names a role; the bind flow points it at a location on the user's machine afterwards.</remarks>
+    /// <param name="projectId">Id of the project the slot joins.</param>
+    /// <param name="slotName">Name of the slot to add.</param>
+    /// <returns>The outcome. Never null.</returns>
+    public Task<KnowledgeBaseBindResult> AddKnowledgeBaseSlot(string projectId, string slotName)
+        => _knowledgeBaseBindingService.AddKnowledgeBaseSlotAsync(
+            projectId, slotName, Context.ConnectionAborted);
+
+    /// <summary>Renames a knowledge base slot, leaving its bindings in place.</summary>
+    /// <param name="projectId">Id of the project holding the slot.</param>
+    /// <param name="slotName">Current name of the slot.</param>
+    /// <param name="newName">The name to give the slot.</param>
+    /// <returns>The outcome. Never null.</returns>
+    public Task<KnowledgeBaseBindResult> RenameKnowledgeBaseSlot(string projectId, string slotName, string newName)
+        => _knowledgeBaseBindingService.RenameKnowledgeBaseSlotAsync(
+            projectId, slotName, newName, Context.ConnectionAborted);
+
+    /// <summary>Removes a knowledge base slot from a project, bindings and all.</summary>
+    /// <param name="projectId">Id of the project holding the slot.</param>
+    /// <param name="slotName">Name of the slot to remove.</param>
+    /// <returns>The outcome. Never null.</returns>
+    public Task<KnowledgeBaseBindResult> RemoveKnowledgeBaseSlot(string projectId, string slotName)
+        => _knowledgeBaseBindingService.RemoveKnowledgeBaseSlotAsync(
+            projectId, slotName, Context.ConnectionAborted);
+
+    /// <summary>Archives a project and everything that depends on it.</summary>
+    /// <remarks>
+    /// The active-run check happens here, in the client process, before the server is asked: a project with a
+    /// run in flight is refused with the streams named, so the browser can tell the user to stop them first. The
+    /// server route is user-scoped and performs the cascade; it does not check runs itself.
+    /// </remarks>
+    /// <param name="projectId">Id of the project to archive.</param>
+    /// <returns>The outcome. Never null.</returns>
+    public async Task<ArchiveProjectResult> ArchiveProject(string projectId)
+    {
+        IReadOnlyList<EventStream> streams = await _entityService.ListEventStreamsAsync(
+            null, projectId, Context.ConnectionAborted);
+
+        List<string> running = streams
+            .Where(stream => _runService.HasActiveRun(stream.Id))
+            .Select(stream => stream.Name)
+            .ToList();
+
+        if (running.Count > 0)
+            return ArchiveProjectResult.Blocked(running);
+
+        bool archived = await _entityService.ArchiveProjectAsync(projectId, Context.ConnectionAborted);
+        return archived ? ArchiveProjectResult.Archived() : ArchiveProjectResult.Missing();
+    }
+
+    /// <summary>Reads the signed-in user's id, which keys the policy folder.</summary>
+    /// <returns>The user id as text. Never null.</returns>
+    /// <exception cref="InvalidOperationException">No user is signed in.</exception>
+    private string RequireUserId()
+        => _userIdProvider()?.ToString()
+            ?? throw new InvalidOperationException("A project operation needs a signed-in user.");
+
+    /// <summary>Read-modify-writes a project through the one mutation path.</summary>
+    /// <param name="projectId">Id of the project to update.</param>
+    /// <param name="rebuild">Builds the replacement from the stored project.</param>
+    /// <returns>The updated project, or null when it does not exist.</returns>
+    private async Task<Project?> UpdateProjectAsync(string projectId, Func<Project, Project> rebuild)
+    {
+        Project? existing = await _entityService.GetProjectAsync(projectId, Context.ConnectionAborted);
+
+        if (existing is null)
+            return null;
+
+        return await _entityService.UpdateProjectAsync(rebuild(existing), Context.ConnectionAborted);
+    }
 
     /// <summary>Creates an instance from an archetype and a profile.</summary>
     /// <param name="archetypeRef">Id of the archetype to build from.</param>
@@ -481,10 +755,10 @@ public sealed class GlobalHub : Hub
         => _entityService.RenameEventStreamAsync(streamId, name, Context.ConnectionAborted);
 
     /// <summary>Deletes a stream's metadata entity.</summary>
-    /// <param name="streamId">Id of the stream to delete.</param>
-    /// <returns>True when the entity was deleted; false when it did not exist.</returns>
-    public Task<bool> DeleteStream(string streamId)
-        => _entityService.DeleteEventStreamAsync(streamId, Context.ConnectionAborted);
+    /// <param name="streamId">Id of the stream to archive.</param>
+    /// <returns>True when the entity was archived; false when it did not exist.</returns>
+    public Task<bool> ArchiveStream(string streamId)
+        => _entityService.ArchiveEventStreamAsync(streamId, Context.ConnectionAborted);
 
     /// <summary>Gets an archetype's config surface.</summary>
     /// <param name="archetypeId">Id of the archetype.</param>

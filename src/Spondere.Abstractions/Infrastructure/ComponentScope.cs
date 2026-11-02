@@ -1,11 +1,14 @@
 namespace Spondere.Abstractions.Infrastructure;
 
-/// <summary>The source a pool's entries come from.</summary>
+/// <summary>Specifies an operational scope</summary>
 public enum ComponentScope
 {
-    /// <summary>A pool owned by the user and held per device.</summary>
+    /// <summary>
+    /// Client side
+    /// </summary>
     Local,
-
-    /// <summary>A pool curated by an administrator.</summary>
+    /// <summary>
+    /// Server side
+    /// </summary>
     Server
 }

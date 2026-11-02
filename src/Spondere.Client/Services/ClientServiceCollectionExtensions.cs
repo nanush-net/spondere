@@ -11,7 +11,9 @@ using Spondere.Abstractions.Triggers;
 using Spondere.Client.Auth;
 using Spondere.Client.Configuration;
 using Spondere.Client.Events;
+using Spondere.Client.FileSystem;
 using Spondere.Client.Hubs;
+using Spondere.Client.Policy;
 using Spondere.Client.Projections;
 using Spondere.Client.Server;
 using Spondere.Client.Services;
@@ -50,6 +52,9 @@ public static class ClientServiceCollectionExtensions
         AddTransport(services, settings);
         AddEntityStores(services, settings);
         AddPoolServices(services);
+        AddSecretServices(services);
+        AddProjectLocationServices(services);
+        AddPathPicker(services);
         AddLocalFileServices(services);
         AddTemplateBootstrap(services);
         AddConfigServices(services);
@@ -93,21 +98,23 @@ public static class ClientServiceCollectionExtensions
             IEntityStore<Archetype> archetypes = new RemoteEntityStore<Archetype>(transport, "archetypes", a => a.Id);
             IEntityStore<Instance> instances = new RemoteEntityStore<Instance>(transport, "instances", i => i.Id);
             IEntityStore<Promoted> promoted = new RemoteEntityStore<Promoted>(transport, "promoted", p => p.Id);
+            IEntityStore<Project> projects = new RemoteEntityStore<Project>(transport, "projects", p => p.Id);
             RemoteEventStreamService eventStreamService = new(transport);
 
             return new EntityService(
                 archetypes,
                 instances,
                 promoted,
+                projects,
                 eventStreamService,
                 () => sp.GetRequiredService<AuthService>().GetUserId());
         });
     }
 
-    /// <summary>Registers the pool stores, the credential store, and the pool facade.</summary>
+    /// <summary>Registers the pool stores and the pool facade.</summary>
     /// <remarks>
-    /// Local-scope pools and credentials live per device under the device root. The server scope is reached over
-    /// the transport, so the client never reads or writes the server's data directory.
+    /// Local-scope pools live per device under the device root. The server scope is reached over the transport,
+    /// so the client never reads or writes the server's data directory.
     /// </remarks>
     /// <param name="services">The service collection to add to.</param>
     private static void AddPoolServices(IServiceCollection services)
@@ -118,11 +125,25 @@ public static class ClientServiceCollectionExtensions
         services.AddSingleton(sp => new RemotePoolStore(
             sp.GetRequiredService<ServerTransport>()));
 
+        services.AddSingleton<IPoolEntryProvider>(sp => sp.GetRequiredService<PoolService>());
+        services.AddSingleton(sp => new PoolService(
+            sp.GetRequiredService<FilePoolStore>(),
+            sp.GetRequiredService<RemotePoolStore>(),
+            sp.GetRequiredService<TypeRegistry>(),
+            sp.GetRequiredService<SecretService>()));
+    }
+
+    /// <summary>Registers the credential stores and the facade that routes a read or write to the right scope.</summary>
+    /// <remarks>
+    /// The local store is sealed with the key the signed-in user's password derives, so it opens only while that
+    /// user is signed in; the server store is reached over the transport.
+    /// </remarks>
+    /// <param name="services">The service collection to add to.</param>
+    private static void AddSecretServices(IServiceCollection services)
+    {
         services.AddSingleton(sp => new FileSecretStore(
             sp.GetRequiredService<ClientDataLayout>().SecretsRoot));
 
-        // The local store is sealed with the key the signed-in user's password derives, so it opens only while
-        // that user is signed in. Until then the provider answers null and the store stays locked.
         services.AddSingleton(sp => new ProtectedSecretStore(
             sp.GetRequiredService<FileSecretStore>(),
             () => sp.GetRequiredService<AuthService>().GetSessionKey()));
@@ -136,13 +157,50 @@ public static class ClientServiceCollectionExtensions
         services.AddSingleton(sp => new SecretService(
             sp.GetRequiredService<ProtectedSecretStore>(),
             sp.GetRequiredService<RemoteSecretStore>()));
+    }
 
-        services.AddSingleton<IPoolEntryProvider>(sp => sp.GetRequiredService<PoolService>());
-        services.AddSingleton(sp => new PoolService(
-            sp.GetRequiredService<FilePoolStore>(),
-            sp.GetRequiredService<RemotePoolStore>(),
-            sp.GetRequiredService<TypeRegistry>(),
-            sp.GetRequiredService<SecretService>()));
+    /// <summary>Registers the project policy folder, the filesystem browser, and the knowledge base bind flow.</summary>
+    /// <remarks>
+    /// The policy folder holds a project's filesystem rules. It is a protected zone: the gate reads it as
+    /// infrastructure and the UI writes it as user authority, and no instance reaches it.
+    /// </remarks>
+    /// <param name="services">The service collection to add to.</param>
+    private static void AddProjectLocationServices(IServiceCollection services)
+    {
+        services.AddSingleton(sp => new PathPolicyStore(
+            sp.GetRequiredService<ClientDataLayout>().PolicyRoot));
+
+        services.AddSingleton(sp => new FileSystemBrowser());
+
+        services.AddSingleton(sp => new KnowledgeBaseBindingService(
+            sp.GetRequiredService<EntityService>(),
+            sp.GetRequiredService<ClientDataLayout>()));
+
+        services.AddSingleton<Func<Guid?>>(sp => () => sp.GetRequiredService<AuthService>().GetUserId());
+    }
+
+    /// <summary>Registers the path picker for this platform.</summary>
+    /// <remarks>
+    /// The operating system's own folder dialog is the only thing that can hand back an absolute path the gate can
+    /// canonicalize and enforce, and it is the one part of location selection that differs per platform. The platform
+    /// is therefore chosen here, once, and no caller knows which implementation it holds.
+    /// <para>
+    /// A platform with no picker gets <see cref="NoPathPicker"/>, which reports the dialog as unavailable and sends
+    /// the caller to the in-browser picker. An unknown platform is therefore a fallback rather than a startup
+    /// failure.
+    /// </para>
+    /// </remarks>
+    /// <param name="services">The service collection to add to.</param>
+    private static void AddPathPicker(IServiceCollection services)
+    {
+        if (OperatingSystem.IsWindows())
+            services.AddSingleton<IPathPicker, WindowsPathPicker>();
+        else if (OperatingSystem.IsMacOS())
+            services.AddSingleton<IPathPicker, MacPathPicker>();
+        else if (OperatingSystem.IsLinux())
+            services.AddSingleton<IPathPicker, LinuxPathPicker>();
+        else
+            services.AddSingleton<IPathPicker, NoPathPicker>();
     }
 
     /// <summary>Registers the services that own local files.</summary>

@@ -13,6 +13,7 @@
 @import './components/ui/collapsible-chip.css';
 @import './components/ui/editable-name.css';
 @import './components/ui/badge.css';
+@import './components/ui/card.css';
 @import './components/ui/icon-button.css';
 @import './components/ui/runtime-toggle.css';
 @import './components/ui/button.css';
@@ -22,6 +23,7 @@
 @import './components/roster/roster-well.css';
 @import './components/roster/instance-row.css';
 @import './components/roster/stream-row.css';
+@import './components/projects.css';
 @import './components/viewport.css';
 @import './components/events/event-stream.css';
 @import './components/chat/chat-view.css';

@@ -9,6 +9,7 @@ import {
   Layers,
   ListTree,
   Workflow,
+  FolderKanban,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import type { ITabRenderValues, TabNode } from "flexlayout-react";
@@ -24,6 +25,8 @@ export const TAB_ICONS: Partial<Record<TabComponent, ComponentType<{ size?: numb
   [TabComponents.config]: SlidersHorizontal,
   [TabComponents.admin]: ShieldUser,
   [TabComponents.roster]: Users,
+  [TabComponents.projects]: FolderKanban,
+  [TabComponents.projectDetail]: FolderKanban,
   [TabComponents.archetypeEditor]: Workflow,
   [TabComponents.catalogArchetypes]: Workflow,
   [TabComponents.catalogInstances]: Layers,

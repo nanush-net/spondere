@@ -39,6 +39,7 @@ export interface PruneSources {
   streamIds: ReadonlySet<string>;
   instanceIds: ReadonlySet<string>;
   archetypeIds: ReadonlySet<string>;
+  projectIds: ReadonlySet<string>;
 }
 
 // Drop every tab whose stream, instance, or archetype no longer exists. Runs by
@@ -107,6 +108,8 @@ function isGone(tab: TabNode, sources: PruneSources): boolean {
       return typeof config.instanceId === 'string' && !sources.instanceIds.has(config.instanceId);
     case TabComponents.archetypeEditor:
       return typeof config.archetypeId === 'string' && !sources.archetypeIds.has(config.archetypeId);
+    case TabComponents.projectDetail:
+      return typeof config.projectId === 'string' && !sources.projectIds.has(config.projectId);
     default:
       return false;
   }

@@ -311,16 +311,16 @@ function PoolInventoryRow({
         </span>
 
         <Badge
-          tone={pool.poolType === "Server" ? "info" : "neutral"}
+          tone={pool.componentScope === "Server" ? "info" : "neutral"}
           shape="tag"
           className="pool-row-scope"
           tooltip={
-            pool.poolType === "Server"
+            pool.componentScope === "Server"
               ? "Server scope: shared across every instance on this machine."
               : "Local scope: this machine only."
           }
         >
-          {pool.poolType}
+          {pool.componentScope}
         </Badge>
 
         <span className="pool-row-count">{count}</span>

@@ -26,10 +26,102 @@ export interface Instance {
 export interface EventStream {
   id: string;
   name: string;
-  instanceRef: string | null;
+  // Always set: a stream cannot exist without an instance.
+  instanceRef: string;
+  // Always set: a stream cannot exist without a project.
+  projectRef: string;
   // The saved arrangement of the panes inside the viewport, as the FlexLayout
   // model serialized to a string. Absent or null = the factory arrangement.
   paneLayout?: string | null;
+}
+
+// A user-owned unit of work: organizes streams and carries the work's standing
+// data. Never carries tools, archetypes, or instances.
+export interface Project {
+  id: string;
+  name: string;
+  directives: Directive[];
+  // Path of the blackboard file. Empty when none is designated.
+  blackboardPath: string;
+  knowledgeBaseSlots: KnowledgeBaseSlot[];
+}
+
+// One named set of standing instructions on a project.
+export interface Directive {
+  name: string;
+  text: string;
+}
+
+// A named knowledge base slot. An unbound slot stays visible and is not an
+// error until something reads it.
+export interface KnowledgeBaseSlot {
+  name: string;
+  bindings: KnowledgeBaseBinding[];
+}
+
+// Where a slot's content lives: one location and the component it resolves on.
+// Spondere stores locations, never content. The scope names arrive verbatim from
+// the C# ComponentScope enum.
+export interface KnowledgeBaseBinding {
+  scope: "Local" | "Server";
+  path: string;
+  // Whether the location is part of the slot's content or taken out of it.
+  mode: "Include" | "Exclude";
+  // Whether the binding reaches into what is under the path.
+  includeSubfolders: boolean;
+}
+
+// One filesystem access rule for a (user, project) pair. The path is the rule's
+// identity. The type and access names arrive verbatim from the C# enums.
+export interface PathRule {
+  path: string;
+  type: "Allow" | "Deny";
+  includeSubfolders: boolean;
+  access: "ReadOnly" | "ReadWrite";
+}
+
+// The outcome of a project archive request. Blocked names the streams whose runs
+// stopped it, so the surface can say which ones to stop.
+export interface ArchiveProjectResult {
+  status: "Archived" | "Blocked" | "Missing";
+  runningStreamNames: string[];
+}
+
+// How a request to the machine's own folder dialog ended. Mirrors the client's
+// PathPickStatus. "Unavailable" is an expected outcome - a machine with no desktop
+// session, or a browser that is not on the same machine as the client process -
+// and the surface falls back to the in-browser picker for it.
+export type PathPickStatus = 'Picked' | 'Cancelled' | 'Unavailable' | 'Busy' | 'Failed';
+
+// The outcome of one request to the machine's folder dialog. Path is set only for
+// "Picked"; Reason is set for the two outcomes a person may need to act on.
+export interface PathPickResult {
+  status: PathPickStatus;
+  path: string | null;
+  reason: string | null;
+}
+
+// One entry in a directory listing. Name and kind only: a listing never returns
+// file content.
+export interface FileSystemEntry {
+  name: string;
+  isDirectory: boolean;
+  fullPath: string;
+}
+
+// A directory listing. The path and the parent come from the client process, so
+// the browser never works out a separator or a filesystem root itself.
+export interface DirectoryListing {
+  path: string;
+  parentPath: string | null;
+  entries: FileSystemEntry[];
+}
+
+// The outcome of a knowledge base bind or unbind. A refusal carries its reason
+// in words; nothing branches on a kind.
+export interface KnowledgeBaseBindResult {
+  succeeded: boolean;
+  message: string | null;
 }
 
 export interface Archetype {
@@ -301,12 +393,13 @@ export interface PoolEntryDto {
 }
 
 // A pool's identity and metadata. The id is immutable and is what the entry
-// reads address; the name is a mutable display label.
+// reads address; the name is a mutable display label. The scope names arrive
+// verbatim from the C# ComponentScope enum.
 export interface PoolDescriptorDto {
   id: string;
   name: string;
   typeName: string;
-  poolType: string; // "Local" | "Server"
+  componentScope: "Local" | "Server";
 }
 
 // One editable property of a pool entry. The type declares these, so the entry

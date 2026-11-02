@@ -1,10 +1,9 @@
 import { ChevronRight, ChevronDown, Plus, Settings } from 'lucide-react';
 import { IconButton } from '../ui/IconButton';
 import { Badge } from '../ui/Badge';
-import { InputModal } from '../ui/InputModal';
 import { useState, type MouseEvent } from 'react';
+import { NewStreamModal } from './NewStreamModal';
 import { StreamRow } from './StreamRow';
-import { useHubs } from '../../connection/HubContext';
 import { useInstance } from '../../queries/useInstance';
 import { useStreamStatuses, isActiveStatus } from '../../queries/useStreamStatus';
 import type { Promoted, EventStream } from '../../types/wire';
@@ -29,7 +28,6 @@ interface RosterInstanceRowProps {
 // reports running while any of its streams has a run in flight. The status cache
 // is filled by the always-mounted status bar.
 export function RosterInstanceRow({ promoted, streams, onOpenStream, onOpenConfig }: RosterInstanceRowProps) {
-  const { roster } = useHubs();
   const { data: instance } = useInstance(promoted.instanceRef);
   const statuses = useStreamStatuses();
   const [expanded, setExpanded] = useState(false);
@@ -42,12 +40,11 @@ export function RosterInstanceRow({ promoted, streams, onOpenStream, onOpenConfi
     if (instance) onOpenConfig(instance.id, instance.archetypeRef, displayName);
   };
 
-  // The new stream's name is the only thing the create call needs, so the modal
-  // collects it and the submit creates. Cancel closes without creating.
-  const handleCreateStream = async (name: string) => {
-    if (!instance) return;
+  // The stream is created in a project the user picks, so the modal collects the
+  // project and the name. The push from the create lands it in the roster cache.
+  const handleStreamCreated = (stream: EventStream) => {
     setNamingStream(false);
-    await roster.invoke('CreateStream', name, instance.id);
+    onOpenStream(stream);
   };
 
   // Children that own their own gesture opt out of the card's toggle.
@@ -90,13 +87,11 @@ export function RosterInstanceRow({ promoted, streams, onOpenStream, onOpenConfi
         </div>
       )}
 
-      <InputModal
+      <NewStreamModal
         open={namingStream}
         onClose={() => setNamingStream(false)}
-        title="New stream"
-        label="Stream name"
-        submitLabel="Create"
-        onSubmit={(name) => void handleCreateStream(name)}
+        instanceId={instance?.id ?? ''}
+        onCreated={handleStreamCreated}
       />
     </div>
   );

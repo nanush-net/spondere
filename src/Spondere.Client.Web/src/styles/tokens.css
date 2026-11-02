@@ -57,7 +57,7 @@
   --color-success: var(--color-primary);           /* alias: primary */
   --color-warning: #C78021;
   --color-danger: #E5534B;
-  --color-danger-wash: rgba(229, 83, 75, 0.14);    /* #24E5534B */
+  --color-danger-wash: rgba(229, 83, 75, 0.3);    /* #24E5534B */
 
   /* -----------------------------------------------------------------------
      Color - Text
