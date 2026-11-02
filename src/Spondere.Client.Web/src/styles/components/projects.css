@@ -502,70 +502,39 @@
 }
 
 /* -----------------------------------------------------------------------
-   Knowledge Bases
+   Knowledge base
    ----------------------------------------------------------------------- */
 
-.project-kb-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.25rem 0;
+/* The slot cards stack with the section's other items, so a folded card still reads
+   as one item among its siblings. */
+.project-knowledge-base .card {
+  margin-bottom: var(--space-s);
 }
 
-.project-kb-name {
-  font-size: var(--font-size-s);
-  color: var(--color-text);
-  min-width: 8rem;
-}
-
-.project-kb-state {
-  flex: 1;
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xxs);
-  color: var(--color-text-subtle);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.project-kb-state--unbound {
-  font-style: italic;
-}
-
-.project-kb-refusal {
+.project-knowledge-base-refusal {
   font-size: var(--font-size-s);
   color: var(--color-danger);
   padding: 0.3rem 0;
 }
 
+/* The note under a slot's rows: the scope the model carries but alpha does not
+   serve. Quiet, because it explains a control rather than reporting a problem. */
+.project-knowledge-base-note {
+  margin: var(--space-xs) 0 0;
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+}
+
 /* -----------------------------------------------------------------------
    Streams
+
+   The section renders the catalog's instance table, so its styling is that
+   table's - one definition shared by both surfaces rather than a second copy
+   that drifts from it.
    ----------------------------------------------------------------------- */
 
-.project-stream-group {
-  margin-bottom: 0.6rem;
-}
-
-.project-stream-group-name {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xxs);
-  letter-spacing: 0.04em;
-  color: var(--color-text-subtle);
-  margin-bottom: 0.2rem;
-}
-
-.project-stream-row {
-  display: block;
-  width: 100%;
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--radius-s);
-  text-align: left;
-  font-size: var(--font-size-s);
-  color: var(--color-text);
-}
-
-.project-stream-row:hover {
-  background: var(--color-bg-2);
+.project-streams {
+  margin-top: var(--space-xs);
 }
 
 /* -----------------------------------------------------------------------

@@ -19,7 +19,6 @@ import type { ArchiveProjectResult } from '../../types/wire';
 
 interface ProjectDetailProps {
   projectId: string;
-  onOpenStream: (streamId: string) => void;
 }
 
 // The project detail surface: the main-area curation surface for one project.
@@ -27,7 +26,7 @@ interface ProjectDetailProps {
 // Sections are folded by default with the fold always visible, so the surface
 // reads as a list of folds. The roster stays navigation; this is where a
 // project's standing data is curated. Same objects, two doors.
-export function ProjectDetail({ projectId, onOpenStream }: ProjectDetailProps) {
+export function ProjectDetail({ projectId }: ProjectDetailProps) {
   const { roster } = useHubs();
   const queryClient = useQueryClient();
   const { data: project, isError } = useProject(projectId);
@@ -98,12 +97,12 @@ export function ProjectDetail({ projectId, onOpenStream }: ProjectDetailProps) {
           <MemorySection project={project} />
         </ProjectSection>
 
-        <ProjectSection title="Knowledge Bases">
+        <ProjectSection title="Knowledge base">
           <KnowledgeBasesSection project={project} />
         </ProjectSection>
 
         <ProjectSection title="Streams">
-          <StreamsSection streams={projectStreams} onOpenStream={onOpenStream} />
+          <StreamsSection projectId={project.id} streams={projectStreams} />
         </ProjectSection>
       </div>
 

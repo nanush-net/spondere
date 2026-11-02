@@ -1,5 +1,5 @@
 import { Actions, TabNode, type Model } from 'flexlayout-react';
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { TooltipProvider } from '@radix-ui/react-tooltip';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TopBar } from './TopBar';
@@ -8,6 +8,7 @@ import { CATALOG_ENTITIES, type CatalogEntity } from './catalogEntities';
 import { StatusBar } from './StatusBar';
 import { ViewportTabSync } from '../viewport/ViewportTabSync';
 import { OuterLayout } from './OuterLayout';
+import { NavigationProvider, type Navigation } from './NavigationContext';
 import { CloseGuardHost } from './CloseGuardHost';
 import { CrashDraftRecovery } from '../canvas/CrashDraftRecovery';
 import { createOuterModel } from '../../layout/outerModel';
@@ -211,16 +212,6 @@ function AppShell() {
     [requireModel],
   );
 
-  // Open a stream's viewport from its id. The project detail surface holds a
-  // reference, so it resolves the stream from the roster the way the layout does.
-  const openViewportById = useCallback(
-    (streamId: string) => {
-      const stream = rosterData?.streams.find((candidate) => candidate.id === streamId);
-      if (stream) openViewport(stream);
-    },
-    [rosterData, openViewport],
-  );
-
   // Open a project's detail surface (outer tab). One tab per project; the id is
   // stable, so a second click selects the open tab rather than adding a duplicate.
   const openProject = useCallback(
@@ -321,6 +312,29 @@ function AppShell() {
     [requireModel],
   );
 
+  // The shell's destinations, as one value. Every surface beneath reads this
+  // rather than receiving callbacks through the components between them. It is
+  // memoized because every one of its members is already stable, and a new
+  // object each render would re-render every consumer of the context.
+  const navigation = useMemo<Navigation>(
+    () => ({
+      openStream: openViewport,
+      openProject,
+      openConfig: openConfigViewport,
+      openArchetypeEditor,
+      showArchetype,
+      showInstancesOfArchetype,
+    }),
+    [
+      openViewport,
+      openProject,
+      openConfigViewport,
+      openArchetypeEditor,
+      showArchetype,
+      showInstancesOfArchetype,
+    ],
+  );
+
   // Nothing renders until the model is built, so the layout is restored before
   // the first render rather than being replaced one frame later.
   if (!model) return null;
@@ -328,42 +342,35 @@ function AppShell() {
   return (
     <>
       <CloseGuardHost getModel={requireModel} closeRequestRef={closeRequestRef} />
-      <CrashDraftRecovery
-        onOpenEditor={(archetypeId, name) => openArchetypeEditor(archetypeId, name)}
-      />
+      <CrashDraftRecovery onOpenEditor={openArchetypeEditor} />
       <AutoLanding openViewport={openViewport} />
-      <TooltipProvider delayDuration={400}>
-        <div className="app-shell">
-          <TopBar />
-          <div className="app-shell-middle">
-            <IconBar
-              rosterVisible={rosterVisible}
-              onToggleRoster={toggleRoster}
-              projectsVisible={projectsVisible}
-              onToggleProjects={toggleProjects}
-              selectedTabId={selectedTab}
-              onOpenCatalogEntity={openCatalogEntity}
-              onOpenAdmin={openAdminViewport}
-            />
-            <div className="app-shell-flexlayout">
-              <OuterLayout
-                model={model}
-                closeRequestRef={closeRequestRef}
-                onModelChange={handleModelChange}
-                onOpenStream={openViewport}
-                onOpenStreamById={openViewportById}
-                onOpenProject={openProject}
-                onOpenConfig={openConfigViewport}
-                onOpenArchetypeEditor={openArchetypeEditor}
-                onShowArchetype={showArchetype}
-                onShowInstancesOfArchetype={showInstancesOfArchetype}
+      <NavigationProvider navigation={navigation}>
+        <TooltipProvider delayDuration={400}>
+          <div className="app-shell">
+            <TopBar />
+            <div className="app-shell-middle">
+              <IconBar
+                rosterVisible={rosterVisible}
+                onToggleRoster={toggleRoster}
+                projectsVisible={projectsVisible}
+                onToggleProjects={toggleProjects}
+                selectedTabId={selectedTab}
+                onOpenCatalogEntity={openCatalogEntity}
+                onOpenAdmin={openAdminViewport}
               />
+              <div className="app-shell-flexlayout">
+                <OuterLayout
+                  model={model}
+                  closeRequestRef={closeRequestRef}
+                  onModelChange={handleModelChange}
+                />
+              </div>
             </div>
+            <ViewportTabSync model={model} />
+            <StatusBar />
           </div>
-          <ViewportTabSync model={model} />
-          <StatusBar />
-        </div>
-      </TooltipProvider>
+        </TooltipProvider>
+      </NavigationProvider>
     </>
   );
 }

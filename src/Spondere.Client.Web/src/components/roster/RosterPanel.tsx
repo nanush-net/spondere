@@ -1,14 +1,14 @@
 import { RosterInstanceRow } from './RosterInstanceRow';
+import { useNavigation } from '../shell/NavigationContext';
 import { useRoster } from '../../queries/useRoster';
 import { groupBy } from '../../lib/groupBy';
-import type { EventStream } from '../../types/wire';
 
-interface RosterPanelProps {
-  onOpenStream: (stream: EventStream) => void;
-  onOpenConfig: (instanceId: string, archetypeId: string, title: string) => void;
-}
-
-export function RosterPanel({ onOpenStream, onOpenConfig }: RosterPanelProps) {
+// The roster: every promoted instance, with its streams nested under it.
+//
+// What a row can open comes from the shell's navigation, so this surface holds
+// no callbacks of its own.
+export function RosterPanel() {
+    const { openStream, openConfig } = useNavigation();
     const { data, isLoading, isError } = useRoster();
 
     if (isLoading || isError || !data) {
@@ -43,8 +43,8 @@ export function RosterPanel({ onOpenStream, onOpenConfig }: RosterPanelProps) {
                         key={promoted.id}
                         promoted={promoted}
                         streams={streamsByInstanceRef.get(promoted.instanceRef) ?? []}
-                        onOpenStream={onOpenStream}
-                        onOpenConfig={onOpenConfig}
+                        onOpenStream={openStream}
+                        onOpenConfig={openConfig}
                     />
                 ))}
             </div>

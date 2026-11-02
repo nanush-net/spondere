@@ -53,7 +53,7 @@ public static class ClientServiceCollectionExtensions
         AddEntityStores(services, settings);
         AddPoolServices(services);
         AddSecretServices(services);
-        AddProjectPolicyServices(services);
+        AddProjectLocationServices(services);
         AddPathPicker(services);
         AddLocalFileServices(services);
         AddTemplateBootstrap(services);
@@ -165,16 +165,15 @@ public static class ClientServiceCollectionExtensions
     /// infrastructure and the UI writes it as user authority, and no instance reaches it.
     /// </remarks>
     /// <param name="services">The service collection to add to.</param>
-    private static void AddProjectPolicyServices(IServiceCollection services)
+    private static void AddProjectLocationServices(IServiceCollection services)
     {
         services.AddSingleton(sp => new PathPolicyStore(
             sp.GetRequiredService<ClientDataLayout>().PolicyRoot));
 
         services.AddSingleton(sp => new FileSystemBrowser());
 
-        services.AddSingleton(sp => new KbBindingService(
+        services.AddSingleton(sp => new KnowledgeBaseBindingService(
             sp.GetRequiredService<EntityService>(),
-            sp.GetRequiredService<PathPolicyStore>(),
             sp.GetRequiredService<ClientDataLayout>()));
 
         services.AddSingleton<Func<Guid?>>(sp => () => sp.GetRequiredService<AuthService>().GetUserId());

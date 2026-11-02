@@ -43,7 +43,7 @@ export interface Project {
   directives: Directive[];
   // Path of the blackboard file. Empty when none is designated.
   blackboardPath: string;
-  kbSlots: KbSlot[];
+  knowledgeBaseSlots: KnowledgeBaseSlot[];
 }
 
 // One named set of standing instructions on a project.
@@ -54,16 +54,21 @@ export interface Directive {
 
 // A named knowledge base slot. An unbound slot stays visible and is not an
 // error until something reads it.
-export interface KbSlot {
+export interface KnowledgeBaseSlot {
   name: string;
-  binding: KbBinding | null;
+  bindings: KnowledgeBaseBinding[];
 }
 
-// Where a slot's content lives. Spondere stores locations, never content. The
-// scope names arrive verbatim from the C# ComponentScope enum.
-export interface KbBinding {
+// Where a slot's content lives: one location and the component it resolves on.
+// Spondere stores locations, never content. The scope names arrive verbatim from
+// the C# ComponentScope enum.
+export interface KnowledgeBaseBinding {
   scope: "Local" | "Server";
-  paths: string[];
+  path: string;
+  // Whether the location is part of the slot's content or taken out of it.
+  mode: "Include" | "Exclude";
+  // Whether the binding reaches into what is under the path.
+  includeSubfolders: boolean;
 }
 
 // One filesystem access rule for a (user, project) pair. The path is the rule's
@@ -114,7 +119,7 @@ export interface DirectoryListing {
 
 // The outcome of a knowledge base bind or unbind. A refusal carries its reason
 // in words; nothing branches on a kind.
-export interface KbBindResult {
+export interface KnowledgeBaseBindResult {
   succeeded: boolean;
   message: string | null;
 }

@@ -32,6 +32,13 @@ interface CatalogInstanceCardProps {
   archetypeName?: string;
   onOpenArchetype?: () => void;
   highlighted?: boolean;
+  // Which of the row's actions are offered. Promote and archive act on the whole
+  // installation, so a surface showing one project's slice omits them; the
+  // navigational actions stay.
+  actions?: { promote: boolean; archive: boolean };
+  // Locks the new-stream action to one project, for a surface already scoped to
+  // it. Omit to let the modal ask.
+  newStreamProjectId?: string;
 }
 
 // One instance in the catalog table: a grid row aligned to the column header,
@@ -50,6 +57,8 @@ export function CatalogInstanceCard({
   archetypeName,
   onOpenArchetype,
   highlighted = false,
+  actions = { promote: true, archive: true },
+  newStreamProjectId,
 }: CatalogInstanceCardProps) {
   const { roster } = useHubs();
   const ensurePromoted = useEnsurePromoted(promoted, instance, roster);
@@ -165,9 +174,13 @@ export function CatalogInstanceCard({
         </div>
 
         <div className="instance-card-actions" onClick={stopToggle}>
-          <IconButton icon={promoted ? BookmarkMinus : BookmarkPlus} tooltip={promoted ? 'Un-promote' : 'Promote'} size={20} iconSize={13} onClick={promoted ? handleUnpromote : handlePromote} />
+          {actions.promote && (
+            <IconButton icon={promoted ? BookmarkMinus : BookmarkPlus} tooltip={promoted ? 'Un-promote' : 'Promote'} size={20} iconSize={13} onClick={promoted ? handleUnpromote : handlePromote} />
+          )}
           <IconButton icon={Settings} tooltip="Instance settings" size={20} iconSize={13} onClick={handleOpenConfig} />
-          <IconButton icon={Trash2} tooltip="Archive instance" size={20} iconSize={13} onClick={() => setConfirmDelete(true)} />
+          {actions.archive && (
+            <IconButton icon={Trash2} tooltip="Archive instance" size={20} iconSize={13} onClick={() => setConfirmDelete(true)} />
+          )}
           <IconButton icon={WorkflowIcon} tooltip="Jump to archetype" size={20} iconSize={13} onClick={onOpenArchetype} />
         </div>
       </div>
@@ -210,6 +223,7 @@ export function CatalogInstanceCard({
         open={namingStream}
         onClose={() => setNamingStream(false)}
         instanceId={instance.id}
+        projectId={newStreamProjectId}
         onCreated={handleStreamCreated}
       />
     </div>

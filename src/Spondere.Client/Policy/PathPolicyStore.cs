@@ -74,36 +74,6 @@ public sealed class PathPolicyStore
         }
     }
 
-    /// <summary>Grants read-only access to a path, never downgrading an existing read-write rule.</summary>
-    /// <remarks>
-    /// Absent rule: adds a ReadOnly allow rule. Existing ReadOnly rule: no change. Existing ReadWrite rule: left
-    /// as it is, because a knowledge base binding grants access and never narrows what the user already granted.
-    /// </remarks>
-    /// <param name="userId">Id of the user.</param>
-    /// <param name="projectId">Id of the project.</param>
-    /// <param name="path">The path to grant.</param>
-    /// <param name="includeSubfolders">Whether the grant covers everything under the path.</param>
-    /// <param name="cancellationToken">Cancels the read and the write.</param>
-    internal async Task GrantReadOnlyAccessAsync(
-        string userId,
-        string projectId,
-        string path,
-        bool includeSubfolders,
-        CancellationToken cancellationToken)
-    {
-        IReadOnlyList<PathRule> existing = await ReadRulesAsync(userId, projectId, cancellationToken);
-
-        PathRule? current = existing.FirstOrDefault(rule => rule.Path == path);
-
-        if (current is not null && current.Type == PathRuleType.Allow)
-            return;
-
-        PathRule grant = new(path, PathRuleType.Allow, includeSubfolders, PathAccess.ReadOnly);
-        List<PathRule> updated = [.. existing, grant];
-
-        await WriteRulesAsync(userId, projectId, updated, cancellationToken);
-    }
-
     /// <summary>Collapses a rule set to one rule per path, keeping the last given for each path.</summary>
     /// <param name="rules">The rules to collapse.</param>
     /// <returns>One rule per path. Never null.</returns>

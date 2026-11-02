@@ -27,26 +27,26 @@ public sealed record Project : ISpondereEntity
 
     /// <summary>The project's knowledge base slots.</summary>
     /// <value>Empty when the project defines none. Never null.</value>
-    public IReadOnlyList<KbSlot> KbSlots { get; }
+    public IReadOnlyList<KnowledgeBaseSlot> KnowledgeBaseSlots { get; }
 
     /// <summary>Creates a project.</summary>
     /// <param name="id">Store-assigned entity id.</param>
     /// <param name="name">Display name.</param>
     /// <param name="directives">Standing instructions, one named directive each.</param>
     /// <param name="blackboardPath">Path of the blackboard file, or an empty string when none is designated.</param>
-    /// <param name="kbSlots">Knowledge base slots.</param>
+    /// <param name="knowledgeBaseSlots">Knowledge base slots.</param>
     public Project(
         string id,
         string name,
         IReadOnlyList<Directive> directives,
         string blackboardPath,
-        IReadOnlyList<KbSlot> kbSlots)
+        IReadOnlyList<KnowledgeBaseSlot> knowledgeBaseSlots)
     {
         Id = id;
         Name = name;
         Directives = directives;
         BlackboardPath = blackboardPath;
-        KbSlots = kbSlots;
+        KnowledgeBaseSlots = knowledgeBaseSlots;
     }
 }
 

@@ -44,7 +44,7 @@ public sealed class GlobalHub : Hub
     private readonly FileSystemBrowser _fileSystemBrowser;
     private readonly IPathPicker _pathPicker;
     private readonly PathPolicyStore _pathPolicyStore;
-    private readonly KbBindingService _kbBindingService;
+    private readonly KnowledgeBaseBindingService _knowledgeBaseBindingService;
     private readonly Func<Guid?> _userIdProvider;
     private readonly IInferenceAdapterRegistry _adapterRegistry;
     private readonly NodeRegistry _nodeRegistry;
@@ -63,7 +63,7 @@ public sealed class GlobalHub : Hub
         FileSystemBrowser fileSystemBrowser,
         IPathPicker pathPicker,
         PathPolicyStore pathPolicyStore,
-        KbBindingService kbBindingService,
+        KnowledgeBaseBindingService knowledgeBaseBindingService,
         Func<Guid?> userIdProvider,
         IInferenceAdapterRegistry adapterRegistry,
         NodeRegistry nodeRegistry,
@@ -81,7 +81,7 @@ public sealed class GlobalHub : Hub
         _fileSystemBrowser = fileSystemBrowser;
         _pathPicker = pathPicker;
         _pathPolicyStore = pathPolicyStore;
-        _kbBindingService = kbBindingService;
+        _knowledgeBaseBindingService = knowledgeBaseBindingService;
         _userIdProvider = userIdProvider;
         _adapterRegistry = adapterRegistry;
         _nodeRegistry = nodeRegistry;
@@ -531,7 +531,7 @@ public sealed class GlobalHub : Hub
             return null;
 
         Project renamed = new(
-            existing.Id, name, existing.Directives, existing.BlackboardPath, existing.KbSlots);
+            existing.Id, name, existing.Directives, existing.BlackboardPath, existing.KnowledgeBaseSlots);
 
         return await _entityService.UpdateProjectAsync(renamed, Context.ConnectionAborted);
     }
@@ -542,7 +542,7 @@ public sealed class GlobalHub : Hub
     /// <returns>The updated project, or null when it does not exist.</returns>
     public Task<Project?> UpdateProjectDirectives(string projectId, IReadOnlyList<Directive> directives)
         => UpdateProjectAsync(projectId, project => new Project(
-            project.Id, project.Name, directives, project.BlackboardPath, project.KbSlots));
+            project.Id, project.Name, directives, project.BlackboardPath, project.KnowledgeBaseSlots));
 
     /// <summary>Sets a project's blackboard path, preserving every other field.</summary>
     /// <param name="projectId">Id of the project to update.</param>
@@ -550,7 +550,7 @@ public sealed class GlobalHub : Hub
     /// <returns>The updated project, or null when it does not exist.</returns>
     public Task<Project?> UpdateProjectBlackboardPath(string projectId, string blackboardPath)
         => UpdateProjectAsync(projectId, project => new Project(
-            project.Id, project.Name, project.Directives, blackboardPath, project.KbSlots));
+            project.Id, project.Name, project.Directives, blackboardPath, project.KnowledgeBaseSlots));
 
     /// <summary>Reads a project's filesystem rules from the policy folder.</summary>
     /// <param name="projectId">Id of the project whose rules are read.</param>
@@ -568,24 +568,85 @@ public sealed class GlobalHub : Hub
     public Task WritePathRules(string projectId, IReadOnlyList<PathRule> rules)
         => _pathPolicyStore.WriteRulesAsync(RequireUserId(), projectId, rules, Context.ConnectionAborted);
 
-    /// <summary>Binds a knowledge base slot to local paths.</summary>
+    /// <summary>Adds one location to a knowledge base slot.</summary>
+    /// <remarks>The binding is the slot's own record of what it reads. It creates no filesystem access rule.</remarks>
     /// <param name="projectId">Id of the project holding the slot.</param>
-    /// <param name="slotName">Name of the slot to bind.</param>
-    /// <param name="paths">The local paths to bind.</param>
+    /// <param name="slotName">Name of the slot to bind the location to.</param>
+    /// <param name="scope">The component the location resolves on.</param>
+    /// <param name="path">The location to bind.</param>
+    /// <param name="mode">Whether the location is included in the slot's content or excluded from it.</param>
+    /// <param name="includeSubfolders">Whether the binding covers everything under the location.</param>
     /// <returns>The outcome. Never null.</returns>
-    /// <exception cref="InvalidOperationException">No user is signed in.</exception>
-    public Task<KbBindResult> BindKb(string projectId, string slotName, IReadOnlyList<string> paths)
-        => _kbBindingService.BindKbAsync(
-            RequireUserId(), projectId, slotName, paths, Context.ConnectionAborted);
+    public Task<KnowledgeBaseBindResult> AddKnowledgeBaseBinding(
+        string projectId,
+        string slotName,
+        ComponentScope scope,
+        string path,
+        KnowledgeBaseBindingMode mode,
+        bool includeSubfolders)
+        => _knowledgeBaseBindingService.AddKnowledgeBaseBindingAsync(
+            projectId, slotName, scope, path, mode, includeSubfolders, Context.ConnectionAborted);
 
-    /// <summary>Clears a knowledge base slot's binding, leaving its path rules in place.</summary>
+    /// <summary>Removes one binding from a knowledge base slot.</summary>
     /// <param name="projectId">Id of the project holding the slot.</param>
-    /// <param name="slotName">Name of the slot to unbind.</param>
+    /// <param name="slotName">Name of the slot holding the binding.</param>
+    /// <param name="scope">The component the location resolves on.</param>
+    /// <param name="path">The bound location to remove.</param>
     /// <returns>The outcome. Never null.</returns>
-    /// <exception cref="InvalidOperationException">No user is signed in.</exception>
-    public Task<KbBindResult> UnbindKb(string projectId, string slotName)
-        => _kbBindingService.UnbindKbAsync(
-            RequireUserId(), projectId, slotName, Context.ConnectionAborted);
+    public Task<KnowledgeBaseBindResult> RemoveKnowledgeBaseBinding(
+        string projectId,
+        string slotName,
+        ComponentScope scope,
+        string path)
+        => _knowledgeBaseBindingService.RemoveKnowledgeBaseBindingAsync(
+            projectId, slotName, scope, path, Context.ConnectionAborted);
+
+    /// <summary>Replaces one knowledge base binding's location, mode, and coverage.</summary>
+    /// <remarks>Passing the binding's current location as the new one changes only its mode and coverage.</remarks>
+    /// <param name="projectId">Id of the project holding the slot.</param>
+    /// <param name="slotName">Name of the slot holding the binding.</param>
+    /// <param name="scope">The component the current location resolves on.</param>
+    /// <param name="path">The bound location to replace.</param>
+    /// <param name="newPath">The location to bind in its place.</param>
+    /// <param name="mode">Whether the replacement is included in the slot's content or excluded from it.</param>
+    /// <param name="includeSubfolders">Whether the replacement covers everything under the new location.</param>
+    /// <returns>The outcome. Never null.</returns>
+    public Task<KnowledgeBaseBindResult> ReplaceKnowledgeBaseBinding(
+        string projectId,
+        string slotName,
+        ComponentScope scope,
+        string path,
+        string newPath,
+        KnowledgeBaseBindingMode mode,
+        bool includeSubfolders)
+        => _knowledgeBaseBindingService.ReplaceKnowledgeBaseBindingAsync(
+            projectId, slotName, scope, path, newPath, mode, includeSubfolders, Context.ConnectionAborted);
+
+    /// <summary>Adds an unbound knowledge base slot to a project.</summary>
+    /// <remarks>A slot names a role; the bind flow points it at a location on the user's machine afterwards.</remarks>
+    /// <param name="projectId">Id of the project the slot joins.</param>
+    /// <param name="slotName">Name of the slot to add.</param>
+    /// <returns>The outcome. Never null.</returns>
+    public Task<KnowledgeBaseBindResult> AddKnowledgeBaseSlot(string projectId, string slotName)
+        => _knowledgeBaseBindingService.AddKnowledgeBaseSlotAsync(
+            projectId, slotName, Context.ConnectionAborted);
+
+    /// <summary>Renames a knowledge base slot, leaving its bindings in place.</summary>
+    /// <param name="projectId">Id of the project holding the slot.</param>
+    /// <param name="slotName">Current name of the slot.</param>
+    /// <param name="newName">The name to give the slot.</param>
+    /// <returns>The outcome. Never null.</returns>
+    public Task<KnowledgeBaseBindResult> RenameKnowledgeBaseSlot(string projectId, string slotName, string newName)
+        => _knowledgeBaseBindingService.RenameKnowledgeBaseSlotAsync(
+            projectId, slotName, newName, Context.ConnectionAborted);
+
+    /// <summary>Removes a knowledge base slot from a project, bindings and all.</summary>
+    /// <param name="projectId">Id of the project holding the slot.</param>
+    /// <param name="slotName">Name of the slot to remove.</param>
+    /// <returns>The outcome. Never null.</returns>
+    public Task<KnowledgeBaseBindResult> RemoveKnowledgeBaseSlot(string projectId, string slotName)
+        => _knowledgeBaseBindingService.RemoveKnowledgeBaseSlotAsync(
+            projectId, slotName, Context.ConnectionAborted);
 
     /// <summary>Archives a project and everything that depends on it.</summary>
     /// <remarks>

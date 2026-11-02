@@ -7,11 +7,8 @@ import { useHubs } from '../../connection/HubContext';
 import { useProjects } from '../../queries/useProjects';
 import { useRoster } from '../../queries/useRoster';
 import { queryKeys } from '../../queries/keys';
+import { useNavigation } from '../shell/NavigationContext';
 import type { Project } from '../../types/wire';
-
-interface ProjectsPaneProps {
-  onOpenProject: (projectId: string, name: string) => void;
-}
 
 // The projects pane, sibling to the roster in the sidebar. The roster is
 // navigation (agent-first); this is curation (project-first). Same objects, two
@@ -23,7 +20,8 @@ interface ProjectsPaneProps {
 //
 // The default project is the one onboarding created, so it is the oldest; the
 // pane pins it first and lists the rest by name.
-export function ProjectsPane({ onOpenProject }: ProjectsPaneProps) {
+export function ProjectsPane() {
+  const { openProject } = useNavigation();
   const { roster } = useHubs();
   const queryClient = useQueryClient();
   const { data: projects, isLoading, isError } = useProjects();
@@ -84,7 +82,7 @@ export function ProjectsPane({ onOpenProject }: ProjectsPaneProps) {
           <button
             key={project.id}
             className="projects-pane-row"
-            onClick={() => onOpenProject(project.id, project.name)}
+            onClick={() => openProject(project.id, project.name)}
           >
             <span className="projects-pane-row-name">{project.name}</span>
             {index === 0 && <span className="projects-pane-row-pin">default</span>}

@@ -12,14 +12,13 @@ import { ConfigForm } from "./ConfigForm";
 import { InstanceDescriptionSection } from "./InstanceDescriptionSection";
 import { isDirty, buildProfile } from "../../lib/configUtils";
 import { scopeKey } from "../../lib/scopeKey";
+import { useNavigation } from "../shell/NavigationContext";
 import type { ConfigPageLayout } from "../../types/wire";
 
 interface InstanceConfigPageProps {
   instanceId: string;
   archetypeId: string;
   title: string;
-  // Open this instance's archetype editor (find-or-select its viewport tab).
-  onOpenArchetype: (archetypeId: string, name: string) => void;
 }
 
 // Instance config viewport (outer tab): edits the Instance Profile. Save
@@ -30,8 +29,8 @@ export function InstanceConfigPage({
   instanceId,
   archetypeId,
   title,
-  onOpenArchetype,
 }: InstanceConfigPageProps) {
+  const { openArchetypeEditor } = useNavigation();
   const { data: surface, isLoading: surfaceLoading } = useConfigSurface(archetypeId);
   const { data: archetype } = useArchetype(archetypeId);
   const { data: instance } = useInstance(instanceId);
@@ -100,7 +99,7 @@ export function InstanceConfigPage({
         saving={updateProfile.isPending}
         dirty={dirty}
         promoted={promoted}
-        onOpenArchetype={() => onOpenArchetype(archetypeId, archetype?.name ?? "Untitled")}
+        onOpenArchetype={() => openArchetypeEditor(archetypeId, archetype?.name ?? "Untitled")}
         onRenameTitle={(next) => renameInstance.mutate({ instanceId, name: next })}
       />
       <div className="config-page__content">

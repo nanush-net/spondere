@@ -23,17 +23,17 @@ public sealed partial class EntityService // Project
     /// <param name="name">The project's display name.</param>
     /// <param name="directives">Standing instructions, one named directive each.</param>
     /// <param name="blackboardPath">Path of the blackboard file, or an empty string when none is designated.</param>
-    /// <param name="kbSlots">Knowledge base slots.</param>
+    /// <param name="knowledgeBaseSlots">Knowledge base slots.</param>
     /// <param name="cancellationToken">Cancels the create.</param>
     /// <returns>The created project. Never null.</returns>
     public async Task<Project> CreateProjectAsync(
         string name,
         IReadOnlyList<Directive> directives,
         string blackboardPath,
-        IReadOnlyList<KbSlot> kbSlots,
+        IReadOnlyList<KnowledgeBaseSlot> knowledgeBaseSlots,
         CancellationToken cancellationToken)
     {
-        Project project = new(EntityIds.NewId(), name, directives, blackboardPath, kbSlots);
+        Project project = new(EntityIds.NewId(), name, directives, blackboardPath, knowledgeBaseSlots);
 
         project = await _projects.CreateAsync(project, cancellationToken).AsTask();
         OnEntityCreated?.Invoke(project);
@@ -41,7 +41,7 @@ public sealed partial class EntityService // Project
     }
 
     /// <summary>Updates a project in place.</summary>
-    /// <remarks>The single project-mutation path, which directives, blackboard, and KB edits route through.</remarks>
+    /// <remarks>The single project-mutation path, which directives, blackboard, and knowledge base edits route through.</remarks>
     /// <param name="project">The project to persist.</param>
     /// <param name="cancellationToken">Cancels the update.</param>
     /// <returns>The persisted project. Never null.</returns>

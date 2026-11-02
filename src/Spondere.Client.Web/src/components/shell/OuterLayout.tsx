@@ -13,39 +13,22 @@ import { ArchetypeEditorViewport } from '../canvas/ArchetypeEditorViewport';
 import { renderTabIcon } from './tabIcons';
 import { TabComponents } from '../../layout/tabComponents';
 import { scopeKey } from '../../lib/scopeKey';
-import type { EventStream } from '../../types/wire';
 
 interface OuterLayoutProps {
   model: Model;
   // Filled by the close guard; every tab close routes through it.
   closeRequestRef: { current: ((tabId: string) => void) | null };
   onModelChange: () => void;
-  onOpenStream: (stream: EventStream) => void;
-  // Opens a stream's viewport from its id alone, as the project detail does: the
-  // surface holds a reference, not the entity.
-  onOpenStreamById: (streamId: string) => void;
-  onOpenProject: (projectId: string, name: string) => void;
-  onOpenConfig: (instanceId: string, archetypeId: string, title: string) => void;
-  onOpenArchetypeEditor: (archetypeId: string, name: string) => void;
-  onShowArchetype: (archetypeId: string) => void;
-  onShowInstancesOfArchetype: (archetypeId: string) => void;
 }
 
 // The outer FlexLayout surface: one tab per open viewport, plus the roster
-// border. It renders the tabs and nothing else - the model it draws, and every
-// action that opens a tab, belong to the shell that owns them.
-export function OuterLayout({
-  model,
-  closeRequestRef,
-  onModelChange,
-  onOpenStream,
-  onOpenStreamById,
-  onOpenProject,
-  onOpenConfig,
-  onOpenArchetypeEditor,
-  onShowArchetype,
-  onShowInstancesOfArchetype,
-}: OuterLayoutProps) {
+// border. It renders the tabs and nothing else - the model it draws belongs to
+// the shell that owns it.
+//
+// What each tab can open is not a layout concern, so no tab surface receives a
+// navigation callback from here: every one of them reads the shell's navigation
+// from context. The factory decides which surface a tab is, and nothing more.
+export function OuterLayout({ model, closeRequestRef, onModelChange }: OuterLayoutProps) {
   return (
     <Layout
       model={model}
@@ -91,46 +74,32 @@ export function OuterLayout({
       }}
       factory={(node) => {
         const component = node.getComponent();
+        const config = node.getConfig();
 
         if (component === TabComponents.roster) {
-          return <RosterPanel onOpenStream={onOpenStream} onOpenConfig={onOpenConfig} />;
+          return <RosterPanel />;
         }
 
         if (component === TabComponents.projects) {
-          return <ProjectsPane onOpenProject={onOpenProject} />;
+          return <ProjectsPane />;
         }
 
-        if (component === TabComponents.projectDetail) {
-          const config = node.getConfig();
-          if (config?.projectId) {
-            return (
-              <ProjectDetail
-                projectId={config.projectId}
-                onOpenStream={(streamId) => onOpenStreamById(streamId)}
-              />
-            );
-          }
+        if (component === TabComponents.projectDetail && config?.projectId) {
+          return <ProjectDetail projectId={config.projectId} />;
         }
 
-        if (component === TabComponents.viewport) {
-          const config = node.getConfig();
-          if (config?.streamId) {
-            return <ViewportContent streamId={config.streamId} />;
-          }
+        if (component === TabComponents.viewport && config?.streamId) {
+          return <ViewportContent streamId={config.streamId} />;
         }
 
-        if (component === TabComponents.config) {
-          const config = node.getConfig();
-          if (config?.instanceId && config?.archetypeId) {
-            return (
-              <InstanceConfigPage
-                instanceId={config.instanceId}
-                archetypeId={config.archetypeId}
-                title={config.title}
-                onOpenArchetype={onOpenArchetypeEditor}
-              />
-            );
-          }
+        if (component === TabComponents.config && config?.instanceId && config?.archetypeId) {
+          return (
+            <InstanceConfigPage
+              instanceId={config.instanceId}
+              archetypeId={config.archetypeId}
+              title={config.title}
+            />
+          );
         }
 
         if (component === TabComponents.admin) {
@@ -138,38 +107,19 @@ export function OuterLayout({
         }
 
         if (component === TabComponents.catalogArchetypes) {
-          return (
-            <ArchetypesViewport
-              onShowInstancesOfArchetype={onShowInstancesOfArchetype}
-              onOpenArchetypeEditor={onOpenArchetypeEditor}
-            />
-          );
+          return <ArchetypesViewport />;
         }
 
         if (component === TabComponents.catalogInstances) {
-          return (
-            <InstancesViewport
-              onOpenStream={onOpenStream}
-              onOpenConfig={onOpenConfig}
-              onOpenArchetype={onShowArchetype}
-            />
-          );
+          return <InstancesViewport />;
         }
 
         if (component === TabComponents.catalogPools) {
           return <PoolsViewport />;
         }
 
-        if (component === TabComponents.archetypeEditor) {
-          const config = node.getConfig();
-          if (config?.archetypeId) {
-            return (
-              <ArchetypeEditorViewport
-                archetypeId={config.archetypeId}
-                onOpenEditor={onOpenArchetypeEditor}
-              />
-            );
-          }
+        if (component === TabComponents.archetypeEditor && config?.archetypeId) {
+          return <ArchetypeEditorViewport archetypeId={config.archetypeId} />;
         }
 
         return <div>Unknown component: {component}</div>;

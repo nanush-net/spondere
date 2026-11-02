@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useRoster } from '../../queries/useRoster';
 import { useInstances } from '../../queries/useInstances';
 import { useArchetypes } from '../../queries/useArchetypes';
-import { CatalogInstanceCard } from './CatalogInstanceCard';
+import { InstanceTable } from './InstanceTable';
 import { CreateInstanceForm } from './CreateInstanceForm';
 import { InstanceSearchBar, type SearchSuggestion } from './InstanceSearchBar';
 import { groupBy } from '../../lib/groupBy';
@@ -169,41 +169,16 @@ export function CatalogInstances({
       {filteredToNothing && <span className="catalog-empty">{emptyMessage()}</span>}
 
       {!isLoading && visibleInstances.length > 0 && (
-        <section className="instance-section">
-          <header className="instance-section-header">
-            <span className="instance-section-title">Instances</span>
-            <span className="instance-section-count">{visibleInstances.length}</span>
-          </header>
-
-          <div className="instance-table">
-            {/* Column labels for the card grid. The caret column has no label
-                worth printing. */}
-            <div className="instance-table-head">
-              <span />
-              <span>Instance</span>
-              <span>Description</span>
-              <span>Archetype</span>
-              <span>Visibility</span>
-              <span />
-            </div>
-
-            <div className="instance-list">
-              {visibleInstances.map((instance) => (
-                <CatalogInstanceCard
-                  key={instance.id}
-                  instance={instance}
-                  promoted={promotedByInstanceRef.get(instance.id) ?? null}
-                  streams={streamsByInstanceRef.get(instance.id) ?? []}
-                  onOpenStream={onOpenStream}
-                  onOpenConfig={onOpenConfig}
-                  archetypeName={archetypeNameById.get(instance.archetypeRef)}
-                  onOpenArchetype={() => onOpenArchetype(instance.archetypeRef)}
-                  highlighted={highlightedInstanceId === instance.id}
-                />
-              ))}
-            </div>
-          </div>
-        </section>
+        <InstanceTable
+          instances={visibleInstances}
+          streamsByInstanceRef={streamsByInstanceRef}
+          promotedByInstanceRef={promotedByInstanceRef}
+          archetypeNameById={archetypeNameById}
+          onOpenStream={onOpenStream}
+          onOpenConfig={onOpenConfig}
+          onOpenArchetype={onOpenArchetype}
+          highlightedInstanceId={highlightedInstanceId}
+        />
       )}
     </div>
   );

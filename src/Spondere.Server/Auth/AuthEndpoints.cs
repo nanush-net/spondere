@@ -124,7 +124,7 @@ internal static class AuthEndpoints
             "Default Project",
             directives: [],
             blackboardPath: string.Empty,
-            kbSlots: []);
+            knowledgeBaseSlots: []);
 
         await stores.GetProjectStore(userId).CreateAsync(project, ct);
     }
