@@ -7,12 +7,12 @@ using Spondere.Engine.Registries;
 
 namespace Spondere.Client.Services;
 
-/// <summary>Creates the shipped templates for a user on their first sign-in.</summary>
+/// <summary>Creates what a new user starts with on their first sign-in.</summary>
 /// <remarks>
-/// The templates are the user's own data and the server partitions data by user, so they cannot exist before
-/// somebody is signed in. Signing in is therefore the trigger, and this waits for it rather than any part of the
-/// sign-in waiting for this: a bootstrap that failed would otherwise be able to fail a login the server had
-/// already accepted.
+/// The default project and the shipped templates are the user's own data and the server partitions data by
+/// user, so they cannot exist before somebody is signed in. Signing in is therefore the trigger, and this waits
+/// for it rather than any part of the sign-in waiting for this: a bootstrap that failed would otherwise be able
+/// to fail a login the server had already accepted.
 /// <para>
 /// It runs again on each sign-in, because the loader is idempotent on content: after the first run the check is one
 /// list call, and a run that failed retries on the next sign-in instead of waiting for a restart.
@@ -76,6 +76,15 @@ internal sealed class TemplateBootstrapper : BackgroundService
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
         string templatesRoot = Path.GetFullPath("../../templates", _environment.ContentRootPath);
+
+        try
+        {
+            await TemplateBootLoader.EnsureDefaultProjectAsync(_entities, _logger, cancellationToken);
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogError(ex, "Default project bootstrap failed; the next sign-in retries");
+        }
 
         try
         {

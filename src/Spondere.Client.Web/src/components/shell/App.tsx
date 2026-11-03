@@ -383,7 +383,7 @@ function AppShell() {
 // read the roster and reach the hub. Renders nothing.
 //
 // The stream needs a project, and a first run has nobody to ask. It resolves the
-// default project - the first in the list, which onboarding created - and
+// default project - the first in the list, which the first sign-in created - and
 // creates silently. Every interactive creation prompts instead.
 function AutoLanding({
   openViewport,

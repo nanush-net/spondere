@@ -11,8 +11,11 @@ using Spondere.Engine.Validation;
 
 namespace Spondere.Client.Services;
 
-/// <summary>Loads the shipped templates on a first run.</summary>
+/// <summary>Creates what a new user starts with on a first run.</summary>
 /// <remarks>
+/// Two content-idempotent steps: the default project, then the shipped templates. The project is created through
+/// the same path a user action takes, and a template is no different.
+/// <para>
 /// Creates the template entities through the same paths the UI uses: validate the archetype's graph, extract its
 /// config surface, save the archetype and its instance, then promote the instance. Nothing is bypassed; a
 /// template file drives the pipeline instead of a user action.
@@ -82,14 +85,50 @@ internal static class TemplateBootLoader
         }
     }
 
-    /// <summary>Reports whether any archetype exists.</summary>
-    /// <remarks>Idempotency is decided by the store's contents, not by a flag file.</remarks>
-    /// <param name="entityService">The service to query.</param>
+    /// <summary>Creates the default project when the user has none.</summary>
+    /// <param name="entityService">The service that lists and creates projects.</param>
+    /// <param name="logger">Logger for the wait and the create.</param>
+    /// <param name="cancellationToken">Cancels the bootstrap.</param>
+    internal static async Task EnsureDefaultProjectAsync(
+        EntityService entityService,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        bool? anyProjects = await TryServerQueryAsync(
+            async ct => (await entityService.ListProjectsAsync(ct)) is { Count: > 0 },
+            logger,
+            cancellationToken);
+
+        if (anyProjects is null)
+        {
+            logger.LogError("Spondere server unreachable; skipping default project bootstrap");
+            return;
+        }
+
+        if (anyProjects.Value)
+            return;
+
+        await entityService.CreateProjectAsync(
+            "Default Project",
+            directives: [],
+            blackboardPath: string.Empty,
+            knowledgeBaseSlots: [],
+            cancellationToken);
+
+        logger.LogInformation("Bootstrapped the default project");
+    }
+
+    /// <summary>Answers a server query within the bounded startup window.</summary>
+    /// <remarks>
+    /// Retries while the server is unreachable up to the attempt ceiling, then reports null so the caller skips
+    /// its bootstrap rather than failing it.
+    /// </remarks>
+    /// <param name="query">The existence question to ask the server.</param>
     /// <param name="logger">Logger for the retry attempts.</param>
     /// <param name="cancellationToken">Cancels the query.</param>
-    /// <returns>Whether an archetype exists, or null when the server stayed unreachable within the bounded window.</returns>
-    private static async Task<bool?> AnyArchetypesAsync(
-        EntityService entityService,
+    /// <returns>The answer, or null when the server stayed unreachable within the window.</returns>
+    private static async Task<bool?> TryServerQueryAsync(
+        Func<CancellationToken, Task<bool>> query,
         ILogger logger,
         CancellationToken cancellationToken)
     {
@@ -97,7 +136,7 @@ internal static class TemplateBootLoader
         {
             try
             {
-                return await entityService.ListArchetypesAsync(cancellationToken) is { Count: > 0 };
+                return await query(cancellationToken);
             }
             catch (HttpRequestException) when (attempt < MaxServerAttempts)
             {
@@ -111,10 +150,26 @@ internal static class TemplateBootLoader
         }
     }
 
+    /// <summary>Reports whether any archetype exists.</summary>
+    /// <remarks>Idempotency is decided by the store's contents, not by a flag file.</remarks>
+    /// <param name="entityService">The service to query.</param>
+    /// <param name="logger">Logger for the retry attempts.</param>
+    /// <param name="cancellationToken">Cancels the query.</param>
+    /// <returns>Whether an archetype exists, or null when the server stayed unreachable within the bounded window.</returns>
+    private static Task<bool?> AnyArchetypesAsync(
+        EntityService entityService,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        return TryServerQueryAsync(
+            async ct => (await entityService.ListArchetypesAsync(ct)) is { Count: > 0 },
+            logger,
+            cancellationToken);
+    }
+
     /// <summary>Loads one template pair and creates its entities.</summary>
     /// <remarks>
-    /// The archetype file names its instance file. A template whose files do not parse, whose graph does not
-    /// validate, or whose config surface raises an issue is skipped and logged; the other templates still load.
+    /// This runs a validation and config surface extraction so the templates are initialized properly into the project
     /// </remarks>
     /// <param name="archetypePath">Path of the template's archetype file.</param>
     /// <param name="entityService">The service that creates the entities.</param>

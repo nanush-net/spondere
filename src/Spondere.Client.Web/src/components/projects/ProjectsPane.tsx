@@ -25,8 +25,8 @@ import type { Project } from '../../types/entities';
 // The counts and the grouping come from the one roster query every surface already
 // reads - grouping client-side beats a query per project.
 //
-// The default project is the one onboarding created, so it is the oldest; the pane
-// pins it first and lists the rest by name.
+// The default project is the one the first sign-in created, so it is the oldest;
+// the pane pins it first and lists the rest by name.
 export function ProjectsPane() {
   const { openProject, openStream, openConfig } = useNavigation();
   const { entity } = useHubs();
