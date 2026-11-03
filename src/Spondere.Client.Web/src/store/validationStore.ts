@@ -1,7 +1,7 @@
 import { create } from "zustand";
-import type { ValidationIssueDto, ValidationResultDto } from "../types/wire";
+import type { ValidationIssueDto, ValidationResultDto } from "../types/editor";
 import { edgeKey } from "../lib/graphTranslate";
-import type { GraphEdge, GraphNode } from "../types/wire";
+import type { GraphEdge, GraphNode } from "../types/graph";
 
 // Validation state per editor. One result set, three renderers read it (canvas
 // markers, inspector, report panel). Full validation replaces the

@@ -11,7 +11,7 @@ import {
 } from "@xyflow/react";
 import { ACTIVATION_SIGNAL_TYPE, type SpondereNodeData } from "../../lib/graphTranslate";
 import { humanizeName, titleCaseName } from "../../lib/humanize";
-import type { PortDescriptorDto } from "../../types/wire";
+import type { PortDescriptorDto } from "../../types/editor";
 import { Tooltip } from "../ui/Tooltip";
 
 // Ports carry no per-type color. Many types are planned, user-authored types

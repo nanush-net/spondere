@@ -5,7 +5,7 @@ import { IconButton } from '../ui/IconButton';
 import { NewStreamModal } from '../roster/NewStreamModal';
 import { StreamRow } from '../roster/StreamRow';
 import { useStreamStatuses, isActiveStatus } from '../../queries/useStreamStatus';
-import type { EventStream, Instance } from '../../types/wire';
+import type { EventStream, Instance } from '../../types/entities';
 
 interface ProjectInstanceRowProps {
   // The project this instance is listed under. It fixes the project a new stream

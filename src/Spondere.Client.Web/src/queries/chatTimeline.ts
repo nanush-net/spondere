@@ -1,8 +1,4 @@
-import type {
-  CollectionItem,
-  ProjectionChange,
-  ProjectionState,
-} from "../types/wire";
+import type { CollectionItem, ProjectionChange, ProjectionState } from "../types/projections";
 import {
   composeAssistantMessages,
   itemIdentity,

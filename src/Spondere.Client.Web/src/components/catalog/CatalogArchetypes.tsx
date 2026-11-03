@@ -14,7 +14,7 @@ import { useDeleteArchetype } from '../../queries/useDeleteArchetype';
 import { useInstances } from '../../queries/useInstances';
 import { exportArchetypeDocument } from '../../lib/exportImport';
 import { importArchetypeFile } from '../../lib/importArchetype';
-import type { Archetype, Instance } from '../../types/wire';
+import type { Archetype, Instance } from '../../types/entities';
 
 interface CatalogArchetypesProps {
   // Open the graph editor for an archetype. The entity always exists first -
@@ -45,7 +45,7 @@ export function CatalogArchetypes({
   const { data: instances } = useInstances();
   const createArchetype = useCreateArchetype();
   const saveArchetype = useSaveArchetype();
-  const { roster } = useHubs();
+  const { editor } = useHubs();
   const fileInputRef = useRef<HTMLInputElement>(null);
   // A refused import creates nothing, so there is no entity to report on - the
   // failure is reported in a notice instead.
@@ -63,7 +63,7 @@ export function CatalogArchetypes({
   const handleImportFile = async (file: File) => {
     const imported = await importArchetypeFile(
       file,
-      roster,
+      editor,
       (name) => createArchetype.mutateAsync(name),
       (archetypeId) => saveArchetype.mutate(archetypeId),
     );

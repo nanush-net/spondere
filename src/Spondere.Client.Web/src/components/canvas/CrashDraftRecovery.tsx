@@ -3,7 +3,7 @@ import { Modal, type ModalButton } from "../ui/Modal";
 import { useCrashDrafts, useDeleteDraft, useLoadDraft } from "../../queries/useCrashDraft";
 import { useEditorStore } from "../../store/editorStore";
 import { useHistoryStore } from "../../store/historyStore";
-import type { DraftEntryDto } from "../../types/wire";
+import type { DraftEntryDto } from "../../types/editor";
 
 // Launch recovery prompt: a draft existing at launch means unsaved
 // work existed. Recover loads a draft into the editor (dirty) and opens the

@@ -12,7 +12,7 @@ import { MarkdownField } from './MarkdownField';
 import { CollapsibleSection } from '../ui/CollapsibleSection';
 import { useHubs } from '../../connection/HubContext';
 import { queryKeys } from '../../queries/keys';
-import type { Directive, Project } from '../../types/wire';
+import type { Directive, Project } from '../../types/entities';
 
 interface DirectivesSectionProps {
   project: Project;
@@ -25,14 +25,14 @@ interface DirectivesSectionProps {
 // fragment picked per instance; a directive belongs to the project and applies
 // wherever its streams run.
 export function DirectivesSection({ project }: DirectivesSectionProps) {
-  const { roster } = useHubs();
+  const { entity } = useHubs();
   const queryClient = useQueryClient();
   const [adding, setAdding] = useState(false);
 
   // The write returns the updated project, so the one cache entry it belongs to is
   // refreshed here rather than by a push.
   const save = async (directives: Directive[]) => {
-    await roster.invoke('UpdateProjectDirectives', project.id, directives);
+    await entity.invoke('UpdateProjectDirectives', project.id, directives);
     await queryClient.invalidateQueries({ queryKey: queryKeys.project(project.id) });
   };
 

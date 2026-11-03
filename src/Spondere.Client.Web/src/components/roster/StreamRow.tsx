@@ -3,7 +3,7 @@ import { IconButton } from '../ui/IconButton';
 import { Badge } from '../ui/Badge';
 import { Modal } from '../ui/Modal';
 import { RuntimeToggleButton } from '../ui/RuntimeToggleButton';
-import type { EventStream } from '../../types/wire';
+import type { EventStream } from '../../types/entities';
 import { useHubs } from '../../connection/HubContext';
 import { useStreamStatus, isActiveStatus } from '../../queries/useStreamStatus';
 import { EditableName } from '../ui/EditableName';
@@ -15,7 +15,7 @@ interface StreamRowProps {
 }
 
 export function StreamRow({ stream, onOpen }: StreamRowProps) {
-  const { roster } = useHubs();
+  const { entity } = useHubs();
   const status = useStreamStatus(stream.id);
   const [confirmArchive, setConfirmArchive] = useState(false);
 
@@ -23,7 +23,7 @@ export function StreamRow({ stream, onOpen }: StreamRowProps) {
   // confirmation says the record is kept rather than deleted.
   const handleArchive = async () => {
     setConfirmArchive(false);
-    await roster.invoke('ArchiveStream', stream.id);
+    await entity.invoke('ArchiveStream', stream.id);
   };
 
   return (
@@ -31,7 +31,7 @@ export function StreamRow({ stream, onOpen }: StreamRowProps) {
       <div className="stream-row-main">
         <EditableName
           value={stream.name}
-          onCommit={(next) => roster.invoke('RenameStream', stream.id, next)}
+          onCommit={(next) => entity.invoke('RenameStream', stream.id, next)}
           className="stream-row-name"
           onActivate={onOpen}
         />

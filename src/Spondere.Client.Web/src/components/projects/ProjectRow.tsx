@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, FolderOpen } from 'lucide-react';
 import { IconButton } from '../ui/IconButton';
 import { ProjectInstanceRow } from './ProjectInstanceRow';
 import { groupBy } from '../../lib/groupBy';
-import type { EventStream, Instance, Project } from '../../types/wire';
+import type { EventStream, Instance, Project } from '../../types/entities';
 
 interface ProjectRowProps {
   project: Project;

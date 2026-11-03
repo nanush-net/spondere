@@ -3,44 +3,44 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useHubs } from "../connection/HubContext";
 import { queryKeys } from "./keys";
 import { toControlTriggerBindings, useEditorStore } from "../store/editorStore";
-import type { DraftEntryDto, DraftPayloadDto } from "../types/wire";
+import type { DraftEntryDto, DraftPayloadDto } from "../types/editor";
 
 // Debounce window for the draft autosave (~5-10s). The browser owns
 // the timing; the client process just receives and writes.
 const DRAFT_DEBOUNCE_MS = 5000;
 
-// Mutation: RosterHub.SaveCrashDraft. Persists the editor document as the
+// Mutation: EditorHub.SaveCrashDraft. Persists the editor document as the
 // archetype's crash draft. No cache invalidation - the draft list is read at
 // launch, not live.
 export function useSaveDraft() {
-  const { roster } = useHubs();
+  const { editor } = useHubs();
 
   return useMutation({
     mutationFn: async (payload: DraftPayloadDto) => {
-      await roster.invoke("SaveCrashDraft", payload);
+      await editor.invoke("SaveCrashDraft", payload);
     },
   });
 }
 
-// Query: RosterHub.ListCrashDrafts. The recovery prompt reads this at launch.
+// Query: EditorHub.ListCrashDrafts. The recovery prompt reads this at launch.
 export function useCrashDrafts(enabled: boolean) {
-  const { roster } = useHubs();
+  const { editor } = useHubs();
 
   return useQuery<DraftEntryDto[]>({
     queryKey: queryKeys.crashDrafts(),
-    queryFn: async () => await roster.invoke<DraftEntryDto[]>("ListCrashDrafts"),
+    queryFn: async () => await editor.invoke<DraftEntryDto[]>("ListCrashDrafts"),
     enabled,
   });
 }
 
-// Mutation: RosterHub.DeleteCrashDraft. Discard a draft (recovery prompt).
+// Mutation: EditorHub.DeleteCrashDraft. Discard a draft (recovery prompt).
 export function useDeleteDraft() {
-  const { roster } = useHubs();
+  const { editor } = useHubs();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (archetypeId: string) => {
-      await roster.invoke("DeleteCrashDraft", archetypeId);
+      await editor.invoke("DeleteCrashDraft", archetypeId);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.crashDrafts() });
@@ -48,13 +48,13 @@ export function useDeleteDraft() {
   });
 }
 
-// Fetch a single draft's payload for recovery (RosterHub.LoadCrashDraft).
+// Fetch a single draft's payload for recovery (EditorHub.LoadCrashDraft).
 export function useLoadDraft() {
-  const { roster } = useHubs();
+  const { editor } = useHubs();
 
   return useMutation({
     mutationFn: async (archetypeId: string) =>
-      await roster.invoke<DraftPayloadDto | null>("LoadCrashDraft", archetypeId),
+      await editor.invoke<DraftPayloadDto | null>("LoadCrashDraft", archetypeId),
   });
 }
 

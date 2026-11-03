@@ -1,4 +1,4 @@
-import type { EventStream } from '../../types/wire';
+import type { EventStream } from '../../types/entities';
 import { useInstance } from '../../queries/useInstance';
 import { useProjects } from '../../queries/useProjects';
 import { useStreamConfigIssues } from '../../queries/useStreamConfigIssues';
@@ -18,7 +18,7 @@ interface ViewportHeaderProps {
 // a further block. The stream name is editable in place; it is the roster's
 // entry, which the rename push replaces.
 export function ViewportHeader({ stream, runStatus }: ViewportHeaderProps) {
-  const { roster } = useHubs();
+  const { entity } = useHubs();
   const { data: instance } = useInstance(stream.instanceRef ?? '');
   const { data: projects } = useProjects();
   const instanceName = instance?.name ?? 'Unnamed instance';
@@ -38,7 +38,7 @@ export function ViewportHeader({ stream, runStatus }: ViewportHeaderProps) {
         <span className="viewport-header-eyebrow">Stream Name</span>
         <EditableName
           value={stream.name}
-          onCommit={(next) => roster.invoke('RenameStream', stream.id, next)}
+          onCommit={(next) => entity.invoke('RenameStream', stream.id, next)}
           className="viewport-header-name"
         />
       </div>

@@ -1,4 +1,4 @@
-import type { CollectionItem, ProjectionState } from "./wire";
+import type { CollectionItem, ProjectionState } from "./projections";
 
 // Typed accessor for CollectionItem.fields. Returns undefined when the field
 // is absent or the value is not the expected type. The unknown boundary is

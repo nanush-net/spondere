@@ -1,6 +1,6 @@
 import { CollapsibleChip } from "../ui/CollapsibleChip";
 import { MessageBubble } from "./MessageBubble";
-import type { CollectionItem } from "../../types/wire";
+import type { CollectionItem } from "../../types/projections";
 
 interface ThinkingTraceProps {
   item: CollectionItem;

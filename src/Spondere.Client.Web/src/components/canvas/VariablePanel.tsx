@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Badge } from "../ui/Badge";
 import { Button } from "../ui/Button";
-import type { NodeDescriptorDto } from "../../types/wire";
+import type { NodeDescriptorDto } from "../../types/editor";
 import type { VariableOptions } from "../config/VariableNameInput";
 import type { EditorDocument } from "../../store/editorStore";
 import { useEditorStore } from "../../store/editorStore";

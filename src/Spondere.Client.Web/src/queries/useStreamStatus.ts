@@ -3,15 +3,15 @@ import { useHubs } from "../connection/HubContext";
 import { queryKeys } from "./keys";
 
 // Global stream status map. The status bar (always mounted) owns the fetch of
-// the current snapshot on connect - RosterHub.GetStreamStatuses - so a refresh
+// the current snapshot on connect - RunHub.GetStreamStatuses - so a refresh
 // or reconnect reflects runs already in flight. Live transitions merge in via
-// the StreamStatusChanged push handler (rosterHub.ts). Global scope.
+// the StreamStatusChanged push handler (runHub.ts). Global scope.
 export function useStreamStatuses(): Record<string, string> {
-  const { roster } = useHubs();
+  const { run } = useHubs();
 
   const { data } = useQuery<Record<string, string>>({
     queryKey: queryKeys.streamStatuses(),
-    queryFn: () => roster.invoke("GetStreamStatuses"),
+    queryFn: () => run.invoke("GetStreamStatuses"),
   });
 
   return data ?? {};

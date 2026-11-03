@@ -1,6 +1,6 @@
 import { useResolveContent } from "../../queries/useResolveContent";
 import { MarkdownContent } from "./MarkdownContent";
-import type { CollectionItem } from "../../types/wire";
+import type { CollectionItem } from "../../types/projections";
 import { readStringField } from "../../types/fieldAccess";
 
 interface MessageBubbleProps {

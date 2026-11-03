@@ -1,4 +1,4 @@
-import type { CollectionItem } from "../types/wire";
+import type { CollectionItem } from "../types/projections";
 import { groupBy } from "../lib/groupBy";
 
 // Pure chat-timeline weave. Data in, data out - no React, no state, no I/O.

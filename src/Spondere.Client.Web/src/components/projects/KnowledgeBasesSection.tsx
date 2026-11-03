@@ -11,12 +11,8 @@ import { FileSystemPickerModal } from './FileSystemPickerModal';
 import { InlineAddForm } from './InlineAddForm';
 import { useFolderPicker } from './useFolderPicker';
 import { queryKeys } from '../../queries/keys';
-import type {
-  KnowledgeBaseBindResult,
-  KnowledgeBaseBinding,
-  KnowledgeBaseSlot,
-  Project,
-} from '../../types/wire';
+import type { KnowledgeBaseBinding, KnowledgeBaseSlot, Project } from '../../types/entities';
+import type { KnowledgeBaseBindResult } from '../../types/projects';
 
 interface KnowledgeBasesSectionProps {
   project: Project;
@@ -52,7 +48,7 @@ const SERVER_UNAVAILABLE_NOTE = 'Server-side knowledge bases are not available y
 // The binding is the slot's own record: it creates no filesystem access rule, so
 // this surface never touches File Access.
 export function KnowledgeBasesSection({ project }: KnowledgeBasesSectionProps) {
-  const { roster } = useHubs();
+  const { projects: projectsHub } = useHubs();
   const queryClient = useQueryClient();
   const picker = useFolderPicker();
   const [adding, setAdding] = useState(false);
@@ -76,7 +72,7 @@ export function KnowledgeBasesSection({ project }: KnowledgeBasesSectionProps) {
   // reason under its own field and stays open with the draft, because a name the
   // service refused is fixed where it was typed.
   const addSlot = async (slotName: string) => {
-    const result = await roster.invoke<KnowledgeBaseBindResult>('AddKnowledgeBaseSlot', project.id, slotName);
+    const result = await projectsHub.invoke<KnowledgeBaseBindResult>('AddKnowledgeBaseSlot', project.id, slotName);
 
     if (!result.succeeded) throw new Error(result.message ?? 'The slot was refused.');
 
@@ -84,16 +80,16 @@ export function KnowledgeBasesSection({ project }: KnowledgeBasesSectionProps) {
   };
 
   const renameSlot = async (slotName: string, newName: string) =>
-    settle(await roster.invoke<KnowledgeBaseBindResult>('RenameKnowledgeBaseSlot', project.id, slotName, newName));
+    settle(await projectsHub.invoke<KnowledgeBaseBindResult>('RenameKnowledgeBaseSlot', project.id, slotName, newName));
 
   const removeSlot = async (slotName: string) => {
     setRemovingSlot(null);
-    await settle(await roster.invoke<KnowledgeBaseBindResult>('RemoveKnowledgeBaseSlot', project.id, slotName));
+    await settle(await projectsHub.invoke<KnowledgeBaseBindResult>('RemoveKnowledgeBaseSlot', project.id, slotName));
   };
 
   const addBinding = async (slotName: string, path: string, mode: BindingMode, includeSubfolders: boolean) =>
     settle(
-      await roster.invoke<KnowledgeBaseBindResult>(
+      await projectsHub.invoke<KnowledgeBaseBindResult>(
         'AddKnowledgeBaseBinding',
         project.id,
         slotName,
@@ -106,7 +102,7 @@ export function KnowledgeBasesSection({ project }: KnowledgeBasesSectionProps) {
 
   const removeBinding = async (slotName: string, scope: BindingScope, path: string) =>
     settle(
-      await roster.invoke<KnowledgeBaseBindResult>(
+      await projectsHub.invoke<KnowledgeBaseBindResult>(
         'RemoveKnowledgeBaseBinding',
         project.id,
         slotName,
@@ -127,7 +123,7 @@ export function KnowledgeBasesSection({ project }: KnowledgeBasesSectionProps) {
     includeSubfolders: boolean,
   ) =>
     settle(
-      await roster.invoke<KnowledgeBaseBindResult>(
+      await projectsHub.invoke<KnowledgeBaseBindResult>(
         'ReplaceKnowledgeBaseBinding',
         project.id,
         slotName,

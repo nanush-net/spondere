@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { Tooltip } from "../ui/Tooltip";
 import { useNodeDescriptors } from "../../queries/useNodeDescriptors";
 import { groupBy } from "../../lib/groupBy";
-import type { NodeDescriptorDto } from "../../types/wire";
+import type { NodeDescriptorDto } from "../../types/editor";
 
 interface NodePaletteProps {
   visible: boolean;

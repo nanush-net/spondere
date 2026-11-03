@@ -3,7 +3,7 @@ import { Modal } from "../ui/Modal";
 import { useHubs } from "../../connection/HubContext";
 import { useProjects } from "../../queries/useProjects";
 import { useLastUsedProject } from "../../store/lastUsedProjectStore";
-import type { EventStream, Project } from "../../types/wire";
+import type { EventStream, Project } from "../../types/entities";
 
 interface NewStreamModalProps {
   open: boolean;
@@ -27,7 +27,7 @@ interface NewStreamModalProps {
 // last project a stream was created in, which is UI-only state and lives in
 // sessionStorage.
 export function NewStreamModal({ open, onClose, instanceId, projectId, onCreated }: NewStreamModalProps) {
-  const { roster } = useHubs();
+  const { entity } = useHubs();
   const { data: projects } = useProjects();
   const lastUsedProjectId = useLastUsedProject((state) => state.projectId);
   const rememberProject = useLastUsedProject((state) => state.remember);
@@ -72,7 +72,7 @@ export function NewStreamModal({ open, onClose, instanceId, projectId, onCreated
     setCreating(true);
     setFailure(null);
     try {
-      const stream = await roster.invoke<EventStream>(
+      const stream = await entity.invoke<EventStream>(
         "CreateStream",
         name.trim(),
         instanceId,

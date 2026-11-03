@@ -11,7 +11,7 @@ import { queryKeys } from '../../queries/keys';
 import { useNavigation } from '../shell/NavigationContext';
 import { ProjectRow } from './ProjectRow';
 import { groupBy } from '../../lib/groupBy';
-import type { Project } from '../../types/wire';
+import type { Project } from '../../types/entities';
 
 // The projects pane, sibling to the roster in the sidebar. The roster is
 // navigation (agent-first); this is curation (project-first). Same objects, two
@@ -29,7 +29,7 @@ import type { Project } from '../../types/wire';
 // pins it first and lists the rest by name.
 export function ProjectsPane() {
   const { openProject, openStream, openConfig } = useNavigation();
-  const { roster } = useHubs();
+  const { entity } = useHubs();
   const queryClient = useQueryClient();
   const { data: projects, isLoading, isError } = useProjects();
   const { data: instances } = useInstances();
@@ -67,7 +67,7 @@ export function ProjectsPane() {
   // new row is there whether or not the push has landed yet.
   const handleCreate = async (name: string) => {
     setNaming(false);
-    await roster.invoke<Project>('CreateProject', name);
+    await entity.invoke<Project>('CreateProject', name);
     await queryClient.invalidateQueries({ queryKey: queryKeys.projects() });
   };
 

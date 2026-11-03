@@ -21,7 +21,7 @@ import { PromotedBadge } from '../ui/PromotedBadge';
 import { ConfigIssueBadge } from '../ui/ConfigIssueBadge';
 import { Modal } from '../ui/Modal';
 import { NewStreamModal } from '../roster/NewStreamModal';
-import type { Promoted, EventStream, Instance } from '../../types/wire';
+import type { Promoted, EventStream, Instance } from '../../types/entities';
 
 interface CatalogInstanceCardProps {
   instance: Instance;
@@ -60,8 +60,8 @@ export function CatalogInstanceCard({
   actions = { promote: true, archive: true },
   newStreamProjectId,
 }: CatalogInstanceCardProps) {
-  const { roster } = useHubs();
-  const ensurePromoted = useEnsurePromoted(promoted, instance, roster);
+  const { entity } = useHubs();
+  const ensurePromoted = useEnsurePromoted(promoted, instance, entity);
   const { data: profileIssues } = useInstanceProfileIssues(instance.id);
   const [expanded, setExpanded] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -102,13 +102,13 @@ export function CatalogInstanceCard({
 
   const handleUnpromote = async () => {
     if (!promoted) return;
-    await roster.invoke('DeletePromoted', promoted.id);
+    await entity.invoke('DeletePromoted', promoted.id);
   };
 
   // Archive the instance and everything referencing it: streams (tapes kept)
   // and the promoted entry. The confirmation modal gates this.
   const handleDeleteInstance = async () => {
-    await roster.invoke('DeleteInstance', instance.id);
+    await entity.invoke('DeleteInstance', instance.id);
     setConfirmDelete(false);
   };
 
@@ -147,7 +147,7 @@ export function CatalogInstanceCard({
               className="instance-card-name"
               tooltip="Double-click to rename"
               onCommit={(next) => {
-                void roster.invoke('RenameInstance', instance.id, next);
+                void entity.invoke('RenameInstance', instance.id, next);
               }}
             />
           </span>

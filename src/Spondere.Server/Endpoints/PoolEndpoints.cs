@@ -88,29 +88,7 @@ internal static class PoolEndpoints
             }
         });
 
-        app.MapPut("/pools/{poolId}/entries/{entryId}", async (string poolId, string entryId, PoolEntry entry, CancellationToken ct) =>
-        {
-            if (entry.Id != entryId)
-                return Results.BadRequest($"Route id '{entryId}' does not match entry id '{entry.Id}'.");
-
-            if (!PoolReferenceId.IsValidEntryId(entry.Id))
-                return Results.BadRequest(PoolReferenceId.EntryIdRuleMessage(entry.Id));
-
-            if (!TryNormalize(entry, out PoolEntry normalized, out string? rejected))
-                return Results.BadRequest(rejected);
-
-            try
-            {
-                await store.UpdateEntryAsync(poolId, normalized, ct);
-                return Results.Json(normalized);
-            }
-            catch (InvalidOperationException ex)
-            {
-                return Results.NotFound(ex.Message);
-            }
-        });
-
-        app.MapPost("/pools/{poolId}/entries/{entryId}/rename", async (string poolId, string entryId, PoolEntry entry, CancellationToken ct) =>
+        app.MapPut("/pools/{poolId}/entries/{originalId}", async (string poolId, string originalId, PoolEntry entry, CancellationToken ct) =>
         {
             if (!PoolReferenceId.IsValidEntryId(entry.Id))
                 return Results.BadRequest(PoolReferenceId.EntryIdRuleMessage(entry.Id));
@@ -120,7 +98,7 @@ internal static class PoolEndpoints
 
             try
             {
-                await store.RenameEntryAsync(poolId, entryId, normalized, ct);
+                await store.UpdateEntryAsync(poolId, originalId, normalized, ct);
                 return Results.Json(normalized);
             }
             catch (InvalidOperationException ex)

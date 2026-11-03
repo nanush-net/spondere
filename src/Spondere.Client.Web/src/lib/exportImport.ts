@@ -1,8 +1,9 @@
-import type { Archetype, ArchetypeGraph, ConfigPageLayout, ControlTriggerBinding } from "../types/wire";
+import type { Archetype, ConfigPageLayout, ControlTriggerBinding } from "../types/entities";
+import type { ArchetypeGraph } from "../types/graph";
 import { buildArchetype } from "./buildArchetype";
 
 // Export/import reuse the Archetype wire type - the exact shape
-// RosterHub.GetArchetype returns and UpdateArchetype accepts. No
+// EntityHub.GetArchetype returns and UpdateArchetype accepts. No
 // separate format, no separate serialization.
 
 interface ExportableDocument {

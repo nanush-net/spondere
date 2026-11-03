@@ -1,5 +1,5 @@
 import { CatalogInstanceCard } from './CatalogInstanceCard';
-import type { EventStream, Instance, Promoted } from '../../types/wire';
+import type { EventStream, Instance, Promoted } from '../../types/entities';
 
 export interface InstanceTableProps {
   // The instances the table shows, in display order.

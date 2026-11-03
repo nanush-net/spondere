@@ -13,7 +13,7 @@ import { InstanceDescriptionSection } from "./InstanceDescriptionSection";
 import { isDirty, buildProfile } from "../../lib/configUtils";
 import { scopeKey } from "../../lib/scopeKey";
 import { useNavigation } from "../shell/NavigationContext";
-import type { ConfigPageLayout } from "../../types/wire";
+import type { ConfigPageLayout } from "../../types/entities";
 
 interface InstanceConfigPageProps {
   instanceId: string;

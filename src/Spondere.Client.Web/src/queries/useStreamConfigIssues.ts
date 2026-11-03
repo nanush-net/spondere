@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useHubs } from "../connection/HubContext";
 import { queryKeys } from "./keys";
-import type { ConfigIssueDto } from "../types/wire";
+import type { ConfigIssueDto } from "../types/config";
 
 // Read-only structural validation of a stream's effective profile via
 // StreamHub.ValidateStreamConfig. Surfaces config issues (e.g. an unconfigured

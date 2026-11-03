@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useHubs } from '../../connection/HubContext';
 import { queryKeys } from '../../queries/keys';
 import { Button } from '../ui/Button';
-import type { Project } from '../../types/wire';
+import type { Project } from '../../types/entities';
 
 interface MemorySectionProps {
   project: Project;
@@ -16,14 +16,14 @@ interface MemorySectionProps {
 // that file is a file operation on whichever machine the path names, so it is not
 // this surface's job.
 export function MemorySection({ project }: MemorySectionProps) {
-  const { roster } = useHubs();
+  const { entity } = useHubs();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(project.blackboardPath);
 
   const commit = async () => {
     setEditing(false);
-    await roster.invoke('UpdateProjectBlackboardPath', project.id, draft.trim());
+    await entity.invoke('UpdateProjectBlackboardPath', project.id, draft.trim());
     await queryClient.invalidateQueries({ queryKey: queryKeys.project(project.id) });
   };
 

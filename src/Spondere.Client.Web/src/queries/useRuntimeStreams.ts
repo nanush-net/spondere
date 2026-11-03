@@ -3,17 +3,17 @@ import { useHubs } from "../connection/HubContext";
 import { queryKeys } from "./keys";
 
 // Global runtime-existence set. The status bar (always mounted) owns the fetch
-// of the current snapshot on connect - RosterHub.GetRuntimeStreams - so a
+// of the current snapshot on connect - RunHub.GetRuntimeStreams - so a
 // refresh or reconnect reflects the runtimes already built. Live transitions
-// merge in via the RuntimeStateChanged push handler (rosterHub.ts).
+// merge in via the RuntimeStateChanged push handler (runHub.ts).
 // Global scope: a stream's runtime outlives any open viewport, and the roster
 // and catalog rows show its indicator whether or not its viewport is open.
 export function useRuntimeStreams(): ReadonlySet<string> {
-  const { roster } = useHubs();
+  const { run } = useHubs();
 
   const { data } = useQuery<string[]>({
     queryKey: queryKeys.runtimeStreams(),
-    queryFn: () => roster.invoke("GetRuntimeStreams"),
+    queryFn: () => run.invoke("GetRuntimeStreams"),
   });
 
   return new Set(data ?? []);

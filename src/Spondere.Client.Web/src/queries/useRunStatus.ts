@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "./keys";
-import type { ProjectionState } from "../types/wire";
+import type { ProjectionState } from "../types/projections";
 import { readValueSlot } from "../types/fieldAccess";
 
 // Read-only selector for a projection's run status, derived from the projection

@@ -5,7 +5,7 @@ import { Modal } from "./Modal";
 import { useHubs } from "../../connection/HubContext";
 import { useHasRuntime } from "../../queries/useRuntimeStreams";
 import { useStreamStatus } from "../../queries/useStreamStatus";
-import type { BuildRuntimeResult } from "../../types/wire";
+import type { BuildRuntimeResult } from "../../types/projections";
 
 interface RuntimeToggleButtonProps {
   streamId: string;
@@ -24,7 +24,7 @@ const ERROR_VISIBLE_MS = 5000;
 // asks first and offers waiting for the run to end instead. Waiting is the
 // default: abandoning work is the choice the user should make deliberately.
 export function RuntimeToggleButton({ streamId }: RuntimeToggleButtonProps) {
-  const { roster, stream } = useHubs();
+  const { run, stream } = useHubs();
   const hasRuntime = useHasRuntime(streamId);
   const runStatus = useStreamStatus(streamId);
   const [confirmDispose, setConfirmDispose] = useState(false);
@@ -42,7 +42,7 @@ export function RuntimeToggleButton({ streamId }: RuntimeToggleButtonProps) {
   }, [error]);
 
   const dispose = async () => {
-    const result = await roster.invoke<BuildRuntimeResult>("DisposeRuntime", streamId);
+    const result = await run.invoke<BuildRuntimeResult>("DisposeRuntime", streamId);
     setConfirmDispose(false);
     if (result.status === "Failed") setError(result.error ?? "Could not release the runtime.");
   };
@@ -65,12 +65,12 @@ export function RuntimeToggleButton({ streamId }: RuntimeToggleButtonProps) {
     setError(null);
 
     if (!hasRuntime) {
-      const result = await roster.invoke<BuildRuntimeResult>("CreateRuntime", streamId);
+      const result = await run.invoke<BuildRuntimeResult>("CreateRuntime", streamId);
       if (result.status === "Failed") setError(result.error ?? "Could not create the runtime.");
       return;
     }
 
-    const midRun = await roster.invoke<boolean>("HasActiveRun", streamId);
+    const midRun = await run.invoke<boolean>("HasActiveRun", streamId);
     if (midRun) {
       setConfirmDispose(true);
       return;
@@ -83,8 +83,8 @@ export function RuntimeToggleButton({ streamId }: RuntimeToggleButtonProps) {
   // its abort path, which emits the run's abort event, so the tape records what
   // happened instead of the run vanishing.
   const handleStopAndDispose = async () => {
-    // StopRun is per-stream, so it rides the stream hub; runtime lifecycle is
-    // global and rides the roster hub.
+    // StopRun is per-stream, so it rides the stream hub; runtime lifecycle rides
+    // the run hub.
     // The stop is a request, not a wait: the hub method returns before the run
     // has unwound. The run's abort then arrives as a status push, and the
     // release follows from the effect watching for it, so the runtime is never

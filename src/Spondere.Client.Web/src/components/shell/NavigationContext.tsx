@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactElement, type ReactNode } from 'react';
-import type { EventStream } from '../../types/wire';
+import type { EventStream } from '../../types/entities';
 
 // Every destination the shell can open, as one capability.
 //

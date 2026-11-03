@@ -1,15 +1,13 @@
 import { create } from "zustand";
+import type { ConfigPageLayout, ControlTriggerBinding, ControlTriggerBindings } from "../types/entities";
 import type {
   ArchetypeGraph,
-  ConfigPageLayout,
-  ControlTriggerBinding,
-  ControlTriggerBindings,
   EdgeWaypoint,
   GraphEdge,
   GraphNode,
   NodeConfig,
   VariableDeclaration,
-} from "../types/wire";
+} from "../types/graph";
 import { edgeKey, generateNodeId } from "../lib/graphTranslate";
 import {
   VARIABLE_FIELD_NAME,

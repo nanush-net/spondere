@@ -1,17 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { useHubs } from "../connection/HubContext";
 import { queryKeys } from "./keys";
-import type { Instance } from "../types/wire";
+import type { Instance } from "../types/entities";
 
-// Catalog: all instances via RosterHub.ListInstances. Independent of the roster
+// Catalog: all instances via EntityHub.ListInstances. Independent of the roster
 // fetch (catalog surface) - the catalog and roster do not share cache
 // entries. A RosterUpdated push of type "Instance" invalidates this query
-// (rosterHub.ts).
+// (entityHub.ts).
 export function useInstances() {
-  const { roster } = useHubs();
+  const { entity } = useHubs();
 
   return useQuery<Instance[]>({
     queryKey: queryKeys.instances(),
-    queryFn: async () => await roster.invoke("ListInstances"),
+    queryFn: async () => await entity.invoke("ListInstances"),
   });
 }

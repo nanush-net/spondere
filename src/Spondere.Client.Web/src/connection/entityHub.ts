@@ -3,24 +3,34 @@ import type { QueryClient } from "@tanstack/react-query";
 import { queryKeys } from "../queries/keys";
 import { invalidateInstanceStreamConfigs } from "../queries/streamConfigCache";
 import { createHub } from "./createHub";
-import type { RosterDto, Promoted, Instance, EventStream, Project } from "../types/wire";
+import type { RosterDto, Promoted, Instance, EventStream, Project } from "../types/entities";
 
-// Creates the RosterHub connection. Sets up push event handlers
-// that merge into TanStack Query cache. Returns the started connection.
+// Creates the EntityHub connection. Sets up push event handlers
+// that merge into TanStack Query cache.
+//
+// This is the anchor connection: it is the one that owns the connection-state
+// cache key, so the status surface has a single writer.
 //
 // Push wiring (set up once, not per-component):
 //   "RosterUpdated" (entityType, entity) ->
 //     queryClient.setQueryData(['roster'], append to correct array)
+//   "PromotedDeleted" (promotedId) ->
+//     queryClient.setQueryData(['roster'], remove promoted entry from array)
 //   "StreamDeleted" (streamId) ->
 //     queryClient.setQueryData(['roster'], remove stream from array)
+//   "InstanceUpdated" (instanceId) -> invalidate the instance and the catalog
+//   "InstanceDeleted" (instanceId) -> drop the instance from the catalog cache
+//   "ArchetypeUpdated" (archetypeId) -> invalidate the archetype and its config
+//   "ArchetypeDeleted" (archetypeId) -> drop the archetype's cache entries
+//   "StreamRenamed" (renamed) -> replace the stream entry by id
 //
 // Reconnect:
 //   onreconnected -> queryClient.invalidateQueries() (refetch all active)
 //   onreconnecting -> connection status (StatusBar reads connection state)
-export function createRosterConnection(
+export function createEntityConnection(
   queryClient: QueryClient,
 ): HubConnection {
-  const connection = createHub("/hubs/roster", queryClient, {
+  const connection = createHub("/hubs/entity", queryClient, {
     onReconnecting: () =>
       queryClient.setQueryData(queryKeys.connection(), "Reconnecting"),
     onReconnected: () =>
@@ -36,12 +46,14 @@ export function createRosterConnection(
         case "Promoted":
           queryClient.setQueryData<RosterDto>(queryKeys.roster(), (old) => {
             if (!old) return old;
+            if (old.promoted.some((p) => p.id === (entity as Promoted).id)) return old;
             return { ...old, promoted: [...old.promoted, entity as Promoted] };
           });
           break;
         case "EventStream":
           queryClient.setQueryData<RosterDto>(queryKeys.roster(), (old) => {
             if (!old) return old;
+            if (old.streams.some((s) => s.id === (entity as EventStream).id)) return old;
             return { ...old, streams: [...old.streams, entity as EventStream] };
           });
           break;
@@ -131,29 +143,6 @@ export function createRosterConnection(
         ...old,
         streams: old.streams.map((s) => (s.id === renamed.id ? renamed : s)),
       };
-    });
-  });
-
-  // Run lifecycle: merge the stream's status into the global status map. Global
-  // scope - the roster and status bar show status for streams whose
-  // viewport is not open, so it rides the roster hub, not the per-stream hub.
-  connection.on("StreamStatusChanged", (streamId: string, status: string) => {
-    queryClient.setQueryData<Record<string, string>>(
-      queryKeys.streamStatuses(),
-      (old) => ({ ...(old ?? {}), [streamId]: status }),
-    );
-  });
-
-  // Runtime lifecycle: add or drop the stream in the global runtime set. Global
-  // scope, same as run status - a stream's runtime exists whether or not its
-  // viewport is open.
-  connection.on("RuntimeStateChanged", (streamId: string, exists: boolean) => {
-    queryClient.setQueryData<string[]>(queryKeys.runtimeStreams(), (old) => {
-      const current = old ?? [];
-      if (exists) {
-        return current.includes(streamId) ? current : [...current, streamId];
-      }
-      return current.filter((id) => id !== streamId);
     });
   });
 

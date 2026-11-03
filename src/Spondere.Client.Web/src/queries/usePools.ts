@@ -6,7 +6,7 @@ import type {
   PoolEntryDto,
   PoolEntryFieldDto,
   PoolTypeSummaryDto,
-} from "../types/wire";
+} from "../types/pools";
 
 // Pool reads. A type can own several pools across both scopes, so every read
 // resolves the type's pools first and then reads each pool's entries - the
@@ -31,14 +31,14 @@ export interface PoolTypeGroup {
 }
 
 async function loadPoolGroups(
-  roster: ReturnType<typeof useHubs>["roster"],
+  pool: ReturnType<typeof useHubs>["pool"],
   typeName: string,
 ): Promise<PoolGroup[]> {
-  const pools = await roster.invoke<PoolDescriptorDto[]>("GetPools", typeName, null);
+  const pools = await pool.invoke<PoolDescriptorDto[]>("GetPools", typeName, null);
   return Promise.all(
-    pools.map(async (pool) => ({
-      pool,
-      entries: await roster.invoke<PoolEntryDto[]>("GetPoolEntries", pool.id),
+    pools.map(async (descriptor) => ({
+      pool: descriptor,
+      entries: await pool.invoke<PoolEntryDto[]>("GetPoolEntries", descriptor.id),
     })),
   );
 }
@@ -46,33 +46,33 @@ async function loadPoolGroups(
 // The types that can hold pools. The creation flow picks from these, so a type
 // that gains pool support appears with no UI change.
 export function usePoolTypes() {
-  const { roster } = useHubs();
+  const { pool } = useHubs();
 
   return useQuery<PoolTypeSummaryDto[]>({
     queryKey: queryKeys.poolTypes(),
-    queryFn: () => roster.invoke<PoolTypeSummaryDto[]>("GetPoolTypes"),
+    queryFn: () => pool.invoke<PoolTypeSummaryDto[]>("GetPoolTypes"),
   });
 }
 
 // Every pool of one type, with entries. The config form's pool picker and the
 // cross-pool field picker both read here.
 export function usePoolGroups(typeName: string) {
-  const { roster } = useHubs();
+  const { pool } = useHubs();
 
   return useQuery<PoolGroup[]>({
     queryKey: queryKeys.poolGroups(typeName),
-    queryFn: () => loadPoolGroups(roster, typeName),
+    queryFn: () => loadPoolGroups(pool, typeName),
   });
 }
 
 // The adapter keys the client process can resolve. The endpoint editor offers
 // exactly these, so an endpoint entry cannot name an adapter this host lacks.
 export function useAdapterKeys() {
-  const { roster } = useHubs();
+  const { pool } = useHubs();
 
   return useQuery<string[]>({
     queryKey: queryKeys.adapterKeys(),
-    queryFn: () => roster.invoke<string[]>("GetAdapterKeys"),
+    queryFn: () => pool.invoke<string[]>("GetAdapterKeys"),
   });
 }
 
@@ -83,11 +83,11 @@ export function useAdapterKeys() {
 // of that pool's scope - a server-scope endpoint's key lives on the server, and
 // asking about it locally would report a credential the dispatcher does not have.
 export function useEndpointSecretPresence(poolId: string, endpointEntryId: string) {
-  const { roster } = useHubs();
+  const { pool } = useHubs();
 
   return useQuery<boolean>({
     queryKey: queryKeys.endpointSecret(poolId, endpointEntryId),
-    queryFn: () => roster.invoke<boolean>("HasEndpointSecret", poolId, endpointEntryId),
+    queryFn: () => pool.invoke<boolean>("HasEndpointSecret", poolId, endpointEntryId),
     enabled: endpointEntryId.length > 0,
   });
 }
@@ -95,19 +95,19 @@ export function useEndpointSecretPresence(poolId: string, endpointEntryId: strin
 // Every pool across every pool-eligible type, grouped by type. The pools pane
 // reads here: it lists all pools, not one type's.
 export function usePoolsByType() {
-  const { roster } = useHubs();
+  const { pool } = useHubs();
 
   return useQuery<PoolTypeGroup[]>({
     queryKey: queryKeys.poolsRoot(),
     queryFn: async () => {
-      const types = await roster.invoke<PoolTypeSummaryDto[]>("GetPoolTypes");
+      const types = await pool.invoke<PoolTypeSummaryDto[]>("GetPoolTypes");
       return Promise.all(
         types.map(async (type) => ({
           typeName: type.typeName,
           displayName: type.displayName,
           entryIdPlaceholder: type.entryIdPlaceholder,
           fields: type.fields,
-          pools: await loadPoolGroups(roster, type.typeName),
+          pools: await loadPoolGroups(pool, type.typeName),
         })),
       );
     },

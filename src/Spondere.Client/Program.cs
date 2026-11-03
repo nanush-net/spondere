@@ -85,8 +85,13 @@ app.UseAuthorization();
 // app shell instead of a status.
 app.MapClientAuthEndpoints();
 
-// Hub endpoints. Both hubs require a session: the browser has no business invoking one before it has signed in.
-app.MapHub<GlobalHub>("/hubs/roster").RequireAuthorization();
+// Hub endpoints. Every hub requires a session: the browser has no business invoking one before it has signed in.
+app.MapHub<EntityHub>("/hubs/entity").RequireAuthorization();
+app.MapHub<RunHub>("/hubs/run").RequireAuthorization();
+app.MapHub<EditorHub>("/hubs/editor").RequireAuthorization();
+app.MapHub<ConfigHub>("/hubs/config").RequireAuthorization();
+app.MapHub<PoolHub>("/hubs/pool").RequireAuthorization();
+app.MapHub<ProjectsHub>("/hubs/projects").RequireAuthorization();
 app.MapHub<StreamHub>("/hubs/stream").RequireAuthorization();
 
 // SPA fallback for deep links.
@@ -94,7 +99,7 @@ app.MapFallbackToFile("index.html");
 
 // Start the projection push bridge.
 app.Services.GetRequiredService<StreamNotifier>().Start();
-app.Services.GetRequiredService<RosterNotifier>().Start();
+app.Services.GetRequiredService<EntityNotifier>().Start();
 app.Services.GetRequiredService<RunNotifier>().Start();
 
 app.Run();

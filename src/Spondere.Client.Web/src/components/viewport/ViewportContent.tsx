@@ -9,7 +9,7 @@ import { useRoster } from '../../queries/useRoster';
 import { useInstance } from '../../queries/useInstance';
 import { useArchetype } from '../../queries/useArchetype';
 import { useSavePaneLayout } from '../../queries/useSavePaneLayout';
-import type { EventStream } from '../../types/wire';
+import type { EventStream } from '../../types/entities';
 import { scopeKey } from '../../lib/scopeKey';
 import { ViewportHeader } from './ViewportHeader';
 import { TabComponents } from '../../layout/tabComponents';

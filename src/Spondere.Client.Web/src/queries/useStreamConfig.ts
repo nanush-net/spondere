@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useHubs } from "../connection/HubContext";
 import { queryKeys } from "./keys";
-import type { StreamConfigDto } from "../types/wire";
+import type { StreamConfigDto } from "../types/config";
 
 // Stream config state via StreamHub.GetStreamConfig: base profile + overrides
 // + effective profile. staleTime 0 - the effective profile changes on every

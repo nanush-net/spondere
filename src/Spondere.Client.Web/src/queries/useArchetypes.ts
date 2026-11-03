@@ -1,16 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { useHubs } from "../connection/HubContext";
 import { queryKeys } from "./keys";
-import type { Archetype } from "../types/wire";
+import type { Archetype } from "../types/entities";
 
-// Catalog: all archetypes via RosterHub.ListArchetypes. Independent of the
+// Catalog: all archetypes via EntityHub.ListArchetypes. Independent of the
 // roster fetch. A RosterUpdated push of type "Archetype" invalidates this
-// query (rosterHub.ts).
+// query (entityHub.ts).
 export function useArchetypes() {
-  const { roster } = useHubs();
+  const { entity } = useHubs();
 
   return useQuery<Archetype[]>({
     queryKey: queryKeys.archetypes(),
-    queryFn: async () => await roster.invoke("ListArchetypes"),
+    queryFn: async () => await entity.invoke("ListArchetypes"),
   });
 }

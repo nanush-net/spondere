@@ -4,7 +4,7 @@ import { useArchetypes } from '../../queries/useArchetypes';
 import { useNavigation } from '../shell/NavigationContext';
 import { InstanceTable } from '../catalog/InstanceTable';
 import { groupBy } from '../../lib/groupBy';
-import type { EventStream, Instance, Promoted } from '../../types/wire';
+import type { EventStream, Instance, Promoted } from '../../types/entities';
 
 interface StreamsSectionProps {
   projectId: string;

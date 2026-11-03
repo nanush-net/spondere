@@ -1,11 +1,5 @@
-import type {
-  Archetype,
-  ConfigPageLayout,
-  ControlTriggerBinding,
-  GraphEdge,
-  GraphNode,
-  VariableDeclaration,
-} from "../types/wire";
+import type { Archetype, ConfigPageLayout, ControlTriggerBinding } from "../types/entities";
+import type { GraphEdge, GraphNode, VariableDeclaration } from "../types/graph";
 import { toControlTriggerBindings } from "../store/editorStore";
 
 // The editor document's fields, as the archetype builder reads them. Structural

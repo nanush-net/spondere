@@ -5,7 +5,7 @@ import { FieldWidget } from "./FieldWidget";
 import { PoolEntryPicker } from "./PoolEntryPicker";
 import { humanizeName } from "../../lib/humanize";
 import { isSetValue } from "../../lib/configUtils";
-import type { ConfigInputDto, ConfigIssueDto } from "../../types/wire";
+import type { ConfigInputDto, ConfigIssueDto } from "../../types/config";
 
 interface ConfigFieldProps {
   input: ConfigInputDto;

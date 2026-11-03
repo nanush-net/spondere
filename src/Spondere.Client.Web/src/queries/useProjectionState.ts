@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useHubs } from "../connection/HubContext";
 import { queryKeys } from "./keys";
-import type { ProjectionState } from "../types/wire";
+import type { ProjectionState } from "../types/projections";
 
 // On mount / enabled: invokes StreamHub.SubscribeProjection(streamId).
 // Server joins group, activates the stream's projections, and returns their

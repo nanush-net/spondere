@@ -11,7 +11,7 @@ import { PoolEntryPicker } from "../config/PoolEntryPicker";
 import { EndpointSecretField } from "./EndpointSecretField";
 import { useAddPoolEntry, useRenamePool, useUpdatePoolEntry } from "../../queries/usePoolMutations";
 import { useAdapterKeys } from "../../queries/usePools";
-import type { PoolEntryDto, PoolEntryFieldDto } from "../../types/wire";
+import type { PoolEntryDto, PoolEntryFieldDto } from "../../types/pools";
 import type { PoolGroup } from "../../queries/usePools";
 import type { PendingDelete } from "./CatalogPools";
 

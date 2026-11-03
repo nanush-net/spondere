@@ -14,7 +14,7 @@ import {
   type TabSaveActions,
 } from "../../lib/closeGuard";
 import { UnsavedCloseModal } from "../canvas/UnsavedCloseModal";
-import type { StreamConfigDto } from "../../types/wire";
+import type { StreamConfigDto } from "../../types/config";
 
 interface CloseGuardHostProps {
   getModel: () => Model;

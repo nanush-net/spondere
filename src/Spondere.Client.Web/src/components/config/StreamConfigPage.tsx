@@ -8,7 +8,8 @@ import { ConfigForm } from "./ConfigForm";
 import { Modal } from "../ui/Modal";
 import { isDirty, saveStreamOverrides, valueEquals } from "../../lib/configUtils";
 import { scopeKey } from "../../lib/scopeKey";
-import type { ConfigPageLayout, ConfigSurface, StreamConfigDto } from "../../types/wire";
+import type { ConfigPageLayout } from "../../types/entities";
+import type { ConfigSurface, StreamConfigDto } from "../../types/config";
 
 interface StreamConfigPageProps {
   streamId: string;

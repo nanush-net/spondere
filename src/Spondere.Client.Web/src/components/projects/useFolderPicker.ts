@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useHubs } from '../../connection/HubContext';
-import type { PathPickResult } from '../../types/wire';
+import type { PathPickResult } from '../../types/projects';
 
 // A folder the user chose, and whether the choice covers what is under it.
 export interface FolderChoice {
@@ -49,7 +49,7 @@ export interface FolderPicker {
 // answer carries the subfolder setting the caller proposed, while the in-browser
 // picker asks about subfolders itself and its answer carries what the user chose.
 export function useFolderPicker(): FolderPicker {
-  const { roster } = useHubs();
+  const { projects } = useHubs();
   const [fallbackOpen, setFallbackOpen] = useState(false);
   const [fallbackStartPath, setFallbackStartPath] = useState<string | undefined>(undefined);
   const [fallbackIncludeSubfolders, setFallbackIncludeSubfolders] = useState(true);
@@ -62,7 +62,7 @@ export function useFolderPicker(): FolderPicker {
     async (request: FolderPickRequest): Promise<FolderChoice | null> => {
       const includeSubfolders = request.includeSubfolders ?? true;
 
-      const result = await roster.invoke<PathPickResult>(
+      const result = await projects.invoke<PathPickResult>(
         'PickClientFolder',
         request.title,
         request.startPath ?? '',
@@ -85,7 +85,7 @@ export function useFolderPicker(): FolderPicker {
         setFallbackOpen(true);
       });
     },
-    [roster],
+    [projects],
   );
 
   const settle = (choice: FolderChoice | null) => {

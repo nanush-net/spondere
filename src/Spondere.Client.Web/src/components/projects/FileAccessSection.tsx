@@ -10,7 +10,7 @@ import { FileSystemPickerModal } from './FileSystemPickerModal';
 import { CollapsibleSection } from '../ui/CollapsibleSection';
 import { useFolderPicker } from './useFolderPicker';
 import { queryKeys } from '../../queries/keys';
-import type { PathRule } from '../../types/wire';
+import type { PathRule } from '../../types/entities';
 
 interface FileAccessSectionProps {
   projectId: string;
@@ -57,12 +57,12 @@ function ruleWithChoice(rule: PathRule, choice: RuleAccessChoice): PathRule {
 // every change goes back through the same single write path. The browser never
 // touches the policy file - it is a protected zone.
 export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) {
-  const { roster } = useHubs();
+  const { projects: projectsHub } = useHubs();
   const queryClient = useQueryClient();
   const picker = useFolderPicker();
 
   const writeRules = async (next: PathRule[]) => {
-    await roster.invoke('WritePathRules', projectId, next);
+    await projectsHub.invoke('WritePathRules', projectId, next);
     await queryClient.invalidateQueries({ queryKey: queryKeys.pathRules(projectId) });
   };
 

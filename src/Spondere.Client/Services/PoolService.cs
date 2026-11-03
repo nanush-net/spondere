@@ -189,21 +189,6 @@ public sealed class PoolService : IPoolEntryProvider
         await InvalidateCacheAsync();
     }
 
-    /// <summary>Updates an entry in a pool.</summary>
-    /// <param name="poolId">The pool's immutable id.</param>
-    /// <param name="entry">The entry to store.</param>
-    /// <param name="cancellationToken">Cancels the write.</param>
-    /// <exception cref="InvalidOperationException">The pool is in neither store, holds no entry with the id, or the entry carries an undeclared property.</exception>
-    public async Task UpdateEntryAsync(string poolId, PoolEntry entry, CancellationToken cancellationToken)
-    {
-        PoolDescriptor descriptor = await RequirePoolAsync(poolId, cancellationToken);
-        EnsureValidEntry(descriptor, entry);
-
-        await StoreOf(descriptor.ComponentScope).UpdateEntryAsync(
-            poolId, EndpointPoolTypeDefinition.NormalizeEntry(entry), cancellationToken);
-        await InvalidateCacheAsync();
-    }
-
     /// <summary>Replaces an entry in a pool, allowing its id to change.</summary>
     /// <remarks>When the pool holds endpoint entries, the endpoint's stored credential moves with the id.</remarks>
     /// <param name="poolId">The pool's immutable id.</param>
@@ -211,12 +196,12 @@ public sealed class PoolService : IPoolEntryProvider
     /// <param name="entry">The entry to store in its place.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <exception cref="InvalidOperationException">The pool is in neither store, holds no entry with the original id, or another entry uses the replacement's id.</exception>
-    public async Task RenameEntryAsync(string poolId, string originalId, PoolEntry entry, CancellationToken cancellationToken)
+    public async Task UpdateEntryAsync(string poolId, string originalId, PoolEntry entry, CancellationToken cancellationToken)
     {
         PoolDescriptor descriptor = await RequirePoolAsync(poolId, cancellationToken);
         EnsureValidEntry(descriptor, entry);
 
-        await StoreOf(descriptor.ComponentScope).RenameEntryAsync(
+        await StoreOf(descriptor.ComponentScope).UpdateEntryAsync(
             poolId, originalId, EndpointPoolTypeDefinition.NormalizeEntry(entry), cancellationToken);
         await InvalidateCacheAsync();
 

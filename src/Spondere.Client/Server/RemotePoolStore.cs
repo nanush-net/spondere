@@ -97,24 +97,14 @@ internal sealed class RemotePoolStore : IPoolStore
         => await _transport.PostAsync(
             $"{RoutePrefix}/{poolId}/entries", JsonSerializer.Serialize(entry, SpondereJson.Options), cancellationToken);
 
-    /// <summary>Updates an entry in a pool.</summary>
-    /// <param name="poolId">The pool's immutable id.</param>
-    /// <param name="entry">The entry to store.</param>
-    /// <param name="cancellationToken">Cancels the write.</param>
-    public async Task UpdateEntryAsync(string poolId, PoolEntry entry, CancellationToken cancellationToken)
-        => await _transport.PutAsync(
-            $"{RoutePrefix}/{poolId}/entries/{Uri.EscapeDataString(entry.Id)}",
-            JsonSerializer.Serialize(entry, SpondereJson.Options),
-            cancellationToken);
-
     /// <summary>Replaces an entry in a pool, allowing its id to change.</summary>
     /// <param name="poolId">The pool's immutable id.</param>
     /// <param name="originalId">The id of the entry being replaced.</param>
     /// <param name="entry">The entry to store in its place.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
-    public async Task RenameEntryAsync(string poolId, string originalId, PoolEntry entry, CancellationToken cancellationToken)
-        => await _transport.PostAsync(
-            $"{RoutePrefix}/{poolId}/entries/{Uri.EscapeDataString(originalId)}/rename",
+    public async Task UpdateEntryAsync(string poolId, string originalId, PoolEntry entry, CancellationToken cancellationToken)
+        => await _transport.PutAsync(
+            $"{RoutePrefix}/{poolId}/entries/{Uri.EscapeDataString(originalId)}",
             JsonSerializer.Serialize(entry, SpondereJson.Options),
             cancellationToken);
 

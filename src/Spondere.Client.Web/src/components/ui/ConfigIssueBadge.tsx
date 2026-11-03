@@ -1,6 +1,6 @@
 import { TriangleAlert } from "lucide-react";
 import { Tooltip } from "./Tooltip";
-import type { ConfigIssueDto } from "../../types/wire";
+import type { ConfigIssueDto } from "../../types/config";
 
 interface ConfigIssueBadgeProps {
   issues: ConfigIssueDto[];

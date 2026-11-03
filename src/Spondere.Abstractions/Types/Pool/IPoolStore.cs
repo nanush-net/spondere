@@ -53,25 +53,18 @@ public interface IPoolStore
     /// <exception cref="InvalidOperationException">The pool already holds an entry with the id.</exception>
     Task AddEntryAsync(string poolId, PoolEntry entry, CancellationToken cancellationToken);
 
-    /// <summary>Updates an entry in a pool.</summary>
-    /// <param name="poolId">The pool's immutable id.</param>
-    /// <param name="entry">The entry to store.</param>
-    /// <param name="cancellationToken">Cancels the write.</param>
-    /// <exception cref="InvalidOperationException">The pool holds no entry with the id.</exception>
-    Task UpdateEntryAsync(string poolId, PoolEntry entry, CancellationToken cancellationToken);
-
     /// <summary>Replaces an entry in a pool, allowing its id to change.</summary>
     /// <remarks>
-    /// The replacement is one write of the whole entry file, so the new content is in place before the old
-    /// one is gone: a failure leaves the previous entry intact. Renaming is therefore never a removal followed
-    /// by an addition, and never leaves the pool short an entry.
+    /// A same-id write is a plain property update. The replacement is one write of the whole entry file, so the
+    /// new content is in place before the old one is gone: a failure leaves the previous entry intact, and the
+    /// pool is never short an entry.
     /// </remarks>
     /// <param name="poolId">The pool's immutable id.</param>
     /// <param name="originalId">The id of the entry being replaced.</param>
     /// <param name="entry">The entry to store in its place.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <exception cref="InvalidOperationException">The pool holds no entry with <paramref name="originalId"/>, or another entry already uses the replacement's id.</exception>
-    Task RenameEntryAsync(string poolId, string originalId, PoolEntry entry, CancellationToken cancellationToken);
+    Task UpdateEntryAsync(string poolId, string originalId, PoolEntry entry, CancellationToken cancellationToken);
 
     /// <summary>Reads a single entry from a pool.</summary>
     /// <param name="poolId">The pool's immutable id.</param>

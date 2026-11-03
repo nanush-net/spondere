@@ -18,13 +18,9 @@ import { humanizeName } from "../../lib/humanize";
 import { VariableOptionsContext } from "../config/VariableNameInput";
 import { CollapsibleSection } from "../ui/CollapsibleSection";
 import { VariablePanel, variableOptionsFor } from "./VariablePanel";
-import type {
-  NodeConfig,
-  NodeDescriptorDto,
-  ProjectionDto,
-  ValidationIssueDto,
-  ValueFieldDto,
-} from "../../types/wire";
+import type { NodeConfig } from "../../types/graph";
+import type { NodeDescriptorDto, ValidationIssueDto, ValueFieldDto } from "../../types/editor";
+import type { ProjectionDto } from "../../types/projections";
 
 const EMPTY_ISSUES: ValidationIssueDto[] = [];
 

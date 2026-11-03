@@ -433,7 +433,7 @@ public static class ClientServiceCollectionExtensions
     private static void AddNotifiers(IServiceCollection services)
     {
         services.AddSingleton<StreamNotifier>();
-        services.AddSingleton<RosterNotifier>();
+        services.AddSingleton<EntityNotifier>();
         services.AddSingleton<RunNotifier>();
     }
 

@@ -21,7 +21,8 @@ import { useRoster } from '../../queries/useRoster';
 import { useProjects } from '../../queries/useProjects';
 import { useInstances } from '../../queries/useInstances';
 import { useArchetypes } from '../../queries/useArchetypes';
-import type { EditorLayoutDto, EventStream } from '../../types/wire';
+import type { EventStream } from '../../types/entities';
+import type { EditorLayoutDto } from '../../types/editor';
 import '../../styles/global.css';
 
 // Debounce window for the layout save. onModelChange fires per drag frame, so
@@ -75,7 +76,7 @@ export function App() {
 // lives here, because a model the children hold separately would drift from the
 // one being saved.
 function AppShell() {
-  const { roster } = useHubs();
+  const { editor } = useHubs();
   const { data: rosterData, isFetched: rosterFetched } = useRoster();
   const { data: instances } = useInstances();
   const { data: archetypes } = useArchetypes();
@@ -123,7 +124,7 @@ function AppShell() {
       setSelectedTab(selectedTabId(built));
     };
 
-    void roster
+    void editor
       .invoke<EditorLayoutDto | null>('GetEditorLayout')
       .then((saved) => {
         build(saved?.outerLayout ?? null);
@@ -137,7 +138,7 @@ function AppShell() {
         build(null);
         readSettledRef.current = true;
       });
-  }, [roster, rosterFetched]);
+  }, [editor, rosterFetched]);
 
   // Drop tabs whose stream, instance, or archetype is gone. Runs by action, once
   // per data arrival and once when the model lands; FlexLayout removes a tabset
@@ -180,9 +181,9 @@ function AppShell() {
     if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
     saveTimerRef.current = window.setTimeout(() => {
       saveTimerRef.current = null;
-      void roster.invoke('SaveEditorLayout', JSON.stringify(current.toJson()));
+      void editor.invoke('SaveEditorLayout', JSON.stringify(current.toJson()));
     }, LAYOUT_SAVE_DEBOUNCE_MS);
-  }, [roster]);
+  }, [editor]);
 
   // Toggle the roster border. selectTab flips the border's selected tab between
   // shown and hidden.
@@ -389,7 +390,7 @@ function AutoLanding({
 }: {
   openViewport: (stream: EventStream) => void;
 }) {
-  const { roster } = useHubs();
+  const { entity } = useHubs();
   const { data: rosterData } = useRoster();
   const { data: projects } = useProjects();
   const landedRef = useRef(false);
@@ -406,10 +407,10 @@ function AutoLanding({
 
     landedRef.current = true;
     const firstPromoted = rosterData.promoted[0];
-    void roster
+    void entity
       .invoke<EventStream>("CreateStream", "First run", firstPromoted.instanceRef, projects[0].id)
       .then((stream) => openViewport(stream));
-  }, [rosterData, projects, roster, openViewport]);
+  }, [rosterData, projects, entity, openViewport]);
 
   return null;
 }

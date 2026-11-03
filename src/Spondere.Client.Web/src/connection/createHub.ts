@@ -9,10 +9,10 @@ interface HubCallbacks {
 }
 
 // Create a SignalR hub connection with the standard reconnect policy. The
-// backoff array and the reconnected refetch are shared so the two hubs cannot
-// drift. Connection-state writes live in the callbacks, not here: the state
-// key is global and single-writer, so only the hub that owns it passes a
-// callback. Both default to no-ops.
+// backoff array and the reconnected refetch are shared so the seven
+// connections cannot drift. Connection-state writes live in the callbacks, not
+// here: the state key is global and single-writer, so only the connection that
+// owns it passes a callback. All three default to no-ops.
 const RECONNECT_BACKOFF = [0, 2000, 5000, 10000, 30000];
 
 export function createHub(

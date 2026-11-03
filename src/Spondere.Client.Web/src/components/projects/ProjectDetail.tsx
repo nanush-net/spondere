@@ -15,7 +15,7 @@ import { StreamsSection } from './StreamsSection';
 import { Button } from '../ui/Button';
 import { EditableName } from '../ui/EditableName';
 import { Modal } from '../ui/Modal';
-import type { ArchiveProjectResult } from '../../types/wire';
+import type { ArchiveProjectResult } from '../../types/entities';
 
 interface ProjectDetailProps {
   projectId: string;
@@ -27,7 +27,7 @@ interface ProjectDetailProps {
 // reads as a list of folds. The roster stays navigation; this is where a
 // project's standing data is curated. Same objects, two doors.
 export function ProjectDetail({ projectId }: ProjectDetailProps) {
-  const { roster } = useHubs();
+  const { entity } = useHubs();
   const queryClient = useQueryClient();
   const { data: project, isError } = useProject(projectId);
   const { data: projects } = useProjects();
@@ -53,13 +53,13 @@ export function ProjectDetail({ projectId }: ProjectDetailProps) {
   // reads. The projects list carries the name, so it is invalidated with the one
   // project entry.
   const rename = async (name: string) => {
-    await roster.invoke('RenameProject', project.id, name);
+    await entity.invoke('RenameProject', project.id, name);
     await queryClient.invalidateQueries({ queryKey: queryKeys.projects() });
   };
 
   const handleArchive = async () => {
     setConfirmArchive(false);
-    const result = await roster.invoke<ArchiveProjectResult>('ArchiveProject', project.id);
+    const result = await entity.invoke<ArchiveProjectResult>('ArchiveProject', project.id);
 
     if (result.status === 'Blocked') {
       setArchiveRefusal(result.runningStreamNames);

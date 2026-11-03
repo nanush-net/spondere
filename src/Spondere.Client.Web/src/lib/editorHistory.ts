@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useEditorStore } from "../store/editorStore";
 import { useHistoryStore, type UndoUnit } from "../store/historyStore";
 import { edgeKey } from "./graphTranslate";
-import type { EdgeWaypoint, GraphEdge, NodeConfig } from "../types/wire";
+import type { EdgeWaypoint, GraphEdge, NodeConfig } from "../types/graph";
 
 // The bridge between the document model and the undo stack: every tracked
 // mutation runs through here, which calls the editorStore mutation and records

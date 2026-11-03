@@ -40,7 +40,7 @@ export function ArchetypeEditorHeader({
   const saveArchetype = useSaveArchetype();
   const validateGraph = useValidateGraph(editorKey);
   const createArchetype = useCreateArchetype();
-  const { roster } = useHubs();
+  const { editor } = useHubs();
   const fileInputRef = useRef<HTMLInputElement>(null);
   // A refused import creates nothing and opens no editor, so the failure is
   // reported in a notice rather than against an entity.
@@ -65,7 +65,7 @@ export function ArchetypeEditorHeader({
   const handleImportFile = async (file: File) => {
     const imported = await importArchetypeFile(
       file,
-      roster,
+      editor,
       (name) => createArchetype.mutateAsync(name),
       (archetypeId) => saveArchetype.mutate(archetypeId),
     );

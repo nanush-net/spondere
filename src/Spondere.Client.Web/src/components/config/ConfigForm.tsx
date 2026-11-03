@@ -4,12 +4,8 @@ import { CollapsibleSection } from "../ui/CollapsibleSection";
 import { humanizeName } from "../../lib/humanize";
 import { groupBy } from "../../lib/groupBy";
 import { isSetValue } from "../../lib/configUtils";
-import type {
-  ConfigInputDto,
-  ConfigIssueDto,
-  ConfigPageLayout,
-  ConfigSurface,
-} from "../../types/wire";
+import type { ConfigPageLayout } from "../../types/entities";
+import type { ConfigInputDto, ConfigIssueDto, ConfigSurface } from "../../types/config";
 
 interface ConfigFormProps {
   surface: ConfigSurface;

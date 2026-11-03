@@ -6,7 +6,7 @@ import { InstanceTable } from './InstanceTable';
 import { CreateInstanceForm } from './CreateInstanceForm';
 import { InstanceSearchBar, type SearchSuggestion } from './InstanceSearchBar';
 import { groupBy } from '../../lib/groupBy';
-import type { EventStream, Promoted } from '../../types/wire';
+import type { EventStream, Promoted } from '../../types/entities';
 
 interface CatalogInstancesProps {
   onOpenStream: (stream: EventStream) => void;

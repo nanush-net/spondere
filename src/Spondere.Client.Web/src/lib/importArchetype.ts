@@ -2,7 +2,7 @@ import type { HubConnection } from "@microsoft/signalr";
 import { useEditorStore } from "../store/editorStore";
 import { validateEditor } from "../queries/useValidateGraph";
 import { parseImportedArchetype } from "./exportImport";
-import type { Archetype } from "../types/wire";
+import type { Archetype } from "../types/entities";
 
 export interface ImportedArchetype {
   archetypeId: string;
@@ -19,7 +19,7 @@ export interface ImportedArchetype {
 // returns null.
 export async function importArchetypeFile(
   file: File,
-  roster: HubConnection,
+  editor: HubConnection,
   createArchetype: (name: string) => Promise<Archetype>,
   saveArchetype: (archetypeId: string) => void,
 ): Promise<ImportedArchetype | null> {
@@ -42,7 +42,7 @@ export async function importArchetypeFile(
       true,
     );
 
-  void validateEditor(roster, created.id).then((passed) => {
+  void validateEditor(editor, created.id).then((passed) => {
     if (passed) saveArchetype(created.id);
   });
 

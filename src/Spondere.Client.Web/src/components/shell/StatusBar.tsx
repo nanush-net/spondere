@@ -2,7 +2,7 @@ import { useConnectionState } from '../../queries/useConnectionState';
 import { useStreamStatuses, isActiveStatus } from '../../queries/useStreamStatus';
 import { useRuntimeStreams } from '../../queries/useRuntimeStreams';
 import { Badge, type BadgeTone } from '../ui/Badge';
-import type { ConnectionState } from '../../types/wire';
+import type { ConnectionState } from '../../types/connection';
 
 const APP_VERSION = '0.1.0';
 

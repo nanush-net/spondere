@@ -1,5 +1,5 @@
 import { createContext, useContext, useId, useRef, useState } from "react";
-import type { VariableDeclaration } from "../../types/wire";
+import type { VariableDeclaration } from "../../types/graph";
 import {
   VARIABLE_ID_MEMBER,
   VARIABLE_NAME_MEMBER,

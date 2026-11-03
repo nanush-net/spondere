@@ -4,12 +4,9 @@ import { CollapsibleCard } from "../ui/CollapsibleCard";
 import { FieldWidget, isPoolOnly } from "../config/FieldWidget";
 import { humanizeName } from "../../lib/humanize";
 import { SurfaceToggle } from "./SurfaceToggle";
-import type {
-  GraphEdge,
-  NodeConfig,
-  PortDescriptorDto,
-  TypeDefinitionDto,
-} from "../../types/wire";
+import type { GraphEdge, NodeConfig } from "../../types/graph";
+import type { TypeDefinitionDto } from "../../types/config";
+import type { PortDescriptorDto } from "../../types/editor";
 
 // One input port row of the node inspector, plus the pure derivation and the
 // small pieces it renders from (badges, controls). Split out of NodeInspector

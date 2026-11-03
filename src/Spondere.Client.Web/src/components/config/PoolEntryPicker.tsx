@@ -2,7 +2,7 @@ import * as Select from "@radix-ui/react-select";
 import { ChevronDown, Check } from "lucide-react";
 import { usePoolGroups } from "../../queries/usePools";
 import { Badge } from "../ui/Badge";
-import type { PoolEntryDto } from "../../types/wire";
+import type { PoolEntryDto } from "../../types/pools";
 
 interface PoolEntryPickerProps {
   typeName: string;

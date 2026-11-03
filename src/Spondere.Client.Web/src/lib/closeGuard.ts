@@ -4,7 +4,8 @@ import { useConfigStore } from "../store/configStore";
 import { scopeKey } from "./scopeKey";
 import { buildProfile, saveStreamOverrides } from "./configUtils";
 import { TabComponents } from "../layout/tabComponents";
-import type { Profile, StreamConfigDto } from "../types/wire";
+import type { Profile } from "../types/entities";
+import type { StreamConfigDto } from "../types/config";
 
 // One close path for every viewport tab. The guard resolves a tab's
 // dirty state from the surface that owns it, saves it through the matching hub

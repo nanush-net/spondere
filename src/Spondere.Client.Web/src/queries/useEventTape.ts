@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "./keys";
-import type { CollectionItem, ProjectionState } from "../types/wire";
+import type { CollectionItem, ProjectionState } from "../types/projections";
 
 // The events projection's items, in tape order. The ProjectionStateChanged push
 // handler in streamHub.ts maintains the projection cache entry this reads: a full

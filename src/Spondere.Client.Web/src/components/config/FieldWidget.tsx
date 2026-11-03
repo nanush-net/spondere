@@ -1,7 +1,7 @@
 import { FieldsInput } from "./FieldsInput";
 import { PoolEntryPicker } from "./PoolEntryPicker";
 import { VariableNameInput } from "./VariableNameInput";
-import type { TypeDefinitionDto } from "../../types/wire";
+import type { TypeDefinitionDto } from "../../types/config";
 
 interface FieldWidgetProps {
   typeDefinition: TypeDefinitionDto;

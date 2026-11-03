@@ -5,7 +5,7 @@ import { useEditorStore } from "../store/editorStore";
 import { useValidationStore } from "../store/validationStore";
 import { useSaveArchetype } from "./useSaveArchetype";
 import { buildArchetype } from "../lib/buildArchetype";
-import type { ValidationResultDto } from "../types/wire";
+import type { ValidationResultDto } from "../types/editor";
 
 // Run full validation on an editor's current graph and apply the result: the
 // issue set replaces the validation store's, and a pass stamps the validated
@@ -17,7 +17,7 @@ import type { ValidationResultDto } from "../types/wire";
 // control trigger bindings take part in validation and in the hash. buildArchetype
 // reads all of them from the editing document.
 export async function validateEditor(
-  roster: HubConnection,
+  editor: HubConnection,
   editorKey: string,
 ): Promise<boolean> {
   const doc = useEditorStore.getState().editors[editorKey];
@@ -25,7 +25,7 @@ export async function validateEditor(
 
   const archetype = buildArchetype(editorKey, doc);
 
-  const result = await roster.invoke<ValidationResultDto>("ValidateGraph", archetype);
+  const result = await editor.invoke<ValidationResultDto>("ValidateGraph", archetype);
 
   useValidationStore.getState().setFullResult(editorKey, result);
   if (result.passed) {
@@ -34,16 +34,16 @@ export async function validateEditor(
   return result.passed;
 }
 
-// Mutation: RosterHub.ValidateGraph (the Validate button). The graph is a
+// Mutation: EditorHub.ValidateGraph (the Validate button). The graph is a
 // snapshot at call time - edits during the call clear the hash anyway. On a
 // pass the archetype is auto-saved so the validation hash persists - the
 // save reads the hash markValidated just stamped.
 export function useValidateGraph(editorKey: string) {
-  const { roster } = useHubs();
+  const { editor } = useHubs();
   const saveArchetype = useSaveArchetype();
 
   return useMutation({
-    mutationFn: () => validateEditor(roster, editorKey),
+    mutationFn: () => validateEditor(editor, editorKey),
     onSuccess: (passed) => {
       if (passed) saveArchetype.mutate(editorKey);
     },

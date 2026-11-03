@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useHubs } from "../connection/HubContext";
 import { queryKeys } from "./keys";
-import type { PoolDescriptorDto, PoolEntryDto } from "../types/wire";
+import type { PoolDescriptorDto, PoolEntryDto } from "../types/pools";
 
 // Pool mutations. Every write invalidates the pool root, so the pools pane, the
 // type groups, and every config picker refetch rather than patch - the stores
@@ -13,15 +13,15 @@ import type { PoolDescriptorDto, PoolEntryDto } from "../types/wire";
 
 function usePoolWrite<TPayload, TResult>(
   invoke: (
-    roster: ReturnType<typeof useHubs>["roster"],
+    pool: ReturnType<typeof useHubs>["pool"],
     payload: TPayload,
   ) => Promise<TResult>,
 ) {
-  const { roster } = useHubs();
+  const { pool } = useHubs();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (payload: TPayload) => invoke(roster, payload),
+    mutationFn: (payload: TPayload) => invoke(pool, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.poolsRoot() });
     },
@@ -32,8 +32,8 @@ function usePoolWrite<TPayload, TResult>(
 // type list, so a type that gains pool support needs no change here.
 export function useCreatePool() {
   return usePoolWrite(
-    (roster, params: { typeName: string; scope: string; name: string }) =>
-      roster.invoke<PoolDescriptorDto>(
+    (pool, params: { typeName: string; scope: string; name: string }) =>
+      pool.invoke<PoolDescriptorDto>(
         "CreatePool",
         params.typeName,
         params.scope,
@@ -46,35 +46,35 @@ export function useCreatePool() {
 // label only and every reference keeps resolving.
 export function useRenamePool() {
   return usePoolWrite(
-    (roster, params: { poolId: string; name: string }) =>
-      roster.invoke("RenamePool", params.poolId, params.name),
+    (pool, params: { poolId: string; name: string }) =>
+      pool.invoke("RenamePool", params.poolId, params.name),
   );
 }
 
 // Deletes a pool and its entries. References to the deleted entries stop
 // resolving, which the config surface reports as a validation issue.
 export function useDeletePool() {
-  return usePoolWrite((roster, poolId: string) =>
-    roster.invoke("DeletePool", poolId),
+  return usePoolWrite((pool, poolId: string) =>
+    pool.invoke("DeletePool", poolId),
   );
 }
 
 export function useAddPoolEntry() {
   return usePoolWrite(
-    (roster, params: { poolId: string; entry: PoolEntryDto }) =>
-      roster.invoke<PoolEntryDto>("AddPoolEntry", params.poolId, params.entry),
+    (pool, params: { poolId: string; entry: PoolEntryDto }) =>
+      pool.invoke<PoolEntryDto>("AddPoolEntry", params.poolId, params.entry),
   );
 }
 
 
 // Replaces an entry, allowing its id to change. One store write backs the whole
-// operation, so an edit and a rename take the same path and neither can leave
-// the pool short an entry.
+// operation, so a property edit and an id change are the same write and neither
+// can leave the pool short an entry.
 export function useUpdatePoolEntry() {
   return usePoolWrite(
-    (roster, params: { poolId: string; originalId: string; entry: PoolEntryDto }) =>
-      roster.invoke<PoolEntryDto>(
-        "RenamePoolEntry",
+    (pool, params: { poolId: string; originalId: string; entry: PoolEntryDto }) =>
+      pool.invoke<PoolEntryDto>(
+        "UpdatePoolEntry",
         params.poolId,
         params.originalId,
         params.entry,
@@ -84,8 +84,8 @@ export function useUpdatePoolEntry() {
 
 export function useRemovePoolEntry() {
   return usePoolWrite(
-    (roster, params: { poolId: string; entryId: string }) =>
-      roster.invoke("RemovePoolEntry", params.poolId, params.entryId),
+    (pool, params: { poolId: string; entryId: string }) =>
+      pool.invoke("RemovePoolEntry", params.poolId, params.entryId),
   );
 }
 
@@ -98,12 +98,12 @@ export function useRemovePoolEntry() {
 // store of that pool's scope, so a server-scope endpoint's key reaches the server
 // that dispatches with it.
 export function useSetEndpointSecret() {
-  const { roster } = useHubs();
+  const { pool } = useHubs();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (params: { poolId: string; endpointEntryId: string; apiKey: string }) =>
-      roster.invoke("SetEndpointSecret", params.poolId, params.endpointEntryId, params.apiKey),
+      pool.invoke("SetEndpointSecret", params.poolId, params.endpointEntryId, params.apiKey),
     onSuccess: (_result, params) => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.endpointSecret(params.poolId, params.endpointEntryId),
@@ -113,12 +113,12 @@ export function useSetEndpointSecret() {
 }
 
 export function useClearEndpointSecret() {
-  const { roster } = useHubs();
+  const { pool } = useHubs();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (params: { poolId: string; endpointEntryId: string }) =>
-      roster.invoke("ClearEndpointSecret", params.poolId, params.endpointEntryId),
+      pool.invoke("ClearEndpointSecret", params.poolId, params.endpointEntryId),
     onSuccess: (_result, params) => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.endpointSecret(params.poolId, params.endpointEntryId),

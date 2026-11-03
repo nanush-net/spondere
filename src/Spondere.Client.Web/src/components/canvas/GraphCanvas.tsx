@@ -15,14 +15,8 @@ import {
   type NodeTypes,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import type {
-  ArchetypeGraph,
-  EdgeWaypoint,
-  GraphEdge,
-  GraphNode,
-  NodeDescriptorDto,
-  ValidationIssueDto,
-} from "../../types/wire";
+import type { ArchetypeGraph, EdgeWaypoint, GraphEdge, GraphNode } from "../../types/graph";
+import type { NodeDescriptorDto, ValidationIssueDto } from "../../types/editor";
 import type { EdgeView, SpondereNodeData } from "../../lib/graphTranslate";
 import {
   canConnect,

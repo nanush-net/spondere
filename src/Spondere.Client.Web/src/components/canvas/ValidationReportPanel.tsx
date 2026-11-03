@@ -1,6 +1,6 @@
 import { useValidationStore } from "../../store/validationStore";
 import { issueNodeId } from "../../lib/graphTranslate";
-import type { ValidationIssueDto } from "../../types/wire";
+import type { ValidationIssueDto } from "../../types/editor";
 
 interface ValidationReportPanelProps {
   editorKey: string;

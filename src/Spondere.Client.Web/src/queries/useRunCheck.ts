@@ -4,7 +4,7 @@ import { useEditorStore } from "../store/editorStore";
 import { useValidationStore } from "../store/validationStore";
 import { edgeKey } from "../lib/graphTranslate";
 import { buildArchetype } from "../lib/buildArchetype";
-import type { ValidationIssueDto } from "../types/wire";
+import type { ValidationIssueDto } from "../types/editor";
 
 // Real-time checks: fire one named check over SignalR, merge the
 // result into the validation store on resolve. Non-blocking - the UI never
@@ -34,7 +34,7 @@ const BINDING_CHECKS: CheckName[] = [
 // not a blocking failure, the full Validate button remains the authoritative
 // path.
 export function useRunCheck(editorKey: string) {
-  const { roster } = useHubs();
+  const { editor } = useHubs();
 
   return useCallback(
     async (check: CheckName): Promise<void> => {
@@ -42,7 +42,7 @@ export function useRunCheck(editorKey: string) {
       if (!doc) return;
 
       try {
-        const issue = await roster.invoke<ValidationIssueDto | null>(
+        const issue = await editor.invoke<ValidationIssueDto | null>(
           "RunCheck",
           check,
           buildArchetype(editorKey, doc),
@@ -52,7 +52,7 @@ export function useRunCheck(editorKey: string) {
         // Real-time check dropped; the badge and full validation are unaffected.
       }
     },
-    [roster, editorKey],
+    [editor, editorKey],
   );
 }
 

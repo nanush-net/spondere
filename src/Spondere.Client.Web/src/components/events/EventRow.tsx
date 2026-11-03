@@ -5,7 +5,7 @@ import { ContentRefValue } from "./ContentRefValue";
 import { formatMessageTime } from "../chat/formatTime";
 import { readStringField } from "../../types/fieldAccess";
 import { truncateId } from "../../lib/truncateId";
-import type { CollectionItem } from "../../types/wire";
+import type { CollectionItem } from "../../types/projections";
 
 // Where an event reports an outcome, and which one. Null for the events that
 // report none, which is most of them.

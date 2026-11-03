@@ -4,7 +4,7 @@ import { useArchetype } from "../../queries/useArchetype";
 import { EventRow } from "./EventRow";
 import { readStringField } from "../../types/fieldAccess";
 import { humanizeTypeName } from "../../lib/humanize";
-import type { CollectionItem } from "../../types/wire";
+import type { CollectionItem } from "../../types/projections";
 
 interface EventsPaneProps {
   streamId: string;

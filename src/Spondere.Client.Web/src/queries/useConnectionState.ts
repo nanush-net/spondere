@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "./keys";
-import type { ConnectionState } from "../types/wire";
+import type { ConnectionState } from "../types/connection";
 
 // Browser-to-client hub link state, maintained in the TanStack cache by the
-// roster connection handlers (rosterHub.ts) and seeded on start (HubContext).
+// entity connection handlers (entityHub.ts) and seeded on start (HubContext).
 // Read-only: this hook never fetches.
 export function useConnectionState(): ConnectionState {
   const { data } = useQuery<ConnectionState>({

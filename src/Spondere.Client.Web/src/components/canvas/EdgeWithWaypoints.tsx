@@ -7,7 +7,7 @@ import {
   type EdgeProps,
 } from "@xyflow/react";
 import { buildEdgePath, insertionIndex, routePoints } from "../../lib/edgePath";
-import type { EdgeWaypoint } from "../../types/wire";
+import type { EdgeWaypoint } from "../../types/graph";
 
 // What an edge carries on the React Flow side: its route, whether the author can
 // move that route, whether it closes a loop, and the writer the route changes go

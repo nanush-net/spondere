@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '../ui/Modal';
 import { useHubs } from '../../connection/HubContext';
-import type { DirectoryListing } from '../../types/wire';
+import type { DirectoryListing } from '../../types/projects';
 
 interface FileSystemPickerModalProps {
   open: boolean;
@@ -36,7 +36,7 @@ export function FileSystemPickerModal({
   initialPath,
   onSelect,
 }: FileSystemPickerModalProps) {
-  const { roster } = useHubs();
+  const { projects } = useHubs();
   const [listing, setListing] = useState<DirectoryListing | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [includeSubfolders, setIncludeSubfolders] = useState(initialIncludeSubfolders);
@@ -56,7 +56,7 @@ export function FileSystemPickerModal({
 
   const browse = async (nextPath: string) => {
     try {
-      const next = await roster.invoke<DirectoryListing>('BrowseClientDirectory', nextPath);
+      const next = await projects.invoke<DirectoryListing>('BrowseClientDirectory', nextPath);
       setListing(next);
       setError(null);
     } catch (failure) {

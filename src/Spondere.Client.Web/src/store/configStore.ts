@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import type { Profile } from "../types/wire";
+import type { Profile } from "../types/entities";
 import type { DraftScope } from "../lib/scopeKey";
 import { valueEquals } from "../lib/configUtils";
 

@@ -4,18 +4,14 @@ using Spondere.Client.Services;
 namespace Spondere.Client.Hubs;
 
 /// <summary>Bridges run state changes to every connected browser.</summary>
-/// <remarks>
-/// Subscribes to the run service once and broadcasts to all roster clients, which keeps the run service free of
-/// SignalR dependencies. The scope is global: run status reaches every connected browser.
-/// </remarks>
 internal sealed class RunNotifier
 {
-    private readonly IHubContext<GlobalHub> _hubContext;
+    private readonly IHubContext<RunHub> _hubContext;
     private readonly RunService _runService;
     private readonly ILogger<RunNotifier> _logger;
 
     public RunNotifier(
-        IHubContext<GlobalHub> hubContext,
+        IHubContext<RunHub> hubContext,
         RunService runService,
         ILogger<RunNotifier> logger)
     {
@@ -24,18 +20,15 @@ internal sealed class RunNotifier
         _logger = logger;
     }
 
-    /// <summary>Wires the run lifecycle subscription.</summary>
-    /// <remarks>Called once at startup.</remarks>
+    /// <summary>Wires the run and runtime lifecycle subscriptions.</summary>
     internal void Start()
     {
         _runService.RunStateChanged += OnRunStateChanged;
+        _runService.RuntimeStateChanged += OnRuntimeStateChanged;
         _logger.LogInformation("Run notifier started");
     }
 
     /// <summary>Broadcasts a run state change to every browser.</summary>
-    /// <remarks>Sends the stream id alongside the status, so the browser merges it into the right entry in its status map.</remarks>
-    /// <param name="streamId">Id of the stream the run belongs to.</param>
-    /// <param name="status">The run's new status.</param>
     private void OnRunStateChanged(string streamId, string status)
     {
         _ = _hubContext.Clients
@@ -43,5 +36,15 @@ internal sealed class RunNotifier
             .SendAsync("StreamStatusChanged", streamId, status, CancellationToken.None);
 
         _logger.LogDebug("Pushed run status {Status} for stream {StreamId}", status, streamId);
+    }
+
+    /// <summary>Broadcasts a runtime lifecycle change to every browser.</summary>
+    private void OnRuntimeStateChanged(string streamId, bool exists)
+    {
+        _ = _hubContext.Clients
+            .All
+            .SendAsync("RuntimeStateChanged", streamId, exists, CancellationToken.None);
+
+        _logger.LogDebug("Pushed runtime state {Exists} for {StreamId}", exists, streamId);
     }
 }

@@ -1,6 +1,6 @@
 import type { HubConnection } from "@microsoft/signalr";
 import type { QueryClient } from "@tanstack/react-query";
-import type { ProjectionChange, ProjectionState } from "../types/wire";
+import type { ProjectionChange, ProjectionState } from "../types/projections";
 import { queryKeys } from "../queries/keys";
 import { buildTimeline, patchTimeline } from "../queries/chatTimeline";
 import { itemIdentity, type RunTimeline } from "../domain/timelineModel";
@@ -16,20 +16,13 @@ import { createHub } from "./createHub";
 //     A stream runs one projection per id, so state and timeline are keyed by
 //     both: a push for one projection never touches another's cache entry.
 //
-//   RunStateChanged -> removed (run status flows via StreamStatusChanged on RosterHub)
-//
-// Reconnect:
-//   onreconnected -> queryClient.invalidateQueries() (refetch all active)
-//   onreconnecting -> connection status (StatusBar reads state)
+//   Run status and runtime state do not ride this connection: they flow via
+//   StreamStatusChanged and RuntimeStateChanged on RunHub.
 export function createStreamConnection(
   queryClient: QueryClient,
 ): HubConnection {
-  const connection = createHub("/hubs/stream", queryClient, {
-    onReconnecting: () =>
-      queryClient.setQueryData(queryKeys.connection(), "Reconnecting"),
-  });
+  const connection = createHub("/hubs/stream", queryClient);
 
-  // placeholder: push event handlers
   connection.on(
     "ProjectionStateChanged",
     (

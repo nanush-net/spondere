@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { useHubs } from "../../connection/HubContext";
 import { Button } from "../ui/Button";
-import type { FireControlResult } from "../../types/wire";
+import type { FireControlResult } from "../../types/projections";
 
 interface ChatInputProps {
   streamId: string;

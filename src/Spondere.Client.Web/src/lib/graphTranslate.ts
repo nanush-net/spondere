@@ -1,12 +1,6 @@
 import type { Edge, Node } from "@xyflow/react";
-import type {
-  EdgeWaypoint,
-  GraphEdge,
-  GraphNode,
-  NodeConfig,
-  NodeDescriptorDto,
-  ValidationIssueDto,
-} from "../types/wire";
+import type { EdgeWaypoint, GraphEdge, GraphNode, NodeConfig } from "../types/graph";
+import type { NodeDescriptorDto, ValidationIssueDto } from "../types/editor";
 
 // The seam between Spondere's graph model (GraphNode, GraphEdge) and React
 // Flow's node/edge types. Pure functions: no React, no state, no side effects -

@@ -1,0 +1,227 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
+using Spondere.Abstractions.Nodes;
+using Spondere.Abstractions.Ports;
+using Spondere.Abstractions.Projections;
+using Spondere.Client.Projections;
+using Spondere.Client.Services;
+using Spondere.Config;
+using Spondere.Core.Entities;
+using Spondere.Engine.Registries;
+using Spondere.Engine.Validation;
+
+namespace Spondere.Client.Hubs;
+
+/// <summary>The hub the browser holds for the archetype editor: validation, drafts, layout, and the registries it renders from.</summary>
+[Authorize]
+public sealed class EditorHub : Hub
+{
+    private readonly CrashDraftService _crashDraftService;
+    private readonly EditorLayoutService _editorLayoutService;
+    private readonly NodeRegistry _nodeRegistry;
+    private readonly TypeRegistry _typeRegistry;
+    private readonly ProjectionDefinitionRegistry _projectionDefinitionRegistry;
+    private readonly ILogger<EditorHub> _logger;
+
+    public EditorHub(
+        CrashDraftService crashDraftService,
+        EditorLayoutService editorLayoutService,
+        NodeRegistry nodeRegistry,
+        TypeRegistry typeRegistry,
+        ProjectionDefinitionRegistry projectionDefinitionRegistry,
+        ILogger<EditorHub> logger)
+    {
+        _crashDraftService = crashDraftService;
+        _editorLayoutService = editorLayoutService;
+        _nodeRegistry = nodeRegistry;
+        _typeRegistry = typeRegistry;
+        _projectionDefinitionRegistry = projectionDefinitionRegistry;
+        _logger = logger;
+    }
+
+    /// <summary>Validates an archetype in full.</summary>
+    public Task<ValidationResultDto> ValidateGraph(Archetype archetype)
+    {
+        ValidationOutcome outcome = GraphValidator.Validate(
+            archetype.Graph.Nodes,
+            archetype.Graph.Edges,
+            _nodeRegistry,
+            _typeRegistry,
+            archetype.Graph.Variables,
+            archetype.Projections,
+            archetype.ControlTriggerBindings,
+            _projectionDefinitionRegistry.GetControlsByProjectionId());
+
+        if (outcome.Graph is not null)
+            return Task.FromResult(new ValidationResultDto(true, outcome.Graph.GraphHash, [], outcome.Graph.BackEdgeKeys));
+
+        IReadOnlyList<ValidationIssueDto> issues = outcome.Report!.Issues
+            .Select(ToValidationIssueDto)
+            .ToList();
+        return Task.FromResult(new ValidationResultDto(false, string.Empty, issues, []));
+    }
+
+    /// <summary>Runs one validation check against an archetype.</summary>
+    public Task<ValidationIssueDto?> RunCheck(string checkName, Archetype archetype)
+    {
+        ValidationIssue? issue = GraphValidator.RunCheck(
+            checkName,
+            archetype.Graph.Nodes,
+            archetype.Graph.Edges,
+            _nodeRegistry,
+            _typeRegistry,
+            archetype.Graph.Variables,
+            archetype.Projections,
+            archetype.ControlTriggerBindings,
+            _projectionDefinitionRegistry.GetControlsByProjectionId());
+
+        return Task.FromResult(issue is null ? null : ToValidationIssueDto(issue));
+    }
+
+    private static ValidationIssueDto ToValidationIssueDto(ValidationIssue issue) =>
+        new(issue.Check, issue.Key, issue.Problem, issue.Resolution);
+
+    /// <summary>Saves a crash draft for an archetype.</summary>
+    public Task SaveCrashDraft(DraftPayloadDto draft)
+        => _crashDraftService.SaveDraftAsync(
+            new CrashDraft(
+                draft.ArchetypeId,
+                draft.Name,
+                draft.Graph,
+                draft.Layout,
+                draft.LastValidatedHash,
+                draft.Projections,
+                draft.ControlTriggerBindings,
+                DateTime.UtcNow),
+            Context.ConnectionAborted);
+
+    /// <summary>Loads an archetype's crash draft.</summary>
+    public async Task<DraftPayloadDto?> LoadCrashDraft(string archetypeId)
+    {
+        CrashDraft? draft = await _crashDraftService.LoadDraftAsync(archetypeId, Context.ConnectionAborted);
+        return draft is null
+            ? null
+            : new DraftPayloadDto(
+                draft.ArchetypeId,
+                draft.Name,
+                draft.Graph,
+                draft.Layout,
+                draft.LastValidatedHash,
+                draft.Projections,
+                draft.ControlTriggerBindings);
+    }
+
+    /// <summary>Lists the saved crash drafts.</summary>
+    public async Task<IReadOnlyList<DraftEntryDto>> ListCrashDrafts()
+    {
+        IReadOnlyList<CrashDraft> drafts = await _crashDraftService.ListDraftsAsync(Context.ConnectionAborted);
+        return drafts
+            .Select(d => new DraftEntryDto(d.ArchetypeId, d.Name, d.SavedAt))
+            .ToList();
+    }
+
+    /// <summary>Deletes an archetype's crash draft.</summary>
+    public Task<bool> DeleteCrashDraft(string archetypeId)
+        => Task.FromResult(_crashDraftService.DeleteDraft(archetypeId));
+
+    /// <summary>Gets this device's saved editor layout.</summary>
+    public async Task<EditorLayoutDto?> GetEditorLayout()
+    {
+        try
+        {
+            EditorLayoutFile? layout = await _editorLayoutService.LoadAsync(Context.ConnectionAborted);
+            return layout is null ? null : new EditorLayoutDto(layout.OuterLayout);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "GetEditorLayout failed");
+            throw;
+        }
+    }
+
+    /// <summary>Saves this device's editor layout.</summary>
+    public Task SaveEditorLayout(string outerLayout)
+        => _editorLayoutService.SaveAsync(
+            new EditorLayoutFile(outerLayout),
+            Context.ConnectionAborted);
+
+    /// <summary>Gets every registered node type's descriptor.</summary>
+    public Task<NodeDescriptorListDto> GetNodeDescriptors()
+    {
+        IReadOnlyList<NodeDescriptorDto> descriptors = _nodeRegistry
+            .GetAllWithTypeNames()
+            .Select(d => new NodeDescriptorDto(
+                d.NodeType,
+                d.Descriptor.Category,
+                d.Descriptor.Description,
+                d.Descriptor.InputPorts.Select(ToPortDto).ToList(),
+                d.Descriptor.OutputPorts.Select(ToPortDto).ToList(),
+                (d.Descriptor.ValueFields ?? []).Select(ToValueFieldDto).ToList(),
+                ToDefaultsDto(_nodeRegistry.ResolveDefaults(d.NodeType)),
+                d.Descriptor.IsTrigger))
+            .ToList();
+
+        return Task.FromResult(new NodeDescriptorListDto(descriptors));
+    }
+
+    /// <summary>Gets every registered projection with the controls it declares.</summary>
+    public Task<IReadOnlyList<ProjectionDto>> GetProjections()
+    {
+        IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>> controlsByProjectionId =
+            _projectionDefinitionRegistry.GetControlsByProjectionId();
+        IReadOnlyDictionary<string, string> displayNamesByProjectionId =
+            _projectionDefinitionRegistry.GetDisplayNamesByProjectionId();
+
+        List<ProjectionDto> projections = controlsByProjectionId
+            .Select(entry => new ProjectionDto(
+                entry.Key,
+                displayNamesByProjectionId.GetValueOrDefault(entry.Key, entry.Key),
+                entry.Value
+                    .Select(c => new ProjectionControlDto(c.Id, c.Kind, c.PayloadTypeName))
+                    .ToList()))
+            .OrderBy(projection => projection.Id, StringComparer.Ordinal)
+            .ToList();
+
+        return Task.FromResult<IReadOnlyList<ProjectionDto>>(projections);
+    }
+
+    /// <summary>Maps a value field descriptor onto its wire type.</summary>
+    private ValueFieldDto ToValueFieldDto(ValueFieldDescriptor field)
+    {
+        TypeDefinitionDto? typeDefinition = null;
+        if (_typeRegistry.HasDefinition(field.TypeName))
+            typeDefinition = ConfigService.ToTypeDefinitionDto(_typeRegistry.ResolveDefinition(field.TypeName));
+
+        return new ValueFieldDto(
+            field.Name,
+            field.TypeName,
+            typeDefinition,
+            field.Default is null ? null : JsonSerializer.SerializeToElement(field.Default));
+    }
+
+    /// <summary>Maps a node type's declared defaults onto the wire.</summary>
+    private static IReadOnlyDictionary<string, JsonElement> ToDefaultsDto(NodeDefaults? defaults) =>
+        defaults is null
+            ? new Dictionary<string, JsonElement>()
+            : defaults.Values.ToDictionary(
+                kvp => kvp.Key,
+                kvp => JsonSerializer.SerializeToElement(kvp.Value));
+
+    /// <summary>Maps a port descriptor onto its wire type.</summary>
+    private PortDescriptorDto ToPortDto(PortDescriptor p)
+    {
+        TypeDefinitionDto? typeDefinition = null;
+        if (_typeRegistry.HasDefinition(p.TypeName))
+            typeDefinition = ConfigService.ToTypeDefinitionDto(_typeRegistry.ResolveDefinition(p.TypeName));
+
+        return new PortDescriptorDto(
+            p.Name,
+            p.TypeName,
+            p.Direction.ToString(),
+            p.Convergence.ToString(),
+            p.Required,
+            typeDefinition,
+            p.Tooltip);
+    }
+}

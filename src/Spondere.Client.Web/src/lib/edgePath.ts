@@ -1,4 +1,4 @@
-import type { EdgeWaypoint } from "../types/wire";
+import type { EdgeWaypoint } from "../types/graph";
 
 // The seam between an edge's route and the SVG it becomes. Pure functions: no
 // React, no state, no side effects - testable on their own. The edge component

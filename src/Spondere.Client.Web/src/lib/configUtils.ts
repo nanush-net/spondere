@@ -1,5 +1,6 @@
 import type { ConfigDraft } from "../store/configStore";
-import type { ConfigEntry, Profile, StreamConfigDto } from "../types/wire";
+import type { ConfigEntry, Profile } from "../types/entities";
+import type { StreamConfigDto } from "../types/config";
 
 // Whether a level holds a value for a key, as opposed to inheriting one from the
 // level below. An explicit null is not a value: it reads as "nothing set here".

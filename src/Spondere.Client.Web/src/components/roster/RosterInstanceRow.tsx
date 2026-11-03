@@ -6,7 +6,7 @@ import { NewStreamModal } from './NewStreamModal';
 import { StreamRow } from './StreamRow';
 import { useInstance } from '../../queries/useInstance';
 import { useStreamStatuses, isActiveStatus } from '../../queries/useStreamStatus';
-import type { Promoted, EventStream } from '../../types/wire';
+import type { Promoted, EventStream } from '../../types/entities';
 
 interface RosterInstanceRowProps {
   promoted: Promoted;
