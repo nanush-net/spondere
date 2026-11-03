@@ -1,7 +1,7 @@
 using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Client;
+namespace Spondere.Client.PoolTypes;
 
 /// <summary>Defines the trigger catalog pool: its entry fields and how a trigger reference resolves.</summary>
 /// <remarks>

@@ -1,7 +1,7 @@
 using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Client;
+namespace Spondere.Client.PoolTypes;
 
 /// <summary>Defines the system prompt pool: its entry fields and how a prompt reference resolves.</summary>
 /// <remarks>

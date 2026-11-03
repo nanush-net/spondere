@@ -1,7 +1,7 @@
 using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Client;
+namespace Spondere.Client.PoolTypes;
 
 /// <summary>Defines the string pool: its entry fields and how a string reference resolves.</summary>
 /// <remarks>

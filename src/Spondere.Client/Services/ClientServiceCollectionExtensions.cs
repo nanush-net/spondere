@@ -14,6 +14,7 @@ using Spondere.Client.Events;
 using Spondere.Client.FileSystem;
 using Spondere.Client.Hubs;
 using Spondere.Client.Policy;
+using Spondere.Client.PoolTypes;
 using Spondere.Client.Projections;
 using Spondere.Client.Server;
 using Spondere.Client.Services;
