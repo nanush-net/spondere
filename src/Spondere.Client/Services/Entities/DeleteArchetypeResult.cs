@@ -1,4 +1,4 @@
-namespace Spondere.Client.Services;
+namespace Spondere.Client.Services.Entities;
 
 /// <summary>The outcome of deleting an archetype.</summary>
 /// <remarks>

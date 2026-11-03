@@ -1,19 +1,19 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
-using Microsoft.Extensions.Logging;
-using Spondere.Abstractions.Ports;
-using Spondere.Abstractions.Types;
+using Spondere.Abstractions.Events;
+using Spondere.Abstractions.Nodes;
+using Spondere.Abstractions.Projections;
 using Spondere.Abstractions.Types.Resources;
-using Spondere.Client.Configuration;
 using Spondere.Client.Events;
 using Spondere.Client.Projections;
+using Spondere.Client.Services.Config;
+using Spondere.Client.Services.Entities;
+using Spondere.Client.Services.Pools;
+using Spondere.Client.Services.Projections;
 using Spondere.Client.Triggers;
 using Spondere.Config;
 using Spondere.Core.Config;
 using Spondere.Core.Content;
-using Spondere.Abstractions.Events;
-using Spondere.Abstractions.Nodes;
-using Spondere.Abstractions.Projections;
 using Spondere.Core.Entities;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
@@ -22,7 +22,7 @@ using Spondere.Engine.Runtime;
 using Spondere.Engine.Validation;
 using Spondere.Nodes;
 
-namespace Spondere.Client.Services;
+namespace Spondere.Client.Services.Runs;
 
 /// <summary>Owns the runtime lifecycle of every stream.</summary>
 /// <remarks>

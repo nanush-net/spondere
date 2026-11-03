@@ -2,6 +2,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Spondere.Client.Projections;
 using Spondere.Client.Services;
+using Spondere.Client.Services.Config;
+using Spondere.Client.Services.Entities;
+using Spondere.Client.Services.Projections;
+using Spondere.Client.Services.Runs;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 

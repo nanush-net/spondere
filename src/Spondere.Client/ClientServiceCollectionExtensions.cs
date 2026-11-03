@@ -1,13 +1,6 @@
-using System.Net.Http;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using Spondere.Abstractions.Capabilities;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Inference;
-using Spondere.Abstractions.Nodes;
-using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
-using Spondere.Abstractions.Triggers;
 using Spondere.Client.Auth;
 using Spondere.Client.Configuration;
 using Spondere.Client.Events;
@@ -18,9 +11,17 @@ using Spondere.Client.PoolTypes;
 using Spondere.Client.Projections;
 using Spondere.Client.Server;
 using Spondere.Client.Services;
+using Spondere.Client.Services.Bootstrap;
+using Spondere.Client.Services.Config;
+using Spondere.Client.Services.Editor;
+using Spondere.Client.Services.Entities;
+using Spondere.Client.Services.Inference;
+using Spondere.Client.Services.KnowledgeBase;
+using Spondere.Client.Services.Pools;
+using Spondere.Client.Services.Projections;
+using Spondere.Client.Services.Runs;
 using Spondere.Client.Triggers;
 using Spondere.Config;
-using Spondere.Core.Config;
 using Spondere.Core.Content;
 using Spondere.Core.Crypto;
 using Spondere.Core.Entities;
@@ -31,7 +32,7 @@ using Spondere.Engine.Runtime;
 using Spondere.Inference;
 using Spondere.Nodes;
 
-namespace Spondere.Client.Services;
+namespace Spondere.Client;
 
 /// <summary>Registers the client's services.</summary>
 /// <remarks>

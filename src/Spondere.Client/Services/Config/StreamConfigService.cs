@@ -1,14 +1,14 @@
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
+using Spondere.Abstractions.Events;
 using Spondere.Client.Events;
 using Spondere.Client.Hubs;
+using Spondere.Client.Services.Entities;
 using Spondere.Core.Config;
-using Spondere.Abstractions.Events;
 using Spondere.Core.Entities;
 using Spondere.Core.Events;
 using Spondere.Core.Persistence;
 
-namespace Spondere.Client.Services;
+namespace Spondere.Client.Services.Config;
 
 /// <summary>Owns a stream's config overrides and the effective profile they produce.</summary>
 /// <remarks>

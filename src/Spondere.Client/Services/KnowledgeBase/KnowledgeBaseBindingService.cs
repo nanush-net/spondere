@@ -1,8 +1,9 @@
 using Spondere.Abstractions.Infrastructure;
 using Spondere.Client.Configuration;
+using Spondere.Client.Services.Entities;
 using Spondere.Core.Entities;
 
-namespace Spondere.Client.Services;
+namespace Spondere.Client.Services.KnowledgeBase;
 
 /// <summary>Owns the knowledge base slot and bind flow.</summary>
 /// <remarks>

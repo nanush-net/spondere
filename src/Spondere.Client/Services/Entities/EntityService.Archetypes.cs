@@ -3,7 +3,7 @@ using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
 using Spondere.Core.Persistence;
 
-namespace Spondere.Client.Services;
+namespace Spondere.Client.Services.Entities;
 
 public sealed partial class EntityService // Archetype
 {

@@ -1,4 +1,4 @@
-namespace Spondere.Client.Services;
+namespace Spondere.Client.Services.KnowledgeBase;
 
 /// <summary>The outcome of a knowledge base slot operation.</summary>
 /// <remarks>

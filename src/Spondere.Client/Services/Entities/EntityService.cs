@@ -1,10 +1,9 @@
 using Spondere.Client.Server;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
-using Spondere.Core.Events;
 using Spondere.Core.Persistence;
 
-namespace Spondere.Client.Services;
+namespace Spondere.Client.Services.Entities;
 
 /// <summary>The service that handles entities lifecycle and data: creation, deletion/archive, list, read, update/write</summary>
 /// <remarks>

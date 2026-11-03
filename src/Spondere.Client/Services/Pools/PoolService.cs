@@ -1,11 +1,10 @@
-using Spondere.Abstractions;
 using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
 using Spondere.Config;
 using Spondere.Inference;
 
-namespace Spondere.Client.Services;
+namespace Spondere.Client.Services.Pools;
 
 /// <summary>Facade over the pool stores of both scopes.</summary>
 /// <remarks>

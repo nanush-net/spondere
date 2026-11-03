@@ -1,6 +1,6 @@
 using Spondere.Core.Entities;
 
-namespace Spondere.Client.Services;
+namespace Spondere.Client.Services.Entities;
 
 public sealed partial class EntityService // Event Streams
 {

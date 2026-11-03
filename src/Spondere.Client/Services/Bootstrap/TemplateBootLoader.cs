@@ -1,6 +1,6 @@
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
 using Spondere.Client.Projections;
+using Spondere.Client.Services.Entities;
 using Spondere.Config;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
@@ -9,7 +9,7 @@ using Spondere.Core.Persistence;
 using Spondere.Engine.Registries;
 using Spondere.Engine.Validation;
 
-namespace Spondere.Client.Services;
+namespace Spondere.Client.Services.Bootstrap;
 
 /// <summary>Creates what a new user starts with on a first run.</summary>
 /// <remarks>

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
 using Spondere.Client.Projections;
 using Spondere.Client.Services;
+using Spondere.Client.Services.Projections;
 
 namespace Spondere.Client.Hubs;
 

@@ -1,11 +1,10 @@
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
 using Spondere.Core.Persistence;
 
-namespace Spondere.Client.Services;
+namespace Spondere.Client.Services.Editor;
 
 /// <summary>Owns an archetype's crash draft and its rotating backup set.</summary>
 /// <remarks>

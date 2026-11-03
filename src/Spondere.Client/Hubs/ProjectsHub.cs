@@ -4,6 +4,7 @@ using Spondere.Abstractions.Infrastructure;
 using Spondere.Client.FileSystem;
 using Spondere.Client.Policy;
 using Spondere.Client.Services;
+using Spondere.Client.Services.KnowledgeBase;
 using Spondere.Core.Content;
 using Spondere.Core.Entities;
 

@@ -1,11 +1,9 @@
-using Spondere.Abstractions;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Infrastructure;
-using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Client.Services;
+namespace Spondere.Client.Services.Inference;
 
 /// <summary>Routes a dispatch to the dispatcher that owns the endpoint's scope.</summary>
 /// <remarks>

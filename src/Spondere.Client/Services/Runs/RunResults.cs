@@ -1,4 +1,4 @@
-namespace Spondere.Client.Services;
+namespace Spondere.Client.Services.Runs;
 
 /// <summary>The outcome of creating or disposing a stream's runtime.</summary>
 /// <remarks>

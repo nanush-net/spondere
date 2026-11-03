@@ -1,11 +1,10 @@
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using Spondere.Client.Auth;
 using Spondere.Client.Projections;
+using Spondere.Client.Services.Entities;
 using Spondere.Config;
 using Spondere.Engine.Registries;
 
-namespace Spondere.Client.Services;
+namespace Spondere.Client.Services.Bootstrap;
 
 /// <summary>Creates what a new user starts with on their first sign-in.</summary>
 /// <remarks>

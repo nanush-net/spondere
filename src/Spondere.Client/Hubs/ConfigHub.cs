@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Spondere.Client.Services;
+using Spondere.Client.Services.Config;
 using Spondere.Core.Config;
 
 namespace Spondere.Client.Hubs;

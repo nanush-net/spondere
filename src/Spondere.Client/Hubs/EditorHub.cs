@@ -6,6 +6,8 @@ using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Projections;
 using Spondere.Client.Projections;
 using Spondere.Client.Services;
+using Spondere.Client.Services.Config;
+using Spondere.Client.Services.Editor;
 using Spondere.Config;
 using Spondere.Core.Entities;
 using Spondere.Engine.Registries;

@@ -1,12 +1,11 @@
-using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Client.Events;
 using Spondere.Client.Projections;
-using Spondere.Core.Config;
+using Spondere.Client.Services.Entities;
 using Spondere.Core.Entities;
 using Spondere.Core.Events;
 
-namespace Spondere.Client.Services;
+namespace Spondere.Client.Services.Projections;
 
 /// <summary>The UI's seam onto projection state.</summary>
 /// <remarks>

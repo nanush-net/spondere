@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.SignalR;
 using Spondere.Client.Services;
+using Spondere.Client.Services.Entities;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Events;

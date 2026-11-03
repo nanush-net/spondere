@@ -3,6 +3,7 @@
 // gate, tools, and projections.
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication;
+using Spondere.Client;
 using Spondere.Client.Auth;
 using Spondere.Client.Configuration;
 using Spondere.Client.Endpoints;

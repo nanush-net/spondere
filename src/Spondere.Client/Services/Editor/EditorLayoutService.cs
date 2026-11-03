@@ -1,8 +1,7 @@
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
 using Spondere.Core.Persistence;
 
-namespace Spondere.Client.Services;
+namespace Spondere.Client.Services.Editor;
 
 /// <summary>Owns this device's editor layout file.</summary>
 public sealed class EditorLayoutService

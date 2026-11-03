@@ -1,14 +1,15 @@
-using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Types;
 using Spondere.Client.Hubs;
 using Spondere.Client.Projections;
+using Spondere.Client.Services.Entities;
+using Spondere.Client.Services.Pools;
 using Spondere.Config;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Persistence;
 using Spondere.Engine.Registries;
 
-namespace Spondere.Client.Services;
+namespace Spondere.Client.Services.Config;
 
 /// <summary>Orchestrates config surface extraction and instance profile updates.</summary>
 /// <remarks>
