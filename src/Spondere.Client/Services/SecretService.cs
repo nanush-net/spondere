@@ -17,9 +17,9 @@ namespace Spondere.Client.Services;
 /// hosts. The pool descriptor is the authority, and every pool mutation already resolves one.
 /// </para>
 /// <para>
-/// Each store seals a credential before it reaches its disk, but nothing authenticates the caller on the server
-/// side, and a server-scope credential crosses from this process to the server in the clear. Both hosts must stay
-/// on loopback.
+/// Each store seals a credential before it reaches its disk. The remote store reaches the server over TLS
+/// validated against the pinned certificate, and the server authenticates the caller by token and admin role,
+/// so a server-scope credential crosses the network protected in transit and is written only by an admin's client.
 /// </para>
 /// </remarks>
 public sealed class SecretService

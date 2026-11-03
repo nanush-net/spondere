@@ -14,8 +14,8 @@ namespace Spondere.Client.Server;
 /// and all it should have.
 /// </para>
 /// <para>
-/// This carries a provider key to the server in a request body with no transport security and no caller
-/// authentication. Do not point this client at a server outside the machine.
+/// This carries a provider key to the server in a request body over TLS validated against the pinned
+/// certificate, and the server writes it only for a caller authenticated by token and admin role.
 /// </para>
 /// </remarks>
 internal sealed class RemoteSecretStore : ISecretStore

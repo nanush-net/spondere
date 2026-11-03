@@ -27,6 +27,13 @@ ClientSettings settings = builder.Configuration
     .GetSection("Client")
     .Get<ClientSettings>()!;
 
+// The client-to-server hop is TLS with a pinned certificate, and the server never serves plaintext, so the
+// configured address must carry the https scheme. A settings file omitting it (or naming http://) would
+// otherwise send the auth token, and any server-scope credential, unencrypted and unvalidated. The scheme
+// is corrected rather than trusted, and the correction is logged after build so the settings file can be fixed.
+string configuredServerUrl = settings.ServerUrl;
+settings.ServerUrl = WithHttpsScheme(settings.ServerUrl);
+
 // Authentication. Every request is authenticated by the opaque session token the browser carries, whether it
 // arrives in the authorization header or, for a hub's WebSocket handshake, in the query string.
 builder.Services
@@ -60,6 +67,16 @@ builder.Services.AddProjectionService(action => action());
 builder.Services.AddRunService();
 
 WebApplication app = builder.Build();
+
+if (!string.Equals(configuredServerUrl, settings.ServerUrl, StringComparison.Ordinal))
+{
+    app.Logger.LogWarning(
+        "Client ServerUrl was '{ConfiguredUrl}', which lacks the https scheme. Corrected to '{ServerUrl}' "
+        + "for this run; the client-to-server hop is TLS with a pinned certificate, and the server never "
+        + "serves plaintext. Update the settings file to silence this warning.",
+        configuredServerUrl,
+        settings.ServerUrl);
+}
 
 // The browser hop carries no TLS. It never crosses a network - the browser runs on this machine and reaches a
 // loopback address - so there is no wire to protect and nothing to certify. That property is what makes plaintext
@@ -104,6 +121,41 @@ app.Services.GetRequiredService<EntityNotifier>().Start();
 app.Services.GetRequiredService<RunNotifier>().Start();
 
 app.Run();
+
+/// <summary>Applies the https scheme to a configured server address that lacks it.</summary>
+/// <remarks>
+/// Three cases: an address already naming https passes through; one naming http has its scheme replaced,
+/// because nothing on the far end can serve plaintext; an address naming no scheme has https prepended,
+/// which covers the common omission of the scheme entirely. An address that still cannot be read as an
+/// absolute URI after correction is refused rather than passed on to fail deeper at transport build time.
+/// </remarks>
+/// <param name="url">The configured server address.</param>
+/// <returns>The address with the https scheme. Never null.</returns>
+/// <exception cref="InvalidOperationException">The configured address is not a usable server address.</exception>
+static string WithHttpsScheme(string url)
+{
+    if (string.IsNullOrWhiteSpace(url))
+        throw new InvalidOperationException("Client ServerUrl is not configured.");
+
+    string trimmed = url.Trim();
+
+    if (trimmed.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+        return trimmed;
+
+    // The server only ever serves HTTPS, so an http:// address is a scheme mistake; the rest of the
+    // address is kept as written.
+    string corrected = trimmed.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+        ? string.Concat("https://", trimmed.AsSpan("http://".Length))
+        : $"https://{trimmed}";
+
+    // The transport accepts whatever lands here, so an address this correction could not rescue is
+    // refused with the reason, instead of a deep failure at the first connection.
+    if (!Uri.TryCreate(corrected, UriKind.Absolute, out Uri? address) || address.Authority.Length == 0)
+        throw new InvalidOperationException(
+            $"Client ServerUrl '{url}' is not a usable server address. Set it to 'https://<host>:<port>'.");
+
+    return corrected;
+}
 
 /// <summary>Refuses to start when the browser listener would be reachable from another machine.</summary>
 /// <param name="configuration">The application's configuration, which carries the listener addresses.</param>
