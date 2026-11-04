@@ -213,7 +213,7 @@ public sealed class ConfigService
         return new ConfigSurfaceDto(inputs, ToIssueDtos(outcome.Issues));
     }
 
-    private static ConfigInputDto ToInputDto(ConfigInput input) => new(
+    internal static ConfigInputDto ToInputDto(ConfigInput input) => new(
         input.Key,
         input.NodeId,
         input.NodeDisplayName,

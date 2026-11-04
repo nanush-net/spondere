@@ -103,6 +103,10 @@ app.UseAuthorization();
 // app shell instead of a status.
 app.MapClientAuthEndpoints();
 
+// Validation API. Read-only agent surface: runs the validation chains against sent or stored entities.
+// No auth and no store write - it validates, it never imports or runs. The loopback listener is the containment.
+app.MapValidationEndpoints();
+
 // Hub endpoints. Every hub requires a session: the browser has no business invoking one before it has signed in.
 app.MapHub<EntityHub>("/hubs/entity").RequireAuthorization();
 app.MapHub<RunHub>("/hubs/run").RequireAuthorization();
