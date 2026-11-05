@@ -18,7 +18,7 @@ internal sealed class GateCore : IGate
     private readonly Dictionary<Guid, TaskCompletionSource<GateHoldResolution>> _completions = [];
 
     /// <summary>Creates the gate over its evaluators and resolver seams.</summary>
-    /// <param name="evaluators">One evaluator per resource type; a duplicate resource type fails the composition.</param>
+    /// <param name="evaluators">One evaluator per resource type. The composition fails without the Tool evaluator. A duplicate resource type fails the composition.</param>
     /// <param name="mappingLookup">Resolves a tool name to its gate mapping, or null when the catalog does not know the tool.</param>
     /// <param name="userId">Resolved signed-in user's id, or null when no user is signed in.</param>
     /// <param name="projectId">Resolved project a stream acts within, or null when the stream has none.</param>
@@ -40,6 +40,10 @@ internal sealed class GateCore : IGate
                     nameof(evaluators));
         }
 
+        if (!byResource.ContainsKey(GateResourceTypes.Tool))
+            throw new InvalidOperationException(
+                "The gate requires a Tool evaluator; the composition is incomplete.");
+
         _evaluators = byResource;
         _mappingLookup = mappingLookup;
         _userId = userId;
@@ -56,7 +60,7 @@ internal sealed class GateCore : IGate
 
         GateRoutes routes = BuildRoutes(mapping);
 
-        foreach (string resource in routes.Order)
+        foreach (string resource in routes.ResourceTypes)
         {
             if (!_evaluators.ContainsKey(resource))
                 return DenyUnregisteredResource(request, resource);
@@ -72,19 +76,20 @@ internal sealed class GateCore : IGate
     /// <remarks>which evaluators does this tool call go to, in what order, and which parameters does each one look at?</remarks>
     private readonly struct GateRoutes
     {
-        /// <summary>The mapping's resource types, in first-appearance order.</summary>
-        internal readonly List<string> Order;
+        /// <summary>The mapping's resource types.</summary>
+        /// <remarks>The resource types are enumerated in first-appearance order. The order has no enforcement meaning - aggregation is order-independent, and every mapped evaluator always runs.</remarks>
+        internal readonly List<string> ResourceTypes;
 
         /// <summary>Each resource type's declared parameters.</summary>
-        internal readonly Dictionary<string, List<GateMapping>> Groups;
+        internal readonly Dictionary<string, List<GateMapping>> ParameterGroups;
 
         /// <summary>Creates the routing view of one tool mapping.</summary>
-        /// <param name="order">Resource types in first-appearance order.</param>
-        /// <param name="groups">Each resource type's declared parameters.</param>
-        internal GateRoutes(List<string> order, Dictionary<string, List<GateMapping>> groups)
+        /// <param name="resourceTypes">Resource types in first-appearance order.</param>
+        /// <param name="parameterGroups">Each resource type's declared parameters.</param>
+        internal GateRoutes(List<string> resourceTypes, Dictionary<string, List<GateMapping>> parameterGroups)
         {
-            Order = order;
-            Groups = groups;
+            ResourceTypes = resourceTypes;
+            ParameterGroups = parameterGroups;
         }
     }
 
@@ -93,22 +98,26 @@ internal sealed class GateCore : IGate
     /// <returns>Resource types in first-appearance order, each paired with its parameters. Never null.</returns>
     private static GateRoutes BuildRoutes(IReadOnlyList<GateMapping> mapping)
     {
-        List<string> order = [];
-        Dictionary<string, List<GateMapping>> groups = [];
+        List<string> resourceTypes = [];
+        Dictionary<string, List<GateMapping>> parameterGroups = [];
 
         foreach (GateMapping declared in mapping)
         {
-            if (!groups.TryGetValue(declared.Resource, out List<GateMapping>? group))
+            // The Tool evaluator runs unconditionally; a Tool declaration in a mapping is a defect in the tool definition.
+            if (declared.Resource == GateResourceTypes.Tool)
+                continue;
+
+            if (!parameterGroups.TryGetValue(declared.Resource, out List<GateMapping>? group))
             {
                 group = [];
-                groups[declared.Resource] = group;
-                order.Add(declared.Resource);
+                parameterGroups[declared.Resource] = group;
+                resourceTypes.Add(declared.Resource);
             }
 
             group.Add(declared);
         }
 
-        return new GateRoutes(order, groups);
+        return new GateRoutes(resourceTypes, parameterGroups);
     }
 
     /// <summary>Runs the evaluation cycle: pipeline, then hold-and-resolve while a hold re-emerges.</summary>
@@ -193,17 +202,16 @@ internal sealed class GateCore : IGate
     {
         List<GateEvaluatorResult> results = [];
 
-        if (_evaluators.TryGetValue(GateResourceTypes.Tool, out IGateEvaluator? toolEvaluator))
-        {
-            results.Add(await toolEvaluator.EvaluateAsync(
-                new GateEvaluatorInput(request, [], user, project, resolution), cancellationToken));
-        }
+        // The Tool evaluator always runs; the constructor guarantees it is registered.
+        IGateEvaluator toolEvaluator = _evaluators[GateResourceTypes.Tool];
+        results.Add(await toolEvaluator.EvaluateAsync(
+            new GateEvaluatorInput(request, [], user, project, resolution), cancellationToken));
 
-        foreach (string resource in routes.Order)
+        foreach (string resource in routes.ResourceTypes)
         {
             IGateEvaluator evaluator = _evaluators[resource];
             results.Add(await evaluator.EvaluateAsync(
-                new GateEvaluatorInput(request, routes.Groups[resource], user, project, resolution), cancellationToken));
+                new GateEvaluatorInput(request, routes.ParameterGroups[resource], user, project, resolution), cancellationToken));
         }
 
         return results;
