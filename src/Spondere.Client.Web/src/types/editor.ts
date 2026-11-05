@@ -16,6 +16,14 @@ export interface NodeDescriptorDto {
   valueFields: ValueFieldDto[];
   defaults: Record<string, unknown>; // the node's declared defaults, by input name
   isTrigger: boolean; // true when the node type can be bound to a projection control
+  emittedEvents: NodeEventDto[]; // the events on the node's declared surface; empty when it declares none
+}
+
+// One event on a node's declared event surface: the type name the projection
+// rules filter on, and the description shown to the user.
+export interface NodeEventDto {
+  type: string;
+  description: string;
 }
 
 // A value field is not a port: it carries no direction and no edge, so it

@@ -23,7 +23,8 @@ public sealed class StringTriggerNode : INode
             InputPorts:[],
             OutputPorts: [StringOut.ToDescriptor()],
             IsTrigger: true,
-            ValueFields: [Binding.ToDescriptor()]
+            ValueFields: [Binding.ToDescriptor()],
+            EmittedEvents: [SemanticEventTypes.Describe(SemanticEventTypes.TriggerInputReceived)]
             );
 
     public NodeDefaults? Defaults => null;

@@ -34,14 +34,23 @@ public sealed class LlmNode : INode
     public NodeDefaults? Defaults => null;
 
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares one input port, one output port, and the inference and content-stream capabilities. Never null.</value>
+    /// <value>Declares one input port, one output port, the inference and content-stream capabilities, and the events on its surface. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Spondere",
         Description: "Dispatches an inference request and streams the response.",
         InputPorts: [InferenceRequest.ToDescriptor()],
         OutputPorts: [InferenceResponse.ToDescriptor()],
-        Capabilities: Capability.Use<IInferenceDispatcher, IContentStream>());
+        Capabilities: Capability.Use<IInferenceDispatcher, IContentStream>(),
+        EmittedEvents:
+        [
+            SemanticEventTypes.Describe(SemanticEventTypes.InferenceStarted),
+            SemanticEventTypes.Describe(SemanticEventTypes.InferenceCompleted),
+            SemanticEventTypes.Describe(SemanticEventTypes.InferencePartial),
+            SemanticEventTypes.Describe(SemanticEventTypes.ThinkingStarted),
+            SemanticEventTypes.Describe(SemanticEventTypes.ThinkingCompleted),
+            SemanticEventTypes.Describe(SemanticEventTypes.ThinkingPartial),
+        ]);
 
     /// <summary>Dispatches the request and emits the run's inference events.</summary>
     /// <remarks>

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Projections;
@@ -161,7 +162,8 @@ public sealed class EditorHub : Hub
                 d.Descriptor.OutputPorts.Select(ToPortDto).ToList(),
                 (d.Descriptor.ValueFields ?? []).Select(ToValueFieldDto).ToList(),
                 ToDefaultsDto(_nodeRegistry.ResolveDefaults(d.NodeType)),
-                d.Descriptor.IsTrigger))
+                d.Descriptor.IsTrigger,
+                (d.Descriptor.EmittedEvents ?? []).Select(ToNodeEventDto).ToList()))
             .ToList();
 
         return Task.FromResult(new NodeDescriptorListDto(descriptors));
@@ -187,6 +189,9 @@ public sealed class EditorHub : Hub
 
         return Task.FromResult<IReadOnlyList<ProjectionDto>>(projections);
     }
+
+    /// <summary>Maps an event descriptor onto its wire type.</summary>
+    private static NodeEventDto ToNodeEventDto(NodeEventDescriptor e) => new(e.Type, e.Description);
 
     /// <summary>Maps a value field descriptor onto its wire type.</summary>
     private ValueFieldDto ToValueFieldDto(ValueFieldDescriptor field)

@@ -4,9 +4,8 @@ namespace Spondere.Abstractions.Events;
 /// <remarks>
 /// Semantic events are node-emitted and are the node author's choice; the engine never enumerates or
 /// enforces them. This class collects the names the built-in nodes emit and their consumers match on, so
-/// emitters and consumers share one source. A node declares its own names under its own prefix.
-/// Sibling to <see cref="StructuralEventTypes"/>: structural names are engine-emitted, semantic names are
-/// node-emitted.
+/// emitters and consumers share one source. Each event's display description lives here too, keyed by its
+/// name, so a node's descriptor entry references the event instead of restating its text.
 /// </remarks>
 public static class SemanticEventTypes
 {
@@ -46,4 +45,28 @@ public static class SemanticEventTypes
     /// <summary>Emitted when a tool call completes.</summary>
     /// <remarks>Dormant: no tool nodes exist yet. Declared so the extractor's item mapping has one source when tool extraction lands.</remarks>
     public const string ToolCallCompleted = "Spondere.ToolCallCompleted";
+
+    /// <summary>The built-in events' display descriptions, keyed by type name.</summary>
+    /// <value>One entry per event this class names. A node's descriptor takes its entry through <see cref="Describe"/>, so an event's name and description have one source. Never null.</value>
+    public static IReadOnlyDictionary<string, string> Descriptions { get; } = new Dictionary<string, string>
+    {
+        [TriggerInputReceived] = "Trigger input entered the graph.",
+        [InferenceStarted] = "Inference is being dispatched.",
+        [InferenceCompleted] = "Inference completed; carries the response content.",
+        [InferencePartial] = "Response content that streamed before an abort or a failure.",
+        [ThinkingStarted] = "A thinking trace started streaming.",
+        [ThinkingCompleted] = "Thinking trace completed; carries the reasoning content.",
+        [ThinkingPartial] = "Thinking content that streamed before an abort or a failure.",
+        [VariableWritten] = "A named variable was written; carries the value's content.",
+        [VariableRead] = "A named variable was read; carries the write's sequence number and content.",
+        [ToolCallRequested] = "A tool call was requested.",
+        [ToolCallCompleted] = "A tool call completed.",
+    };
+
+    /// <summary>Builds the descriptor entry for one built-in event.</summary>
+    /// <remarks>A node's descriptor takes its entries here rather than restating the description text, so each event's name and description have one source.</remarks>
+    /// <param name="type">The event's type name, one of this class's constants.</param>
+    /// <returns>The entry the node's descriptor declares.</returns>
+    /// <exception cref="KeyNotFoundException">The type name has no description entry.</exception>
+    public static NodeEventDescriptor Describe(string type) => new(type, Descriptions[type]);
 }

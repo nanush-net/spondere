@@ -23,7 +23,7 @@ public sealed class TriggerNode : INode
         tooltip: "The activation emitted when the bound trigger definition fires");
 
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares no input port, one output port, the trigger mark, and one value field. Never null.</value>
+    /// <value>Declares no input port, one output port, the trigger mark, one value field, and the trigger-input event on its surface. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Triggers",
@@ -31,7 +31,8 @@ public sealed class TriggerNode : INode
         InputPorts: [],
         OutputPorts: [ActivationSignalOut.ToDescriptor()],
         IsTrigger: true,
-        ValueFields: [Binding.ToDescriptor()]);
+        ValueFields: [Binding.ToDescriptor()],
+        EmittedEvents: [SemanticEventTypes.Describe(SemanticEventTypes.TriggerInputReceived)]);
 
     /// <summary>The node author's default values for free-form inputs.</summary>
     /// <value>Always null. The node's default lives on the value field.</value>

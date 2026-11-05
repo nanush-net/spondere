@@ -33,8 +33,13 @@ public sealed record ValueFieldDto(
     TypeDefinitionDto? TypeDefinition,
     JsonElement? DefaultValue);
 
+/// <summary>One event on a node's declared event surface, on the wire.</summary>
+public sealed record NodeEventDto(
+    string Type,
+    string Description);
+
 /// <summary>A node type's descriptor on the wire.</summary>
-/// <remarks>The declared defaults ride along so the inspector can show the value a node inherits before the graph author sets one.</remarks>
+/// <remarks>The declared defaults ride along so the inspector can show the value a node inherits before the graph author sets one. The emitted events ride along so the projection builder can offer every available event without knowing the nodes' code.</remarks>
 public sealed record NodeDescriptorDto(
     string NodeType,
     string Category,
@@ -43,7 +48,8 @@ public sealed record NodeDescriptorDto(
     IReadOnlyList<PortDescriptorDto> OutputPorts,
     IReadOnlyList<ValueFieldDto> ValueFields,
     IReadOnlyDictionary<string, JsonElement> Defaults,
-    bool IsTrigger);
+    bool IsTrigger,
+    IReadOnlyList<NodeEventDto> EmittedEvents);
 
 /// <summary>A projection input control on the wire.</summary>
 /// <remarks>The identity a control trigger binding names, with the payload type its bound node must carry.</remarks>

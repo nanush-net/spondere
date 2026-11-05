@@ -31,6 +31,7 @@ using Spondere.Engine.Registries;
 using Spondere.Engine.Runtime;
 using Spondere.Inference;
 using Spondere.Nodes;
+using Spondere.Nodes.VariableNodes;
 
 namespace Spondere.Client;
 
