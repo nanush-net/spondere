@@ -5,6 +5,7 @@ using Spondere.Client.Auth;
 using Spondere.Client.Configuration;
 using Spondere.Client.Events;
 using Spondere.Client.FileSystem;
+using Spondere.Client.Gate;
 using Spondere.Client.Hubs;
 using Spondere.Client.Policy;
 using Spondere.Client.PoolTypes;
@@ -57,6 +58,7 @@ internal static class ClientServiceCollectionExtensions
         AddPoolServices(services);
         AddSecretServices(services);
         AddProjectLocationServices(services);
+        AddGate(services);
         AddPathPicker(services);
         AddLocalFileServices(services);
         AddTemplateBootstrap(services);
@@ -178,6 +180,24 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<ClientDataLayout>()));
 
         services.AddSingleton<Func<Guid?>>(sp => () => sp.GetRequiredService<AuthService>().GetUserId());
+    }
+
+    /// <summary>Registers the gate and its evaluators.</summary>
+    /// <remarks>
+    /// One evaluator per resource type registers at composition; a duplicate resource type fails here rather than
+    /// at the first call that routes to it. The mapping lookup, project resolution, and hold procedure have no
+    /// producer yet, so their seams start as placeholders that fail loudly - the tool catalog, the project
+    /// resolution, and the hold procedure land them.
+    /// </remarks>
+    /// <param name="services">The service collection to add to.</param>
+    private static void AddGate(IServiceCollection services)
+    {
+        services.AddSingleton(sp => new GateCore(
+            [], // placeholder: the evaluator set registers as its evaluators land, starting with the path evaluator
+            toolName => null, // placeholder: the tool catalog lands with the tool definition model
+            () => sp.GetRequiredService<AuthService>().GetUserId(),
+            streamId => throw new NotImplementedException(), // placeholder: project resolution lands with the stream entity's project reference
+            (request, cancellationToken) => throw new NotImplementedException())); // placeholder: the hold procedure lands with the modal hook
     }
 
     /// <summary>Registers the path picker for this platform.</summary>
