@@ -97,7 +97,7 @@ public interface IFileSystemAccess : ICapability
     Task<FileSystemTransferResult> CopyAsync(
         string fromPath, string toPath, bool recursive = false, CancellationToken cancellationToken = default);
 
-    /// <summary>move a file or directory into an archive folder.</summary>
+    /// <summary>Packs a file or directory into an archive file; the source stays in place.</summary>
     /// <param name="path">Path to pack.</param>
     /// <param name="archivePath">Destination path of the archive file. An existing destination file is overwritten.</param>
     /// <param name="cancellationToken">Cancels the packing.</param>

@@ -25,6 +25,7 @@ internal sealed partial class FileSystemAccess
     }
 
     /// <summary>Packs one file as a single archive entry.</summary>
+    /// <remarks>The source file is copied into the archive and stays in place; nothing is moved or removed.</remarks>
     /// <param name="filePath">The archive-permitted file to pack.</param>
     /// <param name="archivePath">Destination path of the archive file.</param>
     /// <param name="cancellationToken">Cancels the packing.</param>
@@ -44,6 +45,7 @@ internal sealed partial class FileSystemAccess
     }
 
     /// <summary>Packs a directory recursively, its name as the root folder inside the archive.</summary>
+    /// <remarks>The source tree is copied into the archive and stays in place; nothing is moved or removed.</remarks>
     /// <param name="directoryPath">The archive-permitted directory to pack.</param>
     /// <param name="archivePath">Destination path of the archive file.</param>
     /// <param name="cancellationToken">Cancels the packing.</param>
