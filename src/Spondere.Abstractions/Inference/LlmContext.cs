@@ -15,7 +15,7 @@ public sealed record LlmContext : IGraphType
     public required IReadOnlyList<LlmContextRun> Runs { get; init; }
 
     /// <summary>The type metadata for the context window.</summary>
-    public static TypeDefinition TypeDefinition =>
+    public static GraphTypeDefinition GraphTypeDefinition =>
         new()
         {
             ClrType = typeof(LlmContext),

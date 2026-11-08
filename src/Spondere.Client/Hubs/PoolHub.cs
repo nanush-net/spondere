@@ -15,18 +15,18 @@ public sealed class PoolHub : Hub
 {
     private readonly PoolService _poolService;
     private readonly SecretService _secrets;
-    private readonly TypeRegistry _typeRegistry;
+    private readonly GraphTypeRegistry _graphTypeRegistry;
     private readonly IInferenceAdapterRegistry _adapterRegistry;
 
     public PoolHub(
         PoolService poolService,
         SecretService secrets,
-        TypeRegistry typeRegistry,
+        GraphTypeRegistry graphTypeRegistry,
         IInferenceAdapterRegistry adapterRegistry)
     {
         _poolService = poolService;
         _secrets = secrets;
-        _typeRegistry = typeRegistry;
+        _graphTypeRegistry = graphTypeRegistry;
         _adapterRegistry = adapterRegistry;
     }
 
@@ -34,10 +34,10 @@ public sealed class PoolHub : Hub
     public Task<IReadOnlyList<PoolTypeSummaryDto>> GetPoolTypes()
     {
         // The definition is resolved once per type: the entry fields and the id placeholder both come from it.
-        IReadOnlyList<PoolTypeSummaryDto> types = _typeRegistry.GetPoolEligibleTypes()
+        IReadOnlyList<PoolTypeSummaryDto> types = _graphTypeRegistry.GetPoolEligibleTypes()
             .Select(type =>
             {
-                IPoolTypeDefinition? definition = _typeRegistry.ResolvePoolTypeDefinition(type.TypeName);
+                IPoolTypeDefinition? definition = _graphTypeRegistry.ResolvePoolTypeDefinition(type.TypeName);
 
                 return new PoolTypeSummaryDto(
                     type.TypeName,

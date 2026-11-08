@@ -30,7 +30,7 @@ public sealed record ConfigInput
     public string TypeName { get; }
 
     /// <summary>The port type's metadata.</summary>
-    public TypeDefinition TypeDefinition { get; }
+    public GraphTypeDefinition GraphTypeDefinition { get; }
 
     /// <summary>Whether the node requires a value on the input.</summary>
     /// <value>Read from the port descriptor.</value>
@@ -65,7 +65,7 @@ public sealed record ConfigInput
     /// <param name="nodeDisplayName">Display name of the node, falling back to the node type.</param>
     /// <param name="inputName">Input port name.</param>
     /// <param name="typeName">Port type name.</param>
-    /// <param name="typeDefinition">Port type metadata.</param>
+    /// <param name="graphTypeDefinition">Port type metadata.</param>
     /// <param name="required">Whether the node requires a value on the input.</param>
     /// <param name="nodeDefaultValue">Node's declared default, or null.</param>
     /// <param name="graphDefaultValue">Graph author's default, or null.</param>
@@ -77,7 +77,7 @@ public sealed record ConfigInput
         string nodeDisplayName,
         string inputName,
         string typeName,
-        TypeDefinition typeDefinition,
+        GraphTypeDefinition graphTypeDefinition,
         bool required,
         JsonElement? nodeDefaultValue,
         JsonElement? graphDefaultValue,
@@ -89,7 +89,7 @@ public sealed record ConfigInput
         NodeDisplayName = nodeDisplayName;
         InputName = inputName;
         TypeName = typeName;
-        TypeDefinition = typeDefinition;
+        GraphTypeDefinition = graphTypeDefinition;
         Required = required;
         NodeDefaultValue = nodeDefaultValue;
         GraphDefaultValue = graphDefaultValue;

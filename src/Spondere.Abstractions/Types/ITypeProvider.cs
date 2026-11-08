@@ -8,7 +8,7 @@ namespace Spondere.Abstractions.Types;
 public interface ITypeProvider
 {
     /// <summary>The type's metadata.</summary>
-    TypeDefinition Definition { get; }
+    GraphTypeDefinition Definition { get; }
 
     /// <summary>The type's pool definition.</summary>
     /// <value>The definition for a pool type, or null for a free-form type, which needs no validation.</value>

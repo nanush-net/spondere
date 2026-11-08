@@ -132,7 +132,7 @@ public static class ClientServiceCollectionExtensions
         services.AddSingleton(sp => new PoolService(
             sp.GetRequiredService<FilePoolStore>(),
             sp.GetRequiredService<RemotePoolStore>(),
-            sp.GetRequiredService<TypeRegistry>(),
+            sp.GetRequiredService<GraphTypeRegistry>(),
             sp.GetRequiredService<SecretService>()));
     }
 
@@ -239,7 +239,7 @@ public static class ClientServiceCollectionExtensions
         services.AddSingleton(sp => new ConfigService(
             sp.GetRequiredService<EntityService>(),
             sp.GetRequiredService<NodeRegistry>(),
-            sp.GetRequiredService<TypeRegistry>(),
+            sp.GetRequiredService<GraphTypeRegistry>(),
             sp.GetRequiredService<PoolService>(),
             sp.GetRequiredService<ProjectionDefinitionRegistry>(),
             sp.GetRequiredService<ILogger<ConfigService>>()));
@@ -359,30 +359,30 @@ public static class ClientServiceCollectionExtensions
 
         services.AddSingleton(sp =>
         {
-            TypeRegistry typeRegistry = new();
+            GraphTypeRegistry graphTypeRegistry = new();
 
-            typeRegistry.Register<ModelRef>();
-            typeRegistry.Register<EndpointRef>();
-            typeRegistry.Register<SystemPrompt>();
-            typeRegistry.Register<UserMessage>();
-            typeRegistry.Register<LlmInferenceResponse>();
-            typeRegistry.Register<LlmContext>();
-            typeRegistry.Register<LlmInferenceRequest>();
-            typeRegistry.Register<InferenceParameters>();
-            typeRegistry.Register<BoolFlag>();
-            typeRegistry.Register<Payload>();
-            typeRegistry.Register<TriggerRef>();
-            typeRegistry.Register<StringValue>();
-            typeRegistry.Register<IntValue>();
-            typeRegistry.Register<ActivationSignal>();
-            typeRegistry.Register<VariableName>();
+            graphTypeRegistry.Register<ModelRef>();
+            graphTypeRegistry.Register<EndpointRef>();
+            graphTypeRegistry.Register<SystemPrompt>();
+            graphTypeRegistry.Register<UserMessage>();
+            graphTypeRegistry.Register<LlmInferenceResponse>();
+            graphTypeRegistry.Register<LlmContext>();
+            graphTypeRegistry.Register<LlmInferenceRequest>();
+            graphTypeRegistry.Register<InferenceParameters>();
+            graphTypeRegistry.Register<BoolFlag>();
+            graphTypeRegistry.Register<Payload>();
+            graphTypeRegistry.Register<TriggerRef>();
+            graphTypeRegistry.Register<StringValue>();
+            graphTypeRegistry.Register<IntValue>();
+            graphTypeRegistry.Register<ActivationSignal>();
+            graphTypeRegistry.Register<VariableName>();
 
-            typeRegistry.RegisterValidator<ModelRef>(new ModelPoolTypeDefinition());
-            typeRegistry.RegisterValidator<EndpointRef>(new EndpointPoolTypeDefinition());
-            typeRegistry.RegisterValidator<TriggerRef>(new TriggerRefPoolTypeDefinition());
-            typeRegistry.RegisterValidator<StringValue>(new StringValuePoolTypeDefinition());
-            typeRegistry.RegisterValidator<SystemPrompt>(new SystemPromptPoolTypeDefinition());
-            return typeRegistry;
+            graphTypeRegistry.RegisterValidator<ModelRef>(new ModelPoolTypeDefinition());
+            graphTypeRegistry.RegisterValidator<EndpointRef>(new EndpointPoolTypeDefinition());
+            graphTypeRegistry.RegisterValidator<TriggerRef>(new TriggerRefPoolTypeDefinition());
+            graphTypeRegistry.RegisterValidator<StringValue>(new StringValuePoolTypeDefinition());
+            graphTypeRegistry.RegisterValidator<SystemPrompt>(new SystemPromptPoolTypeDefinition());
+            return graphTypeRegistry;
         });
 
         services.AddSingleton(sp =>
@@ -476,7 +476,7 @@ public static class ClientServiceCollectionExtensions
             sp.GetRequiredService<ProjectionService>(),
             sp.GetRequiredService<NodeRegistry>(),
             sp.GetRequiredService<CapabilityRegistry>(),
-            sp.GetRequiredService<TypeRegistry>(),
+            sp.GetRequiredService<GraphTypeRegistry>(),
             sp.GetRequiredService<TriggerRouter>(),
             sp.GetRequiredService<PoolService>(),
             sp.GetRequiredService<StreamConfigService>(),

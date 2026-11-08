@@ -19,7 +19,7 @@ public sealed record StringValue : IGraphType, IPoolReference
     public string PoolEntryId { get; init; } = "";
 
     /// <summary>The type metadata for the string.</summary>
-    public static TypeDefinition TypeDefinition =>
+    public static GraphTypeDefinition GraphTypeDefinition =>
         new()
         {
             ClrType = typeof(StringValue),

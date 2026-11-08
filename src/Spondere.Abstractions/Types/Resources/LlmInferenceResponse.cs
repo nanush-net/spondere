@@ -11,7 +11,7 @@ public sealed record LlmInferenceResponse : IGraphType
     public required string Text { get; init; }
 
     /// <summary>The type metadata for the response.</summary>
-    public static TypeDefinition TypeDefinition =>
+    public static GraphTypeDefinition GraphTypeDefinition =>
         new()
         {
             ClrType = typeof(LlmInferenceResponse),

@@ -23,7 +23,7 @@ public sealed class EditorHub : Hub
     private readonly CrashDraftService _crashDraftService;
     private readonly EditorLayoutService _editorLayoutService;
     private readonly NodeRegistry _nodeRegistry;
-    private readonly TypeRegistry _typeRegistry;
+    private readonly GraphTypeRegistry _graphTypeRegistry;
     private readonly ProjectionDefinitionRegistry _projectionDefinitionRegistry;
     private readonly ILogger<EditorHub> _logger;
 
@@ -31,14 +31,14 @@ public sealed class EditorHub : Hub
         CrashDraftService crashDraftService,
         EditorLayoutService editorLayoutService,
         NodeRegistry nodeRegistry,
-        TypeRegistry typeRegistry,
+        GraphTypeRegistry graphTypeRegistry,
         ProjectionDefinitionRegistry projectionDefinitionRegistry,
         ILogger<EditorHub> logger)
     {
         _crashDraftService = crashDraftService;
         _editorLayoutService = editorLayoutService;
         _nodeRegistry = nodeRegistry;
-        _typeRegistry = typeRegistry;
+        _graphTypeRegistry = graphTypeRegistry;
         _projectionDefinitionRegistry = projectionDefinitionRegistry;
         _logger = logger;
     }
@@ -50,7 +50,7 @@ public sealed class EditorHub : Hub
             archetype.Graph.Nodes,
             archetype.Graph.Edges,
             _nodeRegistry,
-            _typeRegistry,
+            _graphTypeRegistry,
             archetype.Graph.Variables,
             archetype.Projections,
             archetype.ControlTriggerBindings,
@@ -73,7 +73,7 @@ public sealed class EditorHub : Hub
             archetype.Graph.Nodes,
             archetype.Graph.Edges,
             _nodeRegistry,
-            _typeRegistry,
+            _graphTypeRegistry,
             archetype.Graph.Variables,
             archetype.Projections,
             archetype.ControlTriggerBindings,
@@ -197,8 +197,8 @@ public sealed class EditorHub : Hub
     private ValueFieldDto ToValueFieldDto(ValueFieldDescriptor field)
     {
         TypeDefinitionDto? typeDefinition = null;
-        if (_typeRegistry.HasDefinition(field.TypeName))
-            typeDefinition = ConfigService.ToTypeDefinitionDto(_typeRegistry.ResolveDefinition(field.TypeName));
+        if (_graphTypeRegistry.HasDefinition(field.TypeName))
+            typeDefinition = ConfigService.ToTypeDefinitionDto(_graphTypeRegistry.ResolveDefinition(field.TypeName));
 
         return new ValueFieldDto(
             field.Name,
@@ -219,8 +219,8 @@ public sealed class EditorHub : Hub
     private PortDescriptorDto ToPortDto(PortDescriptor p)
     {
         TypeDefinitionDto? typeDefinition = null;
-        if (_typeRegistry.HasDefinition(p.TypeName))
-            typeDefinition = ConfigService.ToTypeDefinitionDto(_typeRegistry.ResolveDefinition(p.TypeName));
+        if (_graphTypeRegistry.HasDefinition(p.TypeName))
+            typeDefinition = ConfigService.ToTypeDefinitionDto(_graphTypeRegistry.ResolveDefinition(p.TypeName));
 
         return new PortDescriptorDto(
             p.Name,

@@ -38,7 +38,7 @@ internal static class TemplateBootLoader
     /// </remarks>
     /// <param name="entityService">The service that creates the entities.</param>
     /// <param name="nodeRegistry">Registry the template graphs validate against.</param>
-    /// <param name="typeRegistry">Registry the config surfaces resolve against.</param>
+    /// <param name="graphTypeRegistry">Registry the config surfaces resolve against.</param>
     /// <param name="projectionDefinitionRegistry">Registry the control descriptors resolve from.</param>
     /// <param name="templatesRoot">Directory the template files live under.</param>
     /// <param name="logger">Logger for the bootstrap outcome.</param>
@@ -46,7 +46,7 @@ internal static class TemplateBootLoader
     internal static async Task EnsureTemplatesAsync(
         EntityService entityService,
         NodeRegistry nodeRegistry,
-        TypeRegistry typeRegistry,
+        GraphTypeRegistry graphTypeRegistry,
         ProjectionDefinitionRegistry projectionDefinitionRegistry,
         string templatesRoot,
         ILogger logger,
@@ -78,7 +78,7 @@ internal static class TemplateBootLoader
                 archetypePath,
                 entityService,
                 nodeRegistry,
-                typeRegistry,
+                graphTypeRegistry,
                 projectionDefinitionRegistry,
                 logger,
                 cancellationToken);
@@ -174,7 +174,7 @@ internal static class TemplateBootLoader
     /// <param name="archetypePath">Path of the template's archetype file.</param>
     /// <param name="entityService">The service that creates the entities.</param>
     /// <param name="nodeRegistry">Registry the template graph validates against.</param>
-    /// <param name="typeRegistry">Registry the config surface resolves against.</param>
+    /// <param name="graphTypeRegistry">Registry the config surface resolves against.</param>
     /// <param name="projectionDefinitionRegistry">Registry the control descriptors resolve from.</param>
     /// <param name="logger">Logger for the template outcome.</param>
     /// <param name="cancellationToken">Cancels the load.</param>
@@ -182,7 +182,7 @@ internal static class TemplateBootLoader
         string archetypePath,
         EntityService entityService,
         NodeRegistry nodeRegistry,
-        TypeRegistry typeRegistry,
+        GraphTypeRegistry graphTypeRegistry,
         ProjectionDefinitionRegistry projectionDefinitionRegistry,
         ILogger logger,
         CancellationToken cancellationToken)
@@ -211,7 +211,7 @@ internal static class TemplateBootLoader
             templateArchetype.Graph.Nodes,
             templateArchetype.Graph.Edges,
             nodeRegistry,
-            typeRegistry,
+            graphTypeRegistry,
             templateArchetype.Graph.Variables ?? [],
             templateArchetype.Projections,
             templateArchetype.ControlTriggerBindings,
@@ -228,7 +228,7 @@ internal static class TemplateBootLoader
         ExtractionOutcome extraction = ConfigSurfaceExtractor.Extract(
             validated.ArchetypeGraph,
             nodeRegistry,
-            typeRegistry,
+            graphTypeRegistry,
             templateArchetype.ControlTriggerBindings,
             projectionDefinitionRegistry.GetControlsByProjectionId(),
             templateArchetype.Projections);

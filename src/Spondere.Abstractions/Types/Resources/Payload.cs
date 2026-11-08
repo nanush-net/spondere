@@ -13,7 +13,7 @@ public sealed record Payload : IGraphType
     public object? Data { get; init; }
 
     /// <summary>The type metadata for the payload.</summary>
-    public static TypeDefinition TypeDefinition =>
+    public static GraphTypeDefinition GraphTypeDefinition =>
         new()
         {
             ClrType = typeof(Payload),

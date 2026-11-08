@@ -9,7 +9,7 @@ namespace Spondere.Abstractions.Types.Resources;
 public sealed record ActivationSignal : IGraphType
 {
     /// <summary>The type metadata for the signal.</summary>
-    public static TypeDefinition TypeDefinition => new()
+    public static GraphTypeDefinition GraphTypeDefinition => new()
     {
         ClrType = typeof(ActivationSignal),
         SupportsPool = false,

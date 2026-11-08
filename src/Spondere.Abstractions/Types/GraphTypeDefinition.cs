@@ -9,7 +9,7 @@ namespace Spondere.Abstractions.Types;
 /// Surfacing is derived from the two value-kind flags rather than declared, so a declaration cannot
 /// disagree with the value kinds it carries.
 /// </remarks>
-public sealed record TypeDefinition
+public sealed record GraphTypeDefinition
 {
     /// <summary>The CLR type the definition describes.</summary>
     public required Type ClrType { get; init; }

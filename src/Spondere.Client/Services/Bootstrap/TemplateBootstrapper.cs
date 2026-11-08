@@ -22,7 +22,7 @@ internal sealed class TemplateBootstrapper : BackgroundService
     private readonly AuthService _auth;
     private readonly EntityService _entities;
     private readonly NodeRegistry _nodeRegistry;
-    private readonly TypeRegistry _typeRegistry;
+    private readonly GraphTypeRegistry _graphTypeRegistry;
     private readonly ProjectionDefinitionRegistry _projectionDefinitions;
     private readonly IHostEnvironment _environment;
     private readonly ILogger<TemplateBootstrapper> _logger;
@@ -33,7 +33,7 @@ internal sealed class TemplateBootstrapper : BackgroundService
         AuthService auth,
         EntityService entities,
         NodeRegistry nodeRegistry,
-        TypeRegistry typeRegistry,
+        GraphTypeRegistry graphTypeRegistry,
         ProjectionDefinitionRegistry projectionDefinitions,
         IHostEnvironment environment,
         ILogger<TemplateBootstrapper> logger)
@@ -41,7 +41,7 @@ internal sealed class TemplateBootstrapper : BackgroundService
         _auth = auth;
         _entities = entities;
         _nodeRegistry = nodeRegistry;
-        _typeRegistry = typeRegistry;
+        _graphTypeRegistry = graphTypeRegistry;
         _projectionDefinitions = projectionDefinitions;
         _environment = environment;
         _logger = logger;
@@ -90,7 +90,7 @@ internal sealed class TemplateBootstrapper : BackgroundService
             await TemplateBootLoader.EnsureTemplatesAsync(
                 _entities,
                 _nodeRegistry,
-                _typeRegistry,
+                _graphTypeRegistry,
                 _projectionDefinitions,
                 templatesRoot,
                 _logger,

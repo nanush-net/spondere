@@ -22,31 +22,31 @@ internal static class ConfigValueKindChecks
     /// </remarks>
     /// <param name="node">The node to check.</param>
     /// <param name="descriptor">The node type's descriptor.</param>
-    /// <param name="typeRegistry">The registry the port types resolve against.</param>
+    /// <param name="graphTypeRegistry">The registry the port types resolve against.</param>
     /// <returns>One issue per input whose config choices do not fit its type. Empty when every input fits.</returns>
     internal static IReadOnlyList<ValidationIssue> CheckConfigValueKinds(
         GraphNode node,
         NodeDescriptor descriptor,
-        TypeRegistry typeRegistry)
+        GraphTypeRegistry graphTypeRegistry)
     {
         List<ValidationIssue> issues = [];
 
         foreach (PortDescriptor port in descriptor.InputPorts)
         {
-            if (!typeRegistry.HasDefinition(port.TypeName))
+            if (!graphTypeRegistry.HasDefinition(port.TypeName))
                 continue;
 
-            ValidationIssue? issue = CheckConfigValueKind(node, port, typeRegistry.ResolveDefinition(port.TypeName));
+            ValidationIssue? issue = CheckConfigValueKind(node, port, graphTypeRegistry.ResolveDefinition(port.TypeName));
             if (issue is not null)
                 issues.Add(issue);
         }
 
         foreach (ValueFieldDescriptor field in descriptor.ValueFields ?? [])
         {
-            if (!typeRegistry.HasDefinition(field.TypeName))
+            if (!graphTypeRegistry.HasDefinition(field.TypeName))
                 continue;
 
-            ValidationIssue? issue = CheckValueFieldConfigValueKind(node, field, typeRegistry.ResolveDefinition(field.TypeName));
+            ValidationIssue? issue = CheckValueFieldConfigValueKind(node, field, graphTypeRegistry.ResolveDefinition(field.TypeName));
             if (issue is not null)
                 issues.Add(issue);
         }
@@ -65,14 +65,14 @@ internal static class ConfigValueKindChecks
     /// </remarks>
     /// <param name="node">The node the field belongs to.</param>
     /// <param name="field">The value field to check.</param>
-    /// <param name="typeDefinition">The field type's metadata.</param>
+    /// <param name="graphTypeDefinition">The field type's metadata.</param>
     /// <returns>An issue naming the mismatched choice, or null when the field fits its type.</returns>
     internal static ValidationIssue? CheckValueFieldConfigValueKind(
         GraphNode node,
         ValueFieldDescriptor field,
-        TypeDefinition typeDefinition)
+        GraphTypeDefinition graphTypeDefinition)
     {
-        if (!typeDefinition.IsSurfaced)
+        if (!graphTypeDefinition.IsSurfaced)
         {
             return new ValidationIssue(
                 "config-value-kind",
@@ -81,7 +81,7 @@ internal static class ConfigValueKindChecks
                 "Remove the value field, or use a type that carries a pool reference or an embedded value.");
         }
 
-        if (typeDefinition.IsGraphOnly && node.Config?.SurfacedInputs.Contains(field.Name) == true)
+        if (graphTypeDefinition.IsGraphOnly && node.Config?.SurfacedInputs.Contains(field.Name) == true)
         {
             return new ValidationIssue(
                 "config-value-kind",
@@ -101,14 +101,14 @@ internal static class ConfigValueKindChecks
     /// </remarks>
     /// <param name="node">The node the input belongs to.</param>
     /// <param name="port">The input port to check.</param>
-    /// <param name="typeDefinition">The port type's metadata.</param>
+    /// <param name="graphTypeDefinition">The port type's metadata.</param>
     /// <returns>An issue naming the mismatched choice, or null when the choice fits the type.</returns>
-    internal static ValidationIssue? CheckConfigValueKind(GraphNode node, PortDescriptor port, TypeDefinition typeDefinition)
+    internal static ValidationIssue? CheckConfigValueKind(GraphNode node, PortDescriptor port, GraphTypeDefinition graphTypeDefinition)
     {
         bool hasAuthorValue = node.Config?.Values.ContainsKey(port.Name) == true;
         bool authorSurfaced = node.Config?.SurfacedInputs.Contains(port.Name) == true;
 
-        if (!typeDefinition.IsSurfaced && hasAuthorValue)
+        if (!graphTypeDefinition.IsSurfaced && hasAuthorValue)
         {
             return new ValidationIssue(
                 "config-value-kind",
@@ -117,7 +117,7 @@ internal static class ConfigValueKindChecks
                 "Remove the value from the node config; this input is supplied by its port.");
         }
 
-        if (typeDefinition.SupportsPool && authorSurfaced)
+        if (graphTypeDefinition.SupportsPool && authorSurfaced)
         {
             return new ValidationIssue(
                 "config-value-kind",
@@ -126,7 +126,7 @@ internal static class ConfigValueKindChecks
                 "Remove the input from the node's surfaced inputs; a pool input surfaces without being flagged.");
         }
 
-        if (typeDefinition.IsGraphOnly && authorSurfaced)
+        if (graphTypeDefinition.IsGraphOnly && authorSurfaced)
         {
             return new ValidationIssue(
                 "config-value-kind",

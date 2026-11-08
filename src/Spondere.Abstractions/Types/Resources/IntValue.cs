@@ -13,7 +13,7 @@ public sealed record IntValue : IGraphType
     public int Value { get; init; }
 
     /// <summary>The type metadata for the number.</summary>
-    public static TypeDefinition TypeDefinition =>
+    public static GraphTypeDefinition GraphTypeDefinition =>
         new()
         {
             ClrType = typeof(IntValue),

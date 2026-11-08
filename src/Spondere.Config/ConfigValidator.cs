@@ -124,26 +124,26 @@ internal sealed class ConfigValidator
         List<ConfigIssue> issues,
         CancellationToken cancellationToken)
     {
-        foreach (ConfigInput input in surface.Inputs.Where(i => i.TypeDefinition.SupportsPool))
+        foreach (ConfigInput input in surface.Inputs.Where(i => i.GraphTypeDefinition.SupportsPool))
         {
             // A claimed input is never configured, so its pool is never consulted.
             if (input.ControlBinding is not null)
                 continue;
 
             bool resolvesThroughPool =
-                !input.TypeDefinition.SupportsEmbedded || SourceOf(profile, input.Key) == ConfigSource.Pool;
+                !input.GraphTypeDefinition.SupportsEmbedded || SourceOf(profile, input.Key) == ConfigSource.Pool;
 
             if (!resolvesThroughPool)
                 continue;
 
             IReadOnlyList<PoolDescriptor> pools = await _poolEntryProvider.ListPoolsAsync(
-                input.TypeDefinition.TypeName, null, cancellationToken);
+                input.GraphTypeDefinition.TypeName, null, cancellationToken);
             if (pools.Count == 0)
             {
                 issues.Add(new ConfigIssue(
                     input.Key,
                     "no-pool-for-type",
-                    $"No pool exists for {input.TypeDefinition.TypeName}. Create a {input.TypeDefinition.TypeName} pool to configure this input."));
+                    $"No pool exists for {input.GraphTypeDefinition.TypeName}. Create a {input.GraphTypeDefinition.TypeName} pool to configure this input."));
             }
         }
     }

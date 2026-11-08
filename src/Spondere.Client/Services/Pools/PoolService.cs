@@ -16,7 +16,7 @@ public sealed class PoolService : IPoolEntryProvider
 {
     private readonly IPoolStore _localStore;
     private readonly IPoolStore _serverStore;
-    private readonly TypeRegistry _typeRegistry;
+    private readonly GraphTypeRegistry _graphTypeRegistry;
     private readonly SecretService _secrets;
 
     private readonly SemaphoreSlim _cacheLock = new(1, 1);
@@ -26,12 +26,12 @@ public sealed class PoolService : IPoolEntryProvider
     internal PoolService(
         IPoolStore localStore,
         IPoolStore serverStore,
-        TypeRegistry typeRegistry,
+        GraphTypeRegistry graphTypeRegistry,
         SecretService secrets)
     {
         _localStore = localStore;
         _serverStore = serverStore;
-        _typeRegistry = typeRegistry;
+        _graphTypeRegistry = graphTypeRegistry;
         _secrets = secrets;
     }
 
@@ -303,7 +303,7 @@ public sealed class PoolService : IPoolEntryProvider
         if (entry.Properties is null)
             return;
 
-        IPoolTypeDefinition? definition = _typeRegistry.ResolvePoolTypeDefinition(descriptor.TypeName);
+        IPoolTypeDefinition? definition = _graphTypeRegistry.ResolvePoolTypeDefinition(descriptor.TypeName);
         string? undeclared = entry.Properties.Keys
             .FirstOrDefault(key => definition?.IsDeclared(key) != true);
 

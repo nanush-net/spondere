@@ -20,7 +20,7 @@ public sealed record SystemPrompt : IGraphType, IPoolReference
     public string PoolEntryId { get; init; } = "";
 
     /// <summary>The type metadata for the prompt.</summary>
-    public static TypeDefinition TypeDefinition =>
+    public static GraphTypeDefinition GraphTypeDefinition =>
         new()
         {
             ClrType = typeof(SystemPrompt),

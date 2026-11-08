@@ -12,7 +12,7 @@ public sealed record TriggerRef : IGraphType, IPoolReference
     public required string PoolEntryId { get; init; }
 
     /// <summary>The type metadata for the reference.</summary>
-    public static TypeDefinition TypeDefinition =>
+    public static GraphTypeDefinition GraphTypeDefinition =>
         new()
         {
             ClrType = typeof(TriggerRef),

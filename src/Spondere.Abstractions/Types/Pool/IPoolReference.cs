@@ -5,7 +5,7 @@ namespace Spondere.Abstractions.Types;
 /// Every pool type implements this interface, which is what lets the config pipeline resolve a reference
 /// without knowing the type: the entry id is always read from the same member, so a new pool type needs no
 /// change to the picker, the definition base, or any other consumer.
-/// A type that declares <see cref="TypeDefinition.SupportsPool"/> must implement this interface.
+/// A type that declares <see cref="GraphTypeDefinition.SupportsPool"/> must implement this interface.
 /// </remarks>
 public interface IPoolReference
 {

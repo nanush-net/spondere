@@ -103,19 +103,19 @@ internal static class CheckRunners
     /// <remarks>An unregistered node type belongs to the registration check, so it is skipped here.</remarks>
     /// <param name="nodes">The graph's nodes.</param>
     /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
-    /// <param name="typeRegistry">The registry the port types resolve against.</param>
+    /// <param name="graphTypeRegistry">The registry the port types resolve against.</param>
     /// <returns>The first issue found, or null when the check passed.</returns>
     internal static ValidationIssue? RunConfigValueKind(
         IReadOnlyList<GraphNode> nodes,
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
-        TypeRegistry typeRegistry)
+        GraphTypeRegistry graphTypeRegistry)
     {
         foreach (GraphNode node in nodes)
         {
             if (nodeDescriptorsByNodeId[node.NodeId] is not { } descriptor)
                 continue;
 
-            ValidationIssue? issue = ConfigValueKindChecks.CheckConfigValueKinds(node, descriptor, typeRegistry).FirstOrDefault();
+            ValidationIssue? issue = ConfigValueKindChecks.CheckConfigValueKinds(node, descriptor, graphTypeRegistry).FirstOrDefault();
             if (issue is not null)
                 return issue;
         }

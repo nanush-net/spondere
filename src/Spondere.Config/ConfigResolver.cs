@@ -24,12 +24,12 @@ namespace Spondere.Config;
 /// </remarks>
 internal sealed class ConfigResolver : IConfigResolver
 {
-    private readonly TypeRegistry _typeRegistry;
+    private readonly GraphTypeRegistry _graphTypeRegistry;
     private readonly IPoolEntryProvider _poolEntryProvider;
 
-    public ConfigResolver(TypeRegistry typeRegistry, IPoolEntryProvider poolEntryProvider)
+    public ConfigResolver(GraphTypeRegistry graphTypeRegistry, IPoolEntryProvider poolEntryProvider)
     {
-        _typeRegistry = typeRegistry;
+        _graphTypeRegistry = graphTypeRegistry;
         _poolEntryProvider = poolEntryProvider;
     }
 
@@ -61,7 +61,7 @@ internal sealed class ConfigResolver : IConfigResolver
 
             if (profile.Values.TryGetValue(input.Key, out ConfigEntry? entry))
             {
-                object? graphValue = DeserializeToInputType(entry.Value, input.TypeDefinition.ClrType);
+                object? graphValue = DeserializeToInputType(entry.Value, input.GraphTypeDefinition.ClrType);
 
                 // A profile entry can name a source without carrying a value yet,
                 // as a pool reference does before an entry is picked. The level
@@ -141,7 +141,7 @@ internal sealed class ConfigResolver : IConfigResolver
     {
         if (input.GraphDefaultValue is JsonElement fixedValue)
         {
-            object value = JsonSerializer.Deserialize(fixedValue, input.TypeDefinition.ClrType, s_wireOptions)!;
+            object value = JsonSerializer.Deserialize(fixedValue, input.GraphTypeDefinition.ClrType, s_wireOptions)!;
             resolved[input.Key] = value;
             return;
         }
@@ -168,14 +168,14 @@ internal sealed class ConfigResolver : IConfigResolver
     {
         if (input.GraphDefaultValue is JsonElement graphDefault)
         {
-            object value = JsonSerializer.Deserialize(graphDefault, input.TypeDefinition.ClrType, s_wireOptions)!;
+            object value = JsonSerializer.Deserialize(graphDefault, input.GraphTypeDefinition.ClrType, s_wireOptions)!;
             resolved[input.Key] = value;
             return;
         }
 
         if (input.NodeDefaultValue is JsonElement nodeDefault)
         {
-            object value = JsonSerializer.Deserialize(nodeDefault, input.TypeDefinition.ClrType, s_wireOptions)!;
+            object value = JsonSerializer.Deserialize(nodeDefault, input.GraphTypeDefinition.ClrType, s_wireOptions)!;
             resolved[input.Key] = value;
             return;
         }
@@ -202,8 +202,8 @@ internal sealed class ConfigResolver : IConfigResolver
         List<ConfigIssue> issues,
         CancellationToken cancellationToken)
     {
-        string typeName = input.TypeDefinition.TypeName;
-        IPoolTypeDefinition? poolTypeDefinition = _typeRegistry.ResolvePoolTypeDefinition(typeName);
+        string typeName = input.GraphTypeDefinition.TypeName;
+        IPoolTypeDefinition? poolTypeDefinition = _graphTypeRegistry.ResolvePoolTypeDefinition(typeName);
         if (poolTypeDefinition is null)
         {
             issues.Add(new ConfigIssue(

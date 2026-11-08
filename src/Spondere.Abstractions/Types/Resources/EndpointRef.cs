@@ -28,7 +28,7 @@ public sealed record EndpointRef : IGraphType, IPoolReference
     public ComponentScope Scope { get; init; }
 
     /// <summary>The type metadata for the reference.</summary>
-    public static TypeDefinition TypeDefinition =>
+    public static GraphTypeDefinition GraphTypeDefinition =>
         new()
         {
             ClrType = typeof(EndpointRef),

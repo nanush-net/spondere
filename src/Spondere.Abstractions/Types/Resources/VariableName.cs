@@ -22,7 +22,7 @@ public sealed record VariableName : IGraphType
     public string Text { get; init; } = "";
 
     /// <summary>The type metadata for the reference.</summary>
-    public static TypeDefinition TypeDefinition =>
+    public static GraphTypeDefinition GraphTypeDefinition =>
         new()
         {
             ClrType = typeof(VariableName),

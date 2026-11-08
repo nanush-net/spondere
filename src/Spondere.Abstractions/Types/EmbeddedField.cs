@@ -4,7 +4,7 @@ namespace Spondere.Abstractions.Types;
 /// <remarks>
 /// A compound type declares its members, so a field widget renders the members the type actually carries
 /// instead of guessing a shape from the type name. The declaration sits on the type's
-/// <see cref="TypeDefinition"/>, next to the record whose member it names, so the two cannot drift apart.
+/// <see cref="GraphTypeDefinition"/>, next to the record whose member it names, so the two cannot drift apart.
 /// A member is always a scalar: a value that needs its own compound shape declares a type of its own and
 /// carries it on a port rather than inside another value.
 /// </remarks>

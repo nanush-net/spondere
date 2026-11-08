@@ -31,7 +31,7 @@ public sealed record LlmInferenceRequest : IGraphType
     public required LlmContext LlmContext { get; init; }
 
     /// <summary>The type metadata for the request.</summary>
-    public static TypeDefinition TypeDefinition =>
+    public static GraphTypeDefinition GraphTypeDefinition =>
         new()
         {
             ClrType = typeof(LlmInferenceRequest),

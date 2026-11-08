@@ -11,7 +11,7 @@ public sealed record UserMessage : IGraphType
     public required string Text { get; init; }
 
     /// <summary>The type metadata for the message.</summary>
-    public static TypeDefinition TypeDefinition =>
+    public static GraphTypeDefinition GraphTypeDefinition =>
         new()
         {
             ClrType = typeof(UserMessage),

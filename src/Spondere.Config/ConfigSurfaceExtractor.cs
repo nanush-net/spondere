@@ -39,7 +39,7 @@ internal static class ConfigSurfaceExtractor
     /// <summary>Extracts a graph's config surface.</summary>
     /// <param name="graph">The graph to walk.</param>
     /// <param name="nodeDescriptorLookup">Lookup for node descriptors and defaults.</param>
-    /// <param name="typeRegistry">Registry the port types resolve against.</param>
+    /// <param name="graphTypeRegistry">Registry the port types resolve against.</param>
     /// <param name="controlTriggerBindings">The archetype's control trigger bindings, or null when it binds none.</param>
     /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
     /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
@@ -47,7 +47,7 @@ internal static class ConfigSurfaceExtractor
     public static ExtractionOutcome Extract(
         ArchetypeGraph graph,
         INodeDescriptorLookup nodeDescriptorLookup,
-        TypeRegistry typeRegistry,
+        GraphTypeRegistry graphTypeRegistry,
         ControlTriggerBindings? controlTriggerBindings = null,
         IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>>? controlsByProjectionId = null,
         IReadOnlyList<string>? projections = null)
@@ -85,7 +85,7 @@ internal static class ConfigSurfaceExtractor
                 if (port.TypeName == typeof(Abstractions.Types.Resources.ActivationSignal).Name)
                     continue;
 
-                if (!typeRegistry.HasDefinition(port.TypeName))
+                if (!graphTypeRegistry.HasDefinition(port.TypeName))
                 {
                     issues.Add(new ConfigIssue(
                         $"{node.NodeId}.{port.Name}",
@@ -94,14 +94,14 @@ internal static class ConfigSurfaceExtractor
                     continue;
                 }
 
-                TypeDefinition typeDefinition = typeRegistry.ResolveDefinition(port.TypeName);
+                GraphTypeDefinition graphTypeDefinition = graphTypeRegistry.ResolveDefinition(port.TypeName);
 
-                if (!typeDefinition.IsSurfaced)
+                if (!graphTypeDefinition.IsSurfaced)
                     continue;
 
                 // A graph-only input takes the same route a graph-only value field does: the graph
                 // value alone, resolved as fixed, and nothing emitted without one.
-                if (typeDefinition.IsGraphOnly)
+                if (graphTypeDefinition.IsGraphOnly)
                 {
                     if (node.Config?.Values.ContainsKey(port.Name) != true)
                         continue;
@@ -109,7 +109,7 @@ internal static class ConfigSurfaceExtractor
                     inputs.Add(CreateConfigInput(
                         node,
                         port,
-                        typeDefinition,
+                        graphTypeDefinition,
                         nodeDefaults,
                         node.DisplayName ?? node.NodeType,
                         fixedValue: true,
@@ -122,7 +122,7 @@ internal static class ConfigSurfaceExtractor
                 // value, and that value is fixed; otherwise there is nothing to emit.
                 bool authorSurfaced = node.Config?.SurfacedInputs.Contains(port.Name) == true;
                 bool hasAuthorValue = node.Config?.Values.ContainsKey(port.Name) == true;
-                bool authorDecided = typeDefinition.IsAuthorSurfaced && !authorSurfaced;
+                bool authorDecided = graphTypeDefinition.IsAuthorSurfaced && !authorSurfaced;
 
                 if (authorDecided && !hasAuthorValue)
                     continue;
@@ -130,7 +130,7 @@ internal static class ConfigSurfaceExtractor
                 inputs.Add(CreateConfigInput(
                     node,
                     port,
-                    typeDefinition,
+                    graphTypeDefinition,
                     nodeDefaults,
                     node.DisplayName ?? node.NodeType,
                     fixedValue: authorDecided,
@@ -139,7 +139,7 @@ internal static class ConfigSurfaceExtractor
 
             foreach (ValueFieldDescriptor field in descriptor.ValueFields ?? [])
             {
-                if (!typeRegistry.HasDefinition(field.TypeName))
+                if (!graphTypeRegistry.HasDefinition(field.TypeName))
                 {
                     issues.Add(new ConfigIssue(
                         $"{node.NodeId}.{field.Name}",
@@ -148,18 +148,18 @@ internal static class ConfigSurfaceExtractor
                     continue;
                 }
 
-                TypeDefinition typeDefinition = typeRegistry.ResolveDefinition(field.TypeName);
+                GraphTypeDefinition graphTypeDefinition = graphTypeRegistry.ResolveDefinition(field.TypeName);
 
                 // A graph-only field belongs to the graph alone, so the graph value is its only
                 // route and it resolves as a fixed value. With no graph value the field's
                 // declared default applies at the node, so there is nothing to emit.
-                if (typeDefinition.IsGraphOnly)
+                if (graphTypeDefinition.IsGraphOnly)
                 {
                     if (node.Config?.Values.ContainsKey(field.Name) != true)
                         continue;
 
                     inputs.Add(CreateValueFieldConfigInput(
-                        node, field, typeDefinition, fixedValue: true, claim));
+                        node, field, graphTypeDefinition, fixedValue: true, claim));
                     continue;
                 }
 
@@ -170,7 +170,7 @@ internal static class ConfigSurfaceExtractor
                 // default when nothing resolves - that fallback is the runtime's, not this walk's.
                 bool fieldSurfaced = node.Config?.SurfacedInputs.Contains(field.Name) == true;
                 bool hasFieldValue = node.Config?.Values.ContainsKey(field.Name) == true;
-                bool fieldAuthorDecided = typeDefinition.IsAuthorSurfaced && !fieldSurfaced;
+                bool fieldAuthorDecided = graphTypeDefinition.IsAuthorSurfaced && !fieldSurfaced;
 
                 if (fieldAuthorDecided && !hasFieldValue)
                     continue;
@@ -178,7 +178,7 @@ internal static class ConfigSurfaceExtractor
                 inputs.Add(CreateValueFieldConfigInput(
                     node,
                     field,
-                    typeDefinition,
+                    graphTypeDefinition,
                     fixedValue: fieldAuthorDecided,
                     claim));
             }
@@ -257,7 +257,7 @@ internal static class ConfigSurfaceExtractor
     /// <summary>Creates the config input for a node's input port.</summary>
     /// <param name="node">The node the port belongs to.</param>
     /// <param name="port">The input port.</param>
-    /// <param name="typeDefinition">The port type's metadata.</param>
+    /// <param name="graphTypeDefinition">The port type's metadata.</param>
     /// <param name="nodeDefaults">The node's declared defaults, or null.</param>
     /// <param name="nodeDisplayName">The node's display name, falling back to the node type.</param>
     /// <param name="fixedValue">Whether the author set a value on an input the author did not surface.</param>
@@ -266,7 +266,7 @@ internal static class ConfigSurfaceExtractor
     private static ConfigInput CreateConfigInput(
         GraphNode node,
         PortDescriptor port,
-        TypeDefinition typeDefinition,
+        GraphTypeDefinition graphTypeDefinition,
         NodeDefaults? nodeDefaults,
         string nodeDisplayName,
         bool fixedValue,
@@ -278,7 +278,7 @@ internal static class ConfigSurfaceExtractor
             nodeDisplayName,
             port.Name,
             port.TypeName,
-            typeDefinition,
+            graphTypeDefinition,
             port.Required,
             ResolveNodeDefault(nodeDefaults?.Values, port.Name),
             ResolveGraphDefault(node.Config?.Values, port.Name),
@@ -295,14 +295,14 @@ internal static class ConfigSurfaceExtractor
     /// </remarks>
     /// <param name="node">The node the field belongs to.</param>
     /// <param name="field">The value field's descriptor.</param>
-    /// <param name="typeDefinition">The value field type's metadata.</param>
+    /// <param name="graphTypeDefinition">The value field type's metadata.</param>
     /// <param name="fixedValue">Whether the author set a value on a field the author did not surface.</param>
     /// <param name="controlBinding">The control that claims the node, or null when nothing claims it.</param>
     /// <returns>The config input for the value field. Never null.</returns>
     private static ConfigInput CreateValueFieldConfigInput(
         GraphNode node,
         ValueFieldDescriptor field,
-        TypeDefinition typeDefinition,
+        GraphTypeDefinition graphTypeDefinition,
         bool fixedValue,
         ControlTriggerBindingClaim? controlBinding)
     {
@@ -312,7 +312,7 @@ internal static class ConfigSurfaceExtractor
             node.DisplayName ?? node.NodeType,
             field.Name,
             field.TypeName,
-            typeDefinition,
+            graphTypeDefinition,
             required: true,
             ResolveValueFieldDefault(field.Default),
             ResolveGraphDefault(node.Config?.Values, field.Name),

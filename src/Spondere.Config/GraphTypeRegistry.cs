@@ -8,15 +8,15 @@ namespace Spondere.Config;
 /// Two lookups: type definitions by type name, and pool validators by type name. Registering a type name or a
 /// validator for a type name twice is an error.
 /// </remarks>
-public sealed class TypeRegistry
+public sealed class GraphTypeRegistry
 {
-    private readonly Dictionary<string, TypeDefinition> _typeDefinitions = [];
+    private readonly Dictionary<string, GraphTypeDefinition> _typeDefinitions = [];
     private readonly Dictionary<string, IPoolTypeDefinition> _poolTypeDefinitions = [];
 
     /// <summary>Registers a graph type.</summary>
     /// <typeparam name="T">The graph type to register.</typeparam>
     /// <exception cref="InvalidOperationException">The type's name is already registered.</exception>
-    public void Register<T>() where T : IGraphType => RegisterDefinition(T.TypeDefinition);
+    public void Register<T>() where T : IGraphType => RegisterDefinition(T.GraphTypeDefinition);
 
     /// <summary>Registers a type definition.</summary>
     /// <remarks>
@@ -26,7 +26,7 @@ public sealed class TypeRegistry
     /// </remarks>
     /// <param name="definition">The definition to register. Its type name must be unused.</param>
     /// <exception cref="InvalidOperationException">The type's name is already registered, or the type accepts an embedded value and declares no fields.</exception>
-    public void RegisterDefinition(TypeDefinition definition)
+    public void RegisterDefinition(GraphTypeDefinition definition)
     {
         if (_typeDefinitions.ContainsKey(definition.TypeName))
             throw new InvalidOperationException($"Type definition '{definition.TypeName}' is already registered.");
@@ -58,9 +58,9 @@ public sealed class TypeRegistry
     /// <param name="typeName">The type name to resolve.</param>
     /// <returns>The registered definition. Never null.</returns>
     /// <exception cref="InvalidOperationException">The type name is not registered.</exception>
-    public TypeDefinition ResolveDefinition(string typeName)
+    public GraphTypeDefinition ResolveDefinition(string typeName)
     {
-        if (!_typeDefinitions.TryGetValue(typeName, out TypeDefinition? definition))
+        if (!_typeDefinitions.TryGetValue(typeName, out GraphTypeDefinition? definition))
             throw new InvalidOperationException($"Type definition '{typeName}' is not registered.");
 
         return definition;
@@ -84,7 +84,7 @@ public sealed class TypeRegistry
     public bool HasDefinition(string typeName) => _typeDefinitions.ContainsKey(typeName);
 
     /// <summary>Returns all registered types that support pooling.</summary>
-    /// <returns>Type definitions where <see cref="TypeDefinition.SupportsPool"/> is true.</returns>
-    public IReadOnlyList<TypeDefinition> GetPoolEligibleTypes() =>
+    /// <returns>Type definitions where <see cref="GraphTypeDefinition.SupportsPool"/> is true.</returns>
+    public IReadOnlyList<GraphTypeDefinition> GetPoolEligibleTypes() =>
         _typeDefinitions.Values.Where(d => d.SupportsPool).ToList();
 }

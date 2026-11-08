@@ -10,7 +10,7 @@ namespace Spondere.Abstractions.Types;
 public sealed record VariableType : IGraphType
 {
     /// <summary>The type metadata for the placeholder.</summary>
-    public static TypeDefinition TypeDefinition => new()
+    public static GraphTypeDefinition GraphTypeDefinition => new()
     {
         ClrType = typeof(VariableType),
         SupportsPool = false,

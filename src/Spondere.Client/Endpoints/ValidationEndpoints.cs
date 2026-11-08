@@ -34,7 +34,7 @@ internal static class ValidationEndpoints
         app.MapPost("/validation/archetype", async (
             HttpRequest request,
             NodeRegistry nodeRegistry,
-            TypeRegistry typeRegistry,
+            GraphTypeRegistry graphTypeRegistry,
             ProjectionDefinitionRegistry projectionDefinitionRegistry,
             CancellationToken cancellationToken) =>
         {
@@ -46,7 +46,7 @@ internal static class ValidationEndpoints
                 return BadRequest("The body carries no graph, so it is not a complete archetype.");
 
             return Results.Json(
-                ValidateArchetype(archetype, nodeRegistry, typeRegistry, projectionDefinitionRegistry),
+                ValidateArchetype(archetype, nodeRegistry, graphTypeRegistry, projectionDefinitionRegistry),
                 SpondereJson.Options);
         });
 
@@ -55,7 +55,7 @@ internal static class ValidationEndpoints
             string id,
             EntityService entityService,
             NodeRegistry nodeRegistry,
-            TypeRegistry typeRegistry,
+            GraphTypeRegistry graphTypeRegistry,
             ProjectionDefinitionRegistry projectionDefinitionRegistry,
             CancellationToken cancellationToken) =>
             await GuardedRemoteAsync(logger, async () =>
@@ -68,7 +68,7 @@ internal static class ValidationEndpoints
                         statusCode: StatusCodes.Status404NotFound);
 
                 return Results.Json(
-                    ValidateArchetype(archetype, nodeRegistry, typeRegistry, projectionDefinitionRegistry),
+                    ValidateArchetype(archetype, nodeRegistry, graphTypeRegistry, projectionDefinitionRegistry),
                     SpondereJson.Options);
             }));
 
@@ -78,7 +78,7 @@ internal static class ValidationEndpoints
             HttpRequest request,
             EntityService entityService,
             NodeRegistry nodeRegistry,
-            TypeRegistry typeRegistry,
+            GraphTypeRegistry graphTypeRegistry,
             ProjectionDefinitionRegistry projectionDefinitionRegistry,
             PoolService poolService,
             CancellationToken cancellationToken) =>
@@ -100,7 +100,7 @@ internal static class ValidationEndpoints
                     document.RootElement,
                     entityService,
                     nodeRegistry,
-                    typeRegistry,
+                    graphTypeRegistry,
                     projectionDefinitionRegistry,
                     poolService,
                     logger,
@@ -117,7 +117,7 @@ internal static class ValidationEndpoints
             string id,
             EntityService entityService,
             NodeRegistry nodeRegistry,
-            TypeRegistry typeRegistry,
+            GraphTypeRegistry graphTypeRegistry,
             ProjectionDefinitionRegistry projectionDefinitionRegistry,
             PoolService poolService,
             CancellationToken cancellationToken) =>
@@ -141,7 +141,7 @@ internal static class ValidationEndpoints
                         archetype,
                         instance.Profile,
                         nodeRegistry,
-                        typeRegistry,
+                        graphTypeRegistry,
                         projectionDefinitionRegistry,
                         poolService,
                         cancellationToken),
@@ -160,7 +160,7 @@ internal static class ValidationEndpoints
         JsonElement root,
         EntityService entityService,
         NodeRegistry nodeRegistry,
-        TypeRegistry typeRegistry,
+        GraphTypeRegistry graphTypeRegistry,
         ProjectionDefinitionRegistry projectionDefinitionRegistry,
         PoolService poolService,
         ILogger logger,
@@ -221,7 +221,7 @@ internal static class ValidationEndpoints
                         archetype,
                         instance.Profile,
                         nodeRegistry,
-                        typeRegistry,
+                        graphTypeRegistry,
                         projectionDefinitionRegistry,
                         poolService,
                         cancellationToken),
@@ -235,7 +235,7 @@ internal static class ValidationEndpoints
                     archetype,
                     instance.Profile,
                     nodeRegistry,
-                    typeRegistry,
+                    graphTypeRegistry,
                     projectionDefinitionRegistry,
                     poolService,
                     cancellationToken),
@@ -250,11 +250,11 @@ internal static class ValidationEndpoints
     private static ApiArchetypeValidationResult ValidateArchetype(
         Archetype archetype,
         NodeRegistry nodeRegistry,
-        TypeRegistry typeRegistry,
+        GraphTypeRegistry graphTypeRegistry,
         ProjectionDefinitionRegistry projectionDefinitionRegistry)
     {
         (ValidationOutcome graph, ExtractionOutcome? surface) =
-            ValidateGraphAndSurface(archetype, nodeRegistry, typeRegistry, projectionDefinitionRegistry);
+            ValidateGraphAndSurface(archetype, nodeRegistry, graphTypeRegistry, projectionDefinitionRegistry);
 
         if (graph.Graph is null)
             return new ApiArchetypeValidationResult(
@@ -281,7 +281,7 @@ internal static class ValidationEndpoints
         Archetype archetype,
         Profile? profile,
         NodeRegistry nodeRegistry,
-        TypeRegistry typeRegistry,
+        GraphTypeRegistry graphTypeRegistry,
         ProjectionDefinitionRegistry projectionDefinitionRegistry,
         PoolService poolService,
         CancellationToken cancellationToken)
@@ -290,7 +290,7 @@ internal static class ValidationEndpoints
         Profile effectiveProfile = profile ?? new Profile(new Dictionary<string, ConfigEntry>());
 
         (ValidationOutcome graph, ExtractionOutcome? surface) =
-            ValidateGraphAndSurface(archetype, nodeRegistry, typeRegistry, projectionDefinitionRegistry);
+            ValidateGraphAndSurface(archetype, nodeRegistry, graphTypeRegistry, projectionDefinitionRegistry);
 
         if (graph.Graph is null)
             return new ApiInstanceValidationResult(
@@ -314,7 +314,7 @@ internal static class ValidationEndpoints
                 SurfaceWire(surface),
                 null);
 
-        ResolutionResult resolution = await new ConfigResolver(typeRegistry, poolService)
+        ResolutionResult resolution = await new ConfigResolver(graphTypeRegistry, poolService)
             .ResolveAsync(surface.Surface, effectiveProfile, cancellationToken);
         if (resolution.HasIssues)
             return new ApiInstanceValidationResult(
@@ -336,14 +336,14 @@ internal static class ValidationEndpoints
     private static (ValidationOutcome Graph, ExtractionOutcome? Surface) ValidateGraphAndSurface(
         Archetype archetype,
         NodeRegistry nodeRegistry,
-        TypeRegistry typeRegistry,
+        GraphTypeRegistry graphTypeRegistry,
         ProjectionDefinitionRegistry projectionDefinitionRegistry)
     {
         ValidationOutcome graph = GraphValidator.Validate(
             archetype.Graph.Nodes ?? [],
             archetype.Graph.Edges ?? [],
             nodeRegistry,
-            typeRegistry,
+            graphTypeRegistry,
             archetype.Graph.Variables ?? [],
             archetype.Projections,
             archetype.ControlTriggerBindings,
@@ -355,7 +355,7 @@ internal static class ValidationEndpoints
         ExtractionOutcome surface = ConfigSurfaceExtractor.Extract(
             archetype.Graph,
             nodeRegistry,
-            typeRegistry,
+            graphTypeRegistry,
             archetype.ControlTriggerBindings,
             projectionDefinitionRegistry.GetControlsByProjectionId(),
             archetype.Projections);

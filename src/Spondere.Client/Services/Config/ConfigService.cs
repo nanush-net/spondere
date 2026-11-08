@@ -20,7 +20,7 @@ public sealed class ConfigService
 {
     private readonly EntityService _entityService;
     private readonly NodeRegistry _nodeRegistry;
-    private readonly TypeRegistry _typeRegistry;
+    private readonly GraphTypeRegistry _graphTypeRegistry;
     private readonly PoolService _poolService;
     private readonly ProjectionDefinitionRegistry _projectionDefinitionRegistry;
     private readonly ILogger<ConfigService> _logger;
@@ -28,14 +28,14 @@ public sealed class ConfigService
     internal ConfigService(
         EntityService entityService,
         NodeRegistry nodeRegistry,
-        TypeRegistry typeRegistry,
+        GraphTypeRegistry graphTypeRegistry,
         PoolService poolService,
         ProjectionDefinitionRegistry projectionDefinitionRegistry,
         ILogger<ConfigService> logger)
     {
         _entityService = entityService;
         _nodeRegistry = nodeRegistry;
-        _typeRegistry = typeRegistry;
+        _graphTypeRegistry = graphTypeRegistry;
         _poolService = poolService;
         _projectionDefinitionRegistry = projectionDefinitionRegistry;
         _logger = logger;
@@ -202,7 +202,7 @@ public sealed class ConfigService
     private ExtractionOutcome ExtractSurface(Archetype archetype) => ConfigSurfaceExtractor.Extract(
         archetype.Graph,
         _nodeRegistry,
-        _typeRegistry,
+        _graphTypeRegistry,
         archetype.ControlTriggerBindings,
         _projectionDefinitionRegistry.GetControlsByProjectionId(),
         archetype.Projections);
@@ -219,7 +219,7 @@ public sealed class ConfigService
         input.NodeDisplayName,
         input.InputName,
         input.TypeName,
-        ToTypeDefinitionDto(input.TypeDefinition),
+        ToTypeDefinitionDto(input.GraphTypeDefinition),
         input.Required,
         input.NodeDefaultValue,
         input.GraphDefaultValue,
@@ -238,7 +238,7 @@ public sealed class ConfigService
     /// </remarks>
     /// <param name="definition">The type definition to map.</param>
     /// <returns>The wire type. Never null.</returns>
-    internal static TypeDefinitionDto ToTypeDefinitionDto(TypeDefinition definition) => new(
+    internal static TypeDefinitionDto ToTypeDefinitionDto(GraphTypeDefinition definition) => new(
         definition.SupportsPool,
         definition.SupportsEmbedded,
         definition.IsGraphOnly,

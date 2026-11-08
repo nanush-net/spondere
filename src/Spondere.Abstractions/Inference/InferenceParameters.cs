@@ -18,7 +18,7 @@ public sealed record InferenceParameters : IGraphType
     public int? MaxTokens { get; init; }
 
     /// <summary>The type metadata for the parameter set.</summary>
-    public static TypeDefinition TypeDefinition =>
+    public static GraphTypeDefinition GraphTypeDefinition =>
         new()
         {
             ClrType = typeof(InferenceParameters),

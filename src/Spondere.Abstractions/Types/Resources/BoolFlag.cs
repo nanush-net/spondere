@@ -13,7 +13,7 @@ public sealed record BoolFlag : IGraphType
     public bool Value { get; init; }
 
     /// <summary>The type metadata for the flag.</summary>
-    public static TypeDefinition TypeDefinition =>
+    public static GraphTypeDefinition GraphTypeDefinition =>
         new()
         {
             ClrType = typeof(BoolFlag),

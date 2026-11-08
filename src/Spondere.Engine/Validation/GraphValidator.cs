@@ -28,7 +28,7 @@ internal static class GraphValidator
     /// <param name="nodes">The graph's nodes.</param>
     /// <param name="edges">The graph's edges.</param>
     /// <param name="nodeRegistry">The registry the node types resolve against.</param>
-    /// <param name="typeRegistry">The registry the port types resolve against.</param>
+    /// <param name="graphTypeRegistry">The registry the port types resolve against.</param>
     /// <param name="variables">The variables the graph declares.</param>
     /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
     /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
@@ -38,7 +38,7 @@ internal static class GraphValidator
         IReadOnlyList<GraphNode> nodes,
         IReadOnlyList<GraphEdge> edges,
         NodeRegistry nodeRegistry,
-        TypeRegistry typeRegistry,
+        GraphTypeRegistry graphTypeRegistry,
         IReadOnlyList<VariableDeclaration> variables,
         IReadOnlyList<string>? projections = null,
         ControlTriggerBindings? controlTriggerBindings = null,
@@ -60,7 +60,7 @@ internal static class GraphValidator
                 continue;
             }
 
-            issues.AddRange(ConfigValueKindChecks.CheckConfigValueKinds(node, nodeDescriptorsByNodeId[node.NodeId]!, typeRegistry));
+            issues.AddRange(ConfigValueKindChecks.CheckConfigValueKinds(node, nodeDescriptorsByNodeId[node.NodeId]!, graphTypeRegistry));
         }
 
         foreach (GraphEdge edge in edges)
@@ -126,7 +126,7 @@ internal static class GraphValidator
     /// </remarks>
     /// <param name="graph">The stored graph.</param>
     /// <param name="nodeRegistry">The registry the node types resolve against.</param>
-    /// <param name="typeRegistry">The registry the port types resolve against.</param>
+    /// <param name="graphTypeRegistry">The registry the port types resolve against.</param>
     /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
     /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
     /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
@@ -134,7 +134,7 @@ internal static class GraphValidator
     internal static ValidationOutcome VerifyGraphHash(
         ArchetypeGraph graph,
         NodeRegistry nodeRegistry,
-        TypeRegistry typeRegistry,
+        GraphTypeRegistry graphTypeRegistry,
         IReadOnlyList<string>? projections = null,
         ControlTriggerBindings? controlTriggerBindings = null,
         IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>>? controlsByProjectionId = null)
@@ -159,7 +159,7 @@ internal static class GraphValidator
             graph.Nodes,
             graph.Edges,
             nodeRegistry,
-            typeRegistry,
+            graphTypeRegistry,
             graph.Variables,
             projections,
             controlTriggerBindings,
@@ -178,7 +178,7 @@ internal static class GraphValidator
     /// <param name="nodes">The graph's nodes.</param>
     /// <param name="edges">The graph's edges.</param>
     /// <param name="nodeRegistry">The registry the node types resolve against.</param>
-    /// <param name="typeRegistry">The registry the port types resolve against.</param>
+    /// <param name="graphTypeRegistry">The registry the port types resolve against.</param>
     /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
     /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
     /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
@@ -189,7 +189,7 @@ internal static class GraphValidator
         IReadOnlyList<GraphNode> nodes,
         IReadOnlyList<GraphEdge> edges,
         NodeRegistry nodeRegistry,
-        TypeRegistry typeRegistry,
+        GraphTypeRegistry graphTypeRegistry,
         IReadOnlyList<VariableDeclaration> variables,
         IReadOnlyList<string>? projections = null,
         ControlTriggerBindings? controlTriggerBindings = null,
@@ -204,7 +204,7 @@ internal static class GraphValidator
             "edge-node-exists" => CheckRunners.RunEdgeNodeExists(edges, nodeDescriptorsByNodeId, labelsByNodeId),
             "edge-port-exists" => CheckRunners.RunEdgePortExists(edges, nodeDescriptorsByNodeId, labelsByNodeId),
             "edge-type-match" => CheckRunners.RunEdgeTypeMatch(edges, nodeDescriptorsByNodeId),
-            "config-value-kind" => CheckRunners.RunConfigValueKind(nodes, nodeDescriptorsByNodeId, typeRegistry),
+            "config-value-kind" => CheckRunners.RunConfigValueKind(nodes, nodeDescriptorsByNodeId, graphTypeRegistry),
             "control-binding-control-id" => CheckRunners.RunControlBinding(
                 controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId,
                 issue => issue.Check == "control-binding-control-id"),

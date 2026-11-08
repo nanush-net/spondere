@@ -45,7 +45,7 @@ public sealed class RunService
     private readonly ProjectionService _projectionService;
     private readonly NodeRegistry _nodeRegistry;
     private readonly CapabilityRegistry _capabilityRegistry;
-    private readonly TypeRegistry _typeRegistry;
+    private readonly GraphTypeRegistry _graphTypeRegistry;
     private readonly TriggerRouter _triggerRouter;
     private readonly PoolService _poolService;
     private readonly StreamConfigService _streamConfigService;
@@ -73,7 +73,7 @@ public sealed class RunService
         ProjectionService projectionService,
         NodeRegistry nodeRegistry,
         CapabilityRegistry capabilityRegistry,
-        TypeRegistry typeRegistry,
+        GraphTypeRegistry graphTypeRegistry,
         TriggerRouter triggerRouter,
         PoolService poolService,
         StreamConfigService streamConfigService,
@@ -87,7 +87,7 @@ public sealed class RunService
         _projectionService = projectionService;
         _nodeRegistry = nodeRegistry;
         _capabilityRegistry = capabilityRegistry;
-        _typeRegistry = typeRegistry;
+        _graphTypeRegistry = graphTypeRegistry;
         _triggerRouter = triggerRouter;
         _poolService = poolService;
         _streamConfigService = streamConfigService;
@@ -346,7 +346,7 @@ public sealed class RunService
         ValidationOutcome hashOutcome = GraphValidator.VerifyGraphHash(
             archetype.Graph,
             _nodeRegistry,
-            _typeRegistry,
+            _graphTypeRegistry,
             archetype.Projections,
             archetype.ControlTriggerBindings,
             _definitionRegistry.GetControlsByProjectionId());
@@ -421,7 +421,7 @@ public sealed class RunService
         ExtractionOutcome extraction = ConfigSurfaceExtractor.Extract(
             archetype.Graph,
             _nodeRegistry,
-            _typeRegistry,
+            _graphTypeRegistry,
             archetype.ControlTriggerBindings,
             _definitionRegistry.GetControlsByProjectionId(),
             archetype.Projections);
@@ -437,7 +437,7 @@ public sealed class RunService
         if (configReport.HasIssues)
             return StreamConfigResolution.Failed("Config validation failed", configReport.Issues);
 
-        ConfigResolver resolver = new(_typeRegistry, _poolService);
+        ConfigResolver resolver = new(_graphTypeRegistry, _poolService);
         ResolutionResult resolution = await resolver.ResolveAsync(
             extraction.Surface, effectiveProfile, cancellationToken);
         if (resolution.HasIssues)
