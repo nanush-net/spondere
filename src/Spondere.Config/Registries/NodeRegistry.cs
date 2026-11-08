@@ -7,7 +7,7 @@ namespace Spondere.Config.Registries;
 /// A node's type name is its CLR type name. The registry owns the type name, so a node class does not
 /// declare one. Registering a type name twice is a startup error.
 /// </remarks>
-public sealed class NodeRegistry// : INodeDescriptorLookup
+public sealed class NodeRegistry
 {
     private readonly Dictionary<string, INode> _nodesByType = [];
     private readonly Dictionary<string, NodeDescriptor> _descriptorsByType = [];

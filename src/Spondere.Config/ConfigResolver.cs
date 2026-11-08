@@ -22,7 +22,7 @@ namespace Spondere.Config;
 /// A profile value is a CLR object when the profile was built in code, and a JSON element when the profile
 /// was deserialized. A JSON element is deserialized to the input's CLR type before validation or return.
 /// </remarks>
-internal sealed class ConfigResolver : IConfigResolver
+internal sealed class ConfigResolver
 {
     private readonly GraphTypeRegistry _graphTypeRegistry;
     private readonly IPoolEntryProvider _poolEntryProvider;
