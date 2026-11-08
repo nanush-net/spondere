@@ -60,12 +60,6 @@ builder.Services.AddSignalR(options =>
 // Client services (existing composition).
 builder.Services.AddSpondereClient(settings);
 
-// ProjectionService with identity dispatch - IHubContext is thread-safe,
-// no UI thread marshalling needed in the web UI.
-builder.Services.AddProjectionService(action => action());
-
-builder.Services.AddRunService();
-
 WebApplication app = builder.Build();
 
 if (!string.Equals(configuredServerUrl, settings.ServerUrl, StringComparison.Ordinal))

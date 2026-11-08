@@ -36,18 +36,18 @@ using Spondere.Nodes.VariableNodes;
 
 namespace Spondere.Client;
 
-/// <summary>Registers the client's services.</summary>
+/// <summary>The client's composition root: one place registers every service the process runs.</summary>
 /// <remarks>
-/// The transport and the remote stores are internal to the client assembly, so the host composes through this
-/// extension and never sees them.
+/// Program.cs calls the one entry point and never composes services itself. Each private method registers one
+/// concern, so the registration list in the entry point reads as the process's shape.
 /// </remarks>
-public static class ClientServiceCollectionExtensions
+internal static class ClientServiceCollectionExtensions
 {
     /// <summary>Registers the client's services.</summary>
     /// <param name="services">The service collection to add to.</param>
     /// <param name="settings">The client's configuration.</param>
     /// <returns>The service collection, for chaining. Never null.</returns>
-    public static IServiceCollection AddSpondereClient(this IServiceCollection services, ClientSettings settings)
+    internal static IServiceCollection AddSpondereClient(this IServiceCollection services, ClientSettings settings)
     {
         services.AddSingleton(settings);
         services.AddSingleton(new ClientDataLayout(ClientDataLayout.DefaultDeviceRoot, settings.CacheDir));
@@ -62,9 +62,10 @@ public static class ClientServiceCollectionExtensions
         AddLocalFileServices(services);
         AddTemplateBootstrap(services);
         AddConfigServices(services);
-        AddProjectionInfrastructure(services, settings);
+        AddProjectionInfrastructure(services);
         AddInference(services);
         AddRuntimeRegistries(services);
+        AddRunService(services);
         AddNotifiers(services);
 
         return services;
@@ -129,7 +130,6 @@ public static class ClientServiceCollectionExtensions
         services.AddSingleton(sp => new RemotePoolStore(
             sp.GetRequiredService<ServerTransport>()));
 
-        services.AddSingleton<IPoolEntryProvider>(sp => sp.GetRequiredService<PoolService>());
         services.AddSingleton(sp => new PoolService(
             sp.GetRequiredService<FilePoolStore>(),
             sp.GetRequiredService<RemotePoolStore>(),
@@ -253,11 +253,10 @@ public static class ClientServiceCollectionExtensions
             sp.GetRequiredService<ILogger<StreamConfigService>>()));
     }
 
-    /// <summary>Registers the projection infrastructure: the server-backed stores, the caches, the bus registry, and the definition registry.</summary>
+    /// <summary>Registers the projection infrastructure: the server-backed stores, the caches, the bus registry, the definition registry, and the projection service.</summary>
     /// <remarks>The definition registry is the one place a projection id resolves to its definition, so the projection service and the validation path read the same registrations.</remarks>
     /// <param name="services">The service collection to add to.</param>
-    /// <param name="settings">The client's configuration.</param>
-    private static void AddProjectionInfrastructure(IServiceCollection services, ClientSettings settings)
+    private static void AddProjectionInfrastructure(IServiceCollection services)
     {
         services.AddSingleton(_ =>
         {
@@ -287,6 +286,15 @@ public static class ClientServiceCollectionExtensions
             sp.GetRequiredService<IContentStore>(),
             sp.GetRequiredService<ClientDataLayout>().ContentCacheRoot,
             sp.GetRequiredService<ILogger<ContentCache>>()));
+
+        services.AddSingleton(sp => new ProjectionService(
+            sp.GetRequiredService<EntityService>(),
+            sp.GetRequiredService<ProjectionDefinitionRegistry>(),
+            sp.GetRequiredService<EventBusRegistry>(),
+            sp.GetRequiredService<IEventStreamStore>(),
+            sp.GetRequiredService<StateCache>(),
+            sp.GetRequiredService<ContentCache>(),
+            sp.GetRequiredService<ILogger<ProjectionService>>()));
     }
 
     /// <summary>Registers the inference dispatchers and the routing dispatcher that fronts them.</summary>
@@ -441,33 +449,10 @@ public static class ClientServiceCollectionExtensions
         services.AddSingleton<RunNotifier>();
     }
 
-    /// <summary>Registers the projection service.</summary>
-    /// <remarks>The constructor stays internal, so only this assembly can build the service. The dispatch callback is supplied by the host.</remarks>
-    /// <param name="services">The service collection to add to.</param>
-    /// <param name="dispatch">Callback that carries a state change notification onward.</param>
-    /// <returns>The service collection, for chaining. Never null.</returns>
-    public static IServiceCollection AddProjectionService(
-        this IServiceCollection services,
-        Action<Action> dispatch)
-    {
-        services.AddSingleton(sp => new ProjectionService(
-            sp.GetRequiredService<EntityService>(),
-            sp.GetRequiredService<ProjectionDefinitionRegistry>(),
-            sp.GetRequiredService<EventBusRegistry>(),
-            sp.GetRequiredService<IEventStreamStore>(),
-            sp.GetRequiredService<StateCache>(),
-            sp.GetRequiredService<ContentCache>(),
-            dispatch,
-            sp.GetRequiredService<ILogger<ProjectionService>>()));
-
-        return services;
-    }
-
     /// <summary>Registers the run service.</summary>
-    /// <remarks>One instance manages every stream's runtime. The infrastructure registries are composed by the client registration and injected here.</remarks>
+    /// <remarks>One instance manages every stream's runtime. The infrastructure registries are composed by the registration methods above and injected here.</remarks>
     /// <param name="services">The service collection to add to.</param>
-    /// <returns>The service collection, for chaining. Never null.</returns>
-    public static IServiceCollection AddRunService(this IServiceCollection services)
+    private static void AddRunService(IServiceCollection services)
     {
         services.AddSingleton(sp => new RunService(
             sp.GetRequiredService<EntityService>(),
@@ -483,7 +468,5 @@ public static class ClientServiceCollectionExtensions
             sp.GetRequiredService<StreamConfigService>(),
             sp.GetRequiredService<ILoggerFactory>(),
             sp.GetRequiredService<ILogger<RunService>>()));
-
-        return services;
     }
 }

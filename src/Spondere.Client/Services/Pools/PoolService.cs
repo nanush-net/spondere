@@ -12,7 +12,7 @@ namespace Spondere.Client.Services.Pools;
 /// find the owning store by searching both registries. An internal cache invalidates on any write.
 /// An endpoint entry rename also moves the endpoint's stored credential, so a rename cannot silently orphan it.
 /// </remarks>
-public sealed class PoolService : IPoolEntryProvider
+public sealed class PoolService
 {
     private readonly IPoolStore _localStore;
     private readonly IPoolStore _serverStore;

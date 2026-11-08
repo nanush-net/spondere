@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Spondere.Abstractions.Types;
+using Spondere.Client.Services.Pools;
 using Spondere.Core.Config;
 
 namespace Spondere.Config;
@@ -25,12 +26,12 @@ namespace Spondere.Config;
 internal sealed class ConfigResolver
 {
     private readonly GraphTypeRegistry _graphTypeRegistry;
-    private readonly IPoolEntryProvider _poolEntryProvider;
+    private readonly PoolService _poolService;
 
-    public ConfigResolver(GraphTypeRegistry graphTypeRegistry, IPoolEntryProvider poolEntryProvider)
+    public ConfigResolver(GraphTypeRegistry graphTypeRegistry, PoolService poolService)
     {
         _graphTypeRegistry = graphTypeRegistry;
-        _poolEntryProvider = poolEntryProvider;
+        _poolService = poolService;
     }
 
     /// <summary>Resolves every config-surfaced input of a graph.</summary>
@@ -224,10 +225,10 @@ internal sealed class ConfigResolver
             return;
         }
 
-        IReadOnlyList<PoolEntry> entries = await _poolEntryProvider.GetEntriesAsync(
+        IReadOnlyList<PoolEntry> entries = await _poolService.GetEntriesAsync(
             typeName, scope, cancellationToken);
 
-        PoolResolutionContext context = new(typeName, scope, entries, _poolEntryProvider.GetEntriesAsync);
+        PoolResolutionContext context = new(typeName, scope, entries, _poolService.GetEntriesAsync);
 
         PoolValidationResult result = await poolTypeDefinition.ValidateAsync(
             reference, context, cancellationToken);

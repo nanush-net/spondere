@@ -1,4 +1,5 @@
 using Spondere.Abstractions.Types;
+using Spondere.Client.Services.Pools;
 using Spondere.Core.Config;
 
 namespace Spondere.Config;
@@ -15,11 +16,11 @@ namespace Spondere.Config;
 /// </remarks>
 internal sealed class ConfigValidator
 {
-    private readonly IPoolEntryProvider _poolEntryProvider;
+    private readonly PoolService _poolService;
 
-    internal ConfigValidator(IPoolEntryProvider poolEntryProvider)
+    internal ConfigValidator(PoolService poolService)
     {
-        _poolEntryProvider = poolEntryProvider;
+        _poolService = poolService;
     }
 
     /// <summary>Validates a profile against a config surface.</summary>
@@ -136,7 +137,7 @@ internal sealed class ConfigValidator
             if (!resolvesThroughPool)
                 continue;
 
-            IReadOnlyList<PoolDescriptor> pools = await _poolEntryProvider.ListPoolsAsync(
+            IReadOnlyList<PoolDescriptor> pools = await _poolService.ListPoolsAsync(
                 input.GraphTypeDefinition.TypeName, null, cancellationToken);
             if (pools.Count == 0)
             {

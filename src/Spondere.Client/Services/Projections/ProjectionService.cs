@@ -27,7 +27,6 @@ public sealed class ProjectionService
     private readonly IEventStreamStore _eventStreamStore;
     private readonly StateCache _stateCache;
     private readonly ContentCache _contentCache;
-    private readonly Action<Action> _dispatch;
     private readonly ILogger<ProjectionService> _logger;
     private readonly Dictionary<string, Dictionary<string, ProjectionEngine>> _enginesByStream = [];
 
@@ -42,7 +41,6 @@ public sealed class ProjectionService
         IEventStreamStore eventStreamStore,
         StateCache stateCache,
         ContentCache contentCache,
-        Action<Action> dispatch,
         ILogger<ProjectionService> logger)
     {
         _entityService = entityService;
@@ -51,7 +49,6 @@ public sealed class ProjectionService
         _eventStreamStore = eventStreamStore;
         _stateCache = stateCache;
         _contentCache = contentCache;
-        _dispatch = dispatch;
         _logger = logger;
     }
 
@@ -86,8 +83,9 @@ public sealed class ProjectionService
                 _logger.LogWarning(
                     "Projection {ProjectionId} for stream {EventStreamId} is already active, re-emitting state",
                     projectionId, eventStreamId);
-                _dispatch(() => StateChanged?.Invoke(
-                    eventStreamId, projectionId, existing.CurrentState, ProjectionChange.Full));
+
+                StateChanged?.Invoke(eventStreamId, projectionId, existing.CurrentState, ProjectionChange.Full);
+
                 continue;
             }
 
@@ -104,7 +102,7 @@ public sealed class ProjectionService
                 definition, eventStreamId, _eventStreamStore, _busRegistry, _stateCache, _contentCache);
 
             engine.StateChanged += (state, change) =>
-                _dispatch(() => StateChanged?.Invoke(eventStreamId, projectionId, state, change));
+                StateChanged?.Invoke(eventStreamId, projectionId, state, change);
 
             engines[projectionId] = engine;
 
