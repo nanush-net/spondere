@@ -2,9 +2,10 @@
   <ItemGroup>
     <ProjectReference Include="..\Spondere.Core\Spondere.Core.csproj" />
     <ProjectReference Include="..\Spondere.Abstractions\Spondere.Abstractions.csproj" />
-    <ProjectReference Include="..\Spondere.Config\Spondere.Config.csproj" />
-    <ProjectReference Include="..\Spondere.Engine\Spondere.Engine.csproj" />
     <ProjectReference Include="..\Spondere.Inference\Spondere.Inference.csproj" />
     <ProjectReference Include="..\Spondere.Nodes\Spondere.Nodes.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="Engine\" />
   </ItemGroup>
 </Project>

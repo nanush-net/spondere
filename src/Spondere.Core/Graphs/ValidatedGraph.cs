@@ -29,7 +29,7 @@ public sealed record ValidatedGraph
     /// The lookup is derived from the graph's nodes and edges, which the graph hash already covers, so it is
     /// not part of the fingerprint.
     /// </remarks>
-    internal IReadOnlyDictionary<string, IReadOnlyList<string>> LoopEntryIdsByNodeId { get; }
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> LoopEntryIdsByNodeId { get; }
 
     /// <summary>The keys of the edges that close a loop.</summary>
     /// <value>
@@ -46,7 +46,7 @@ public sealed record ValidatedGraph
     /// <param name="archetypeGraph">The validated graph data.</param>
     /// <param name="loopEntryIdsByNodeId">The loop entries enclosing each node, outermost first.</param>
     /// <param name="backEdgeKeys">The keys of the edges that close a loop.</param>
-    internal ValidatedGraph(
+    public ValidatedGraph(
         ArchetypeGraph archetypeGraph,
         IReadOnlyDictionary<string, IReadOnlyList<string>> loopEntryIdsByNodeId,
         IReadOnlyList<string> backEdgeKeys)
