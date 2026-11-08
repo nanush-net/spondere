@@ -1,10 +1,11 @@
 using Microsoft.Extensions.Logging;
-using Spondere.Abstractions;
 using Spondere.Abstractions.Nodes;
+using Spondere.Config.Registries;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
+using Spondere.Engine.Registries;
 
-namespace Spondere.Engine.Registries;
+namespace Spondere.Engine.Runtime;
 
 /// <summary>Binds a graph's nodes to live node implementations and caches what each node needs at walk time.</summary>
 /// <remarks>

@@ -2,6 +2,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Projections;
 using Spondere.Config;
+using Spondere.Config.Registries;
 using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
 
@@ -171,7 +172,7 @@ internal static class CheckRunners
         IReadOnlyList<GraphNode> nodes,
         IReadOnlyList<GraphEdge> edges,
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
-        INodeDescriptorLookup nodeLookup)
+        NodeRegistry nodeLookup)
         => LoopChecks.CheckLoopInputStarvation(
             nodes, edges, nodeDescriptorsByNodeId,
             LoopBlockStructure.GraphLoopTopologies.Compute(nodes, edges), nodeLookup).FirstOrDefault();
@@ -186,7 +187,7 @@ internal static class CheckRunners
         IReadOnlyList<GraphNode> nodes,
         IReadOnlyList<GraphEdge> edges,
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
-        INodeDescriptorLookup nodeLookup)
+        NodeRegistry nodeLookup)
         => SeedSourceChecks.CheckSeededSourcePortSharing(nodes, edges, nodeDescriptorsByNodeId, nodeLookup).FirstOrDefault();
 
     /// <summary>Runs the control binding checks and returns the first issue of one check.</summary>

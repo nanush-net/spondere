@@ -6,6 +6,7 @@ using Spondere.Client.Services.Config;
 using Spondere.Client.Services.Entities;
 using Spondere.Client.Services.Pools;
 using Spondere.Config;
+using Spondere.Config.Registries;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Persistence;

@@ -12,6 +12,7 @@ using Spondere.Client.Services.Pools;
 using Spondere.Client.Services.Projections;
 using Spondere.Client.Triggers;
 using Spondere.Config;
+using Spondere.Config.Registries;
 using Spondere.Core.Config;
 using Spondere.Core.Content;
 using Spondere.Core.Entities;

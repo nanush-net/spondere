@@ -1,14 +1,13 @@
 using Spondere.Abstractions.Nodes;
-using Spondere.Abstractions.Ports;
 
-namespace Spondere.Engine.Registries;
+namespace Spondere.Config.Registries;
 
 /// <summary>Holds the node types available to graphs, keyed by type name.</summary>
 /// <remarks>
 /// A node's type name is its CLR type name. The registry owns the type name, so a node class does not
 /// declare one. Registering a type name twice is a startup error.
 /// </remarks>
-public sealed class NodeRegistry : INodeDescriptorLookup
+public sealed class NodeRegistry// : INodeDescriptorLookup
 {
     private readonly Dictionary<string, INode> _nodesByType = [];
     private readonly Dictionary<string, NodeDescriptor> _descriptorsByType = [];

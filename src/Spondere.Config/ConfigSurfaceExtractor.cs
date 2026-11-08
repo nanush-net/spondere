@@ -3,6 +3,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Projections;
 using Spondere.Abstractions.Types;
+using Spondere.Config.Registries;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
@@ -46,7 +47,7 @@ internal static class ConfigSurfaceExtractor
     /// <returns>The extracted surface and every issue raised. Never null.</returns>
     public static ExtractionOutcome Extract(
         ArchetypeGraph graph,
-        INodeDescriptorLookup nodeDescriptorLookup,
+        NodeRegistry nodeDescriptorLookup,
         GraphTypeRegistry graphTypeRegistry,
         ControlTriggerBindings? controlTriggerBindings = null,
         IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>>? controlsByProjectionId = null,

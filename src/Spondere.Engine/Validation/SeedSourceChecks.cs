@@ -1,5 +1,6 @@
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
+using Spondere.Config.Registries;
 using Spondere.Core.Graphs;
 
 namespace Spondere.Engine.Validation;
@@ -25,7 +26,7 @@ internal static class SeedEligibility
         GraphNode node,
         Dictionary<string, List<GraphEdge>> edgesByTarget,
         NodeDescriptor? descriptor,
-        INodeDescriptorLookup nodeLookup)
+        NodeRegistry nodeLookup)
     {
         if (descriptor is null)
             return false;
@@ -52,7 +53,7 @@ internal static class SeedEligibility
     internal static PortDescriptor? FindUnsatisfiedRequiredPort(
         GraphNode node,
         NodeDescriptor descriptor,
-        INodeDescriptorLookup nodeLookup)
+        NodeRegistry nodeLookup)
     {
         NodeDefaults? defaults = nodeLookup.ResolveDefaults(node.NodeType);
 
@@ -93,7 +94,7 @@ internal static class SeedSourceChecks
         IReadOnlyList<GraphNode> nodes,
         IReadOnlyList<GraphEdge> edges,
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
-        INodeDescriptorLookup nodeLookup)
+        NodeRegistry nodeLookup)
     {
         Dictionary<string, List<GraphEdge>> edgesByTarget = IndexEdgesByTarget(edges);
         Dictionary<string, string> labelsByNodeId = NodeLabel.Build(nodes);

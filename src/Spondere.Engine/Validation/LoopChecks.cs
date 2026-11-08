@@ -1,5 +1,6 @@
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
+using Spondere.Config.Registries;
 using Spondere.Core.Graphs;
 
 namespace Spondere.Engine.Validation;
@@ -198,7 +199,7 @@ internal static class LoopChecks
         IReadOnlyList<GraphEdge> edges,
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
         LoopBlockStructure.GraphLoopTopologies topologies,
-        INodeDescriptorLookup nodeLookup)
+        NodeRegistry nodeLookup)
     {
         IReadOnlyList<LoopBlockStructure.LoopBlock> blocks = topologies.Blocks;
 
@@ -263,7 +264,7 @@ internal static class LoopChecks
     private static HashSet<string> ComputeRefiringNodeIds(
         IReadOnlyList<GraphNode> nodes,
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
-        INodeDescriptorLookup nodeLookup,
+        NodeRegistry nodeLookup,
         Dictionary<string, List<GraphEdge>> edgesByTarget,
         IReadOnlyList<LoopBlockStructure.LoopBlock> blocks)
     {
@@ -321,7 +322,7 @@ internal static class LoopChecks
         IReadOnlyList<GraphEdge> edges,
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
         LoopBlockStructure.GraphLoopTopologies topologies,
-        INodeDescriptorLookup nodeLookup)
+        NodeRegistry nodeLookup)
     {
         List<ValidationIssue> issues = [];
 
@@ -357,7 +358,7 @@ internal static class LoopChecks
         HashSet<string> refiringNodeIds,
         Dictionary<string, GraphNode> nodesById,
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
-        INodeDescriptorLookup nodeLookup,
+        NodeRegistry nodeLookup,
         Dictionary<string, string> labelsByNodeId)
     {
         List<GraphEdge> starvingEdges = [];
@@ -411,7 +412,7 @@ internal static class LoopChecks
         bool isExitCondition,
         Dictionary<string, GraphNode> nodesById,
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
-        INodeDescriptorLookup nodeLookup,
+        NodeRegistry nodeLookup,
         Dictionary<string, string> labelsByNodeId)
     {
         string sourceLabels = string.Join(
@@ -443,7 +444,7 @@ internal static class LoopChecks
         IReadOnlyList<GraphEdge> starvingEdges,
         Dictionary<string, GraphNode> nodesById,
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
-        INodeDescriptorLookup nodeLookup)
+        NodeRegistry nodeLookup)
     {
         foreach (GraphEdge edge in starvingEdges)
         {

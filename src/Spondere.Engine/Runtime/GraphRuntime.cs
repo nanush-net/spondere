@@ -8,6 +8,7 @@ using Spondere.Config;
 using Spondere.Core;
 using Spondere.Core.Content;
 using Spondere.Abstractions.Events;
+using Spondere.Config.Registries;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
 using Spondere.Engine.Registries;

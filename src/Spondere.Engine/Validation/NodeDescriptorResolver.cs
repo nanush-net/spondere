@@ -1,5 +1,6 @@
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
+using Spondere.Config.Registries;
 using Spondere.Core.Graphs;
 using Spondere.Engine.Registries;
 

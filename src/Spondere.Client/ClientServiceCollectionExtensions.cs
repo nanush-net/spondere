@@ -22,6 +22,7 @@ using Spondere.Client.Services.Projections;
 using Spondere.Client.Services.Runs;
 using Spondere.Client.Triggers;
 using Spondere.Config;
+using Spondere.Config.Registries;
 using Spondere.Core.Content;
 using Spondere.Core.Crypto;
 using Spondere.Core.Entities;

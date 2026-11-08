@@ -10,6 +10,7 @@ using Spondere.Client.Services;
 using Spondere.Client.Services.Config;
 using Spondere.Client.Services.Editor;
 using Spondere.Config;
+using Spondere.Config.Registries;
 using Spondere.Core.Entities;
 using Spondere.Engine.Registries;
 using Spondere.Engine.Validation;
