@@ -4,7 +4,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
 
-namespace Spondere.Engine.Validation;
+namespace Spondere.Client.Engine.Validation;
 
 /// <summary>Computes the fingerprint a validated graph carries.</summary>
 internal static class GraphHash

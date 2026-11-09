@@ -5,7 +5,7 @@ using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Types;
 using Spondere.Client.Services;
 using Spondere.Client.Services.Pools;
-using Spondere.Config;
+using Spondere.Client.Config;
 
 namespace Spondere.Client.Hubs;
 

@@ -1,7 +1,7 @@
 using Spondere.Abstractions.Nodes;
 using Spondere.Core.Graphs;
 
-namespace Spondere.Engine.Validation;
+namespace Spondere.Client.Engine.Validation;
 
 /// <summary>Computes a graph's loop structure from its back-edges.</summary>
 /// <remarks>
@@ -55,7 +55,7 @@ internal static class LoopBlockStructure
         /// </value>
         public IReadOnlyList<LoopBlock> Blocks { get; }
 
-        internal GraphLoopTopologies(IReadOnlyList<GraphEdge> backEdges, IReadOnlyList<LoopBlock> blocks)
+        private GraphLoopTopologies(IReadOnlyList<GraphEdge> backEdges, IReadOnlyList<LoopBlock> blocks)
         {
             BackEdges = backEdges;
             Blocks = blocks;

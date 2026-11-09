@@ -90,7 +90,7 @@ internal sealed class ContentCache
     /// <param name="contentRef">Reference to cache the content under.</param>
     /// <param name="content">Content bytes to cache.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
-    internal async Task PutAsync(string contentRef, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
+    private async Task PutAsync(string contentRef, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
     {
         PutMemory(contentRef, content);
         await PutDiskAsync(contentRef, content, cancellationToken);

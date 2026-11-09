@@ -80,26 +80,26 @@ internal static class AuthEndpoints
     }
 
     /// <summary>Request body for onboarding.</summary>
-    internal sealed record OnboardBody(string Username, string Email, string Password);
+    private sealed record OnboardBody(string Username, string Email, string Password);
 
     /// <summary>Request body for login.</summary>
-    internal sealed record LoginBody(string Email, string Password);
+    private sealed record LoginBody(string Email, string Password);
 
     /// <summary>Response body reporting whether onboarding has happened and whether the caller's session is live.</summary>
-    internal sealed record AuthStatusBody(bool Onboarded, bool SessionValid);
+    private sealed record AuthStatusBody(bool Onboarded, bool SessionValid);
 
     /// <summary>Response body carrying the browser's session token.</summary>
-    internal sealed record SessionBody(string SessionToken);
+    private sealed record SessionBody(string SessionToken);
 
     /// <summary>Request body carrying the pairing token the admin supplied.</summary>
-    internal sealed record PairBody(string PairingToken);
+    private sealed record PairBody(string PairingToken);
 
     /// <summary>Response body reporting that this client is now paired, and with what.</summary>
-    internal sealed record PairedBody(string ServerUrl);
+    private sealed record PairedBody(string ServerUrl);
 
     /// <summary>Response body reporting whether this client is paired.</summary>
-    internal sealed record PairStatusBody(bool Paired);
+    private sealed record PairStatusBody(bool Paired);
 
     /// <summary>Response body reporting why pairing failed.</summary>
-    internal sealed record PairRefusedBody(string Error);
+    private sealed record PairRefusedBody(string Error);
 }

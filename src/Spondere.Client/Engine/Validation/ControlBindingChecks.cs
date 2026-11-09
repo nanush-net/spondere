@@ -1,10 +1,10 @@
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Projections;
-using Spondere.Config;
+using Spondere.Client.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
 
-namespace Spondere.Engine.Validation;
+namespace Spondere.Client.Engine.Validation;
 
 /// <summary>Checks an archetype's control trigger bindings against its graph and its declared projections.</summary>
 /// <remarks>

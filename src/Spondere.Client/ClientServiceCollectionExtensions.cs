@@ -21,15 +21,15 @@ using Spondere.Client.Services.Pools;
 using Spondere.Client.Services.Projections;
 using Spondere.Client.Services.Runs;
 using Spondere.Client.Triggers;
-using Spondere.Config;
-using Spondere.Config.Registries;
+using Spondere.Client.Config;
+using Spondere.Client.Config.Registries;
 using Spondere.Core.Content;
 using Spondere.Core.Crypto;
 using Spondere.Core.Entities;
 using Spondere.Core.Events;
 using Spondere.Core.Persistence;
-using Spondere.Engine.Registries;
-using Spondere.Engine.Runtime;
+using Spondere.Client.Engine.Registries;
+using Spondere.Client.Engine.Runtime;
 using Spondere.Inference;
 using Spondere.Nodes;
 using Spondere.Nodes.VariableNodes;
@@ -47,7 +47,7 @@ internal static class ClientServiceCollectionExtensions
     /// <param name="services">The service collection to add to.</param>
     /// <param name="settings">The client's configuration.</param>
     /// <returns>The service collection, for chaining. Never null.</returns>
-    internal static IServiceCollection AddSpondereClient(this IServiceCollection services, ClientSettings settings)
+    internal static void AddSpondereClient(this IServiceCollection services, ClientSettings settings)
     {
         services.AddSingleton(settings);
         services.AddSingleton(new ClientDataLayout(ClientDataLayout.DefaultDeviceRoot, settings.CacheDir));
@@ -67,8 +67,6 @@ internal static class ClientServiceCollectionExtensions
         AddRuntimeRegistries(services);
         AddRunService(services);
         AddNotifiers(services);
-
-        return services;
     }
 
     /// <summary>Registers the shared HTTP transport and the certificate pin every server connection validates against.</summary>

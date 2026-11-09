@@ -2,7 +2,7 @@ using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Events;
 
-namespace Spondere.Engine.Runtime;
+namespace Spondere.Client.Engine.Runtime;
 
 /// <summary>The engine's content stream: multi-channel, created on demand.</summary>
 /// <remarks>

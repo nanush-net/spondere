@@ -1,6 +1,6 @@
 using Spondere.Core.Config;
 
-namespace Spondere.Config;
+namespace Spondere.Client.Config;
 
 /// <summary>The result of walking a graph for its config surface.</summary>
 /// <remarks>

@@ -1,7 +1,7 @@
 using Spondere.Abstractions.Ports;
 using Spondere.Core.Graphs;
 
-namespace Spondere.Engine.Validation;
+namespace Spondere.Client.Engine.Validation;
 
 /// <summary>Checks that an edge connects two nodes that exist and two ports that fit each other.</summary>
 /// <remarks>

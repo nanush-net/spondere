@@ -1,17 +1,17 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Spondere.Client.Engine.Validation;
 using Spondere.Client.Hubs;
 using Spondere.Client.Projections;
 using Spondere.Client.Services.Config;
 using Spondere.Client.Services.Entities;
 using Spondere.Client.Services.Pools;
-using Spondere.Config;
-using Spondere.Config.Registries;
+using Spondere.Client.Config;
+using Spondere.Client.Config.Registries;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Persistence;
-using Spondere.Engine.Registries;
-using Spondere.Engine.Validation;
+using Spondere.Client.Engine.Registries;
 
 namespace Spondere.Client.Endpoints;
 

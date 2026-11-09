@@ -4,17 +4,17 @@ using Spondere.Abstractions;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
-using Spondere.Config;
+using Spondere.Client.Config;
 using Spondere.Core;
 using Spondere.Core.Content;
 using Spondere.Abstractions.Events;
-using Spondere.Config.Registries;
+using Spondere.Client.Engine.Registries;
+using Spondere.Client.Engine.Validation;
+using Spondere.Client.Config.Registries;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
-using Spondere.Engine.Registries;
-using Spondere.Engine.Validation;
 
-namespace Spondere.Engine.Runtime;
+namespace Spondere.Client.Engine.Runtime;
 
 /// <summary>Runs a validated graph: starts nodes as their inputs arrive and delivers their outputs along the graph's edges.</summary>
 /// <remarks>
@@ -98,7 +98,7 @@ internal sealed class GraphRuntime : IDisposable
     internal GraphRuntime(
         IEventSink eventSink,
         ILoggerFactory loggerFactory,
-        ValidatedGraph graph,
+        IValidatedGraph graph,
         NodeRegistry nodeRegistry,
         CapabilityRegistry capabilityRegistry,
         IContentStore? contentStore,
@@ -185,14 +185,13 @@ internal sealed class GraphRuntime : IDisposable
         _nodeInputStates[nodeId].FireTrigger();
     }
 
-    private GraphRunState StartRun()
+    private void StartRun()
     {
         GraphRunState run = new(Guid.NewGuid(), _eventStreamId);
         _capabilityProviders = new CapabilityProviders(run, _nodeBinder);
         _run = run;
         SeedSourceNodes();
         _ = RunUntilCompletedAsync(run);
-        return run;
     }
 
     /// <summary>Seeds every source-eligible node at run start.</summary>

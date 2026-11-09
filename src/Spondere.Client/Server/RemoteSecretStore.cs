@@ -109,17 +109,17 @@ internal sealed class RemoteSecretStore : ISecretStore
            ?? throw new InvalidOperationException($"The server returned no {typeof(T).Name}.");
 
     /// <summary>Request body carrying a credential.</summary>
-    internal sealed record SecretBody(string ApiKey);
+    private sealed record SecretBody(string ApiKey);
 
     /// <summary>Request body naming the id a credential moves to.</summary>
-    internal sealed record SecretMoveBody(string ToEntryId);
+    private sealed record SecretMoveBody(string ToEntryId);
 
     /// <summary>Response body reporting credential presence.</summary>
-    internal sealed record SecretExistsBody(bool Exists);
+    private sealed record SecretExistsBody(bool Exists);
 
     /// <summary>Response body reporting whether a credential moved.</summary>
-    internal sealed record SecretMovedBody(bool Moved);
+    private sealed record SecretMovedBody(bool Moved);
 
     /// <summary>Response body reporting whether a credential was removed.</summary>
-    internal sealed record SecretRemovedBody(bool Removed);
+    private sealed record SecretRemovedBody(bool Removed);
 }

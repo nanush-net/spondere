@@ -2,7 +2,7 @@ using Spondere.Abstractions.Types;
 using Spondere.Client.Services.Pools;
 using Spondere.Core.Config;
 
-namespace Spondere.Config;
+namespace Spondere.Client.Config;
 
 /// <summary>Checks a profile's shape against a graph's config surface.</summary>
 /// <remarks>

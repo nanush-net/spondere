@@ -36,7 +36,7 @@ internal static class ServerConnection
     /// <summary>Reports whether an address stays on this machine.</summary>
     /// <param name="serverUrl">The address to inspect.</param>
     /// <returns>True when the address is loopback.</returns>
-    internal static bool IsLoopback(string serverUrl)
+    private static bool IsLoopback(string serverUrl)
         => Uri.TryCreate(serverUrl, UriKind.Absolute, out Uri? uri) && uri.IsLoopback;
 
     private static bool Validate(

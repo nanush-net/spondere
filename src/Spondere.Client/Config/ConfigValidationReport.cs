@@ -1,4 +1,4 @@
-namespace Spondere.Config;
+namespace Spondere.Client.Config;
 
 /// <summary>Every issue config validation found for a graph.</summary>
 /// <remarks>

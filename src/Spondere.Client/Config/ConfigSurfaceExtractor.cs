@@ -3,12 +3,12 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Projections;
 using Spondere.Abstractions.Types;
-using Spondere.Config.Registries;
+using Spondere.Client.Config.Registries;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
 
-namespace Spondere.Config;
+namespace Spondere.Client.Config;
 
 /// <summary>Walks a graph and reads the config surface each node declare.</summary>
 /// <remarks>
@@ -198,7 +198,7 @@ internal static class ConfigSurfaceExtractor
     /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
     /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
     /// <returns>The claim per claimed node id. Empty when nothing is claimed. Never null.</returns>
-    internal static IReadOnlyDictionary<string, ControlTriggerBindingClaim> ResolveClaimsByNodeId(
+    private static IReadOnlyDictionary<string, ControlTriggerBindingClaim> ResolveClaimsByNodeId(
         ControlTriggerBindings? controlTriggerBindings,
         IReadOnlyList<string>? projections,
         IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>>? controlsByProjectionId)

@@ -1,14 +1,14 @@
 using System.Text.Json;
+using Spondere.Client.Engine.Validation;
 using Spondere.Client.Projections;
 using Spondere.Client.Services.Entities;
-using Spondere.Config;
-using Spondere.Config.Registries;
+using Spondere.Client.Config;
+using Spondere.Client.Config.Registries;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
 using Spondere.Core.Persistence;
-using Spondere.Engine.Registries;
-using Spondere.Engine.Validation;
+using Spondere.Client.Engine.Registries;
 
 namespace Spondere.Client.Services.Bootstrap;
 
@@ -224,7 +224,7 @@ internal static class TemplateBootLoader
             return;
         }
 
-        ValidatedGraph validated = validation.Graph;
+        IValidatedGraph validated = validation.Graph;
 
         ExtractionOutcome extraction = ConfigSurfaceExtractor.Extract(
             validated.ArchetypeGraph,

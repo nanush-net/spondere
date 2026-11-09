@@ -1,9 +1,9 @@
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
-using Spondere.Config.Registries;
+using Spondere.Client.Config.Registries;
 using Spondere.Core.Graphs;
 
-namespace Spondere.Engine.Validation;
+namespace Spondere.Client.Engine.Validation;
 
 /// <summary>Checks that the only cycles in a graph are loop back-edges, and that a loop block is wired to iterate and to exit.</summary>
 /// <remarks>

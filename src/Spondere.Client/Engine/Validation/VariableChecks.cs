@@ -1,7 +1,7 @@
 using Spondere.Abstractions.Types.Resources;
 using Spondere.Core.Graphs;
 
-namespace Spondere.Engine.Validation;
+namespace Spondere.Client.Engine.Validation;
 
 /// <summary>Checks that a graph's variable declarations and the references to them agree.</summary>
 /// <remarks>

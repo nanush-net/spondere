@@ -1,4 +1,4 @@
-namespace Spondere.Engine.Validation;
+namespace Spondere.Client.Engine.Validation;
 
 /// <summary>One problem validation found in a graph, with what to do about it.</summary>
 internal sealed record ValidationIssue

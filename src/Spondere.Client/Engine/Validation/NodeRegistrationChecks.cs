@@ -1,7 +1,7 @@
 using Spondere.Abstractions.Nodes;
 using Spondere.Core.Graphs;
 
-namespace Spondere.Engine.Validation;
+namespace Spondere.Client.Engine.Validation;
 
 /// <summary>Checks that a node's type is registered.</summary>
 internal static class NodeRegistrationChecks

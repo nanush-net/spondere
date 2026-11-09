@@ -4,6 +4,7 @@ using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Projections;
 using Spondere.Abstractions.Types.Resources;
+using Spondere.Client.Engine.Validation;
 using Spondere.Client.Events;
 using Spondere.Client.Projections;
 using Spondere.Client.Services.Config;
@@ -11,16 +12,15 @@ using Spondere.Client.Services.Entities;
 using Spondere.Client.Services.Pools;
 using Spondere.Client.Services.Projections;
 using Spondere.Client.Triggers;
-using Spondere.Config;
-using Spondere.Config.Registries;
+using Spondere.Client.Config;
+using Spondere.Client.Config.Registries;
 using Spondere.Core.Config;
 using Spondere.Core.Content;
 using Spondere.Core.Entities;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
-using Spondere.Engine.Registries;
-using Spondere.Engine.Runtime;
-using Spondere.Engine.Validation;
+using Spondere.Client.Engine.Registries;
+using Spondere.Client.Engine.Runtime;
 using Spondere.Nodes;
 
 namespace Spondere.Client.Services.Runs;
@@ -357,7 +357,7 @@ public sealed class RunService
             return BuildRuntimeResult.Failed("Graph hash verification failed");
         }
 
-        ValidatedGraph validatedGraph = hashOutcome.Graph;
+        IValidatedGraph validatedGraph = hashOutcome.Graph;
 
         StreamConfigResolution resolution = await ResolveStreamConfigAsync(
             archetype, instance, eventStreamId, cancellationToken);

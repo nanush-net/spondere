@@ -1,6 +1,6 @@
 using Spondere.Core.Graphs;
 
-namespace Spondere.Engine.Validation;
+namespace Spondere.Client.Engine.Validation;
 
 /// <summary>Builds the key that identifies an edge.</summary>
 /// <remarks>

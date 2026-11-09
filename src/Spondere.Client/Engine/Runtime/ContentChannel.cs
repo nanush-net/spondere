@@ -1,7 +1,7 @@
 using System.Text;
 using Spondere.Abstractions.Content;
 
-namespace Spondere.Engine.Runtime;
+namespace Spondere.Client.Engine.Runtime;
 
 /// <summary>One named channel of a content stream.</summary>
 /// <remarks>

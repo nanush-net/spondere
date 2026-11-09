@@ -1,6 +1,6 @@
 using Spondere.Abstractions.Nodes;
 
-namespace Spondere.Config.Registries;
+namespace Spondere.Client.Config.Registries;
 
 /// <summary>Holds the node types available to graphs, keyed by type name.</summary>
 /// <remarks>

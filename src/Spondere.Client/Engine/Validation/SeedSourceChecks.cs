@@ -1,9 +1,9 @@
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
-using Spondere.Config.Registries;
+using Spondere.Client.Config.Registries;
 using Spondere.Core.Graphs;
 
-namespace Spondere.Engine.Validation;
+namespace Spondere.Client.Engine.Validation;
 
 /// <summary>Decides which nodes the runtime seeds, and checks that a seeded source never shares an input port.</summary>
 /// <remarks>

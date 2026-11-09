@@ -7,7 +7,7 @@ using Spondere.Abstractions.Events;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
 
-namespace Spondere.Engine.Runtime;
+namespace Spondere.Client.Engine.Runtime;
 
 /// <summary>Runs one node and emits the node's terminal event.</summary>
 /// <remarks>

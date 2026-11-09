@@ -1,4 +1,4 @@
-namespace Spondere.Engine.Runtime;
+namespace Spondere.Client.Engine.Runtime;
 
 /// <summary>Tracks when one node has received every input it needs to start.</summary>
 /// <remarks>

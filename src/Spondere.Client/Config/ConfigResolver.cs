@@ -3,7 +3,7 @@ using Spondere.Abstractions.Types;
 using Spondere.Client.Services.Pools;
 using Spondere.Core.Config;
 
-namespace Spondere.Config;
+namespace Spondere.Client.Config;
 
 /// <summary>Resolves a graph's config-surfaced inputs to the values a run uses.</summary>
 /// <remarks>

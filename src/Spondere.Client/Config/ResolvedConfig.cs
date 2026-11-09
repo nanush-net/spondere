@@ -1,4 +1,4 @@
-namespace Spondere.Config;
+namespace Spondere.Client.Config;
 
 /// <summary>The resolved values for a graph's config-surfaced inputs.</summary>
 /// <remarks>

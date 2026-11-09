@@ -2,7 +2,7 @@ using Spondere.Abstractions.Events;
 using Spondere.Core.Content;
 using Spondere.Core.Events;
 
-namespace Spondere.Engine.Runtime;
+namespace Spondere.Client.Engine.Runtime;
 
 /// <summary>Emits a node's semantic events onto the run's stream.</summary>
 /// <remarks>

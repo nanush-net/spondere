@@ -1,8 +1,8 @@
 using Spondere.Abstractions.Capabilities;
+using Spondere.Client.Engine.Registries;
 using Spondere.Core.Graphs;
-using Spondere.Engine.Registries;
 
-namespace Spondere.Engine.Runtime;
+namespace Spondere.Client.Engine.Runtime;
 
 /// <summary>Builds the capability providers a run grants, and the snapshot one node sees.</summary>
 /// <remarks>

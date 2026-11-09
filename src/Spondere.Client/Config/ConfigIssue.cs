@@ -1,4 +1,4 @@
-namespace Spondere.Config;
+namespace Spondere.Client.Config;
 
 /// <summary>One issue from config surface extraction or config validation.</summary>
 /// <remarks>

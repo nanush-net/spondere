@@ -1,10 +1,10 @@
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types;
-using Spondere.Config;
+using Spondere.Client.Config;
 using Spondere.Core.Graphs;
 
-namespace Spondere.Engine.Validation;
+namespace Spondere.Client.Engine.Validation;
 
 /// <summary>Checks that a node's config choices fit the value kinds its types carry.</summary>
 /// <remarks>
@@ -67,7 +67,7 @@ internal static class ConfigValueKindChecks
     /// <param name="field">The value field to check.</param>
     /// <param name="graphTypeDefinition">The field type's metadata.</param>
     /// <returns>An issue naming the mismatched choice, or null when the field fits its type.</returns>
-    internal static ValidationIssue? CheckValueFieldConfigValueKind(
+    private static ValidationIssue? CheckValueFieldConfigValueKind(
         GraphNode node,
         ValueFieldDescriptor field,
         GraphTypeDefinition graphTypeDefinition)
@@ -103,7 +103,7 @@ internal static class ConfigValueKindChecks
     /// <param name="port">The input port to check.</param>
     /// <param name="graphTypeDefinition">The port type's metadata.</param>
     /// <returns>An issue naming the mismatched choice, or null when the choice fits the type.</returns>
-    internal static ValidationIssue? CheckConfigValueKind(GraphNode node, PortDescriptor port, GraphTypeDefinition graphTypeDefinition)
+    private static ValidationIssue? CheckConfigValueKind(GraphNode node, PortDescriptor port, GraphTypeDefinition graphTypeDefinition)
     {
         bool hasAuthorValue = node.Config?.Values.ContainsKey(port.Name) == true;
         bool authorSurfaced = node.Config?.SurfacedInputs.Contains(port.Name) == true;

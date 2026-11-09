@@ -1,10 +1,10 @@
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
-using Spondere.Config.Registries;
+using Spondere.Client.Config.Registries;
 using Spondere.Core.Graphs;
-using Spondere.Engine.Registries;
+using Spondere.Client.Engine.Registries;
 
-namespace Spondere.Engine.Validation;
+namespace Spondere.Client.Engine.Validation;
 
 /// <summary>Resolves the descriptors a check needs from the graph's ids and the registries.</summary>
 /// <remarks>

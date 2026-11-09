@@ -3,12 +3,12 @@ using Spondere.Client.Hubs;
 using Spondere.Client.Projections;
 using Spondere.Client.Services.Entities;
 using Spondere.Client.Services.Pools;
-using Spondere.Config;
-using Spondere.Config.Registries;
+using Spondere.Client.Config;
+using Spondere.Client.Config.Registries;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Persistence;
-using Spondere.Engine.Registries;
+using Spondere.Client.Engine.Registries;
 
 namespace Spondere.Client.Services.Config;
 

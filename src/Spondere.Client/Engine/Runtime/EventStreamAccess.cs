@@ -5,7 +5,7 @@ using Spondere.Core.Content;
 using Spondere.Core.Events;
 using Spondere.Core.Persistence;
 
-namespace Spondere.Engine.Runtime;
+namespace Spondere.Client.Engine.Runtime;
 
 /// <summary>Reads the run's event stream and resolves the content its events reference.</summary>
 /// <remarks>

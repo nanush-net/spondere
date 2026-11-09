@@ -1,7 +1,7 @@
 using System.Linq;
 using Spondere.Abstractions.Types;
 
-namespace Spondere.Config;
+namespace Spondere.Client.Config;
 
 /// <summary>Holds the graph types and pool validators available to config.</summary>
 /// <remarks>
@@ -26,7 +26,7 @@ public sealed class GraphTypeRegistry
     /// </remarks>
     /// <param name="definition">The definition to register. Its type name must be unused.</param>
     /// <exception cref="InvalidOperationException">The type's name is already registered, or the type accepts an embedded value and declares no fields.</exception>
-    public void RegisterDefinition(GraphTypeDefinition definition)
+    private void RegisterDefinition(GraphTypeDefinition definition)
     {
         if (_typeDefinitions.ContainsKey(definition.TypeName))
             throw new InvalidOperationException($"Type definition '{definition.TypeName}' is already registered.");

@@ -1,15 +1,14 @@
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Projections;
-using Spondere.Config;
-using Spondere.Config.Registries;
+using Spondere.Client.Config;
+using Spondere.Client.Config.Registries;
 using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
-using Spondere.Engine.Registries;
 
-namespace Spondere.Engine.Validation;
+namespace Spondere.Client.Engine.Validation;
 
-/// <summary>Checks a graph's structure and produces the graph the runtime accepts.</summary>
+/// <summary>Checks a graph's structure and produces a validated graph the runtime accepts.</summary>
 /// <remarks>
 /// The checks cover node type registration, edge endpoint existence, edge port existence, port type
 /// matching, and whether a node's config choices fit the value kinds its input types and value fields
@@ -17,6 +16,61 @@ namespace Spondere.Engine.Validation;
 /// </remarks>
 internal static class GraphValidator
 {
+    /// <summary>The validated graph the validator hands to the runtime.</summary>
+    /// <remarks>
+    /// The class is private so that only the validator can create one. The rest of the process reads it through
+    /// IValidatedGraph. The loop entries and the back-edge keys come from validation, so the runtime does not
+    /// compute loop structure itself.
+    /// </remarks>
+    private sealed class ValidatedGraph : IValidatedGraph
+    {
+        /// <summary>The validated graph data.</summary>
+        public ArchetypeGraph ArchetypeGraph { get; }
+
+        /// <summary>The validated graph's nodes.</summary>
+        public IReadOnlyList<GraphNode> Nodes => ArchetypeGraph.Nodes;
+
+        /// <summary>The validated graph's edges.</summary>
+        public IReadOnlyList<GraphEdge> Edges => ArchetypeGraph.Edges;
+
+        /// <summary>The validated graph's fingerprint.</summary>
+        public string GraphHash => ArchetypeGraph.GraphHash;
+
+        /// <summary>The loop entries enclosing each node, keyed by node id.</summary>
+        /// <remarks>
+        /// Answers "which loops does this node sit inside?" - the question the runtime asks when it builds a
+        /// node's loop context. The entries are ordered outermost first. A node outside every loop has no entry.
+        /// The lookup is derived from the graph's nodes and edges, which the graph hash already covers, so it is
+        /// not part of the fingerprint.
+        /// </remarks>
+        public IReadOnlyDictionary<string, IReadOnlyList<string>> LoopEntryIdsByNodeId { get; }
+
+        /// <summary>The keys of the edges that close a loop.</summary>
+        /// <value>
+        /// The graph's back-edges, keyed the way a validation issue keys an edge. Empty when the graph has no loops.
+        /// </value>
+        /// <remarks>
+        /// A back-edge is found by loop shape, which takes the node types into account, so it is not something a
+        /// surface can read off the graph data. It travels with the validated graph for the same reason the loop
+        /// membership does: validation worked it out once, and the surfaces read the answer.
+        /// </remarks>
+        public IReadOnlyList<string> BackEdgeKeys { get; }
+
+        /// <summary>Creates a validated graph.</summary>
+        /// <param name="archetypeGraph">The validated graph data.</param>
+        /// <param name="loopEntryIdsByNodeId">The loop entries enclosing each node, outermost first.</param>
+        /// <param name="backEdgeKeys">The keys of the edges that close a loop.</param>
+        public ValidatedGraph(
+            ArchetypeGraph archetypeGraph,
+            IReadOnlyDictionary<string, IReadOnlyList<string>> loopEntryIdsByNodeId,
+            IReadOnlyList<string> backEdgeKeys)
+        {
+            ArchetypeGraph = archetypeGraph;
+            LoopEntryIdsByNodeId = loopEntryIdsByNodeId;
+            BackEdgeKeys = backEdgeKeys;
+        }
+    }
+
     /// <summary>Validates a graph in full.</summary>
     /// <remarks>
     /// The graph's structure, the variables it declares, its projections, and its control trigger bindings are
@@ -112,6 +166,7 @@ internal static class GraphValidator
             GraphHash.ComputeGraphHash(
                 nodes, edges, nodeDescriptorsByNodeId, variables, projections, controlTriggerBindings),
             variables);
+
         return ValidationOutcome.Passed(new ValidatedGraph(
             archetypeGraph,
             LoopBlockStructure.ComputeEnclosingLoopEntryIds(loopTopologies.Blocks),
@@ -150,10 +205,12 @@ internal static class GraphValidator
             LoopBlockStructure.GraphLoopTopologies topologies =
                 LoopBlockStructure.GraphLoopTopologies.Compute(graph.Nodes, graph.Edges);
 
-            return ValidationOutcome.Passed(new ValidatedGraph(
+            ValidatedGraph validatedGraph = new ValidatedGraph(
                 graph,
                 LoopBlockStructure.ComputeEnclosingLoopEntryIds(topologies.Blocks),
-                LoopBlockStructure.ComputeBackEdgeKeys(topologies.BackEdges)));
+                LoopBlockStructure.ComputeBackEdgeKeys(topologies.BackEdges));
+
+            return ValidationOutcome.Passed(validatedGraph);
         }
 
         return Validate(

@@ -1,4 +1,4 @@
-namespace Spondere.Engine.Runtime;
+namespace Spondere.Client.Engine.Runtime;
 
 /// <summary>The lifecycle phase of a run.</summary>
 internal enum RunPhase

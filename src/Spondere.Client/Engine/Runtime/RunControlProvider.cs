@@ -1,6 +1,6 @@
 using Spondere.Abstractions.Capabilities.Interfaces;
 
-namespace Spondere.Engine.Runtime;
+namespace Spondere.Client.Engine.Runtime;
 
 /// <summary>Stops the run a node belongs to.</summary>
 /// <remarks>Run-scoped: the engine builds one instance per run from the registered factory at run start.</remarks>

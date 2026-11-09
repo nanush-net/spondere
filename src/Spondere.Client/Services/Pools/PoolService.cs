@@ -1,7 +1,7 @@
 using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
-using Spondere.Config;
+using Spondere.Client.Config;
 using Spondere.Inference;
 
 namespace Spondere.Client.Services.Pools;

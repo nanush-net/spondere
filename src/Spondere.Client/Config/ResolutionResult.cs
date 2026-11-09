@@ -1,4 +1,4 @@
-namespace Spondere.Config;
+namespace Spondere.Client.Config;
 
 /// <summary>The result of resolving a graph's config.</summary>
 /// <remarks>

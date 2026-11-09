@@ -134,8 +134,8 @@ internal sealed class RemotePoolStore : IPoolStore
            ?? throw new InvalidOperationException($"The server returned no {typeof(T).Name}.");
 
     /// <summary>Request body for creating a pool.</summary>
-    internal sealed record CreatePoolRequest(string Name, string TypeName, ComponentScope ComponentScope);
+    private sealed record CreatePoolRequest(string Name, string TypeName, ComponentScope ComponentScope);
 
     /// <summary>Request body for renaming a pool.</summary>
-    internal sealed record RenamePoolRequest(string Name);
+    private sealed record RenamePoolRequest(string Name);
 }

@@ -1,7 +1,7 @@
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 
-namespace Spondere.Engine.Runtime;
+namespace Spondere.Client.Engine.Runtime;
 
 /// <summary>The context one node execution reaches the engine through.</summary>
 /// <remarks>Carries the node's inputs, its value fields, its trigger payload, its loop context, its event emitter, and the capabilities granted to the run.</remarks>

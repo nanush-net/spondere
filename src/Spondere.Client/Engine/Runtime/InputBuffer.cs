@@ -1,6 +1,6 @@
 using Spondere.Abstractions.Ports;
 
-namespace Spondere.Engine.Runtime;
+namespace Spondere.Client.Engine.Runtime;
 
 /// <summary>Collects the values one input port receives until the port is satisfied.</summary>
 /// <remarks>
