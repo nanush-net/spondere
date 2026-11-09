@@ -2,8 +2,7 @@ using Spondere.Client.Auth;
 using Spondere.Client.Projections;
 using Spondere.Client.Services.Entities;
 using Spondere.Client.Config;
-using Spondere.Client.Config.Registries;
-using Spondere.Client.Engine.Registries;
+using Spondere.Client.Registries;
 
 namespace Spondere.Client.Services.Bootstrap;
 

@@ -1,8 +1,7 @@
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
-using Spondere.Client.Config.Registries;
+using Spondere.Client.Registries;
 using Spondere.Core.Graphs;
-using Spondere.Client.Engine.Registries;
 
 namespace Spondere.Client.Engine.Validation;
 

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Spondere.Client.Config;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 
@@ -84,16 +85,8 @@ public sealed record UpdateProfileResult(
     public static UpdateProfileResult WithIssues(IReadOnlyList<ConfigIssueDto> issues) => new(false, null, issues);
 }
 
-/// <summary>One config override recorded on a stream's tape.</summary>
-public sealed record ConfigOverrideDto(
-    long Seq,
-    string Key,
-    JsonElement? OldValue,
-    JsonElement? NewValue,
-    ConfigSource? Source);
-
 /// <summary>The effective config state of a stream.</summary>
 public sealed record StreamConfigDto(
     Profile BaseProfile,
-    IReadOnlyList<ConfigOverrideDto> Overrides,
-    Profile EffectiveProfile);
+    IReadOnlyList<ConfigOverride> Overrides,
+    Profile StreamEffectiveProfile);

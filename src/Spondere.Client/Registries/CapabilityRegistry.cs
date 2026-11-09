@@ -2,7 +2,7 @@ using Spondere.Abstractions.Capabilities;
 using Spondere.Client.Engine.Runtime;
 using Spondere.Core.Graphs;
 
-namespace Spondere.Client.Engine.Registries;
+namespace Spondere.Client.Registries;
 
 /// <summary>One registered capability and the provider that supplies it.</summary>
 /// <remarks>Only the field matching <see cref="Scope"/> is populated.</remarks>

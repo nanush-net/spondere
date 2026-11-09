@@ -7,11 +7,10 @@ using Spondere.Client.Services.Config;
 using Spondere.Client.Services.Entities;
 using Spondere.Client.Services.Pools;
 using Spondere.Client.Config;
-using Spondere.Client.Config.Registries;
+using Spondere.Client.Registries;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Persistence;
-using Spondere.Client.Engine.Registries;
 
 namespace Spondere.Client.Endpoints;
 
@@ -254,7 +253,7 @@ internal static class ValidationEndpoints
         GraphTypeRegistry graphTypeRegistry,
         ProjectionDefinitionRegistry projectionDefinitionRegistry)
     {
-        (ValidationOutcome graph, ExtractionOutcome? surface) =
+        (ValidationResult graph, ConfigSurfaceExtractionResult? surface) =
             ValidateGraphAndSurface(archetype, nodeRegistry, graphTypeRegistry, projectionDefinitionRegistry);
 
         if (graph.Graph is null)
@@ -290,7 +289,7 @@ internal static class ValidationEndpoints
         // A missing profile is an empty one: the instance carries no config values yet.
         Profile effectiveProfile = profile ?? new Profile(new Dictionary<string, ConfigEntry>());
 
-        (ValidationOutcome graph, ExtractionOutcome? surface) =
+        (ValidationResult graph, ConfigSurfaceExtractionResult? surface) =
             ValidateGraphAndSurface(archetype, nodeRegistry, graphTypeRegistry, projectionDefinitionRegistry);
 
         if (graph.Graph is null)
@@ -305,7 +304,7 @@ internal static class ValidationEndpoints
                 SurfaceWire(surface),
                 null);
 
-        ConfigValidationReport report = await new ConfigValidator(poolService)
+        ProfileValidationReport report = await new ProfileValidator(poolService)
             .ValidateAsync(surface.Surface, effectiveProfile, cancellationToken);
         if (report.HasIssues)
             return new ApiInstanceValidationResult(
@@ -315,12 +314,12 @@ internal static class ValidationEndpoints
                 SurfaceWire(surface),
                 null);
 
-        ResolutionResult resolution = await new ConfigResolver(graphTypeRegistry, poolService)
+        ConfigValuesResult configValuesResult = await new ConfigValuesResolver(graphTypeRegistry, poolService)
             .ResolveAsync(surface.Surface, effectiveProfile, cancellationToken);
-        if (resolution.HasIssues)
+        if (configValuesResult.HasIssues)
             return new ApiInstanceValidationResult(
                 false,
-                MapConfigLayerIssues("config", resolution.Issues),
+                MapConfigLayerIssues("config", configValuesResult.Issues),
                 graph.Graph.GraphHash,
                 SurfaceWire(surface),
                 null);
@@ -330,17 +329,17 @@ internal static class ValidationEndpoints
             [],
             graph.Graph.GraphHash,
             SurfaceWire(surface),
-            ResolvedWire(resolution.Config));
+            ResolvedWire(configValuesResult.ConfigValues));
     }
 
     /// <summary>Runs graph validation and, when the graph passes, the config surface walk.</summary>
-    private static (ValidationOutcome Graph, ExtractionOutcome? Surface) ValidateGraphAndSurface(
+    private static (ValidationResult Graph, ConfigSurfaceExtractionResult? Surface) ValidateGraphAndSurface(
         Archetype archetype,
         NodeRegistry nodeRegistry,
         GraphTypeRegistry graphTypeRegistry,
         ProjectionDefinitionRegistry projectionDefinitionRegistry)
     {
-        ValidationOutcome graph = GraphValidator.Validate(
+        ValidationResult graph = GraphValidator.Validate(
             archetype.Graph.Nodes ?? [],
             archetype.Graph.Edges ?? [],
             nodeRegistry,
@@ -353,7 +352,7 @@ internal static class ValidationEndpoints
         if (graph.Graph is null)
             return (graph, null);
 
-        ExtractionOutcome surface = ConfigSurfaceExtractor.Extract(
+        ConfigSurfaceExtractionResult surface = ConfigSurfaceExtractor.Extract(
             archetype.Graph,
             nodeRegistry,
             graphTypeRegistry,
@@ -366,8 +365,8 @@ internal static class ValidationEndpoints
 
     /// <summary>Maps a config surface onto the wire.</summary>
     /// <remarks>The DTO's issue list stays empty: the extraction's issues ride in the response envelope, not beside the surface.</remarks>
-    private static ConfigSurfaceDto SurfaceWire(ExtractionOutcome extraction) => new(
-        extraction.Surface.Inputs.Select(ConfigService.ToInputDto).ToList(),
+    private static ConfigSurfaceDto SurfaceWire(ConfigSurfaceExtractionResult configSurfaceExtraction) => new(
+        configSurfaceExtraction.Surface.Inputs.Select(ConfigService.ToInputDto).ToList(),
         []);
 
     /// <summary>Maps graph validation issues onto the wire.</summary>
@@ -381,10 +380,10 @@ internal static class ValidationEndpoints
         .ToList();
 
     /// <summary>Maps resolved values onto the wire.</summary>
-    private static IReadOnlyDictionary<string, JsonElement> ResolvedWire(ResolvedConfig config)
+    private static IReadOnlyDictionary<string, JsonElement> ResolvedWire(ConfigValues configValues)
     {
         Dictionary<string, JsonElement> wire = [];
-        foreach (KeyValuePair<string, object> entry in config.Values)
+        foreach (KeyValuePair<string, object> entry in configValues.Values)
             wire[entry.Key] = JsonSerializer.SerializeToElement(entry.Value, SpondereJson.Options);
 
         return wire;

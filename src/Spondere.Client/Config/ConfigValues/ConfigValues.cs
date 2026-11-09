@@ -6,7 +6,7 @@ namespace Spondere.Client.Config;
 /// input, or a validated reference for a pool input.
 /// The runtime injects these values into a node's context for the inputs the node did not receive on a port.
 /// </remarks>
-public sealed record ResolvedConfig
+public sealed record ConfigValues
 {
     /// <summary>The resolved values, keyed by config key.</summary>
     /// <value>Empty when no input resolved. Never null.</value>
@@ -14,7 +14,7 @@ public sealed record ResolvedConfig
 
     /// <summary>Creates a resolved config.</summary>
     /// <param name="values">Resolved values keyed by config key.</param>
-    public ResolvedConfig(IReadOnlyDictionary<string, object> values)
+    public ConfigValues(IReadOnlyDictionary<string, object> values)
     {
         Values = values;
     }

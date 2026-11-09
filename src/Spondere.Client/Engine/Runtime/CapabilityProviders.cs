@@ -1,5 +1,5 @@
 using Spondere.Abstractions.Capabilities;
-using Spondere.Client.Engine.Registries;
+using Spondere.Client.Registries;
 using Spondere.Core.Graphs;
 
 namespace Spondere.Client.Engine.Runtime;

@@ -5,7 +5,7 @@ namespace Spondere.Client.Config;
 /// Carries the structural issues validation found, or the pool issues resolution raised. Keyed by the node id
 /// and input name joined by a dot, so the UI maps an issue to its form field.
 /// </remarks>
-public sealed record ConfigValidationReport
+public sealed record ProfileValidationReport
 {
     /// <summary>The issues found.</summary>
     /// <value>Empty when validation passed. Never null.</value>
@@ -16,11 +16,11 @@ public sealed record ConfigValidationReport
 
     /// <summary>Creates a config validation report.</summary>
     /// <param name="issues">The issues found.</param>
-    public ConfigValidationReport(IReadOnlyList<ConfigIssue> issues)
+    public ProfileValidationReport(IReadOnlyList<ConfigIssue> issues)
     {
         Issues = issues;
     }
 
     /// <summary>A report with no issue.</summary>
-    public static ConfigValidationReport Empty { get; } = new([]);
+    public static ProfileValidationReport Empty { get; } = new([]);
 }

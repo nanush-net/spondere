@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Spondere.Abstractions.Events;
+using Spondere.Client.Config;
 using Spondere.Client.Events;
 using Spondere.Client.Hubs;
 using Spondere.Client.Services.Entities;
@@ -89,12 +90,12 @@ public sealed class StreamConfigService
     /// <param name="baseProfile">The instance's base profile.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The base profile with every override applied in tape order. Never null.</returns>
-    public async Task<Profile> ReconstructEffectiveProfileAsync(
+    public async Task<Profile> BuildStreamEffectiveProfileAsync(
         string eventStreamId,
         Profile baseProfile,
         CancellationToken cancellationToken)
     {
-        IReadOnlyList<ConfigOverrideDto> overrides = await ReadOverridesAsync(eventStreamId, cancellationToken);
+        IReadOnlyList<ConfigOverride> overrides = await ReadOverridesAsync(eventStreamId, cancellationToken);
         return ApplyOverrides(baseProfile, overrides);
     }
 
@@ -107,7 +108,7 @@ public sealed class StreamConfigService
     {
         Instance instance = await ResolveStreamInstanceAsync(eventStreamId, cancellationToken);
 
-        IReadOnlyList<ConfigOverrideDto> overrides = await ReadOverridesAsync(eventStreamId, cancellationToken);
+        IReadOnlyList<ConfigOverride> overrides = await ReadOverridesAsync(eventStreamId, cancellationToken);
         Profile effective = ApplyOverrides(instance.Profile, overrides);
 
         return new StreamConfigDto(instance.Profile, overrides, effective);
@@ -128,7 +129,7 @@ public sealed class StreamConfigService
     {
         Instance instance = await ResolveStreamInstanceAsync(eventStreamId, cancellationToken);
 
-        IReadOnlyList<ConfigOverrideDto> overrides = await ReadOverridesAsync(eventStreamId, cancellationToken);
+        IReadOnlyList<ConfigOverride> overrides = await ReadOverridesAsync(eventStreamId, cancellationToken);
         Profile effective = ApplyOverrides(instance.Profile, overrides);
 
         return await _configService.ValidateProfileAsync(instance.Id, effective, cancellationToken);
@@ -162,24 +163,24 @@ public sealed class StreamConfigService
     /// <param name="baseProfile">The profile to start from.</param>
     /// <param name="overrides">The overrides to apply, in tape order.</param>
     /// <returns>The profile with every override applied. Never null.</returns>
-    private static Profile ApplyOverrides(Profile baseProfile, IReadOnlyList<ConfigOverrideDto> overrides)
+    private static Profile ApplyOverrides(Profile baseProfile, IReadOnlyList<ConfigOverride> overrides)
     {
         Dictionary<string, ConfigEntry> values = new(baseProfile.Values);
 
-        foreach (ConfigOverrideDto overrideDto in overrides)
+        foreach (ConfigOverride configOverride in overrides)
         {
-            if (overrideDto.NewValue is not { } newValue || newValue.ValueKind == JsonValueKind.Null)
+            if (configOverride.NewValue is not { } newValue || newValue.ValueKind == JsonValueKind.Null)
             {
-                values.Remove(overrideDto.Key);
+                values.Remove(configOverride.Key);
                 continue;
             }
 
-            ConfigSource source = overrideDto.Source
-                ?? (values.TryGetValue(overrideDto.Key, out ConfigEntry? existing)
+            ConfigSource source = configOverride.Source
+                ?? (values.TryGetValue(configOverride.Key, out ConfigEntry? existing)
                     ? existing.Source
                     : ConfigSource.Embedded);
 
-            values[overrideDto.Key] = new ConfigEntry(source, newValue);
+            values[configOverride.Key] = new ConfigEntry(source, newValue);
         }
 
         return new Profile(values);
@@ -203,13 +204,13 @@ public sealed class StreamConfigService
     /// <param name="eventStreamId">Id of the stream.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The overrides in tape order. Empty when none were recorded. Never null.</returns>
-    private async Task<IReadOnlyList<ConfigOverrideDto>> ReadOverridesAsync(
+    private async Task<IReadOnlyList<ConfigOverride>> ReadOverridesAsync(
         string eventStreamId,
         CancellationToken cancellationToken)
     {
         IReadOnlyList<string> lines = await _eventStreamStore.ReadAllAsync(eventStreamId, cancellationToken);
 
-        List<ConfigOverrideDto> overrides = [];
+        List<ConfigOverride> overrides = [];
 
         foreach (string line in lines)
         {
@@ -227,7 +228,7 @@ public sealed class StreamConfigService
             JsonElement? newValue = data.TryGetProperty("new_value", out JsonElement newElement) ? newElement : null;
             ConfigSource? source = ReadSource(data);
 
-            overrides.Add(new ConfigOverrideDto(envelope.Seq ?? 0, key, oldValue, newValue, source));
+            overrides.Add(new ConfigOverride(envelope.Seq ?? 0, key, oldValue, newValue, source));
         }
 
         return overrides;

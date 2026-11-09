@@ -2,7 +2,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Projections;
 using Spondere.Client.Config;
-using Spondere.Client.Config.Registries;
+using Spondere.Client.Registries;
 using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
 

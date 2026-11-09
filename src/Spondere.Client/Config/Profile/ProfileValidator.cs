@@ -14,11 +14,11 @@ namespace Spondere.Client.Config;
 /// directly, so it is skipped by every check.
 /// Validation is separate from resolution so a projection can check completeness without resolving.
 /// </remarks>
-internal sealed class ConfigValidator
+internal sealed class ProfileValidator
 {
     private readonly PoolService _poolService;
 
-    internal ConfigValidator(PoolService poolService)
+    internal ProfileValidator(PoolService poolService)
     {
         _poolService = poolService;
     }
@@ -28,7 +28,7 @@ internal sealed class ConfigValidator
     /// <param name="profile">The profile to check.</param>
     /// <param name="cancellationToken">Cancels the pool existence check.</param>
     /// <returns>The issues found. A report with no issue when the profile is complete. Never null.</returns>
-    public async Task<ConfigValidationReport> ValidateAsync(
+    public async Task<ProfileValidationReport> ValidateAsync(
         ConfigSurface surface,
         Profile profile,
         CancellationToken cancellationToken)
@@ -39,7 +39,7 @@ internal sealed class ConfigValidator
         CheckRequiredInputsCovered(surface, profile, issues);
         await CheckPoolsExistAsync(surface, profile, issues, cancellationToken);
 
-        return new ConfigValidationReport(issues);
+        return new ProfileValidationReport(issues);
     }
 
     /// <summary>Checks for profile keys that match no config-surfaced input, and keys that name a fixed input.</summary>

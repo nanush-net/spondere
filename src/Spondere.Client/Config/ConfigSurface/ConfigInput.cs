@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Spondere.Abstractions.Types;
 
-namespace Spondere.Core.Config;
+namespace Spondere.Client.Config;
 
 /// <summary>One config-surfaced input read from a graph.</summary>
 /// <remarks>

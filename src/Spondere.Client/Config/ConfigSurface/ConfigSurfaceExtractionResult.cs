@@ -8,7 +8,7 @@ namespace Spondere.Client.Config;
 /// such as a type that is not registered. Issues reach the user as typed, keyed entries and are never
 /// dropped silently.
 /// </remarks>
-public sealed record ExtractionOutcome
+public sealed record ConfigSurfaceExtractionResult
 {
     /// <summary>The config surface the walk extracted.</summary>
     public ConfigSurface Surface { get; }
@@ -23,7 +23,7 @@ public sealed record ExtractionOutcome
     /// <summary>Creates an extraction outcome.</summary>
     /// <param name="surface">The extracted config surface.</param>
     /// <param name="issues">The issues the walk raised.</param>
-    public ExtractionOutcome(ConfigSurface surface, IReadOnlyList<ConfigIssue> issues)
+    public ConfigSurfaceExtractionResult(ConfigSurface surface, IReadOnlyList<ConfigIssue> issues)
     {
         Surface = surface;
         Issues = issues;

@@ -13,14 +13,13 @@ using Spondere.Client.Services.Pools;
 using Spondere.Client.Services.Projections;
 using Spondere.Client.Triggers;
 using Spondere.Client.Config;
-using Spondere.Client.Config.Registries;
 using Spondere.Core.Config;
 using Spondere.Core.Content;
 using Spondere.Core.Entities;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
-using Spondere.Client.Engine.Registries;
 using Spondere.Client.Engine.Runtime;
+using Spondere.Client.Registries;
 using Spondere.Nodes;
 
 namespace Spondere.Client.Services.Runs;
@@ -180,8 +179,7 @@ public sealed class RunService
     /// <param name="eventStreamId">Id of the stream.</param>
     /// <returns>True when the stream has a runtime with a run in flight; false otherwise.</returns>
     public bool HasActiveRun(string eventStreamId)
-        => TryGetStreamRuntime(eventStreamId, out StreamRuntime? streamRuntime)
-            && streamRuntime.Runtime.HasActiveRun;
+        => TryGetStreamRuntime(eventStreamId, out StreamRuntime? streamRuntime) && streamRuntime.Runtime.HasActiveRun;
 
     /// <summary>Fires a projection input control into the trigger node the archetype binds it to.</summary>
     /// <remarks>
@@ -344,38 +342,38 @@ public sealed class RunService
         if (archetype is null)
             return BuildRuntimeResult.Failed($"Archetype {instance.ArchetypeRef} not found");
 
-        ValidationOutcome hashOutcome = GraphValidator.VerifyGraphHash(
+        ValidationResult hashResult = GraphValidator.VerifyGraphHash(
             archetype.Graph,
             _nodeRegistry,
             _graphTypeRegistry,
             archetype.Projections,
             archetype.ControlTriggerBindings,
             _definitionRegistry.GetControlsByProjectionId());
-        if (hashOutcome.Graph is null)
+        if (hashResult.Graph is null)
         {
             _logger.LogError("Graph hash verification failed for archetype {ArchetypeId}", archetype.Id);
             return BuildRuntimeResult.Failed("Graph hash verification failed");
         }
 
-        IValidatedGraph validatedGraph = hashOutcome.Graph;
+        IValidatedGraph validatedGraph = hashResult.Graph;
 
-        StreamConfigResolution resolution = await ResolveStreamConfigAsync(
+        StreamConfigValuesResult valuesResult = await ResolveStreamConfigValuesAsync(
             archetype, instance, eventStreamId, cancellationToken);
-        if (!resolution.IsResolved)
+        if (!valuesResult.IsResolved)
         {
-            foreach (ConfigIssue issue in resolution.Issues)
+            foreach (ConfigIssue issue in valuesResult.Issues)
             {
                 _logger.LogError(
                     "Config resolution failed for instance {InstanceId}: {IssueType} on {Key} - {Message}",
                     instance.Id, issue.IssueType, issue.Key, issue.Message);
             }
 
-            return BuildRuntimeResult.Failed(resolution.Error!);
+            return BuildRuntimeResult.Failed(valuesResult.Error!);
         }
 
         IEventBus bus = _busRegistry.GetOrCreate(eventStreamId);
 
-        GraphRuntime runtime = new(bus, _loggerFactory, validatedGraph, _nodeRegistry, _capabilityRegistry, _contentStore, eventStreamId, resolution.Config!);
+        GraphRuntime runtime = new(bus, _loggerFactory, validatedGraph, _nodeRegistry, _capabilityRegistry, _contentStore, eventStreamId, valuesResult.ConfigValues!);
 
         runtime.ContentStreamCreated += contentStream =>
             _projectionService.OnContentStreamCreated(eventStreamId, contentStream);
@@ -384,10 +382,10 @@ public sealed class RunService
 
         BindTriggerNodes(
             validatedGraph.ArchetypeGraph,
-            resolution.Config!,
+            valuesResult.ConfigValues!,
             eventStreamId,
             runtime,
-            resolution.ControlBoundNodeIds);
+            valuesResult.ControlBoundNodeIds);
 
         IDisposable subscription = bus.Subscribe(RaiseRunStateChanged);
         IDisposable configSubscription = bus.Subscribe(OnStreamConfigChanged);
@@ -413,38 +411,38 @@ public sealed class RunService
     /// <param name="eventStreamId">Id of the stream whose overrides are folded in.</param>
     /// <param name="cancellationToken">Cancels the reads, the validation, and the resolution.</param>
     /// <returns>The resolved config, or the issues that ended the chain. Never null.</returns>
-    private async Task<StreamConfigResolution> ResolveStreamConfigAsync(
+    private async Task<StreamConfigValuesResult> ResolveStreamConfigValuesAsync(
         Archetype archetype,
         Instance instance,
         string eventStreamId,
         CancellationToken cancellationToken)
     {
-        ExtractionOutcome extraction = ConfigSurfaceExtractor.Extract(
+        ConfigSurfaceExtractionResult configSurfaceExtraction = ConfigSurfaceExtractor.Extract(
             archetype.Graph,
             _nodeRegistry,
             _graphTypeRegistry,
             archetype.ControlTriggerBindings,
             _definitionRegistry.GetControlsByProjectionId(),
             archetype.Projections);
-        if (extraction.HasIssues)
-            return StreamConfigResolution.Failed("Config surface extraction failed", extraction.Issues);
+        if (configSurfaceExtraction.HasIssues)
+            return StreamConfigValuesResult.Failed("Config surface extraction failed", configSurfaceExtraction.Issues);
 
-        Profile effectiveProfile = await _streamConfigService.ReconstructEffectiveProfileAsync(
+        Profile effectiveProfile = await _streamConfigService.BuildStreamEffectiveProfileAsync(
             eventStreamId, instance.Profile, cancellationToken);
 
-        ConfigValidator validator = new(_poolService);
-        ConfigValidationReport configReport = await validator.ValidateAsync(
-            extraction.Surface, effectiveProfile, cancellationToken);
-        if (configReport.HasIssues)
-            return StreamConfigResolution.Failed("Config validation failed", configReport.Issues);
+        ProfileValidator inputsValidator = new(_poolService);
+        ProfileValidationReport profileReport = await inputsValidator.ValidateAsync(
+            configSurfaceExtraction.Surface, effectiveProfile, cancellationToken);
+        if (profileReport.HasIssues)
+            return StreamConfigValuesResult.Failed("Config validation failed", profileReport.Issues);
 
-        ConfigResolver resolver = new(_graphTypeRegistry, _poolService);
-        ResolutionResult resolution = await resolver.ResolveAsync(
-            extraction.Surface, effectiveProfile, cancellationToken);
-        if (resolution.HasIssues)
-            return StreamConfigResolution.Failed("Config resolution failed", resolution.Issues);
+        ConfigValuesResolver valuesResolver = new(_graphTypeRegistry, _poolService);
+        ConfigValuesResult configValuesResult = await valuesResolver.ResolveAsync(
+            configSurfaceExtraction.Surface, effectiveProfile, cancellationToken);
+        if (configValuesResult.HasIssues)
+            return StreamConfigValuesResult.Failed("Config resolution failed", configValuesResult.Issues);
 
-        return StreamConfigResolution.Resolved(extraction.Surface, resolution.Config);
+        return StreamConfigValuesResult.Resolved(configSurfaceExtraction.Surface, configValuesResult.ConfigValues);
     }
 
     /// <summary>Reads a stream's runtime and the archetype it was built from.</summary>
@@ -513,7 +511,7 @@ public sealed class RunService
         if (envelope.Type != StructuralEventTypes.ConfigChanged)
             return;
 
-        _ = ReResolveConfigAsync(eventStreamId);
+        _ = ReResolveConfigValuesAsync(eventStreamId);
     }
 
     /// <summary>Re-resolves a stream's effective config and pushes it to the live runtime.</summary>
@@ -525,7 +523,7 @@ public sealed class RunService
     /// because a binding is config-shaped data.
     /// </remarks>
     /// <param name="eventStreamId">Id of the stream to re-resolve.</param>
-    private async Task ReResolveConfigAsync(string eventStreamId)
+    private async Task ReResolveConfigValuesAsync(string eventStreamId)
     {
         try
         {
@@ -560,12 +558,12 @@ public sealed class RunService
                     return;
                 }
 
-                StreamConfigResolution resolution = await ResolveStreamConfigAsync(
+                StreamConfigValuesResult valuesResult = await ResolveStreamConfigValuesAsync(
                     streamRuntime.Archetype, instance, eventStreamId, CancellationToken.None);
 
-                if (!resolution.IsResolved)
+                if (!valuesResult.IsResolved)
                 {
-                    foreach (ConfigIssue issue in resolution.Issues)
+                    foreach (ConfigIssue issue in valuesResult.Issues)
                     {
                         _logger.LogWarning(
                             "Config push refused for stream {EventStreamId}: {IssueType} on {Key} - {Message}. Keeping the resolved config in force.",
@@ -575,15 +573,15 @@ public sealed class RunService
                     return;
                 }
 
-                streamRuntime.Runtime.UpdateResolvedConfig(resolution.Config!);
+                streamRuntime.Runtime.UpdateResolvedConfigValues(valuesResult.ConfigValues!);
 
                 _triggerRouter.Unbind(eventStreamId);
                 BindTriggerNodes(
                     streamRuntime.Archetype.Graph,
-                    resolution.Config!,
+                    valuesResult.ConfigValues!,
                     eventStreamId,
                     streamRuntime.Runtime,
-                    resolution.ControlBoundNodeIds);
+                    valuesResult.ControlBoundNodeIds);
 
                 _logger.LogInformation("Pushed resolved config to runtime for stream {EventStreamId}", eventStreamId);
             }
@@ -619,13 +617,13 @@ public sealed class RunService
     /// through that node.
     /// </remarks>
     /// <param name="graph">The graph whose trigger nodes to bind.</param>
-    /// <param name="resolvedConfig">The graph's resolved config.</param>
+    /// <param name="configValues">The graph's resolved config.</param>
     /// <param name="eventStreamId">Id of the stream the runtime runs on.</param>
     /// <param name="runtime">The runtime that owns the graph's nodes.</param>
     /// <param name="controlBoundNodeIds">Ids of the nodes a projection input control fires.</param>
     private void BindTriggerNodes(
         ArchetypeGraph graph,
-        ResolvedConfig resolvedConfig,
+        ConfigValues configValues,
         string eventStreamId,
         GraphRuntime runtime,
         IReadOnlySet<string> controlBoundNodeIds)
@@ -640,7 +638,7 @@ public sealed class RunService
                 continue;
 
             string bindingKey = $"{node.NodeId}.{TriggerNode.Binding.Name}";
-            if (!resolvedConfig.Values.TryGetValue(bindingKey, out object? resolvedValue)
+            if (!configValues.Values.TryGetValue(bindingKey, out object? resolvedValue)
                 || resolvedValue is not TriggerRef triggerDefinitionRef
                 || string.IsNullOrEmpty(triggerDefinitionRef.PoolEntryId))
             {
@@ -673,65 +671,4 @@ public sealed class RunService
         IDisposable Subscription,
         IDisposable ConfigSubscription);
 
-    /// <summary>The outcome of resolving a stream's effective config.</summary>
-    /// <remarks>
-    /// An expected failure is a typed value, not an exception, and it carries the config issues that ended the
-    /// chain so the caller can log what the user has to fix rather than a category.
-    /// </remarks>
-    private sealed record StreamConfigResolution
-    {
-        /// <summary>The resolved config.</summary>
-        /// <value>Null when the chain failed.</value>
-        public ResolvedConfig? Config { get; }
-
-        /// <summary>The ids of the nodes a projection input control fires.</summary>
-        /// <value>Empty when no control claims a node, or when the chain failed.</value>
-        public IReadOnlySet<string> ControlBoundNodeIds { get; }
-
-        /// <summary>The issues that ended the chain.</summary>
-        /// <value>Empty when the config resolved. Never null.</value>
-        public IReadOnlyList<ConfigIssue> Issues { get; }
-
-        /// <summary>The reason the chain failed.</summary>
-        /// <value>Null when the config resolved.</value>
-        public string? Error { get; }
-
-        /// <summary>Whether the chain produced a resolved config.</summary>
-        public bool IsResolved => Config is not null;
-
-        private StreamConfigResolution(
-            ResolvedConfig? config,
-            IReadOnlySet<string> controlBoundNodeIds,
-            IReadOnlyList<ConfigIssue> issues,
-            string? error)
-        {
-            Config = config;
-            ControlBoundNodeIds = controlBoundNodeIds;
-            Issues = issues;
-            Error = error;
-        }
-
-        /// <summary>Creates the result for a config that resolved.</summary>
-        /// <param name="surface">The surface the config was resolved against.</param>
-        /// <param name="config">The resolved config.</param>
-        /// <returns>A resolved result. Never null.</returns>
-        public static StreamConfigResolution Resolved(ConfigSurface surface, ResolvedConfig config)
-        {
-            // The nodes a control fires are the ones the extractor claimed, so both paths
-            // read one rule: a trigger node has one binding.
-            IReadOnlySet<string> controlBoundNodeIds = surface.Inputs
-                .Where(input => input.ControlBinding is not null)
-                .Select(input => input.NodeId)
-                .ToHashSet();
-
-            return new StreamConfigResolution(config, controlBoundNodeIds, [], null);
-        }
-
-        /// <summary>Creates the result for a chain that reported issues.</summary>
-        /// <param name="error">Reason the chain failed.</param>
-        /// <param name="issues">The issues that ended it.</param>
-        /// <returns>An unresolved result. Never null.</returns>
-        public static StreamConfigResolution Failed(string error, IReadOnlyList<ConfigIssue> issues) =>
-            new(null, new HashSet<string>(), issues, error);
-    }
 }

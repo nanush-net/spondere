@@ -4,11 +4,10 @@ using Spondere.Client.Projections;
 using Spondere.Client.Services.Entities;
 using Spondere.Client.Services.Pools;
 using Spondere.Client.Config;
-using Spondere.Client.Config.Registries;
+using Spondere.Client.Registries;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Persistence;
-using Spondere.Client.Engine.Registries;
 
 namespace Spondere.Client.Services.Config;
 
@@ -53,8 +52,8 @@ public sealed class ConfigService
         if (archetype is null)
             return new ConfigSurfaceDto([], [ArchetypeNotFoundIssue(archetypeId)]);
 
-        ExtractionOutcome outcome = ExtractSurface(archetype);
-        return ToSurfaceDto(outcome);
+        ConfigSurfaceExtractionResult result = ExtractSurface(archetype);
+        return ToSurfaceDto(result);
     }
 
     /// <summary>Validates a profile and saves it on an instance.</summary>
@@ -76,8 +75,8 @@ public sealed class ConfigService
         if (!context.IsResolved)
             return UpdateProfileResult.WithIssues(context.Issues);
 
-        ConfigValidator validator = new(_poolService);
-        ConfigValidationReport report = await validator.ValidateAsync(
+        ProfileValidator inputsValidator = new(_poolService);
+        ProfileValidationReport report = await inputsValidator.ValidateAsync(
             context.Extraction!.Surface,
             profile,
             cancellationToken);
@@ -142,8 +141,8 @@ public sealed class ConfigService
         Profile profile,
         CancellationToken cancellationToken)
     {
-        ConfigValidator validator = new(_poolService);
-        ConfigValidationReport report = await validator.ValidateAsync(
+        ProfileValidator inputsValidator = new(_poolService);
+        ProfileValidationReport report = await inputsValidator.ValidateAsync(
             context.Extraction!.Surface,
             profile,
             cancellationToken);
@@ -167,17 +166,17 @@ public sealed class ConfigService
         if (archetype is null)
             return ProfileContext.Failed([ArchetypeNotFoundIssue(instance.ArchetypeRef)]);
 
-        ExtractionOutcome extraction = ExtractSurface(archetype);
-        if (extraction.HasIssues)
-            return ProfileContext.Failed(ToIssueDtos(extraction.Issues));
+        ConfigSurfaceExtractionResult configSurfaceExtraction = ExtractSurface(archetype);
+        if (configSurfaceExtraction.HasIssues)
+            return ProfileContext.Failed(ToIssueDtos(configSurfaceExtraction.Issues));
 
-        return ProfileContext.Resolved(instance, extraction);
+        return ProfileContext.Resolved(instance, configSurfaceExtraction);
     }
 
     /// <summary>Either the resolved instance and extraction, or the issues that ended resolution.</summary>
     private sealed record ProfileContext(
         Instance? Instance,
-        ExtractionOutcome? Extraction,
+        ConfigSurfaceExtractionResult? Extraction,
         IReadOnlyList<ConfigIssueDto> Issues)
     {
         /// <summary>Whether resolution succeeded.</summary>
@@ -185,10 +184,10 @@ public sealed class ConfigService
 
         /// <summary>Creates a resolved context.</summary>
         /// <param name="instance">The resolved instance.</param>
-        /// <param name="extraction">The extracted config surface.</param>
+        /// <param name="configSurfaceExtraction">The extracted config surface.</param>
         /// <returns>A resolved context. Never null.</returns>
-        public static ProfileContext Resolved(Instance instance, ExtractionOutcome extraction) =>
-            new(instance, extraction, []);
+        public static ProfileContext Resolved(Instance instance, ConfigSurfaceExtractionResult configSurfaceExtraction) =>
+            new(instance, configSurfaceExtraction, []);
 
         /// <summary>Creates a failed context.</summary>
         /// <param name="issues">The issues that ended resolution.</param>
@@ -200,7 +199,7 @@ public sealed class ConfigService
     // The surface depends on the archetype, not only on its graph: a control trigger
     // binding claims a node's inputs, which changes what needs a value. Every path
     // extracts through here so none of them reads the graph alone.
-    private ExtractionOutcome ExtractSurface(Archetype archetype) => ConfigSurfaceExtractor.Extract(
+    private ConfigSurfaceExtractionResult ExtractSurface(Archetype archetype) => ConfigSurfaceExtractor.Extract(
         archetype.Graph,
         _nodeRegistry,
         _graphTypeRegistry,
@@ -208,10 +207,10 @@ public sealed class ConfigService
         _projectionDefinitionRegistry.GetControlsByProjectionId(),
         archetype.Projections);
 
-    private static ConfigSurfaceDto ToSurfaceDto(ExtractionOutcome outcome)
+    private static ConfigSurfaceDto ToSurfaceDto(ConfigSurfaceExtractionResult result)
     {
-        List<ConfigInputDto> inputs = outcome.Surface.Inputs.Select(ToInputDto).ToList();
-        return new ConfigSurfaceDto(inputs, ToIssueDtos(outcome.Issues));
+        List<ConfigInputDto> inputs = result.Surface.Inputs.Select(ToInputDto).ToList();
+        return new ConfigSurfaceDto(inputs, ToIssueDtos(result.Issues));
     }
 
     internal static ConfigInputDto ToInputDto(ConfigInput input) => new(

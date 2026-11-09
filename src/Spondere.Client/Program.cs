@@ -11,7 +11,6 @@ using Spondere.Client.Hubs;
 using Spondere.Client.Projections;
 using Spondere.Client.Services;
 using Spondere.Client.Config;
-using Spondere.Client.Engine.Registries;
 
 // The web root lives in the repo-level artifacts/ tree (git-ignored build
 // output), not in src/. The path is relative to the content root, which is

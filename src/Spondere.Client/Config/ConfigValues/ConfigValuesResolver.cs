@@ -23,12 +23,12 @@ namespace Spondere.Client.Config;
 /// A profile value is a CLR object when the profile was built in code, and a JSON element when the profile
 /// was deserialized. A JSON element is deserialized to the input's CLR type before validation or return.
 /// </remarks>
-internal sealed class ConfigResolver
+internal sealed class ConfigValuesResolver
 {
     private readonly GraphTypeRegistry _graphTypeRegistry;
     private readonly PoolService _poolService;
 
-    public ConfigResolver(GraphTypeRegistry graphTypeRegistry, PoolService poolService)
+    public ConfigValuesResolver(GraphTypeRegistry graphTypeRegistry, PoolService poolService)
     {
         _graphTypeRegistry = graphTypeRegistry;
         _poolService = poolService;
@@ -39,7 +39,7 @@ internal sealed class ConfigResolver
     /// <param name="profile">The profile holding the authored values.</param>
     /// <param name="cancellationToken">Cancels the resolution.</param>
     /// <returns>The resolved config and every issue raised. Never null.</returns>
-    public async Task<ResolutionResult> ResolveAsync(
+    public async Task<ConfigValuesResult> ResolveAsync(
         ConfigSurface surface,
         Profile profile,
         CancellationToken cancellationToken)
@@ -84,7 +84,7 @@ internal sealed class ConfigResolver
             }
         }
 
-        return new ResolutionResult(new ResolvedConfig(resolved), issues);
+        return new ConfigValuesResult(new ConfigValues(resolved), issues);
     }
 
     private static readonly JsonSerializerOptions s_wireOptions = new()

@@ -8,9 +8,8 @@ using Spondere.Client.Config;
 using Spondere.Core;
 using Spondere.Core.Content;
 using Spondere.Abstractions.Events;
-using Spondere.Client.Engine.Registries;
 using Spondere.Client.Engine.Validation;
-using Spondere.Client.Config.Registries;
+using Spondere.Client.Registries;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
 
@@ -42,7 +41,7 @@ internal sealed class GraphRuntime : IDisposable
     /// Volatile because a config push writes it on the bus thread while a node start reads it on whichever thread
     /// satisfied the port.
     /// </remarks>
-    private volatile ResolvedConfig? _resolvedConfig;
+    private volatile ConfigValues? _resolvedConfig;
 
     /// <summary>The loop entries enclosing each node, keyed by node id.</summary>
     /// <remarks>
@@ -103,7 +102,7 @@ internal sealed class GraphRuntime : IDisposable
         CapabilityRegistry capabilityRegistry,
         IContentStore? contentStore,
         string eventStreamId,
-        ResolvedConfig? resolvedConfig = null)
+        ConfigValues? resolvedConfig = null)
     {
         _eventSink = eventSink;
         _loggerFactory = loggerFactory;
@@ -123,8 +122,8 @@ internal sealed class GraphRuntime : IDisposable
     /// A run in flight mixes configs by design: a node that already started keeps the context it started with, and a
     /// node that starts after the swap reads the new config.
     /// </remarks>
-    /// <param name="config">The config the next node start resolves from. Never null.</param>
-    internal void UpdateResolvedConfig(ResolvedConfig config) => _resolvedConfig = config;
+    /// <param name="configValues">The config the next node start resolves from. Never null.</param>
+    internal void UpdateResolvedConfigValues(ConfigValues configValues) => _resolvedConfig = configValues;
 
     /// <summary>Prepares the runtime to run its graph.</summary>
     /// <remarks>
@@ -386,7 +385,7 @@ internal sealed class GraphRuntime : IDisposable
         Dictionary<string, object> valueFields = [];
 
         // This is a volatile field read.
-        ResolvedConfig? resolvedConfig = _resolvedConfig;
+        ConfigValues? resolvedConfig = _resolvedConfig;
 
         if (resolvedConfig is not null)
         {

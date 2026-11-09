@@ -2,7 +2,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Projections;
 using Spondere.Client.Config;
-using Spondere.Client.Config.Registries;
+using Spondere.Client.Registries;
 using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
 
@@ -89,7 +89,7 @@ internal static class GraphValidator
     /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
     /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
     /// <returns>A passing outcome carrying the validated graph, or a failing outcome carrying every issue found.</returns>
-    public static ValidationOutcome Validate(
+    public static ValidationResult Validate(
         IReadOnlyList<GraphNode> nodes,
         IReadOnlyList<GraphEdge> edges,
         NodeRegistry nodeRegistry,
@@ -158,7 +158,7 @@ internal static class GraphValidator
         issues.AddRange(LoopChecks.CheckAllLoopChecks(nodes, edges, nodeDescriptorsByNodeId, loopTopologies, nodeRegistry));
 
         if (issues.Count > 0)
-            return ValidationOutcome.Failed(new ValidationReport(issues));
+            return ValidationResult.Failed(new ValidationReport(issues));
 
         ArchetypeGraph archetypeGraph = new(
             nodes,
@@ -167,7 +167,7 @@ internal static class GraphValidator
                 nodes, edges, nodeDescriptorsByNodeId, variables, projections, controlTriggerBindings),
             variables);
 
-        return ValidationOutcome.Passed(new ValidatedGraph(
+        return ValidationResult.Passed(new ValidatedGraph(
             archetypeGraph,
             LoopBlockStructure.ComputeEnclosingLoopEntryIds(loopTopologies.Blocks),
             LoopBlockStructure.ComputeBackEdgeKeys(loopTopologies.BackEdges)));
@@ -187,7 +187,7 @@ internal static class GraphValidator
     /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
     /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
     /// <returns>A passing outcome carrying the validated graph, or a failing outcome carrying the issues.</returns>
-    internal static ValidationOutcome VerifyGraphHash(
+    internal static ValidationResult VerifyGraphHash(
         ArchetypeGraph graph,
         NodeRegistry nodeRegistry,
         GraphTypeRegistry graphTypeRegistry,
@@ -210,7 +210,7 @@ internal static class GraphValidator
                 LoopBlockStructure.ComputeEnclosingLoopEntryIds(topologies.Blocks),
                 LoopBlockStructure.ComputeBackEdgeKeys(topologies.BackEdges));
 
-            return ValidationOutcome.Passed(validatedGraph);
+            return ValidationResult.Passed(validatedGraph);
         }
 
         return Validate(

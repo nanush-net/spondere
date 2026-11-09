@@ -3,12 +3,11 @@ using Spondere.Client.Engine.Validation;
 using Spondere.Client.Projections;
 using Spondere.Client.Services.Entities;
 using Spondere.Client.Config;
-using Spondere.Client.Config.Registries;
+using Spondere.Client.Registries;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
 using Spondere.Core.Persistence;
-using Spondere.Client.Engine.Registries;
 
 namespace Spondere.Client.Services.Bootstrap;
 
@@ -208,7 +207,7 @@ internal static class TemplateBootLoader
             return;
         }
 
-        ValidationOutcome validation = GraphValidator.Validate(
+        ValidationResult validation = GraphValidator.Validate(
             templateArchetype.Graph.Nodes,
             templateArchetype.Graph.Edges,
             nodeRegistry,
@@ -226,17 +225,17 @@ internal static class TemplateBootLoader
 
         IValidatedGraph validated = validation.Graph;
 
-        ExtractionOutcome extraction = ConfigSurfaceExtractor.Extract(
+        ConfigSurfaceExtractionResult configSurfaceExtraction = ConfigSurfaceExtractor.Extract(
             validated.ArchetypeGraph,
             nodeRegistry,
             graphTypeRegistry,
             templateArchetype.ControlTriggerBindings,
             projectionDefinitionRegistry.GetControlsByProjectionId(),
             templateArchetype.Projections);
-        if (extraction.HasIssues)
+        if (configSurfaceExtraction.HasIssues)
         {
             logger.LogError("Template {BaseName} config surface extraction failed: {Issues}",
-                baseName, string.Join("; ", extraction.Issues.Select(i => $"[{i.IssueType}] {i.Key}: {i.Message}")));
+                baseName, string.Join("; ", configSurfaceExtraction.Issues.Select(i => $"[{i.IssueType}] {i.Key}: {i.Message}")));
             return;
         }
 
@@ -255,7 +254,7 @@ internal static class TemplateBootLoader
 
         logger.LogInformation(
             "Bootstrapped template {BaseName}: archetype {ArchetypeId}, instance {InstanceId}, {InputCount} config inputs",
-            baseName, archetype.Id, instance.Id, extraction.Surface.Inputs.Count);
+            baseName, archetype.Id, instance.Id, configSurfaceExtraction.Surface.Inputs.Count);
     }
 
     /// <summary>Describes a validation report as one line.</summary>

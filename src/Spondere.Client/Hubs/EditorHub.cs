@@ -11,9 +11,8 @@ using Spondere.Client.Services;
 using Spondere.Client.Services.Config;
 using Spondere.Client.Services.Editor;
 using Spondere.Client.Config;
-using Spondere.Client.Config.Registries;
+using Spondere.Client.Registries;
 using Spondere.Core.Entities;
-using Spondere.Client.Engine.Registries;
 
 namespace Spondere.Client.Hubs;
 
@@ -47,7 +46,7 @@ public sealed class EditorHub : Hub
     /// <summary>Validates an archetype in full.</summary>
     public Task<ValidationResultDto> ValidateGraph(Archetype archetype)
     {
-        ValidationOutcome outcome = GraphValidator.Validate(
+        ValidationResult result = GraphValidator.Validate(
             archetype.Graph.Nodes,
             archetype.Graph.Edges,
             _nodeRegistry,
@@ -57,10 +56,10 @@ public sealed class EditorHub : Hub
             archetype.ControlTriggerBindings,
             _projectionDefinitionRegistry.GetControlsByProjectionId());
 
-        if (outcome.Graph is not null)
-            return Task.FromResult(new ValidationResultDto(true, outcome.Graph.GraphHash, [], outcome.Graph.BackEdgeKeys));
+        if (result.Graph is not null)
+            return Task.FromResult(new ValidationResultDto(true, result.Graph.GraphHash, [], result.Graph.BackEdgeKeys));
 
-        IReadOnlyList<ValidationIssueDto> issues = outcome.Report!.Issues
+        IReadOnlyList<ValidationIssueDto> issues = result.Report!.Issues
             .Select(ToValidationIssueDto)
             .ToList();
         return Task.FromResult(new ValidationResultDto(false, string.Empty, issues, []));

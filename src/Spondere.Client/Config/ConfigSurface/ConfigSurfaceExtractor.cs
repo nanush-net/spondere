@@ -3,7 +3,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Projections;
 using Spondere.Abstractions.Types;
-using Spondere.Client.Config.Registries;
+using Spondere.Client.Registries;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
@@ -45,7 +45,7 @@ internal static class ConfigSurfaceExtractor
     /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
     /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
     /// <returns>The extracted surface and every issue raised. Never null.</returns>
-    public static ExtractionOutcome Extract(
+    public static ConfigSurfaceExtractionResult Extract(
         ArchetypeGraph graph,
         NodeRegistry nodeDescriptorLookup,
         GraphTypeRegistry graphTypeRegistry,
@@ -185,7 +185,7 @@ internal static class ConfigSurfaceExtractor
             }
         }
 
-        return new ExtractionOutcome(new ConfigSurface(inputs), issues);
+        return new ConfigSurfaceExtractionResult(new ConfigSurface(inputs), issues);
     }
 
     /// <summary>Resolves the trigger node each control trigger binding claims, keyed by node id.</summary>

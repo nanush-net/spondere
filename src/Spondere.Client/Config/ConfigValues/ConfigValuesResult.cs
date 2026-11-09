@@ -6,10 +6,10 @@ namespace Spondere.Client.Config;
 /// missing pool context. A pool issue uses the same shape as a validation issue, because pool validation is
 /// part of config validation.
 /// </remarks>
-public sealed record ResolutionResult
+public sealed record ConfigValuesResult
 {
     /// <summary>The resolved config.</summary>
-    public ResolvedConfig Config { get; }
+    public ConfigValues ConfigValues { get; }
 
     /// <summary>The issues resolution raised.</summary>
     /// <value>Empty when every input resolved. Never null.</value>
@@ -19,11 +19,11 @@ public sealed record ResolutionResult
     public bool HasIssues => Issues.Count > 0;
 
     /// <summary>Creates a resolution result.</summary>
-    /// <param name="config">The resolved config.</param>
+    /// <param name="configValues">The resolved config.</param>
     /// <param name="issues">The issues resolution raised.</param>
-    public ResolutionResult(ResolvedConfig config, IReadOnlyList<ConfigIssue> issues)
+    public ConfigValuesResult(ConfigValues configValues, IReadOnlyList<ConfigIssue> issues)
     {
-        Config = config;
+        ConfigValues = configValues;
         Issues = issues;
     }
 }

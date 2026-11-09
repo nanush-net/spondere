@@ -1,4 +1,6 @@
-namespace Spondere.Core.Config;
+using Spondere.Core.Config;
+
+namespace Spondere.Client.Config;
 
 /// <summary>The config-surfaced inputs of one graph.</summary>
 /// <remarks>The collection of every config-surfaced input across every node in the graph.</remarks>

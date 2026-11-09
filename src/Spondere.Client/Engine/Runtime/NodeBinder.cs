@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Nodes;
-using Spondere.Client.Engine.Registries;
-using Spondere.Client.Config.Registries;
+using Spondere.Client.Registries;
 using Spondere.Core.Events;
 using Spondere.Core.Graphs;
 
