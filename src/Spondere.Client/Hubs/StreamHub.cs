@@ -81,7 +81,7 @@ public sealed class StreamHub : Hub
     /// <param name="controlId">Id of the projection input control that fired.</param>
     /// <param name="payload">Payload for the control, or null.</param>
     /// <returns>The fire result. Never null.</returns>
-    public Task<FireControlResult> FireControl(string streamId, string controlId, object? payload)
+    public Task<FireControlReport> FireControl(string streamId, string controlId, object? payload)
         => _runService.FireControlAsync(streamId, controlId, payload, Context.ConnectionAborted);
 
     /// <summary>Stops a stream's run.</summary>

@@ -1,0 +1,64 @@
+using Spondere.Client.Config;
+using Spondere.Client.Engine.Runtime;
+using Spondere.Client.Engine.Validation;
+using Spondere.Core.Entities;
+using Spondere.Core.Events;
+
+namespace Spondere.Client.Services.Runs;
+
+public sealed partial class RunService // Build
+{
+    /// <summary>Builds and starts a stream's runtime from its archetype.</summary>
+    /// <remarks>Runs inside the stream's runtime guard, so the caller owns the mutual exclusion.</remarks>
+    /// <param name="eventStreamId">Id of the stream to build the runtime for.</param>
+    /// <param name="cancellationToken">Cancels the reads and the resolution.</param>
+    /// <returns>An ensure result carrying the built runtime and its archetype, or a failure carrying the reason. Never null.</returns>
+    private async Task<RuntimeProvisionReport> BuildRuntimeAsync(
+        string eventStreamId,
+        CancellationToken cancellationToken)
+    {
+        EventStream? stream = await _entityService.GetEventStreamAsync(eventStreamId, cancellationToken);
+        if (stream?.InstanceRef is null)
+            return RuntimeProvisionReport.Failed(FailWithLog(LogLevel.Error, $"Stream {eventStreamId} has no instance"));
+
+        Instance? instance = await _entityService.GetInstanceAsync(stream.InstanceRef, cancellationToken);
+        if (instance is null)
+            return RuntimeProvisionReport.Failed(FailWithLog(LogLevel.Error, $"Instance {stream.InstanceRef} not found"));
+
+        Archetype? archetype = await _entityService.GetArchetypeAsync(instance.ArchetypeRef, cancellationToken);
+        if (archetype is null)
+            return RuntimeProvisionReport.Failed(FailWithLog(LogLevel.Error, $"Archetype {instance.ArchetypeRef} not found"));
+
+        ValidationResult hashResult = GraphValidator.VerifyGraphHash(
+            archetype, _nodeRegistry, _graphTypeRegistry, _definitionRegistry.GetControlsByProjectionId());
+
+        if (hashResult.Graph is null)
+            return RuntimeProvisionReport.Failed(FailWithLog(
+                LogLevel.Error, $"Graph hash verification failed for archetype {archetype.Id}"));
+
+        IValidatedGraph validatedGraph = hashResult.Graph;
+
+        StreamConfigValuesResult valuesResult = await ResolveStreamConfigValuesAsync(
+            eventStreamId, archetype, instance, LogLevel.Error, cancellationToken);
+        if (!valuesResult.IsResolved)
+            return RuntimeProvisionReport.Failed(valuesResult.Error!);
+
+        IEventBus bus = _busRegistry.GetOrCreate(eventStreamId);
+
+        GraphRuntime runtime = _graphRuntimeFactory.Create(
+            bus, validatedGraph, valuesResult.ConfigValues!, eventStreamId);
+
+        IDisposable subscription = bus.Subscribe(RaiseRunStateChanged);
+        IDisposable configSubscription = bus.Subscribe(OnStreamConfigChanged);
+
+        _runtimes[eventStreamId] = new StreamRuntime(
+            eventStreamId, runtime, archetype, subscription, configSubscription);
+
+        BindTriggerNodes(_runtimes[eventStreamId], valuesResult);
+
+        _logger.LogInformation("Runtime started for stream {EventStreamId}", eventStreamId);
+        RuntimeStateChanged?.Invoke(eventStreamId, true);
+
+        return RuntimeProvisionReport.Exists;
+    }
+}

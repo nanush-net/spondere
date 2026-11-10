@@ -441,23 +441,27 @@ internal static class ClientServiceCollectionExtensions
         services.AddSingleton<RunNotifier>();
     }
 
-    /// <summary>Registers the run service.</summary>
+    /// <summary>Registers the run service and the graph runtime factory.</summary>
     /// <remarks>One instance manages every stream's runtime. The infrastructure registries are composed by the registration methods above and injected here.</remarks>
     /// <param name="services">The service collection to add to.</param>
     private static void AddRunService(IServiceCollection services)
     {
+        services.AddSingleton(sp => new GraphRuntimeFactory(
+            sp.GetRequiredService<NodeRegistry>(),
+            sp.GetRequiredService<CapabilityRegistry>(),
+            sp.GetRequiredService<IContentStore>(),
+            sp.GetRequiredService<ProjectionService>(),
+            sp.GetRequiredService<ILoggerFactory>()));
+
         services.AddSingleton(sp => new RunService(
             sp.GetRequiredService<EntityService>(),
             sp.GetRequiredService<ProjectionDefinitionRegistry>(),
             sp.GetRequiredService<EventBusRegistry>(),
-            sp.GetRequiredService<IContentStore>(),
-            sp.GetRequiredService<ProjectionService>(),
             sp.GetRequiredService<NodeRegistry>(),
-            sp.GetRequiredService<CapabilityRegistry>(),
             sp.GetRequiredService<GraphTypeRegistry>(),
             sp.GetRequiredService<TriggerRouter>(),
             sp.GetRequiredService<ConfigService>(),
-            sp.GetRequiredService<ILoggerFactory>(),
+            sp.GetRequiredService<GraphRuntimeFactory>(),
             sp.GetRequiredService<ILogger<RunService>>()));
     }
 }

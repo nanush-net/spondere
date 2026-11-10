@@ -25,12 +25,12 @@ public sealed class RunHub : Hub
         => Task.FromResult(_runService.GetRuntimeStreamIds());
 
     /// <summary>Creates a stream's runtime.</summary>
-    public Task<BuildRuntimeResult> CreateRuntime(string streamId)
+    public Task<RuntimeProvisionReport> CreateRuntime(string streamId)
         => _runService.CreateRuntimeAsync(streamId, Context.ConnectionAborted);
 
     /// <summary>Releases a stream's runtime.</summary>
     /// <remarks>Releasing a runtime whose run is in flight abandons that run.</remarks>
-    public Task<BuildRuntimeResult> DisposeRuntime(string streamId)
+    public Task<RuntimeProvisionReport> DisposeRuntime(string streamId)
         => _runService.DisposeRuntimeAsync(streamId, Context.ConnectionAborted);
 
     /// <summary>Reports whether a stream's runtime has a run in flight.</summary>

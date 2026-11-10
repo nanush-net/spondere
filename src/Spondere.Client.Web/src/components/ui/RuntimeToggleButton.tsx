@@ -5,7 +5,7 @@ import { Modal } from "./Modal";
 import { useHubs } from "../../connection/HubContext";
 import { useHasRuntime } from "../../queries/useRuntimeStreams";
 import { useStreamStatus } from "../../queries/useStreamStatus";
-import type { BuildRuntimeResult } from "../../types/projections";
+import type { RuntimeProvisionReport } from "../../types/projections";
 
 interface RuntimeToggleButtonProps {
   streamId: string;
@@ -42,9 +42,9 @@ export function RuntimeToggleButton({ streamId }: RuntimeToggleButtonProps) {
   }, [error]);
 
   const dispose = async () => {
-    const result = await run.invoke<BuildRuntimeResult>("DisposeRuntime", streamId);
+    const result = await run.invoke<RuntimeProvisionReport>("DisposeRuntime", streamId);
     setConfirmDispose(false);
-    if (result.status === "Failed") setError(result.error ?? "Could not release the runtime.");
+    if (result.provisionStatus === "Failed") setError(result.error ?? "Could not release the runtime.");
   };
 
   disposeRef.current = dispose;
@@ -65,8 +65,8 @@ export function RuntimeToggleButton({ streamId }: RuntimeToggleButtonProps) {
     setError(null);
 
     if (!hasRuntime) {
-      const result = await run.invoke<BuildRuntimeResult>("CreateRuntime", streamId);
-      if (result.status === "Failed") setError(result.error ?? "Could not create the runtime.");
+      const result = await run.invoke<RuntimeProvisionReport>("CreateRuntime", streamId);
+      if (result.provisionStatus === "Failed") setError(result.error ?? "Could not create the runtime.");
       return;
     }
 

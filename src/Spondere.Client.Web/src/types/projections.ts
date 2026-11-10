@@ -48,7 +48,7 @@ export interface ProjectionControlDescriptor {
 // --- Firing a projection input control (StreamHub.FireControl) ---
 
 // The status names arrive verbatim from the C# enum.
-export interface FireControlResult {
+export interface FireControlReport {
   status: FireControlStatus;
   controlId: string;
   error: string | null;
@@ -62,11 +62,11 @@ export type FireControlStatus =
 
 // --- Runtime lifecycle (RunHub.CreateRuntime / DisposeRuntime) ---
 
-// The runtime's state after the request. The names arrive verbatim from the C#
-// enum: Exists, Absent, Failed.
-export interface BuildRuntimeResult {
-  status: BuildRuntimeStatus;
+// The runtime's state after the request. The status names arrive verbatim from
+// the C# enum: Exists, Absent, Failed.
+export interface RuntimeProvisionReport {
+  provisionStatus: RuntimeProvisionStatus;
   error: string | null;
 }
 
-export type BuildRuntimeStatus = "Exists" | "Absent" | "Failed";
+export type RuntimeProvisionStatus = "Exists" | "Absent" | "Failed";

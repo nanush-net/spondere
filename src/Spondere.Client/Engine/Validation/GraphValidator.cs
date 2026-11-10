@@ -180,21 +180,21 @@ internal static class GraphValidator
     /// graph or its bindings were modified after validation, so the graph is validated in full, where the
     /// structural and binding checks may also fail.
     /// </remarks>
-    /// <param name="graph">The stored graph.</param>
+    /// <param name="archetype">The archetype holding the graph.</param>
     /// <param name="nodeRegistry">The registry the node types resolve against.</param>
     /// <param name="graphTypeRegistry">The registry the port types resolve against.</param>
-    /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
-    /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
     /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
     /// <returns>A passing outcome carrying the validated graph, or a failing outcome carrying the issues.</returns>
     internal static ValidationResult VerifyGraphHash(
-        ArchetypeGraph graph,
+        Archetype archetype,
         NodeRegistry nodeRegistry,
         GraphTypeRegistry graphTypeRegistry,
-        IReadOnlyList<string>? projections = null,
-        ControlTriggerBindings? controlTriggerBindings = null,
         IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>>? controlsByProjectionId = null)
     {
+        ArchetypeGraph graph = archetype.Graph;
+        IReadOnlyList<string>? projections = archetype.Projections;
+        ControlTriggerBindings? controlTriggerBindings = archetype.ControlTriggerBindings;
+
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId = NodeDescriptorResolver.ResolveNodeDescriptors(graph.Nodes, nodeRegistry);
 
         string computedHash = GraphHash.ComputeGraphHash(

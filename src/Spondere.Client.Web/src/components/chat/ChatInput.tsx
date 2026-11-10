@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent } from "react";
 import { useHubs } from "../../connection/HubContext";
 import { Button } from "../ui/Button";
-import type { FireControlResult } from "../../types/projections";
+import type { FireControlReport } from "../../types/projections";
 
 interface ChatInputProps {
   streamId: string;
@@ -30,7 +30,7 @@ export function ChatInput({ streamId, controlId, runStatus, onSend }: ChatInputP
     if (!canSend) return;
     onSend?.();
 
-    const result = await stream.invoke<FireControlResult>(
+    const result = await stream.invoke<FireControlReport>(
       "FireControl",
       streamId,
       controlId,
