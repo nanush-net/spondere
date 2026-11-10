@@ -1,9 +1,9 @@
 import { TriangleAlert } from "lucide-react";
 import { Tooltip } from "./Tooltip";
-import type { ConfigIssueDto } from "../../types/config";
+import type { ConfigIssue } from "../../types/config";
 
 interface ConfigIssueBadgeProps {
-  issues: ConfigIssueDto[];
+  issues: ConfigIssue[];
 }
 
 // Config validation warning: the profile has structural issues (e.g. an

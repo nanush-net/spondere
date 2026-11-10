@@ -9,7 +9,6 @@ using Spondere.Client.Events;
 using Spondere.Client.Projections;
 using Spondere.Client.Services.Config;
 using Spondere.Client.Services.Entities;
-using Spondere.Client.Services.Pools;
 using Spondere.Client.Services.Projections;
 using Spondere.Client.Triggers;
 using Spondere.Client.Config;
@@ -47,8 +46,7 @@ public sealed class RunService
     private readonly CapabilityRegistry _capabilityRegistry;
     private readonly GraphTypeRegistry _graphTypeRegistry;
     private readonly TriggerRouter _triggerRouter;
-    private readonly PoolService _poolService;
-    private readonly StreamConfigService _streamConfigService;
+    private readonly ConfigService _configService;
     private readonly ILogger<RunService> _logger;
     private readonly ILoggerFactory _loggerFactory;
 
@@ -75,8 +73,7 @@ public sealed class RunService
         CapabilityRegistry capabilityRegistry,
         GraphTypeRegistry graphTypeRegistry,
         TriggerRouter triggerRouter,
-        PoolService poolService,
-        StreamConfigService streamConfigService,
+        ConfigService configService,
         ILoggerFactory loggerFactory,
         ILogger<RunService> logger)
     {
@@ -89,8 +86,7 @@ public sealed class RunService
         _capabilityRegistry = capabilityRegistry;
         _graphTypeRegistry = graphTypeRegistry;
         _triggerRouter = triggerRouter;
-        _poolService = poolService;
-        _streamConfigService = streamConfigService;
+        _configService = configService;
         _loggerFactory = loggerFactory;
         _logger = logger;
 
@@ -357,8 +353,8 @@ public sealed class RunService
 
         IValidatedGraph validatedGraph = hashResult.Graph;
 
-        StreamConfigValuesResult valuesResult = await ResolveStreamConfigValuesAsync(
-            archetype, instance, eventStreamId, cancellationToken);
+        StreamConfigValuesResult valuesResult = await _configService.ResolveStreamConfigValuesPipelineAsync(
+            eventStreamId, archetype, instance, cancellationToken);
         if (!valuesResult.IsResolved)
         {
             foreach (ConfigIssue issue in valuesResult.Issues)
@@ -396,53 +392,6 @@ public sealed class RunService
         RuntimeStateChanged?.Invoke(eventStreamId, true);
 
         return BuildRuntimeResult.Exists;
-    }
-
-    /// <summary>Resolves a stream's effective config against its archetype.</summary>
-    /// <remarks>
-    /// The chain a run's config goes through: extract the surface, fold the stream's overrides onto the instance's
-    /// profile, validate the effective profile, then resolve it. Both the build path and the config push run it, so
-    /// the config a runtime starts with and the config it is handed later come from one rule.
-    /// The first stage that reports an issue ends the chain, so a later stage never runs on a surface that is
-    /// already known to be defective.
-    /// </remarks>
-    /// <param name="archetype">The archetype whose graph supplies the config surface.</param>
-    /// <param name="instance">The instance whose profile is the base the overrides apply to.</param>
-    /// <param name="eventStreamId">Id of the stream whose overrides are folded in.</param>
-    /// <param name="cancellationToken">Cancels the reads, the validation, and the resolution.</param>
-    /// <returns>The resolved config, or the issues that ended the chain. Never null.</returns>
-    private async Task<StreamConfigValuesResult> ResolveStreamConfigValuesAsync(
-        Archetype archetype,
-        Instance instance,
-        string eventStreamId,
-        CancellationToken cancellationToken)
-    {
-        ConfigSurfaceExtractionResult configSurfaceExtraction = ConfigSurfaceExtractor.Extract(
-            archetype.Graph,
-            _nodeRegistry,
-            _graphTypeRegistry,
-            archetype.ControlTriggerBindings,
-            _definitionRegistry.GetControlsByProjectionId(),
-            archetype.Projections);
-        if (configSurfaceExtraction.HasIssues)
-            return StreamConfigValuesResult.Failed("Config surface extraction failed", configSurfaceExtraction.Issues);
-
-        Profile effectiveProfile = await _streamConfigService.BuildStreamEffectiveProfileAsync(
-            eventStreamId, instance.Profile, cancellationToken);
-
-        ProfileValidator inputsValidator = new(_poolService);
-        ProfileValidationReport profileReport = await inputsValidator.ValidateAsync(
-            configSurfaceExtraction.Surface, effectiveProfile, cancellationToken);
-        if (profileReport.HasIssues)
-            return StreamConfigValuesResult.Failed("Config validation failed", profileReport.Issues);
-
-        ConfigValuesResolver valuesResolver = new(_graphTypeRegistry, _poolService);
-        ConfigValuesResult configValuesResult = await valuesResolver.ResolveAsync(
-            configSurfaceExtraction.Surface, effectiveProfile, cancellationToken);
-        if (configValuesResult.HasIssues)
-            return StreamConfigValuesResult.Failed("Config resolution failed", configValuesResult.Issues);
-
-        return StreamConfigValuesResult.Resolved(configSurfaceExtraction.Surface, configValuesResult.ConfigValues);
     }
 
     /// <summary>Reads a stream's runtime and the archetype it was built from.</summary>
@@ -558,8 +507,8 @@ public sealed class RunService
                     return;
                 }
 
-                StreamConfigValuesResult valuesResult = await ResolveStreamConfigValuesAsync(
-                    streamRuntime.Archetype, instance, eventStreamId, CancellationToken.None);
+                StreamConfigValuesResult valuesResult = await _configService.ResolveStreamConfigValuesPipelineAsync(
+                    eventStreamId, streamRuntime.Archetype, instance, CancellationToken.None);
 
                 if (!valuesResult.IsResolved)
                 {

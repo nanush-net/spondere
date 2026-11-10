@@ -37,35 +37,35 @@ namespace Spondere.Client.Config;
 /// </remarks>
 internal static class ConfigSurfaceExtractor
 {
-    /// <summary>Extracts a graph's config surface.</summary>
-    /// <param name="graph">The graph to walk.</param>
-    /// <param name="nodeDescriptorLookup">Lookup for node descriptors and defaults.</param>
+    /// <summary>Extracts an archetype's config surface.</summary>
+    /// <remarks>
+    /// The surface depends on the archetype, not only on its graph: a control trigger binding claims a node's
+    /// inputs, which changes what needs a value. The signature now enforces it.
+    /// </remarks>
+    /// <param name="archetype">The archetype whose graph is walked and whose bindings and projections claim inputs.</param>
+    /// <param name="nodeRegistry">Lookup for node descriptors and defaults.</param>
     /// <param name="graphTypeRegistry">Registry the port types resolve against.</param>
-    /// <param name="controlTriggerBindings">The archetype's control trigger bindings, or null when it binds none.</param>
     /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
-    /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
     /// <returns>The extracted surface and every issue raised. Never null.</returns>
     public static ConfigSurfaceExtractionResult Extract(
-        ArchetypeGraph graph,
-        NodeRegistry nodeDescriptorLookup,
+        Archetype archetype,
+        NodeRegistry nodeRegistry,
         GraphTypeRegistry graphTypeRegistry,
-        ControlTriggerBindings? controlTriggerBindings = null,
-        IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>>? controlsByProjectionId = null,
-        IReadOnlyList<string>? projections = null)
+        IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>>? controlsByProjectionId)
     {
-        HashSet<(string NodeId, string PortName)> connectedInputs = graph.Edges
+        HashSet<(string NodeId, string PortName)> connectedInputs = archetype.Graph.Edges
             .Select(e => (e.TargetNodeId, e.TargetPort))
             .ToHashSet();
 
         IReadOnlyDictionary<string, ControlTriggerBindingClaim> claimsByNodeId =
-            ResolveClaimsByNodeId(controlTriggerBindings, projections, controlsByProjectionId);
+            ResolveClaimsByNodeId(archetype.ControlTriggerBindings, archetype.Projections, controlsByProjectionId);
 
         List<ConfigInput> inputs = [];
         List<ConfigIssue> issues = [];
 
-        foreach (GraphNode node in graph.Nodes)
+        foreach (GraphNode node in archetype.Graph.Nodes)
         {
-            NodeDescriptor? descriptor = nodeDescriptorLookup.ResolveDescriptor(node.NodeType);
+            NodeDescriptor? descriptor = nodeRegistry.ResolveDescriptor(node.NodeType);
             if (descriptor is null)
             {
                 issues.Add(new ConfigIssue(
@@ -75,7 +75,7 @@ internal static class ConfigSurfaceExtractor
                 continue;
             }
 
-            NodeDefaults? nodeDefaults = nodeDescriptorLookup.ResolveDefaults(node.NodeType);
+            NodeDefaults? nodeDefaults = nodeRegistry.ResolveDefaults(node.NodeType);
             claimsByNodeId.TryGetValue(node.NodeId, out ControlTriggerBindingClaim? claim);
 
             foreach (PortDescriptor port in descriptor.InputPorts)

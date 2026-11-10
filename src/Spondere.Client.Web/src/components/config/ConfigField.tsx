@@ -5,7 +5,7 @@ import { FieldWidget } from "./FieldWidget";
 import { PoolEntryPicker } from "./PoolEntryPicker";
 import { humanizeName } from "../../lib/humanize";
 import { isSetValue } from "../../lib/configUtils";
-import type { ConfigInputDto, ConfigIssueDto } from "../../types/config";
+import type { ConfigInputDto, ConfigIssue } from "../../types/config";
 
 interface ConfigFieldProps {
   input: ConfigInputDto;
@@ -14,7 +14,7 @@ interface ConfigFieldProps {
   // The source the stored entry resolves through, or null when the level holds
   // no value for this key.
   source: string | null;
-  issues: ConfigIssueDto[];
+  issues: ConfigIssue[];
   overridden: boolean;
   // This field carries a value of its own rather than inheriting one from below,
   // by either route: an instance profile setting or a stream override. Computed

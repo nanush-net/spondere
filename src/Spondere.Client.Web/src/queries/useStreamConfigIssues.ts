@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useHubs } from "../connection/HubContext";
 import { queryKeys } from "./keys";
-import type { ConfigIssueDto } from "../types/config";
+import type { ConfigIssue } from "../types/config";
 
 // Read-only structural validation of a stream's effective profile via
 // StreamHub.ValidateStreamConfig. Surfaces config issues (e.g. an unconfigured
@@ -12,7 +12,7 @@ import type { ConfigIssueDto } from "../types/config";
 export function useStreamConfigIssues(streamId: string) {
   const { stream } = useHubs();
 
-  return useQuery<ConfigIssueDto[]>({
+  return useQuery<ConfigIssue[]>({
     queryKey: queryKeys.streamConfigIssues(streamId),
     queryFn: async () => await stream.invoke("ValidateStreamConfig", streamId),
     enabled: streamId.length > 0,

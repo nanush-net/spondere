@@ -51,19 +51,13 @@ public sealed record EmbeddedFieldDto(
 /// <summary>A graph's config surface on the wire.</summary>
 public sealed record ConfigSurfaceDto(
     IReadOnlyList<ConfigInputDto> Inputs,
-    IReadOnlyList<ConfigIssueDto> Issues);
-
-/// <summary>One config issue on the wire.</summary>
-public sealed record ConfigIssueDto(
-    string Key,
-    string IssueType,
-    string Message);
+    IReadOnlyList<ConfigIssue> Issues);
 
 /// <summary>The outcome of updating an instance's profile.</summary>
 public sealed record UpdateProfileResult(
     bool Success,
     Instance? Instance,
-    IReadOnlyList<ConfigIssueDto> Issues)
+    IReadOnlyList<ConfigIssue> Issues)
 {
     /// <summary>Creates the result for a valid profile.</summary>
     /// <param name="instance">The saved instance.</param>
@@ -75,18 +69,17 @@ public sealed record UpdateProfileResult(
     /// <param name="instance">The saved instance.</param>
     /// <param name="issues">The issues found.</param>
     /// <returns>An unsuccessful result carrying the instance and the issues. Never null.</returns>
-    public static UpdateProfileResult Invalid(Instance instance, IReadOnlyList<ConfigIssueDto> issues) =>
+    public static UpdateProfileResult Invalid(Instance instance, IReadOnlyList<ConfigIssue> issues) =>
         new(false, instance, issues);
 
     /// <summary>Creates the result for an update that saved nothing.</summary>
     /// <remarks>The instance or its archetype could not be resolved, so there was nothing to persist. The instance stays null, unlike the invalid case.</remarks>
     /// <param name="issues">The issues found.</param>
     /// <returns>An unsuccessful result carrying no instance and the issues. Never null.</returns>
-    public static UpdateProfileResult WithIssues(IReadOnlyList<ConfigIssueDto> issues) => new(false, null, issues);
+    public static UpdateProfileResult WithIssues(IReadOnlyList<ConfigIssue> issues) => new(false, null, issues);
 }
 
-/// <summary>The effective config state of a stream.</summary>
+/// <summary>A stream's base and effective profiles on the wire.</summary>
 public sealed record StreamConfigDto(
     Profile BaseProfile,
-    IReadOnlyList<ConfigOverride> Overrides,
-    Profile StreamEffectiveProfile);
+    Profile EffectiveProfile);

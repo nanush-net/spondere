@@ -1,9 +1,5 @@
 using System.Text.Json;
-using Spondere.Client.Engine.Validation;
-using Spondere.Client.Projections;
 using Spondere.Client.Services.Entities;
-using Spondere.Client.Config;
-using Spondere.Client.Registries;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
@@ -16,13 +12,15 @@ namespace Spondere.Client.Services.Bootstrap;
 /// Two content-idempotent steps: the default project, then the shipped templates. The project is created through
 /// the same path a user action takes, and a template is no different.
 /// <para>
-/// Creates the template entities through the same paths the UI uses: validate the archetype's graph, extract its
-/// config surface, save the archetype and its instance, then promote the instance. Nothing is bypassed; a
-/// template file drives the pipeline instead of a user action.
+/// Creates the template entities through the same create paths the UI uses: save the archetype, save its
+/// instance, then promote the instance. Nothing is bypassed; a template file drives the pipeline instead of a
+/// user action.
 /// A template is an archetype file and an instance file in the entity wire format. The archetype carries no
-/// graph hash, because the client computes it at load, so a template cannot ship a stale hash.
-/// A template's profile deliberately omits the model: the instance saves and promotes unconfigured, and a
-/// missing model fails at stream start rather than here.
+/// graph hash: the client mints the id and stores an empty validation hash, so a template cannot ship a stale
+/// hash and every runtime build validates the graph in full.
+/// The graph and the profile save unvalidated by design: validation happens where the runtime already does it,
+/// and a template's profile deliberately omits the model, so a missing model fails at stream start rather than
+/// here.
 /// </remarks>
 internal static class TemplateBootLoader
 {
@@ -37,17 +35,11 @@ internal static class TemplateBootLoader
     /// load on a later start.
     /// </remarks>
     /// <param name="entityService">The service that creates the entities.</param>
-    /// <param name="nodeRegistry">Registry the template graphs validate against.</param>
-    /// <param name="graphTypeRegistry">Registry the config surfaces resolve against.</param>
-    /// <param name="projectionDefinitionRegistry">Registry the control descriptors resolve from.</param>
     /// <param name="templatesRoot">Directory the template files live under.</param>
     /// <param name="logger">Logger for the bootstrap outcome.</param>
     /// <param name="cancellationToken">Cancels the bootstrap.</param>
     internal static async Task EnsureTemplatesAsync(
         EntityService entityService,
-        NodeRegistry nodeRegistry,
-        GraphTypeRegistry graphTypeRegistry,
-        ProjectionDefinitionRegistry projectionDefinitionRegistry,
         string templatesRoot,
         ILogger logger,
         CancellationToken cancellationToken)
@@ -77,9 +69,6 @@ internal static class TemplateBootLoader
             await LoadTemplateAsync(
                 archetypePath,
                 entityService,
-                nodeRegistry,
-                graphTypeRegistry,
-                projectionDefinitionRegistry,
                 logger,
                 cancellationToken);
         }
@@ -169,21 +158,17 @@ internal static class TemplateBootLoader
 
     /// <summary>Loads one template pair and creates its entities.</summary>
     /// <remarks>
-    /// This runs a validation and config surface extraction so the templates are initialized properly into the project
+    /// The entities go through the same create paths the UI uses, so nothing is bypassed. The graph and the
+    /// profile save unvalidated by design: the graph stores an empty validation hash, so the runtime build
+    /// validates it in full, and a missing model fails at stream start rather than here.
     /// </remarks>
     /// <param name="archetypePath">Path of the template's archetype file.</param>
     /// <param name="entityService">The service that creates the entities.</param>
-    /// <param name="nodeRegistry">Registry the template graph validates against.</param>
-    /// <param name="graphTypeRegistry">Registry the config surface resolves against.</param>
-    /// <param name="projectionDefinitionRegistry">Registry the control descriptors resolve from.</param>
     /// <param name="logger">Logger for the template outcome.</param>
     /// <param name="cancellationToken">Cancels the load.</param>
     private static async Task LoadTemplateAsync(
         string archetypePath,
         EntityService entityService,
-        NodeRegistry nodeRegistry,
-        GraphTypeRegistry graphTypeRegistry,
-        ProjectionDefinitionRegistry projectionDefinitionRegistry,
         ILogger logger,
         CancellationToken cancellationToken)
     {
@@ -207,41 +192,15 @@ internal static class TemplateBootLoader
             return;
         }
 
-        ValidationResult validation = GraphValidator.Validate(
+        ArchetypeGraph graph = new(
             templateArchetype.Graph.Nodes,
             templateArchetype.Graph.Edges,
-            nodeRegistry,
-            graphTypeRegistry,
-            templateArchetype.Graph.Variables ?? [],
-            templateArchetype.Projections,
-            templateArchetype.ControlTriggerBindings,
-            projectionDefinitionRegistry.GetControlsByProjectionId());
-        if (validation.Graph is null)
-        {
-            logger.LogError("Template {BaseName} failed graph validation: {Issues}",
-                baseName, DescribeIssues(validation.Report!));
-            return;
-        }
-
-        IValidatedGraph validated = validation.Graph;
-
-        ConfigSurfaceExtractionResult configSurfaceExtraction = ConfigSurfaceExtractor.Extract(
-            validated.ArchetypeGraph,
-            nodeRegistry,
-            graphTypeRegistry,
-            templateArchetype.ControlTriggerBindings,
-            projectionDefinitionRegistry.GetControlsByProjectionId(),
-            templateArchetype.Projections);
-        if (configSurfaceExtraction.HasIssues)
-        {
-            logger.LogError("Template {BaseName} config surface extraction failed: {Issues}",
-                baseName, string.Join("; ", configSurfaceExtraction.Issues.Select(i => $"[{i.IssueType}] {i.Key}: {i.Message}")));
-            return;
-        }
+            string.Empty,
+            templateArchetype.Graph.Variables);
 
         Archetype archetype = await entityService.CreateArchetypeAsync(
             templateArchetype.Name,
-            validated.ArchetypeGraph,
+            graph,
             templateArchetype.Layout,
             cancellationToken,
             templateArchetype.Projections,
@@ -253,18 +212,13 @@ internal static class TemplateBootLoader
         await entityService.CreatePromotedAsync(instance.Id, cancellationToken);
 
         logger.LogInformation(
-            "Bootstrapped template {BaseName}: archetype {ArchetypeId}, instance {InstanceId}, {InputCount} config inputs",
-            baseName, archetype.Id, instance.Id, configSurfaceExtraction.Surface.Inputs.Count);
+            "Bootstrapped template {BaseName}: archetype {ArchetypeId}, instance {InstanceId}",
+            baseName, archetype.Id, instance.Id);
     }
 
-    /// <summary>Describes a validation report as one line.</summary>
-    /// <param name="report">The report to describe.</param>
-    /// <returns>One entry per issue, joined into one line. Never null.</returns>
-    private static string DescribeIssues(ValidationReport report) =>
-        string.Join("; ", report.Issues.Select(i => $"[{i.Check}] {i.Key ?? "-"}: {i.Problem}"));
-
     /// <summary>A template's archetype file, in the entity wire format.</summary>
-    /// <remarks>The file carries no id and no graph hash: the client mints the id and computes the hash.</remarks>
+    /// <remarks>The file carries no id and no graph hash: the client mints the id and stores an empty validation
+    /// hash; the runtime build validates in full.</remarks>
     /// <param name="Name">The archetype's name, or null.</param>
     /// <param name="Graph">The graph's nodes and edges.</param>
     /// <param name="Layout">The config page layout.</param>

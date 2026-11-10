@@ -353,12 +353,10 @@ internal static class ValidationEndpoints
             return (graph, null);
 
         ConfigSurfaceExtractionResult surface = ConfigSurfaceExtractor.Extract(
-            archetype.Graph,
+            archetype,
             nodeRegistry,
             graphTypeRegistry,
-            archetype.ControlTriggerBindings,
-            projectionDefinitionRegistry.GetControlsByProjectionId(),
-            archetype.Projections);
+            projectionDefinitionRegistry.GetControlsByProjectionId());
 
         return (graph, surface);
     }
@@ -366,7 +364,7 @@ internal static class ValidationEndpoints
     /// <summary>Maps a config surface onto the wire.</summary>
     /// <remarks>The DTO's issue list stays empty: the extraction's issues ride in the response envelope, not beside the surface.</remarks>
     private static ConfigSurfaceDto SurfaceWire(ConfigSurfaceExtractionResult configSurfaceExtraction) => new(
-        configSurfaceExtraction.Surface.Inputs.Select(ConfigService.ToInputDto).ToList(),
+        configSurfaceExtraction.Surface.Inputs.Select(ConfigHub.ToInputDto).ToList(),
         []);
 
     /// <summary>Maps graph validation issues onto the wire.</summary>

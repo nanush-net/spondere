@@ -166,10 +166,9 @@ function overriddenKeysOf(streamConfig: StreamConfigDto, surface: ConfigSurface)
   return overridden;
 }
 
-// The field's current effective value: the latest override's new value, or the
-// base profile value when the key has no override.
+// The field's current effective value, read from the effective profile: the
+// fold applied every override in tape order, so the effective value is the
+// latest override's value, or the base value when the key has no override.
 function currentValueOf(streamConfig: StreamConfigDto, key: string): unknown {
-  const overrides = streamConfig.overrides.filter((o) => o.key === key);
-  if (overrides.length > 0) return overrides[overrides.length - 1].newValue;
-  return streamConfig.baseProfile.values[key]?.value ?? null;
+  return streamConfig.effectiveProfile.values[key]?.value ?? null;
 }

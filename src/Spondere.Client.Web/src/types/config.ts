@@ -30,7 +30,7 @@ export interface EmbeddedFieldDto {
 
 export interface ConfigSurface {
   inputs: ConfigInputDto[];
-  issues: ConfigIssueDto[];
+  issues: ConfigIssue[];
 }
 
 export interface ConfigInputDto {
@@ -54,7 +54,7 @@ export interface ControlBindingClaim {
   controlId: string;
 }
 
-export interface ConfigIssueDto {
+export interface ConfigIssue {
   key: string;
   issueType: string;
   message: string;
@@ -65,7 +65,7 @@ export interface ConfigIssueDto {
 export interface UpdateProfileResult {
   success: boolean;
   instance: Instance | null;
-  issues: ConfigIssueDto[];
+  issues: ConfigIssue[];
 }
 
 // Serialized C# pool reference - the value stored in a profile entry for any
@@ -84,15 +84,7 @@ export interface SystemPrompt {
 
 // --- Stream config (StreamHub.GetStreamConfig) ---
 
-export interface ConfigOverrideDto {
-  seq: number;
-  key: string;
-  oldValue: unknown;
-  newValue: unknown;
-}
-
 export interface StreamConfigDto {
   baseProfile: Profile;
-  overrides: ConfigOverrideDto[];
   effectiveProfile: Profile;
 }

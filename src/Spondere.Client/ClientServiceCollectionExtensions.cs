@@ -229,8 +229,8 @@ internal static class ClientServiceCollectionExtensions
     private static void AddTemplateBootstrap(IServiceCollection services)
         => services.AddHostedService<TemplateBootstrapper>();
 
-    /// <summary>Registers the config services.</summary>
-    /// <remarks>One service edits an instance's profile; the other records stream config overrides and reconstructs the effective profile from them.</remarks>
+    /// <summary>Registers the config service.</summary>
+    /// <remarks>One service owns a stream's config end to end: the instance profile edits, the stream overrides, and the pipeline that resolves them.</remarks>
     /// <param name="services">The service collection to add to.</param>
     private static void AddConfigServices(IServiceCollection services)
     {
@@ -240,14 +240,9 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<GraphTypeRegistry>(),
             sp.GetRequiredService<PoolService>(),
             sp.GetRequiredService<ProjectionDefinitionRegistry>(),
-            sp.GetRequiredService<ILogger<ConfigService>>()));
-
-        services.AddSingleton(sp => new StreamConfigService(
             sp.GetRequiredService<IEventStreamStore>(),
             sp.GetRequiredService<EventBusRegistry>(),
-            sp.GetRequiredService<EntityService>(),
-            sp.GetRequiredService<ConfigService>(),
-            sp.GetRequiredService<ILogger<StreamConfigService>>()));
+            sp.GetRequiredService<ILogger<ConfigService>>()));
     }
 
     /// <summary>Registers the projection infrastructure: the server-backed stores, the caches, the bus registry, the definition registry, and the projection service.</summary>
@@ -461,8 +456,7 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<CapabilityRegistry>(),
             sp.GetRequiredService<GraphTypeRegistry>(),
             sp.GetRequiredService<TriggerRouter>(),
-            sp.GetRequiredService<PoolService>(),
-            sp.GetRequiredService<StreamConfigService>(),
+            sp.GetRequiredService<ConfigService>(),
             sp.GetRequiredService<ILoggerFactory>(),
             sp.GetRequiredService<ILogger<RunService>>()));
     }

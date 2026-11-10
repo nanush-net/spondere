@@ -1,8 +1,5 @@
 using Spondere.Client.Auth;
-using Spondere.Client.Projections;
 using Spondere.Client.Services.Entities;
-using Spondere.Client.Config;
-using Spondere.Client.Registries;
 
 namespace Spondere.Client.Services.Bootstrap;
 
@@ -21,9 +18,6 @@ internal sealed class TemplateBootstrapper : BackgroundService
 {
     private readonly AuthService _auth;
     private readonly EntityService _entities;
-    private readonly NodeRegistry _nodeRegistry;
-    private readonly GraphTypeRegistry _graphTypeRegistry;
-    private readonly ProjectionDefinitionRegistry _projectionDefinitions;
     private readonly IHostEnvironment _environment;
     private readonly ILogger<TemplateBootstrapper> _logger;
 
@@ -32,17 +26,11 @@ internal sealed class TemplateBootstrapper : BackgroundService
     public TemplateBootstrapper(
         AuthService auth,
         EntityService entities,
-        NodeRegistry nodeRegistry,
-        GraphTypeRegistry graphTypeRegistry,
-        ProjectionDefinitionRegistry projectionDefinitions,
         IHostEnvironment environment,
         ILogger<TemplateBootstrapper> logger)
     {
         _auth = auth;
         _entities = entities;
-        _nodeRegistry = nodeRegistry;
-        _graphTypeRegistry = graphTypeRegistry;
-        _projectionDefinitions = projectionDefinitions;
         _environment = environment;
         _logger = logger;
     }
@@ -89,9 +77,6 @@ internal sealed class TemplateBootstrapper : BackgroundService
         {
             await TemplateBootLoader.EnsureTemplatesAsync(
                 _entities,
-                _nodeRegistry,
-                _graphTypeRegistry,
-                _projectionDefinitions,
                 templatesRoot,
                 _logger,
                 cancellationToken);

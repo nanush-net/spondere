@@ -5,7 +5,7 @@ import { humanizeName } from "../../lib/humanize";
 import { groupBy } from "../../lib/groupBy";
 import { isSetValue } from "../../lib/configUtils";
 import type { ConfigPageLayout } from "../../types/entities";
-import type { ConfigInputDto, ConfigIssueDto, ConfigSurface } from "../../types/config";
+import type { ConfigInputDto, ConfigIssue, ConfigSurface } from "../../types/config";
 
 interface ConfigFormProps {
   surface: ConfigSurface;
@@ -14,7 +14,7 @@ interface ConfigFormProps {
   // The source each value resolves through, keyed by config key. Absent for a
   // key the level does not set.
   sources: Record<string, string>;
-  issues: ConfigIssueDto[];
+  issues: ConfigIssue[];
   // Stream config only: fields the stream overrides (revert affordance).
   // Absent for instance config, which has no overrides.
   overriddenKeys?: Set<string>;
@@ -137,7 +137,7 @@ export function ConfigForm({
   );
 }
 
-function buildIssuesByKey(issues: ConfigIssueDto[]): Map<string, ConfigIssueDto[]> {
+function buildIssuesByKey(issues: ConfigIssue[]): Map<string, ConfigIssue[]> {
   return groupBy(issues, (issue) => issue.key);
 }
 

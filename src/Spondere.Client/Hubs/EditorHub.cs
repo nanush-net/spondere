@@ -198,7 +198,7 @@ public sealed class EditorHub : Hub
     {
         TypeDefinitionDto? typeDefinition = null;
         if (_graphTypeRegistry.HasDefinition(field.TypeName))
-            typeDefinition = ConfigService.ToTypeDefinitionDto(_graphTypeRegistry.ResolveDefinition(field.TypeName));
+            typeDefinition = ConfigHub.ToTypeDefinitionDto(_graphTypeRegistry.ResolveDefinition(field.TypeName));
 
         return new ValueFieldDto(
             field.Name,
@@ -220,7 +220,7 @@ public sealed class EditorHub : Hub
     {
         TypeDefinitionDto? typeDefinition = null;
         if (_graphTypeRegistry.HasDefinition(p.TypeName))
-            typeDefinition = ConfigService.ToTypeDefinitionDto(_graphTypeRegistry.ResolveDefinition(p.TypeName));
+            typeDefinition = ConfigHub.ToTypeDefinitionDto(_graphTypeRegistry.ResolveDefinition(p.TypeName));
 
         return new PortDescriptorDto(
             p.Name,

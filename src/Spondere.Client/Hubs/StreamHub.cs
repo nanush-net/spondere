@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Spondere.Client.Config;
 using Spondere.Client.Projections;
 using Spondere.Client.Services;
 using Spondere.Client.Services.Config;
@@ -21,18 +22,18 @@ public sealed class StreamHub : Hub
 {
     private readonly ProjectionService _projectionService;
     private readonly RunService _runService;
-    private readonly StreamConfigService _streamConfigService;
+    private readonly ConfigService _configService;
     private readonly EntityService _entityService;
 
     public StreamHub(
         ProjectionService projectionService,
         RunService runService,
-        StreamConfigService streamConfigService,
+        ConfigService configService,
         EntityService entityService)
     {
         _projectionService = projectionService;
         _runService = runService;
-        _streamConfigService = streamConfigService;
+        _configService = configService;
         _entityService = entityService;
     }
 
@@ -105,17 +106,22 @@ public sealed class StreamHub : Hub
         => _entityService.UpdateEventStreamPaneLayoutAsync(
             streamId, paneLayout, Context.ConnectionAborted);
 
-    /// <summary>Gets a stream's effective config.</summary>
-    /// <returns>The base profile, the recorded overrides, and the effective profile. Never null.</returns>
-    public Task<StreamConfigDto> GetStreamConfig(string streamId)
-        => _streamConfigService.GetStreamConfigAsync(streamId, Context.ConnectionAborted);
+    /// <summary>Gets a stream's base and effective profiles.</summary>
+    /// <returns>The instance's base profile and the stream's effective profile. Never null.</returns>
+    public async Task<StreamConfigDto> GetStreamConfig(string streamId)
+    {
+        Profile baseProfile =
+            (await _configService.GetStreamInstanceAsync(streamId, Context.ConnectionAborted)).Profile;
+        Profile effectiveProfile = await _configService.GetStreamEffectiveProfileAsync(streamId, Context.ConnectionAborted);
+        return new StreamConfigDto(baseProfile, effectiveProfile);
+    }
 
     /// <summary>Validates a stream's effective profile.</summary>
     /// <remarks>Read-only, so the stream header can warn about an invalid config.</remarks>
     /// <param name="streamId">Id of the stream.</param>
     /// <returns>The issues found. Empty when the profile is valid. Never null.</returns>
-    public Task<IReadOnlyList<ConfigIssueDto>> ValidateStreamConfig(string streamId)
-        => _streamConfigService.ValidateEffectiveProfileAsync(streamId, Context.ConnectionAborted);
+    public Task<IReadOnlyList<ConfigIssue>> ValidateStreamConfig(string streamId)
+        => _configService.ValidateEffectiveProfileAsync(streamId, Context.ConnectionAborted);
 
     /// <summary>Records a config override on the stream's tape.</summary>
     /// <remarks>The override belongs to the stream and is independent of any run.</remarks>
@@ -131,6 +137,6 @@ public sealed class StreamHub : Hub
         object? oldValue,
         object? newValue,
         ConfigSource? source)
-        => _streamConfigService.ApplyConfigOverrideAsync(
+        => _configService.RecordConfigOverrideEventAsync(
             streamId, configKey, oldValue, newValue, source, Context.ConnectionAborted);
 }
