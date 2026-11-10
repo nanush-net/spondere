@@ -50,8 +50,11 @@ export function ViewportContent({ streamId }: ViewportContentProps) {
 // names the archetype, and the archetype names the projections. The browser
 // never decides what a stream projects.
 function ViewportBody({ stream }: { stream: EventStream }) {
-  const { data: instance } = useInstance(stream.instanceRef ?? '');
-  const archetypeId = instance?.archetypeRef ?? '';
+  // Chained fetches: the instance query idles while the roster has no stream
+  // match, and the archetype query idles while the instance carries no
+  // archetypeRef. No empty-id hub call ever leaves the browser.
+  const { data: instance } = useInstance(stream.instanceRef);
+  const archetypeId = instance?.archetypeRef;
   const { data: archetype, isFetched: archetypeFetched } = useArchetype(archetypeId);
 
   // The saved arrangement is captured once, on the first build, and never read

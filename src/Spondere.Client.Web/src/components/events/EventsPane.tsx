@@ -9,7 +9,9 @@ import type { CollectionItem } from "../../types/projections";
 interface EventsPaneProps {
   streamId: string;
   projectionId: string;
-  archetypeId: string;
+  // Undefined while the viewport's instance fetch still runs; the archetype
+  // fetch below idles until it lands.
+  archetypeId: string | undefined;
 }
 
 // The event stream pane: one row per event on the tape, in tape order, live.
