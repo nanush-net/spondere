@@ -35,7 +35,7 @@ public sealed partial class RunService
     private readonly GraphRuntimeFactory _graphRuntimeFactory;
     private readonly ILogger<RunService> _logger;
 
-    private readonly Dictionary<string, StreamRuntime> _runtimes = [];
+    private readonly ConcurrentDictionary<string, StreamRuntime> _runtimes = [];
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _runtimeGuards = [];
 
     private readonly ConcurrentDictionary<string, string> _streamStatuses = [];
@@ -97,5 +97,36 @@ public sealed partial class RunService
     {
         _logger.Log(level, "{Error}", error);
         return error;
+    }
+
+    /// <summary>Runs guarded work for a stream as its own fault-isolated task.</summary>
+    /// <remarks>
+    /// The work runs under the stream's guard, so it cannot interleave with a build or a release. The task is
+    /// fire-and-forget: the caller cannot await it, so a fault has no caller to reach and is logged here. The
+    /// guard is released in the inner scope, so it is released exactly once even when the work faults.
+    /// </remarks>
+    /// <param name="eventStreamId">Id of the stream the work runs for.</param>
+    /// <param name="faultMessage">The message logged when the work faults; {EventStreamId} carries the stream id.</param>
+    /// <param name="work">The work to run under the guard.</param>
+    private async Task RunGuardedAsync(string eventStreamId, string faultMessage, Func<Task> work)
+    {
+        try
+        {
+            SemaphoreSlim guard = _runtimeGuards.GetOrAdd(eventStreamId, _ => new SemaphoreSlim(1, 1));
+
+            await guard.WaitAsync();
+            try
+            {
+                await work();
+            }
+            finally
+            {
+                guard.Release();
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, faultMessage, eventStreamId);
+        }
     }
 }

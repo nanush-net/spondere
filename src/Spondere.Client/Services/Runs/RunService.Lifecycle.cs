@@ -78,15 +78,38 @@ public sealed partial class RunService // Lifecycle
     /// <remarks>
     /// A deleted stream's runtime is never reached again, so it is released with the stream rather than left in
     /// the tables. The guard goes with it, because a stream id is not reused.
+    /// The release runs as its own task under the stream's guard: the delete event's handler cannot await, and
+    /// a release that waits for the guard cannot double-release with a concurrent dispose. A build that is in
+    /// flight when the delete arrives completes first, and the runtime it stored is released by this task -
+    /// the stream is deleted, so nothing keeps it.
+    /// The removed guard is not disposed: the async wait never allocates a kernel handle, and a waiter can
+    /// still hold a removed guard, so disposing it would throw for that waiter.
     /// </remarks>
     /// <param name="eventStreamId">Id of the deleted stream.</param>
     private void OnEventStreamDeleted(string eventStreamId)
+    {
+        _ = RunGuardedAsync(
+            eventStreamId,
+            "Releasing the runtime of deleted stream {EventStreamId} failed",
+            () => ReleaseDeletedStreamRuntimeAsync(eventStreamId));
+    }
+
+    /// <summary>Releases a deleted stream's runtime and clears its table rows.</summary>
+    /// <remarks>
+    /// Runs under the stream's guard, which the caller holds. The guard is removed from the table while it is
+    /// held: a caller that arrives after the removal creates a fresh guard, and this one is released by the
+    /// guard helper.
+    /// </remarks>
+    /// <param name="eventStreamId">Id of the deleted stream.</param>
+    private Task ReleaseDeletedStreamRuntimeAsync(string eventStreamId)
     {
         if (TryGetStreamRuntime(eventStreamId, out StreamRuntime? streamRuntime))
             ReleaseRuntime(eventStreamId, streamRuntime);
 
         _runtimeGuards.TryRemove(eventStreamId, out SemaphoreSlim? _);
         _streamStatuses.TryRemove(eventStreamId, out _);
+
+        return Task.CompletedTask;
     }
 
     /// <summary>Releases one stream runtime and raises the lifecycle event.</summary>
@@ -105,7 +128,7 @@ public sealed partial class RunService // Lifecycle
         streamRuntime.Subscription.Dispose();
         streamRuntime.Runtime.Dispose();
 
-        _runtimes.Remove(eventStreamId);
+        _runtimes.Remove(eventStreamId, out _);
 
         _logger.LogInformation("Runtime released for stream {EventStreamId}", eventStreamId);
         RuntimeStateChanged?.Invoke(eventStreamId, false);
