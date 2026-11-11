@@ -136,7 +136,7 @@ internal static class SeedSourceChecks
                     continue;
 
                 issues.Add(new ValidationIssue(
-                    "seeded-source-port-sharing",
+                    CheckNames.SeededSourcePortSharing,
                     EdgeKey.Of(otherEdges[0]),
                     $"node '{NodeLabel.Of(node)}' has input port '{port.Name}' fed by the seeded source '{NodeLabel.For(seededEdges[0].SourceNodeId, labelsByNodeId)}' and also by {JoinLabels(otherEdges, labelsByNodeId)}, so the port keeps every delivery for the whole run and the node reads the first value it ever received instead of the current one",
                     "Give the seeded source its own input port, or remove the seeded source from this port."));

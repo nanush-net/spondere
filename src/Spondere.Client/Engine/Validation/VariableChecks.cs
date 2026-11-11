@@ -11,16 +11,14 @@ namespace Spondere.Client.Engine.Validation;
 /// </remarks>
 internal static class VariableChecks
 {
-    /// <summary>Checks the declaration set itself.</summary>
+    /// <summary>Checks that every variable id is declared once.</summary>
     /// <remarks>
     /// Ids are minted by the editor, so a duplicate id means two declarations claim one identity and a reference
-    /// cannot say which it means. A duplicate name is not ambiguous to the engine - ids decide - but two variables
-    /// of one type under one name read as one variable on every surface and on the tape, so it is reported rather
-    /// than allowed to confuse the author.
+    /// cannot say which it means.
     /// </remarks>
     /// <param name="variables">The variables the graph declares.</param>
-    /// <returns>One issue per duplicate, or an empty list when the declaration set is sound.</returns>
-    internal static IReadOnlyList<ValidationIssue> CheckDeclarations(IReadOnlyList<VariableDeclaration> variables)
+    /// <returns>One issue per duplicated id, or an empty list when every id is declared once.</returns>
+    internal static IReadOnlyList<ValidationIssue> CheckDeclarationIdsUnique(IReadOnlyList<VariableDeclaration> variables)
     {
         List<ValidationIssue> issues = [];
 
@@ -29,12 +27,27 @@ internal static class VariableChecks
             if (duplicate.Count() > 1)
             {
                 issues.Add(new ValidationIssue(
-                    "variable-id-unique",
+                    CheckNames.VariableIdUnique,
                     duplicate.Key,
                     $"variable id '{duplicate.Key}' is declared {duplicate.Count()} times, so a reference cannot say which variable it means",
                     "Delete the duplicate declarations, or recreate the variables so each gets its own id."));
             }
         }
+
+        return issues;
+    }
+
+    /// <summary>Checks that no two variables of one type carry one name.</summary>
+    /// <remarks>
+    /// A duplicate name is not ambiguous to the engine - ids decide - but two variables of one type under one name
+    /// read as one variable on every surface and on the tape, so it is reported rather than allowed to confuse the
+    /// author.
+    /// </remarks>
+    /// <param name="variables">The variables the graph declares.</param>
+    /// <returns>One issue per duplicated name, or an empty list when every name is declared once per type.</returns>
+    internal static IReadOnlyList<ValidationIssue> CheckDeclarationNamesUnique(IReadOnlyList<VariableDeclaration> variables)
+    {
+        List<ValidationIssue> issues = [];
 
         foreach (IGrouping<(string Name, string TypeName), VariableDeclaration> duplicate in
             variables.GroupBy(v => (v.Name, v.TypeName)))
@@ -42,7 +55,7 @@ internal static class VariableChecks
             if (duplicate.Count() > 1)
             {
                 issues.Add(new ValidationIssue(
-                    "variable-name-unique",
+                    CheckNames.VariableNameUnique,
                     duplicate.First().VariableId,
                     $"variable name '{duplicate.Key.Name}' is declared {duplicate.Count()} times for type '{duplicate.Key.TypeName}'",
                     "Rename one of the variables; two variables of one type under one name read as the same variable everywhere."));
@@ -82,7 +95,7 @@ internal static class VariableChecks
             if (referencedId.Length == 0)
             {
                 issues.Add(new ValidationIssue(
-                    "variable-reference",
+                    CheckNames.VariableReference,
                     node.NodeId,
                     $"node '{NodeLabel.Of(node)}' is a variable node but references no variable",
                     "Pick a variable on the node's name field."));
@@ -93,7 +106,7 @@ internal static class VariableChecks
                 continue;
 
             issues.Add(new ValidationIssue(
-                "variable-reference",
+                CheckNames.VariableReference,
                 node.NodeId,
                 $"node '{NodeLabel.Of(node)}' references variable '{referencedId}', which the graph does not declare",
                 "Pick a declared variable on the node's name field, or create the variable the node needs."));
@@ -151,7 +164,7 @@ internal static class VariableChecks
                 continue;
 
             issues.Add(new ValidationIssue(
-                "variable-writer",
+                CheckNames.VariableWriter,
                 variable.VariableId,
                 $"variable '{variable.Name}' is read but nothing in the graph writes it, so every read fails at run time",
                 "Add a write variable node for it, or remove the readers."));

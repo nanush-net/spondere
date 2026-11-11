@@ -145,7 +145,7 @@ public sealed partial class RunService // Triggers
             return null;
 
         IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>> controlsByProjectionId =
-            _definitionRegistry.GetControlsByProjectionId();
+            _projectionDefinitionRegistry.GetControlsByProjectionId();
 
         foreach (string projectionId in archetype.Projections)
         {

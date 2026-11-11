@@ -26,7 +26,7 @@ namespace Spondere.Client.Services.Runs;
 public sealed partial class RunService
 {
     private readonly EntityService _entityService;
-    private readonly ProjectionDefinitionRegistry _definitionRegistry;
+    private readonly ProjectionDefinitionRegistry _projectionDefinitionRegistry;
     private readonly EventBusRegistry _busRegistry;
     private readonly NodeRegistry _nodeRegistry;
     private readonly GraphTypeRegistry _graphTypeRegistry;
@@ -50,7 +50,7 @@ public sealed partial class RunService
 
     internal RunService(
         EntityService entityService,
-        ProjectionDefinitionRegistry definitionRegistry,
+        ProjectionDefinitionRegistry projectionDefinitionRegistry,
         EventBusRegistry busRegistry,
         NodeRegistry nodeRegistry,
         GraphTypeRegistry graphTypeRegistry,
@@ -60,7 +60,7 @@ public sealed partial class RunService
         ILogger<RunService> logger)
     {
         _entityService = entityService;
-        _definitionRegistry = definitionRegistry;
+        _projectionDefinitionRegistry = projectionDefinitionRegistry;
         _busRegistry = busRegistry;
         _nodeRegistry = nodeRegistry;
         _graphTypeRegistry = graphTypeRegistry;

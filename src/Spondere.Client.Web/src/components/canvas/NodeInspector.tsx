@@ -180,9 +180,9 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
       <div className="node-inspector__body">
         {nodeIssues.length > 0 && (
           <div className="node-inspector__issues">
-            {nodeIssues.map((issue) => (
+            {nodeIssues.map((issue, index) => (
               <div
-                key={`${issue.check}-${issue.key ?? ""}`}
+                key={`${issue.check}-${issue.key ?? ""}-${index}`}
                 className="node-inspector__issue"
               >
                 <span className="node-inspector__issue-problem">{issue.problem}</span>

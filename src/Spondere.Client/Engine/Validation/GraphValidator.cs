@@ -10,9 +10,10 @@ namespace Spondere.Client.Engine.Validation;
 
 /// <summary>Checks a graph's structure and produces a validated graph the runtime accepts.</summary>
 /// <remarks>
-/// The checks cover node type registration, edge endpoint existence, edge port existence, port type
-/// matching, and whether a node's config choices fit the value kinds its input types and value fields
-/// carry. A graph that passes every check is wrapped in a validated graph together with its computed hash.
+/// A graph is validated in full or one check at a time: <see cref="Validate"/> runs every check and hands
+/// the passing graph to the runtime; <see cref="RunCheck"/> runs the one check the editor names. Both
+/// paths call the same check functions, so a defect is reported the same way whichever path found it.
+/// A graph that passes every check is wrapped in a validated graph together with its computed hash.
 /// </remarks>
 internal static class GraphValidator
 {
@@ -106,47 +107,18 @@ internal static class GraphValidator
         // check would recompute the same dictionary four times.
         Dictionary<string, string> labelsByNodeId = NodeLabel.Build(nodes);
 
-        foreach (GraphNode node in nodes)
-        {
-            ValidationIssue? issue = NodeRegistrationChecks.CheckNodeTypeRegistered(node, nodeDescriptorsByNodeId[node.NodeId]);
-            if (issue is not null)
-            {
-                issues.Add(issue);
-                continue;
-            }
+        issues.AddRange(NodeRegistrationChecks.CheckNodeTypeRegistered(nodes, nodeDescriptorsByNodeId));
+        issues.AddRange(ConfigValueKindChecks.CheckConfigValueKinds(nodes, nodeDescriptorsByNodeId, graphTypeRegistry));
+        issues.AddRange(EdgeChecks.CheckEdgeNodeExists(edges, nodeDescriptorsByNodeId, labelsByNodeId));
+        issues.AddRange(EdgeChecks.CheckEdgePortExists(edges, nodeDescriptorsByNodeId, labelsByNodeId));
+        issues.AddRange(EdgeChecks.CheckEdgeTypeMatch(edges, nodeDescriptorsByNodeId));
+        issues.AddRange(ControlBindingChecks.CheckControlBindingControlId(controlTriggerBindings, projections, controlsByProjectionId));
+        issues.AddRange(ControlBindingChecks.CheckControlBindingNodeExists(controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId));
+        issues.AddRange(ControlBindingChecks.CheckControlBindingPayloadType(controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId));
+        issues.AddRange(ControlBindingChecks.CheckControlBindingNodeUnique(controlTriggerBindings, projections, controlsByProjectionId, labelsByNodeId));
 
-            issues.AddRange(ConfigValueKindChecks.CheckConfigValueKinds(node, nodeDescriptorsByNodeId[node.NodeId]!, graphTypeRegistry));
-        }
-
-        foreach (GraphEdge edge in edges)
-        {
-            (bool sourceExists, bool targetExists) = NodeDescriptorResolver.ResolveEdgeEndpointExistence(edge, nodeDescriptorsByNodeId);
-
-            ValidationIssue? endpointsIssue = EdgeChecks.CheckEdgeNodeIds(edge, sourceExists, targetExists, labelsByNodeId);
-            if (endpointsIssue is not null)
-            {
-                issues.Add(endpointsIssue);
-                continue;
-            }
-
-            (NodeDescriptor? source, NodeDescriptor? target) = NodeDescriptorResolver.ResolveEdgeNodeDescriptors(edge, nodeDescriptorsByNodeId);
-
-            (PortDescriptor? sourcePort, PortDescriptor? targetPort) = NodeDescriptorResolver.ResolveEdgePortDescriptors(edge, source!, target!);
-            if (sourcePort is null || targetPort is null)
-            {
-                issues.Add(EdgeChecks.CheckEdgePortNames(edge, sourcePort, targetPort, labelsByNodeId)!);
-                continue;
-            }
-
-            ValidationIssue? issue = EdgeChecks.CheckEdgeTypeMatch(edge, sourcePort, targetPort);
-            if (issue is not null)
-                issues.Add(issue);
-        }
-
-        issues.AddRange(ControlBindingChecks.CheckControlBindings(
-            controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId));
-
-        issues.AddRange(VariableChecks.CheckDeclarations(variables));
+        issues.AddRange(VariableChecks.CheckDeclarationIdsUnique(variables));
+        issues.AddRange(VariableChecks.CheckDeclarationNamesUnique(variables));
         issues.AddRange(VariableChecks.CheckReferences(nodes, variables, nodeDescriptorsByNodeId));
         issues.AddRange(VariableChecks.CheckWriters(nodes, variables, nodeDescriptorsByNodeId));
 
@@ -154,17 +126,23 @@ internal static class GraphValidator
             nodes, edges, nodeDescriptorsByNodeId, nodeRegistry));
 
         LoopBlockStructure.GraphLoopTopologies loopTopologies =
-            LoopBlockStructure.GraphLoopTopologies.Compute(nodes, edges);
-        issues.AddRange(LoopChecks.CheckAllLoopChecks(nodes, edges, nodeDescriptorsByNodeId, loopTopologies, nodeRegistry));
+            LoopBlockStructure.GraphLoopTopologies.ComputeLoopTopologies(nodes, edges);
+        issues.AddRange(LoopChecks.CheckLoopCycle(nodes, edges, loopTopologies));
+        issues.AddRange(LoopChecks.CheckLoopEntrySource(nodes, edges, loopTopologies));
+        issues.AddRange(LoopChecks.CheckLoopExitCondition(nodes, edges));
+        issues.AddRange(LoopChecks.CheckLoopExitPairing(nodes, loopTopologies));
+        issues.AddRange(LoopChecks.CheckLoopInputStarvation(
+            nodes, edges, nodeDescriptorsByNodeId, loopTopologies, nodeRegistry));
 
         if (issues.Count > 0)
             return ValidationResult.Failed(new ValidationReport(issues));
 
+        string graphHash = GraphHash
+            .ComputeGraphHash(nodes, edges, nodeDescriptorsByNodeId, variables, projections, controlTriggerBindings);
         ArchetypeGraph archetypeGraph = new(
             nodes,
             edges,
-            GraphHash.ComputeGraphHash(
-                nodes, edges, nodeDescriptorsByNodeId, variables, projections, controlTriggerBindings),
+            graphHash,
             variables);
 
         return ValidationResult.Passed(new ValidatedGraph(
@@ -176,9 +154,14 @@ internal static class GraphValidator
     /// <summary>Verifies a stored graph against its recorded hash.</summary>
     /// <remarks>
     /// The hash is recomputed from the graph data, the resolved node descriptors, the archetype's projections, and
-    /// its control trigger bindings. A match wraps the graph in a validated graph directly. A mismatch means the
-    /// graph or its bindings were modified after validation, so the graph is validated in full, where the
-    /// structural and binding checks may also fail.
+    /// its control trigger bindings.
+    /// <para>A match proves the graph has not changed, and the graph is exactly what validation approved, so the
+    /// graph is wrapped in a validated graph without running the checks again.</para>
+    /// <para>A mismatch means the graph or its bindings were modified after validation, so the graph is validated
+    /// in full, and any check may fail there.</para>
+    /// <para>The loop entries and the back-edge keys that the validated graph carries are not part of the hash.
+    /// Both are computed from the graph's nodes and edges. The hash already covers the nodes and edges, so a
+    /// graph that matches its hash always gives the same loop structure.</para>
     /// </remarks>
     /// <param name="archetype">The archetype holding the graph.</param>
     /// <param name="nodeRegistry">The registry the node types resolve against.</param>
@@ -195,7 +178,8 @@ internal static class GraphValidator
         IReadOnlyList<string>? projections = archetype.Projections;
         ControlTriggerBindings? controlTriggerBindings = archetype.ControlTriggerBindings;
 
-        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId = NodeDescriptorResolver.ResolveNodeDescriptors(graph.Nodes, nodeRegistry);
+        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId =
+            NodeDescriptorResolver.ResolveNodeDescriptors(graph.Nodes, nodeRegistry);
 
         string computedHash = GraphHash.ComputeGraphHash(
             graph.Nodes, graph.Edges, nodeDescriptorsByNodeId, graph.Variables, projections, controlTriggerBindings);
@@ -203,7 +187,7 @@ internal static class GraphValidator
         if (computedHash == graph.GraphHash)
         {
             LoopBlockStructure.GraphLoopTopologies topologies =
-                LoopBlockStructure.GraphLoopTopologies.Compute(graph.Nodes, graph.Edges);
+                LoopBlockStructure.GraphLoopTopologies.ComputeLoopTopologies(graph.Nodes, graph.Edges);
 
             ValidatedGraph validatedGraph = new ValidatedGraph(
                 graph,
@@ -228,9 +212,11 @@ internal static class GraphValidator
     /// <remarks>
     /// The UI calls a single check in real time while the graph is being edited. An unknown check name is a
     /// wiring defect.
-    /// The control binding checks read the archetype's projections and bindings, so they run against the whole
-    /// archetype rather than a bare graph. Each answers with the first defect it finds, so a single call reports
-    /// one issue per check; the full validation reports every one.
+    /// The check functions are graph-scoped, so every check takes the whole graph's nodes and edges, and the
+    /// binding checks additionally take the archetype's projections and bindings, because a binding is
+    /// archetype-level data that a bare graph does not carry. A single call reports every issue of the one check
+    /// it names, so a surface that runs a check sees all of that check's defects at once; the full validation
+    /// reports every check's defects together.
     /// </remarks>
     /// <param name="checkName">Name of the check to run.</param>
     /// <param name="nodes">The graph's nodes.</param>
@@ -240,9 +226,9 @@ internal static class GraphValidator
     /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
     /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
     /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
-    /// <returns>The first issue the check found, or null when the check passed.</returns>
+    /// <returns>Every issue the check found. Empty when the check passed.</returns>
     /// <exception cref="ArgumentException"><paramref name="checkName"/> names no check.</exception>
-    internal static ValidationIssue? RunCheck(
+    internal static IReadOnlyList<ValidationIssue> RunCheck(
         string checkName,
         IReadOnlyList<GraphNode> nodes,
         IReadOnlyList<GraphEdge> edges,
@@ -258,35 +244,25 @@ internal static class GraphValidator
 
         return checkName switch
         {
-            "node-type-registered" => CheckRunners.RunNodeTypeRegistered(nodes, nodeDescriptorsByNodeId),
-            "edge-node-exists" => CheckRunners.RunEdgeNodeExists(edges, nodeDescriptorsByNodeId, labelsByNodeId),
-            "edge-port-exists" => CheckRunners.RunEdgePortExists(edges, nodeDescriptorsByNodeId, labelsByNodeId),
-            "edge-type-match" => CheckRunners.RunEdgeTypeMatch(edges, nodeDescriptorsByNodeId),
-            "config-value-kind" => CheckRunners.RunConfigValueKind(nodes, nodeDescriptorsByNodeId, graphTypeRegistry),
-            "control-binding-control-id" => CheckRunners.RunControlBinding(
-                controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId,
-                issue => issue.Check == "control-binding-control-id"),
-            "control-binding-node-exists" => CheckRunners.RunControlBinding(
-                controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId,
-                issue => issue.Check == "control-binding-node-exists"),
-            "control-binding-payload-type" => CheckRunners.RunControlBinding(
-                controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId,
-                issue => issue.Check == "control-binding-payload-type"),
-            "control-binding-node-unique" => CheckRunners.RunControlBinding(
-                controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId,
-                issue => issue.Check == "control-binding-node-unique"),
-            "loop-cycle" => CheckRunners.RunLoopCycle(nodes, edges),
-            "loop-entry-source" => CheckRunners.RunLoopEntrySource(nodes, edges),
-            "loop-exit-condition" => CheckRunners.RunLoopExitCondition(nodes, edges),
-            "loop-exit-pairing" => CheckRunners.RunLoopExitPairing(nodes, edges),
-            "loop-input-starvation" => CheckRunners.RunLoopInputStarvation(nodes, edges, nodeDescriptorsByNodeId, nodeRegistry),
-            "seeded-source-port-sharing" => CheckRunners.RunSeededSourcePortSharing(nodes, edges, nodeDescriptorsByNodeId, nodeRegistry),
-            "variable-id-unique" => VariableChecks.CheckDeclarations(variables)
-                .FirstOrDefault(issue => issue.Check == "variable-id-unique"),
-            "variable-name-unique" => VariableChecks.CheckDeclarations(variables)
-                .FirstOrDefault(issue => issue.Check == "variable-name-unique"),
-            "variable-reference" => VariableChecks.CheckReferences(nodes, variables, nodeDescriptorsByNodeId).FirstOrDefault(),
-            "variable-writer" => VariableChecks.CheckWriters(nodes, variables, nodeDescriptorsByNodeId).FirstOrDefault(),
+            CheckNames.NodeTypeRegistered            => NodeRegistrationChecks.CheckNodeTypeRegistered(nodes, nodeDescriptorsByNodeId),
+            CheckNames.EdgeNodeExists                => EdgeChecks.CheckEdgeNodeExists(edges, nodeDescriptorsByNodeId, labelsByNodeId),
+            CheckNames.EdgePortExists                => EdgeChecks.CheckEdgePortExists(edges, nodeDescriptorsByNodeId, labelsByNodeId),
+            CheckNames.EdgeTypeMatch                 => EdgeChecks.CheckEdgeTypeMatch(edges, nodeDescriptorsByNodeId),
+            CheckNames.ConfigValueKind               => ConfigValueKindChecks.CheckConfigValueKinds(nodes, nodeDescriptorsByNodeId, graphTypeRegistry),
+            CheckNames.ControlBindingControlIdUnique => ControlBindingChecks.CheckControlBindingControlId(controlTriggerBindings, projections, controlsByProjectionId),
+            CheckNames.ControlBindingNodeExists      => ControlBindingChecks.CheckControlBindingNodeExists(controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId),
+            CheckNames.ControlBindingPayloadType     => ControlBindingChecks.CheckControlBindingPayloadType(controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId),
+            CheckNames.ControlBindingNodeUnique      => ControlBindingChecks.CheckControlBindingNodeUnique(controlTriggerBindings, projections, controlsByProjectionId, labelsByNodeId),
+            CheckNames.LoopCycle                     => LoopChecks.CheckLoopCycle(nodes, edges, LoopBlockStructure.GraphLoopTopologies.ComputeLoopTopologies(nodes, edges)),
+            CheckNames.LoopEntrySource               => LoopChecks.CheckLoopEntrySource(nodes, edges, LoopBlockStructure.GraphLoopTopologies.ComputeLoopTopologies(nodes, edges)),
+            CheckNames.LoopExitCondition             => LoopChecks.CheckLoopExitCondition(nodes, edges),
+            CheckNames.LoopExitPairing               => LoopChecks.CheckLoopExitPairing(nodes, LoopBlockStructure.GraphLoopTopologies.ComputeLoopTopologies(nodes, edges)),
+            CheckNames.LoopInputStarvation           => LoopChecks.CheckLoopInputStarvation(nodes, edges, nodeDescriptorsByNodeId, LoopBlockStructure.GraphLoopTopologies.ComputeLoopTopologies(nodes, edges), nodeRegistry),
+            CheckNames.SeededSourcePortSharing       => SeedSourceChecks.CheckSeededSourcePortSharing(nodes, edges, nodeDescriptorsByNodeId, nodeRegistry),
+            CheckNames.VariableIdUnique              => VariableChecks.CheckDeclarationIdsUnique(variables),
+            CheckNames.VariableNameUnique            => VariableChecks.CheckDeclarationNamesUnique(variables),
+            CheckNames.VariableReference             => VariableChecks.CheckReferences(nodes, variables, nodeDescriptorsByNodeId),
+            CheckNames.VariableWriter                => VariableChecks.CheckWriters(nodes, variables, nodeDescriptorsByNodeId),
             _ => throw new ArgumentException($"Unknown check '{checkName}'.", nameof(checkName)),
         };
     }

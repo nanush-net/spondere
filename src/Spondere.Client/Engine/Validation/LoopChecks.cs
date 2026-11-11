@@ -25,7 +25,7 @@ internal static class LoopChecks
     /// <param name="edges">The graph's edges, back-edges included.</param>
     /// <param name="topologies">The graph's loop blocks and back-edges.</param>
     /// <returns>The issue for the first illegal cycle found, or an empty list when none exists.</returns>
-    internal static IReadOnlyList<ValidationIssue> CheckIllegalCycle(
+    internal static IReadOnlyList<ValidationIssue> CheckLoopCycle(
         IReadOnlyList<GraphNode> nodes,
         IReadOnlyList<GraphEdge> edges,
         LoopBlockStructure.GraphLoopTopologies topologies)
@@ -90,7 +90,7 @@ internal static class LoopChecks
 
             if (!hasSource)
                 issues.Add(new ValidationIssue(
-                    "loop-entry-source",
+                    CheckNames.LoopEntrySource,
                     node.NodeId,
                     $"loop entry '{Label(node)}' has no source on its input port outside its own back-edge, so the loop can never start",
                     "Wire the pre-loop chain into the entry's input port."));
@@ -121,7 +121,7 @@ internal static class LoopChecks
 
             if (!hasCondition)
                 issues.Add(new ValidationIssue(
-                    "loop-exit-condition",
+                    CheckNames.LoopExitCondition,
                     node.NodeId,
                     $"loop exit '{Label(node)}' has no source on its condition port, so the loop stalls on its last pass and the run ends completed with nothing explaining why",
                     "Wire a condition source into the exit's condition port."));
@@ -165,7 +165,7 @@ internal static class LoopChecks
                 : $"loop exit '{LabelFor(edge.SourceNodeId, labelsByNodeId)}' is not reachable from loop entry '{LabelFor(edge.TargetNodeId, labelsByNodeId)}', so the back-edge closes no loop";
 
             issues.Add(new ValidationIssue(
-                "loop-exit-pairing",
+                CheckNames.LoopExitPairing,
                 EdgeKey.Of(edge),
                 problem,
                 "Rewire the back-edge so one exit closes one entry, and the exit sits inside the loop."));
@@ -305,36 +305,6 @@ internal static class LoopChecks
         return refiringNodeIds;
     }
 
-    /// <summary>Runs every loop check and returns every issue found.</summary>
-    /// <remarks>
-    /// Full validation reports every defect, so the aggregate concatenates the checks' outputs. The loop blocks and
-    /// back-edges arrive already computed, so the back-edge detection and the block computation run once per
-    /// validation instead of once per check.
-    /// </remarks>
-    /// <param name="nodes">The graph's nodes.</param>
-    /// <param name="edges">The graph's edges.</param>
-    /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
-    /// <param name="topologies">The graph's loop blocks and back-edges, from <see cref="LoopBlockStructure.GraphLoopTopologies.Compute"/>.</param>
-    /// <param name="nodeLookup">The lookup the node types' declared defaults resolve against.</param>
-    /// <returns>Every issue every loop check found, in check order. Empty when the graph's loops are sound.</returns>
-    internal static IReadOnlyList<ValidationIssue> CheckAllLoopChecks(
-        IReadOnlyList<GraphNode> nodes,
-        IReadOnlyList<GraphEdge> edges,
-        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
-        LoopBlockStructure.GraphLoopTopologies topologies,
-        NodeRegistry nodeLookup)
-    {
-        List<ValidationIssue> issues = [];
-
-        issues.AddRange(CheckIllegalCycle(nodes, edges, topologies));
-        issues.AddRange(CheckLoopEntrySource(nodes, edges, topologies));
-        issues.AddRange(CheckLoopExitCondition(nodes, edges));
-        issues.AddRange(CheckLoopExitPairing(nodes, topologies));
-        issues.AddRange(CheckLoopInputStarvation(nodes, edges, nodeDescriptorsByNodeId, topologies, nodeLookup));
-
-        return issues;
-    }
-
     /// <summary>Checks one input port of one in-loop node for starvation.</summary>
     /// <remarks>
     /// A source whose node the graph does not carry belongs to the endpoint existence check, so it is skipped.
@@ -382,7 +352,7 @@ internal static class LoopChecks
             && port.Name == LoopNodeNames.ExitConditionPort;
 
         return new ValidationIssue(
-            "loop-input-starvation",
+            CheckNames.LoopInputStarvation,
             EdgeKey.Of(starvingEdges[0]),
             BuildStarvationProblem(
                 node, port, starvingEdges, isExitCondition,
@@ -505,7 +475,7 @@ internal static class LoopChecks
             {
                 if (onStack.Contains(edge.TargetNodeId))
                     return new ValidationIssue(
-                        "loop-cycle",
+                        CheckNames.LoopCycle,
                         EdgeKey.Of(edge),
                         $"edge from '{LabelFor(edge.SourceNodeId, labelsByNodeId)}' to '{LabelFor(edge.TargetNodeId, labelsByNodeId)}' closes a cycle outside a loop back-edge",
                         "Remove the edge or route it through a loop exit's back-edge.");

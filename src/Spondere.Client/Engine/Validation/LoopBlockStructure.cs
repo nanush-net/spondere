@@ -65,7 +65,7 @@ internal static class LoopBlockStructure
         /// <param name="nodes">The graph's nodes.</param>
         /// <param name="edges">The graph's edges.</param>
         /// <returns>The graph's loop blocks and the back-edges that define them. Never null.</returns>
-        internal static GraphLoopTopologies Compute(IReadOnlyList<GraphNode> nodes, IReadOnlyList<GraphEdge> edges)
+        internal static GraphLoopTopologies ComputeLoopTopologies(IReadOnlyList<GraphNode> nodes, IReadOnlyList<GraphEdge> edges)
         {
             List<GraphEdge> backEdges = FindBackEdges(nodes, edges);
             return new GraphLoopTopologies(backEdges, ComputeLoopBlocks(edges, backEdges));

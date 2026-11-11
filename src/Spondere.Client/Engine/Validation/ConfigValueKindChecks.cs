@@ -15,16 +15,40 @@ namespace Spondere.Client.Engine.Validation;
 /// </remarks>
 internal static class ConfigValueKindChecks
 {
+    /// <summary>Checks every node's config choices against the value kinds its types carry.</summary>
+    /// <remarks>An unregistered node type belongs to the registration check, so it is skipped here.</remarks>
+    /// <param name="nodes">The graph's nodes.</param>
+    /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
+    /// <param name="graphTypeRegistry">The registry the port types resolve against.</param>
+    /// <returns>One issue per config choice that does not fit its type. Empty when every node fits.</returns>
+    internal static IReadOnlyList<ValidationIssue> CheckConfigValueKinds(
+        IReadOnlyList<GraphNode> nodes,
+        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
+        GraphTypeRegistry graphTypeRegistry)
+    {
+        List<ValidationIssue> issues = [];
+
+        foreach (GraphNode node in nodes)
+        {
+            if (nodeDescriptorsByNodeId[node.NodeId] is not { } descriptor)
+                continue;
+
+            issues.AddRange(CheckConfigValueKinds(node, descriptor, graphTypeRegistry));
+        }
+
+        return issues;
+    }
+
     /// <summary>Checks every input of a node against the value kind its type carries.</summary>
     /// <remarks>
-    /// A type that is not registered belongs to the config extractor's issue, so it is skipped here rather than
+    /// A type that is not registered is reported by the config extractor, so it is skipped here rather than
     /// reported twice. Ports and value fields are checked alike, because surfacing works the same way for both.
     /// </remarks>
     /// <param name="node">The node to check.</param>
     /// <param name="descriptor">The node type's descriptor.</param>
     /// <param name="graphTypeRegistry">The registry the port types resolve against.</param>
     /// <returns>One issue per input whose config choices do not fit its type. Empty when every input fits.</returns>
-    internal static IReadOnlyList<ValidationIssue> CheckConfigValueKinds(
+    private static IReadOnlyList<ValidationIssue> CheckConfigValueKinds(
         GraphNode node,
         NodeDescriptor descriptor,
         GraphTypeRegistry graphTypeRegistry)
@@ -75,7 +99,7 @@ internal static class ConfigValueKindChecks
         if (!graphTypeDefinition.IsSurfaced)
         {
             return new ValidationIssue(
-                "config-value-kind",
+                CheckNames.ConfigValueKind,
                 $"{node.NodeId}.{field.Name}",
                 $"node '{NodeLabel.Of(node)}' has value field '{field.Name}' carrying type '{field.TypeName}', which takes no config value",
                 "Remove the value field, or use a type that carries a pool reference or an embedded value.");
@@ -84,7 +108,7 @@ internal static class ConfigValueKindChecks
         if (graphTypeDefinition.IsGraphOnly && node.Config?.SurfacedInputs.Contains(field.Name) == true)
         {
             return new ValidationIssue(
-                "config-value-kind",
+                CheckNames.ConfigValueKind,
                 $"{node.NodeId}.{field.Name}",
                 $"node '{NodeLabel.Of(node)}' has value field '{field.Name}' carrying graph-only type '{field.TypeName}', which never reaches a profile, but the node surfaces it",
                 "Unsurface the field; a graph-only value is set on the graph and no profile can override it.");
@@ -111,7 +135,7 @@ internal static class ConfigValueKindChecks
         if (!graphTypeDefinition.IsSurfaced && hasAuthorValue)
         {
             return new ValidationIssue(
-                "config-value-kind",
+                CheckNames.ConfigValueKind,
                 $"{node.NodeId}.{port.Name}",
                 $"node '{NodeLabel.Of(node)}' has input '{port.Name}' carrying type '{port.TypeName}', which takes no config value, but the node sets one",
                 "Remove the value from the node config; this input is supplied by its port.");
@@ -120,7 +144,7 @@ internal static class ConfigValueKindChecks
         if (graphTypeDefinition.SupportsPool && authorSurfaced)
         {
             return new ValidationIssue(
-                "config-value-kind",
+                CheckNames.ConfigValueKind,
                 $"{node.NodeId}.{port.Name}",
                 $"node '{NodeLabel.Of(node)}' has input '{port.Name}' carrying pool type '{port.TypeName}', which always surfaces, but the node sets a surfacing choice",
                 "Remove the input from the node's surfaced inputs; a pool input surfaces without being flagged.");
@@ -129,7 +153,7 @@ internal static class ConfigValueKindChecks
         if (graphTypeDefinition.IsGraphOnly && authorSurfaced)
         {
             return new ValidationIssue(
-                "config-value-kind",
+                CheckNames.ConfigValueKind,
                 $"{node.NodeId}.{port.Name}",
                 $"node '{NodeLabel.Of(node)}' has input '{port.Name}' carrying graph-only type '{port.TypeName}', which never reaches a profile, but the node surfaces it",
                 "Remove the input from the node's surfaced inputs; a graph-only value is set on the graph and no profile can override it.");

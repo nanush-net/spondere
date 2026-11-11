@@ -66,9 +66,10 @@ public sealed class EditorHub : Hub
     }
 
     /// <summary>Runs one validation check against an archetype.</summary>
-    public Task<ValidationIssueDto?> RunCheck(string checkName, Archetype archetype)
+    /// <remarks>Every issue the check found is returned. An empty list means the check passed; null is never returned.</remarks>
+    public Task<IReadOnlyList<ValidationIssueDto>> RunCheck(string checkName, Archetype archetype)
     {
-        ValidationIssue? issue = GraphValidator.RunCheck(
+        IReadOnlyList<ValidationIssue> issues = GraphValidator.RunCheck(
             checkName,
             archetype.Graph.Nodes,
             archetype.Graph.Edges,
@@ -79,7 +80,8 @@ public sealed class EditorHub : Hub
             archetype.ControlTriggerBindings,
             _projectionDefinitionRegistry.GetControlsByProjectionId());
 
-        return Task.FromResult(issue is null ? null : ToValidationIssueDto(issue));
+        IReadOnlyList<ValidationIssueDto> dtos = issues.Select(ToValidationIssueDto).ToList();
+        return Task.FromResult(dtos);
     }
 
     private static ValidationIssueDto ToValidationIssueDto(ValidationIssue issue) =>

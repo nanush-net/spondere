@@ -211,7 +211,7 @@ internal static class ConfigSurfaceExtractor
         foreach (ControlTriggerBinding binding in controlTriggerBindings.Bindings)
         {
             IReadOnlyList<(string ProjectionId, ProjectionControlDescriptor Descriptor)> declaring =
-                ResolveDeclaringDescriptors(binding.ControlId, projections, controlsByProjectionId);
+                GetDeclaredProjectionControls(binding.ControlId, projections, controlsByProjectionId);
 
             if (declaring.Count != 1)
                 continue;
@@ -233,7 +233,7 @@ internal static class ConfigSurfaceExtractor
     /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
     /// <param name="controlsByProjectionId">Control descriptors keyed by projection id.</param>
     /// <returns>Every declaring projection and its descriptor. Empty when none declares the control.</returns>
-    internal static IReadOnlyList<(string ProjectionId, ProjectionControlDescriptor Descriptor)> ResolveDeclaringDescriptors(
+    internal static IReadOnlyList<(string ProjectionId, ProjectionControlDescriptor Descriptor)> GetDeclaredProjectionControls(
         string controlId,
         IReadOnlyList<string>? projections,
         IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>> controlsByProjectionId)

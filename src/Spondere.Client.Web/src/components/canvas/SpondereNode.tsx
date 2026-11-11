@@ -147,8 +147,8 @@ export function SpondereNode({ data }: NodeProps<Node<SpondereNodeData>>) {
         </Tooltip>
         {issues.length > 0 && (
           <Tooltip
-            content={issues.map((issue) => (
-              <div key={`${issue.check}-${issue.key ?? ""}`} className="spondere-node__issue-line">
+            content={issues.map((issue, index) => (
+              <div key={`${issue.check}-${issue.key ?? ""}-${index}`} className="spondere-node__issue-line">
                 <span className="spondere-node__issue-problem">{issue.problem}</span>
                 <span className="spondere-node__issue-resolution">{issue.resolution}</span>
               </div>

@@ -2,12 +2,13 @@ import { create } from "zustand";
 import type { ValidationIssueDto, ValidationResultDto } from "../types/editor";
 import { edgeKey } from "../lib/graphTranslate";
 import type { GraphEdge, GraphNode } from "../types/graph";
+import type { CheckName } from "../queries/useRunCheck";
 
 // Validation state per editor. One result set, three renderers read it (canvas
-// markers, inspector, report panel). Full validation replaces the
-// set; real-time check results merge in per issue key. The validated
-// hash itself lives on editorStore.lastValidatedHash (the single source the
-// badge and stale-clearing read) - this store holds only the issues.
+// markers, inspector, report panel). Full validation replaces the whole set; a
+// real-time check replaces that check's own slice. The validated hash itself
+// lives on editorStore.lastValidatedHash (the single source the badge and
+// stale-clearing read) - this store holds only the issues.
 //
 // The back-edge keys come from the same pass. They are not issues: they are what
 // validation learned about the graph, and the canvas reads them to draw a loop's
@@ -19,9 +20,10 @@ interface ValidationState {
   // Replace the whole set with a full validation result.
   setFullResult: (editorKey: string, result: ValidationResultDto) => void;
 
-  // Merge one real-time check result. An issue replaces any prior issue for the
-  // same key + check; a null result clears that key + check (the check passed).
-  mergeCheck: (editorKey: string, check: string, issue: ValidationIssueDto | null) => void;
+  // Replace one check's slice with the issues the check just reported. Every
+  // prior issue of that check is dropped first, so a defect the check no longer
+  // finds disappears instead of lingering. An empty list means the check passed.
+  replaceCheckIssues: (editorKey: string, check: CheckName, issues: ValidationIssueDto[]) => void;
 
   // Drop every issue anchored to a node or edge no longer present in the graph
   // (removeNode removes the node and its edges; disconnectPorts removes an
@@ -29,12 +31,6 @@ interface ValidationState {
   pruneToGraph: (editorKey: string, nodes: GraphNode[], edges: GraphEdge[]) => void;
 
   clearEditor: (editorKey: string) => void;
-}
-
-// An issue's identity: the check plus the graph element it points at. One issue
-// per (check, key); a re-run replaces it.
-function issueId(issue: ValidationIssueDto): string {
-  return `${issue.check}::${issue.key ?? ""}`;
 }
 
 export const useValidationStore = create<ValidationState>()((set) => ({
@@ -47,13 +43,11 @@ export const useValidationStore = create<ValidationState>()((set) => ({
       backEdgeKeys: { ...s.backEdgeKeys, [editorKey]: result.backEdges },
     })),
 
-  mergeCheck: (editorKey, check, issue) =>
+  replaceCheckIssues: (editorKey, check, issues) =>
     set((s) => {
       const current = s.issues[editorKey] ?? [];
-      const id = `${check}::${issue?.key ?? ""}`;
-      const without = current.filter((i) => issueId(i) !== id);
-      const issues = issue ? [...without, issue] : without;
-      return { issues: { ...s.issues, [editorKey]: issues } };
+      const kept = current.filter((i) => i.check !== check);
+      return { issues: { ...s.issues, [editorKey]: [...kept, ...issues] } };
     }),
 
   // The back-edge set is not pruned: it is what the last validation pass said

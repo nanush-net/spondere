@@ -30,7 +30,7 @@ public sealed partial class RunService // Build
             return RuntimeProvisionReport.Failed(FailWithLog(LogLevel.Error, $"Archetype {instance.ArchetypeRef} not found"));
 
         ValidationResult hashResult = GraphValidator.VerifyGraphHash(
-            archetype, _nodeRegistry, _graphTypeRegistry, _definitionRegistry.GetControlsByProjectionId());
+            archetype, _nodeRegistry, _graphTypeRegistry, _projectionDefinitionRegistry.GetControlsByProjectionId());
 
         if (hashResult.Graph is null)
             return RuntimeProvisionReport.Failed(FailWithLog(

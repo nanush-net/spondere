@@ -6,15 +6,15 @@ import { edgeKey } from "../lib/graphTranslate";
 import { buildArchetype } from "../lib/buildArchetype";
 import type { ValidationIssueDto } from "../types/editor";
 
-// Real-time checks: fire one named check over SignalR, merge the
-// result into the validation store on resolve. Non-blocking - the UI never
-// waits. The check names are the engine's granular check ids.
+// Real-time checks: fire one named check over SignalR, replace that check's
+// slice of the validation store on resolve. Non-blocking - the UI never waits.
+// The check names are the engine's granular check ids.
 export type CheckName =
   | "node-type-registered"
   | "edge-node-exists"
   | "edge-port-exists"
   | "edge-type-match"
-  | "control-binding-control-id"
+  | "control-binding-control-id-unique"
   | "control-binding-node-exists"
   | "control-binding-payload-type"
   | "control-binding-node-unique";
@@ -22,7 +22,7 @@ export type CheckName =
 // The checks a binding edit fires. The binding checks are set-level, so one
 // control edit can change the answer for another; all four run together.
 const BINDING_CHECKS: CheckName[] = [
-  "control-binding-control-id",
+  "control-binding-control-id-unique",
   "control-binding-node-exists",
   "control-binding-payload-type",
   "control-binding-node-unique",
@@ -30,9 +30,11 @@ const BINDING_CHECKS: CheckName[] = [
 
 // The check-firing primitive: run one check against the editor's current
 // archetype. The archetype is sent whole, because the binding checks read its
-// projections and bindings. Errors are swallowed - a dropped real-time check is
-// not a blocking failure, the full Validate button remains the authoritative
-// path.
+// projections and bindings. The check answers with every issue it found; an
+// empty list means it passed. The store replaces that check's whole slice, so a
+// stale flag from an earlier fire dies with it. Errors are swallowed - a dropped
+// real-time check is not a blocking failure, the full Validate button remains
+// the authoritative path.
 export function useRunCheck(editorKey: string) {
   const { editor } = useHubs();
 
@@ -42,12 +44,12 @@ export function useRunCheck(editorKey: string) {
       if (!doc) return;
 
       try {
-        const issue = await editor.invoke<ValidationIssueDto | null>(
+        const issues = await editor.invoke<ValidationIssueDto[]>(
           "RunCheck",
           check,
           buildArchetype(editorKey, doc),
         );
-        useValidationStore.getState().mergeCheck(editorKey, check, issue);
+        useValidationStore.getState().replaceCheckIssues(editorKey, check, issues);
       } catch {
         // Real-time check dropped; the badge and full validation are unaffected.
       }
