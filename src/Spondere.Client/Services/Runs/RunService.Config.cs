@@ -65,7 +65,7 @@ public sealed partial class RunService // Config
         _triggerRouter.Unbind(eventStreamId);
         BindTriggerNodes(streamRuntime, valuesResult);
 
-        _logger.LogInformation("Pushed resolved config to runtime for stream {EventStreamId}", eventStreamId);
+        _logger.LogInformation("Pushed resolved config values to runtime for stream {EventStreamId}", eventStreamId);
         return RuntimeProvisionReport.Exists;
     }
 

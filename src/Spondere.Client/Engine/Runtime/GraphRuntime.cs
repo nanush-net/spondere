@@ -219,7 +219,7 @@ internal sealed class GraphRuntime : IDisposable
     }
 
     /// <summary>Reports whether every required input port of a node is satisfiable without an edge.</summary>
-    /// <remarks>A required port is satisfiable when the node declares a default for it, or the resolved config carries a value for it. An optional port never blocks seeding.</remarks>
+    /// <remarks>A required port is satisfiable when the node declares a default for it, or the resolved config values carry a value for it. An optional port never blocks seeding.</remarks>
     /// <param name="nodeId">Id of the node to check.</param>
     /// <param name="descriptor">The node's descriptor.</param>
     /// <returns>True when every required input port is satisfiable; false otherwise.</returns>

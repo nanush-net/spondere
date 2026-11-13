@@ -20,7 +20,7 @@ internal static class ControlBindingChecks
     /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
     /// <param name="controlsByProjectionId">Control descriptors keyed by projection id, or null when the caller has no registry.</param>
     /// <returns>One issue per binding whose control id does not resolve to exactly one declared projection. Empty when every control id resolves.</returns>
-    internal static IReadOnlyList<ValidationIssue> CheckControlBindingControlId(
+    internal static IReadOnlyList<ValidationIssue> CheckControlBindingControlIdUnique(
         ControlTriggerBindings? controlTriggerBindings,
         IReadOnlyList<string>? projections,
         IReadOnlyDictionary<string, IReadOnlyList<ProjectionControlDescriptor>>? controlsByProjectionId)

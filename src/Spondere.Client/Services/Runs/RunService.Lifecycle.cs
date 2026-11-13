@@ -14,7 +14,7 @@ public sealed partial class RunService // Lifecycle
     /// stream override never mutates the instance. Pool entries are resolved by the config resolver through the
     /// pool service.
     /// A trigger node is a graph node whose descriptor declares <c>IsTrigger</c>. Each one binds to the trigger
-    /// definition its resolved config names, so a graph with several trigger nodes binds each to its own
+    /// definition its resolved config values name, so a graph with several trigger nodes binds each to its own
     /// definition.
     /// The archetype is verified against its recorded hash together with its projections and control trigger
     /// bindings, so an archetype whose bindings changed is revalidated instead of running against a structure

@@ -11,7 +11,7 @@ public sealed partial class ConfigService // Pipeline
     /// <param name="archetype">The archetype whose graph supplies the config surface.</param>
     /// <param name="instance">The instance whose profile is the base the overrides apply to.</param>
     /// <param name="cancellationToken">Cancels the reads, the validation, and the resolution.</param>
-    /// <returns>The resolved config, or the issues that ended the chain. Never null.</returns>
+    /// <returns>The resolved config values, or the issues that ended the chain. Never null.</returns>
     internal async Task<StreamConfigValuesResult> ResolveStreamConfigValuesPipelineAsync(
         string eventStreamId,
         Archetype archetype,

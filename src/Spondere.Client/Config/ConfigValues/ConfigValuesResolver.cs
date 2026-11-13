@@ -38,7 +38,7 @@ internal sealed class ConfigValuesResolver
     /// <param name="surface">The graph's config surface.</param>
     /// <param name="profile">The profile holding the authored values.</param>
     /// <param name="cancellationToken">Cancels the resolution.</param>
-    /// <returns>The resolved config and every issue raised. Never null.</returns>
+    /// <returns>The resolved config values and every issue raised. Never null.</returns>
     public async Task<ConfigValuesResult> ResolveAsync(
         ConfigSurface surface,
         Profile profile,
@@ -156,7 +156,7 @@ internal sealed class ConfigValuesResolver
     /// <summary>Resolves an input that has no profile entry.</summary>
     /// <remarks>
     /// The graph default resolves the input when one exists, then the node default. Otherwise a required input
-    /// reports an issue, and an optional input stays absent from the resolved config so the node's own
+    /// reports an issue, and an optional input stays absent from the resolved config values so the node's own
     /// fallback applies.
     /// </remarks>
     /// <param name="input">The input to resolve.</param>

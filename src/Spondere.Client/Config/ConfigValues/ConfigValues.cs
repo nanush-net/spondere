@@ -12,7 +12,7 @@ public sealed record ConfigValues
     /// <value>Empty when no input resolved. Never null.</value>
     public IReadOnlyDictionary<string, object> Values { get; }
 
-    /// <summary>Creates a resolved config.</summary>
+    /// <summary>Creates the resolved config values.</summary>
     /// <param name="values">Resolved values keyed by config key.</param>
     public ConfigValues(IReadOnlyDictionary<string, object> values)
     {

@@ -64,8 +64,8 @@ public sealed partial class RunService // Triggers
     /// <summary>Binds every trigger node of a graph to the trigger definition its config names.</summary>
     /// <remarks>
     /// A trigger node declares <c>IsTrigger</c> on its descriptor and names its trigger definition in a
-    /// <c>binding</c> value field. The resolved config carries that reference pool-validated and typed, so the
-    /// binding resolves from it rather than from the profile's raw value.
+    /// <c>binding</c> value field. The resolved config values carry that reference pool-validated and typed, so the
+    /// binding resolves from them rather than from the profile's raw value.
     /// A trigger node has one binding. A node a projection input control fires is reached through the
     /// archetype's control trigger bindings, which name the node directly, so it is not also registered with the
     /// trigger router: the control owns it, and a second route would fire the same node from two places.
@@ -73,7 +73,7 @@ public sealed partial class RunService // Triggers
     /// through that node.
     /// </remarks>
     /// <param name="streamRuntime">The stream's runtime record: the stream id, the runtime that owns the graph's nodes, and the archetype whose graph is bound.</param>
-    /// <param name="streamConfigValuesResult">The stream's resolved config, and the ids of the nodes a projection input control fires.</param>
+    /// <param name="streamConfigValuesResult">The stream's resolved config values, and the ids of the nodes a projection input control fires.</param>
     private void BindTriggerNodes(
         StreamRuntime streamRuntime,
         StreamConfigValuesResult streamConfigValuesResult)

@@ -112,7 +112,7 @@ internal static class GraphValidator
         issues.AddRange(EdgeChecks.CheckEdgeNodeExists(edges, nodeDescriptorsByNodeId, labelsByNodeId));
         issues.AddRange(EdgeChecks.CheckEdgePortExists(edges, nodeDescriptorsByNodeId, labelsByNodeId));
         issues.AddRange(EdgeChecks.CheckEdgeTypeMatch(edges, nodeDescriptorsByNodeId));
-        issues.AddRange(ControlBindingChecks.CheckControlBindingControlId(controlTriggerBindings, projections, controlsByProjectionId));
+        issues.AddRange(ControlBindingChecks.CheckControlBindingControlIdUnique(controlTriggerBindings, projections, controlsByProjectionId));
         issues.AddRange(ControlBindingChecks.CheckControlBindingNodeExists(controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId));
         issues.AddRange(ControlBindingChecks.CheckControlBindingPayloadType(controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId));
         issues.AddRange(ControlBindingChecks.CheckControlBindingNodeUnique(controlTriggerBindings, projections, controlsByProjectionId, labelsByNodeId));
@@ -249,7 +249,7 @@ internal static class GraphValidator
             CheckNames.EdgePortExists                => EdgeChecks.CheckEdgePortExists(edges, nodeDescriptorsByNodeId, labelsByNodeId),
             CheckNames.EdgeTypeMatch                 => EdgeChecks.CheckEdgeTypeMatch(edges, nodeDescriptorsByNodeId),
             CheckNames.ConfigValueKind               => ConfigValueKindChecks.CheckConfigValueKinds(nodes, nodeDescriptorsByNodeId, graphTypeRegistry),
-            CheckNames.ControlBindingControlIdUnique => ControlBindingChecks.CheckControlBindingControlId(controlTriggerBindings, projections, controlsByProjectionId),
+            CheckNames.ControlBindingControlIdUnique => ControlBindingChecks.CheckControlBindingControlIdUnique(controlTriggerBindings, projections, controlsByProjectionId),
             CheckNames.ControlBindingNodeExists      => ControlBindingChecks.CheckControlBindingNodeExists(controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId),
             CheckNames.ControlBindingPayloadType     => ControlBindingChecks.CheckControlBindingPayloadType(controlTriggerBindings, projections, controlsByProjectionId, nodeDescriptorsByNodeId, labelsByNodeId),
             CheckNames.ControlBindingNodeUnique      => ControlBindingChecks.CheckControlBindingNodeUnique(controlTriggerBindings, projections, controlsByProjectionId, labelsByNodeId),

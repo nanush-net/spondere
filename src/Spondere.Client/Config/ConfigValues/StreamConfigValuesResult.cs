@@ -8,7 +8,7 @@ namespace Spondere.Client.Config;
     /// </remarks>
     internal sealed record StreamConfigValuesResult
     {
-        /// <summary>The resolved config.</summary>
+        /// <summary>The resolved config values.</summary>
         /// <value>Null when the chain failed.</value>
         public ConfigValues? ConfigValues { get; }
 
@@ -24,7 +24,7 @@ namespace Spondere.Client.Config;
         /// <value>Null when the config resolved.</value>
         public string? Error { get; }
 
-        /// <summary>Whether the chain produced a resolved config.</summary>
+        /// <summary>Whether the chain produced resolved config values.</summary>
         public bool IsResolved => ConfigValues is not null;
 
         private StreamConfigValuesResult(
@@ -41,7 +41,7 @@ namespace Spondere.Client.Config;
 
         /// <summary>Creates the result for a config that resolved.</summary>
         /// <param name="surface">The surface the config was resolved against.</param>
-        /// <param name="configValues">The resolved config.</param>
+        /// <param name="configValues">The resolved config values.</param>
         /// <returns>A resolved result. Never null.</returns>
         public static StreamConfigValuesResult Resolved(ConfigSurface surface, ConfigValues configValues)
         {
