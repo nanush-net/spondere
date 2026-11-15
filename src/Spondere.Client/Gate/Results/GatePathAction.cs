@@ -1,6 +1,6 @@
 namespace Spondere.Client.Gate;
 
-/// <summary>The verbs a path-touching capability call performs.</summary>
+/// <summary>The Path resource's verb set: the verbs a path-touching tool call and capability call perform.</summary>
 /// <remarks>Adding a verb is a core change: the verb, its access model, and its evaluator treatment land together.</remarks>
 internal enum GatePathAction
 {

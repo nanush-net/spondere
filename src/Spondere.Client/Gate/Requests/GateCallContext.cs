@@ -7,11 +7,11 @@ namespace Spondere.Client.Gate;
 internal sealed class GateCallContext
 {
     /// <summary>Creates the ambient context for one tool call.</summary>
-    /// <param name="streamId">Id of the stream the call belongs to.</param>
-    /// <param name="runId">Id of the run the call belongs to.</param>
+    /// <param name="streamId">Id of the stream the call belongs to, in the server-minted string form.</param>
+    /// <param name="runId">Id of the run the call belongs to, minted by the client.</param>
     /// <param name="nodeId">Id of the node that submitted the call.</param>
     /// <param name="loopContext">Loop iteration that produced the call, or null outside a loop.</param>
-    internal GateCallContext(Guid streamId, Guid runId, string nodeId, int? loopContext)
+    internal GateCallContext(string streamId, Guid runId, string nodeId, int? loopContext)
     {
         StreamId = streamId;
         RunId = runId;
@@ -19,10 +19,10 @@ internal sealed class GateCallContext
         LoopContext = loopContext;
     }
 
-    /// <summary>Id of the stream the call belongs to.</summary>
-    internal Guid StreamId { get; }
+    /// <summary>Id of the stream the call belongs to, in the server-minted string form.</summary>
+    internal string StreamId { get; }
 
-    /// <summary>Id of the run the call belongs to.</summary>
+    /// <summary>Id of the run the call belongs to, minted by the client.</summary>
     internal Guid RunId { get; }
 
     /// <summary>Id of the node that submitted the call.</summary>

@@ -1,6 +1,6 @@
 namespace Spondere.Client.Gate;
 
-/// <summary>Whether a mapped parameter names exactly the path it touches or a root whose runtime footprint the tool discovers.</summary>
+/// <summary>Whether a declared parameter names exactly the path it touches or a root whose runtime footprint the tool discovers.</summary>
 internal enum GatePathScope
 {
     /// <summary>The parameter names exactly the path it touches.</summary>

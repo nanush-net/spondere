@@ -182,21 +182,29 @@ internal static class ClientServiceCollectionExtensions
         services.AddSingleton<Func<Guid?>>(sp => () => sp.GetRequiredService<AuthService>().GetUserId());
     }
 
-    /// <summary>Registers the gate and its evaluators.</summary>
+    /// <summary>Registers the gate, its evaluators, and the policy provider it reads through.</summary>
     /// <remarks>
     /// One evaluator per resource type registers at composition; a duplicate resource type fails here rather than
-    /// at the first call that routes to it. The mapping lookup, project resolution, and hold procedure have no
-    /// producer yet, so their seams start as placeholders that fail loudly - the tool catalog, the project
-    /// resolution, and the hold procedure land them.
+    /// at the first call that names it. The evaluator set and the declarations lookup have no producer yet, so
+    /// they start as placeholders that fail loudly or find nothing. Project resolution and the policy provider are real:
+    /// a stream resolves to its project reference, and the policy provider gathers the bundle from the layers that
+    /// hold each section.
     /// </remarks>
     /// <param name="services">The service collection to add to.</param>
     private static void AddGate(IServiceCollection services)
     {
+        services.AddSingleton<IPolicyProvider>(sp => new PolicyProvider(
+            sp.GetRequiredService<PathPolicyStore>(),
+            sp.GetRequiredService<ConfigService>(),
+            sp.GetRequiredService<ClientDataLayout>()));
+
         services.AddSingleton(sp => new GateCore(
             [], // placeholder: the evaluator set registers as its evaluators land, starting with the path evaluator
-            toolName => null, // placeholder: the tool catalog lands with the tool definition model
+            toolName => null, // placeholder: the declarations lookup finds nothing until the tool catalog lands with the tool definition model
+            sp.GetRequiredService<IPolicyProvider>(),
             () => sp.GetRequiredService<AuthService>().GetUserId(),
-            streamId => throw new NotImplementedException(), // placeholder: project resolution lands with the stream entity's project reference
+            async streamId => (await sp.GetRequiredService<EntityService>()
+                .GetEventStreamAsync(streamId, CancellationToken.None))?.ProjectRef, // the seam carries no token, so the read runs uncancelled
             (request, cancellationToken) => throw new NotImplementedException())); // placeholder: the hold procedure lands with the modal hook
     }
 

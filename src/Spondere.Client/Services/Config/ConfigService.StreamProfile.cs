@@ -14,7 +14,7 @@ public sealed partial class ConfigService // Stream Profile
     /// <param name="baseProfile">The instance's base profile.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The base profile with every override applied in tape order. Never null.</returns>
-    private async Task<Profile> BuildStreamEffectiveProfileAsync(
+    internal async Task<Profile> BuildStreamEffectiveProfileAsync(
         string eventStreamId,
         Profile baseProfile,
         CancellationToken cancellationToken)

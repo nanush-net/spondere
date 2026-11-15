@@ -1,3 +1,4 @@
+using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Client.Gate;
 
 namespace Spondere.Client.Capabilities;
@@ -8,7 +9,7 @@ namespace Spondere.Client.Capabilities;
 /// One instance serves one tool call, bound to the envelope the gate produced for that call.
 /// A move or copy checks both the source and the destination.
 /// </remarks>
-internal sealed partial class FileSystemAccess
+internal sealed partial class FileSystemAccess : IFileSystemAccess
 {
     private readonly GatePathScopeEnvelope _envelope;
 

@@ -7,7 +7,8 @@ namespace Spondere.Client.Policy;
 /// <summary>Owns the policy folder's IO for filesystem rules.</summary>
 /// <remarks>
 /// One JSON file per (user, project) at {policyRoot}/{userId}/projects/{projectId}.json, plain text, snake_case
-/// through the shared JSON profile. One rule per path.
+/// through the shared JSON profile. One rule per path. The store keys on the user id and renders it in its
+/// standard string form in one place, so one format reaches every read and every write.
 /// <para>
 /// Every write flows through <see cref="WriteRulesAsync"/>: a second write path is a defect, because the single
 /// entry point is what a future signing scheme gates. The convenience methods compose it rather than write
@@ -33,11 +34,11 @@ public sealed class PathPolicyStore
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The rules. Empty when the pair has no file yet. Never null.</returns>
     internal async Task<IReadOnlyList<PathRule>> ReadRulesAsync(
-        string userId,
+        Guid userId,
         string projectId,
         CancellationToken cancellationToken)
     {
-        string path = RulesFilePath(userId, projectId);
+        string path = RulesFilePath(userId.ToString(), projectId);
 
         if (!File.Exists(path))
             return [];
@@ -53,13 +54,13 @@ public sealed class PathPolicyStore
     /// <param name="rules">The rules to store. The file is replaced whole.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     internal async Task WriteRulesAsync(
-        string userId,
+        Guid userId,
         string projectId,
         IReadOnlyList<PathRule> rules,
         CancellationToken cancellationToken)
     {
         IReadOnlyList<PathRule> collapsed = CollapseByPath(rules);
-        string path = RulesFilePath(userId, projectId);
+        string path = RulesFilePath(userId.ToString(), projectId);
 
         await _writeGate.WaitAsync(cancellationToken);
         try
@@ -88,7 +89,7 @@ public sealed class PathPolicyStore
     }
 
     /// <summary>Builds the rules file path for a (user, project) pair.</summary>
-    /// <param name="userId">Id of the user.</param>
+    /// <param name="userId">Id of the user, rendered to its standard string form.</param>
     /// <param name="projectId">Id of the project.</param>
     /// <returns>The rules file path. Never null.</returns>
     private string RulesFilePath(string userId, string projectId) =>

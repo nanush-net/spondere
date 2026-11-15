@@ -19,6 +19,7 @@ internal sealed class ClientDataLayout
     private const string BackupsFolderName = "backups";
     private const string CertsFolderName = "certs";
     private const string PolicyFolderName = "policy";
+    private const string SafetyConfigFolderName = "safety-config";
     private const string ContentFolderName = "content";
     private const string ServerPinFileName = "server-pin.txt";
     private const string EditorLayoutFileName = "editor-layout.json";
@@ -55,9 +56,16 @@ internal sealed class ClientDataLayout
     /// <value>The layout of this device's editor: which viewports are open and how they are arranged.</value>
     internal string EditorLayoutFilePath => Path.Combine(_deviceRoot, EditorLayoutFileName);
 
-    /// <summary>Directory holding the client policy folder: filesystem rules now, command, budget, and HITL configs later.</summary>
-    /// <remarks>A protected zone. The gate reads it as infrastructure and the UI writes it as user authority; no instance reaches it.</remarks>
+    /// <summary>Directory holding the client policy folder: filesystem rules now, command configs when their phase lands.</summary>
+    /// <remarks>
+    /// A protected zone. The gate reads it as infrastructure and the UI writes it as user authority; no instance
+    /// reaches it. Budget, HITL, approvals, and tool assignment rows are server data and never live here.
+    /// </remarks>
     internal string PolicyRoot => Path.Combine(_deviceRoot, PolicyFolderName);
+
+    /// <summary>Directory holding the safety config zone.</summary>
+    /// <remarks>A protected zone, fully denied to instances. A sibling of the policy folder, never a folder inside it.</remarks>
+    internal string SafetyConfigRoot => Path.Combine(_deviceRoot, SafetyConfigFolderName);
 
     /// <summary>Directory holding the projection state cache.</summary>
     internal string CacheRoot => _cacheRoot;

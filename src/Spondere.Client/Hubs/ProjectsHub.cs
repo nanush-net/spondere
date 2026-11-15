@@ -124,7 +124,9 @@ public sealed class ProjectsHub : Hub
             projectId, slotName, Context.ConnectionAborted);
 
     /// <summary>Reads the signed-in user's id, which keys the policy folder.</summary>
-    private string RequireUserId()
-        => _userIdProvider()?.ToString()
+    /// <returns>The user id. Never null.</returns>
+    /// <exception cref="InvalidOperationException">No user is signed in.</exception>
+    private Guid RequireUserId()
+        => _userIdProvider()
             ?? throw new InvalidOperationException("A project operation needs a signed-in user.");
 }
