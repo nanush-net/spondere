@@ -311,6 +311,195 @@
   width: 8.5rem;
 }
 
+/* -----------------------------------------------------------------------
+   File Access tree
+
+   The rule set as a folder tree: two level controls per row, the subtree
+   checkbox, and the folder itself. The two level columns are fixed width so the
+   letters line up down the tree, and the tree column takes whatever is left -
+   a glance down the level columns answers "what can this project reach, and how"
+   without reading a single path.
+   ----------------------------------------------------------------------- */
+
+.fs-access {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-s);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+}
+
+/* The column names sit above the rows rather than beside each cell, so the header
+   is read once and every row is left to its values. */
+.fs-access-head,
+.fs-access-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 0 var(--space-s);
+}
+
+.fs-access-head {
+  padding-top: var(--space-xxs);
+  padding-bottom: var(--space-xxs);
+  background: var(--color-bg-2);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.fs-access-head-cell {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  letter-spacing: var(--letter-spacing-m);
+  color: var(--color-text-subtle);
+  width: 5.4rem;
+  flex: none;
+}
+
+.fs-access-head-tree {
+  width: auto;
+  flex: 1 1 auto;
+}
+
+.fs-access-row {
+  min-height: 1.9rem;
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.fs-access-row:last-child {
+  border-bottom: 0;
+}
+
+.fs-access-row:hover {
+  background: var(--color-bg-1);
+}
+
+.fs-access-cell {
+  width: 5.4rem;
+  flex: none;
+}
+
+/* The level control is a select, because the three levels are one choice and a
+   native list is the control the platform already renders correctly. Its color
+   carries the level, so the column reads as a column of states. */
+.fs-access-select {
+  width: 100%;
+  padding: 0 var(--space-xxs);
+  font-family: var(--font-body);
+  font-size: var(--font-size-xs);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  background: var(--color-bg-2);
+  color: var(--color-text);
+}
+
+.fs-access-select:focus {
+  outline: none;
+  border-color: var(--color-info);
+}
+
+.fs-access-select--deny {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.fs-access-select--hitl {
+  color: var(--color-warning);
+  border-color: var(--color-warning);
+}
+
+.fs-access-select--allow {
+  color: var(--color-success);
+  border-color: var(--color-success);
+}
+
+/* An inherited level is the level the row resolves to, not one it states, so it
+   reads faded. The row's own rules read at full strength. */
+.fs-access-select--inherited {
+  opacity: 0.45;
+}
+
+.fs-access-sub {
+  width: 1.6rem;
+  flex: none;
+  display: flex;
+  justify-content: center;
+}
+
+.fs-access-sub input[type='checkbox'] {
+  width: 13px;
+  height: 13px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+  margin: 0;
+}
+
+.fs-access-tree {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.fs-access-chev {
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--color-text-subtle);
+  border-radius: var(--radius-s);
+}
+
+.fs-access-chev:hover {
+  background: var(--color-bg-2);
+}
+
+.fs-access-chev-spacer {
+  width: 16px;
+  flex: none;
+}
+
+.fs-access-icon {
+  flex: none;
+  color: var(--color-text-subtle);
+}
+
+.fs-access-name {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A folder that carries a rule is the row a user acts on, so it reads at full
+   strength; a folder between two rules is structure only. */
+.fs-access-name--folder {
+  color: var(--color-text);
+}
+
+.fs-access-clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin-left: auto;
+  color: var(--color-text-subtle);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+}
+
+.fs-access-clear:hover {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
 .project-rule-label {
   font-family: var(--font-mono);
   font-size: var(--font-size-xxxs);

@@ -185,10 +185,13 @@ internal static class ClientServiceCollectionExtensions
     /// <summary>Registers the gate, its evaluators, and the policy provider it reads through.</summary>
     /// <remarks>
     /// One evaluator per resource type registers at composition; a duplicate resource type fails here rather than
-    /// at the first call that names it. The evaluator set and the declarations lookup have no producer yet, so
-    /// they start as placeholders that fail loudly or find nothing. Project resolution and the policy provider are real:
-    /// a stream resolves to its project reference, and the policy provider gathers the bundle from the layers that
-    /// hold each section.
+    /// at the first call that names it. The declarations lookup has no producer yet, so it finds nothing until the
+    /// tool catalog lands. Project resolution and the policy provider are real: a stream resolves to its project
+    /// reference, and the policy provider gathers the bundle from the layers that hold each section.
+    /// <para>
+    /// The path evaluator's two platform seams are chosen here, once, and no caller knows which implementation it
+    /// holds. A platform that is not Windows, macOS, or Linux fails the composition.
+    /// </para>
     /// </remarks>
     /// <param name="services">The service collection to add to.</param>
     private static void AddGate(IServiceCollection services)
@@ -198,8 +201,34 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<ConfigService>(),
             sp.GetRequiredService<ClientDataLayout>()));
 
+        if (OperatingSystem.IsWindows())
+            services.AddSingleton<IPathCanonicalizer, WindowsPathCanonicalizer>();
+        else if (OperatingSystem.IsMacOS())
+            services.AddSingleton<IPathCanonicalizer, MacPathCanonicalizer>();
+        else if (OperatingSystem.IsLinux())
+            services.AddSingleton<IPathCanonicalizer, LinuxPathCanonicalizer>();
+        else
+            throw new PlatformNotSupportedException("This platform has no path canonicalizer.");
+
+        if (OperatingSystem.IsWindows())
+            services.AddSingleton<INetworkPathClassifier, WindowsNetworkPathClassifier>();
+        else if (OperatingSystem.IsMacOS())
+            services.AddSingleton<INetworkPathClassifier, MacNetworkPathClassifier>();
+        else if (OperatingSystem.IsLinux())
+            services.AddSingleton<INetworkPathClassifier, LinuxNetworkPathClassifier>();
+        else
+            throw new PlatformNotSupportedException("This platform has no network path classifier.");
+
+        services.AddSingleton<PathRuleMatcher>();
+
         services.AddSingleton(sp => new GateCore(
-            [], // placeholder: the evaluator set registers as its evaluators land, starting with the path evaluator
+            [
+                new PathEvaluator(
+                    sp.GetRequiredService<IPathCanonicalizer>(),
+                    sp.GetRequiredService<PathRuleMatcher>(),
+                    sp.GetRequiredService<INetworkPathClassifier>(),
+                    sp.GetRequiredService<ClientSettings>()),
+            ],
             toolName => null, // placeholder: the declarations lookup finds nothing until the tool catalog lands with the tool definition model
             sp.GetRequiredService<IPolicyProvider>(),
             () => sp.GetRequiredService<AuthService>().GetUserId(),

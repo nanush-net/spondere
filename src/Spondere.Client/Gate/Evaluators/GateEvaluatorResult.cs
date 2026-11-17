@@ -13,19 +13,19 @@ internal sealed class GateEvaluatorResult
     /// <param name="outcome">Outcome the pipeline reached; the strictest of its stages.</param>
     /// <param name="reason">Human-readable reason for the outcome.</param>
     /// <param name="consumed">True when the consume stage stamped a budget unit at arrival.</param>
-    /// <param name="carry">The scope envelope on a scope permit, or null.</param>
+    /// <param name="pathEnvelope">The compiled path envelope on a Path-resource permit, or null.</param>
     internal GateEvaluatorResult(
         string resourceType,
         GateEvaluatorOutcome outcome,
         string reason,
         bool consumed = false,
-        GatePathScopeEnvelope? carry = null)
+        GatePathEnvelope? pathEnvelope = null)
     {
         ResourceType = resourceType;
         Outcome = outcome;
         Reason = reason;
         Consumed = consumed;
-        Carry = carry;
+        PathEnvelope = pathEnvelope;
     }
 
     /// <summary>Resource type the evaluator owns.</summary>
@@ -40,6 +40,6 @@ internal sealed class GateEvaluatorResult
     /// <summary>True when the consume stage stamped a budget unit at arrival.</summary>
     internal bool Consumed { get; }
 
-    /// <summary>The scope envelope on a scope permit, or null.</summary>
-    internal GatePathScopeEnvelope? Carry { get; }
+    /// <summary>The compiled path envelope on a Path-resource permit, or null.</summary>
+    internal GatePathEnvelope? PathEnvelope { get; }
 }

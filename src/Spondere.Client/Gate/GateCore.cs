@@ -164,7 +164,23 @@ internal sealed class GateCore : IGate
             outcome == GateEvaluatorOutcome.Deny ? GateOutcome.Deny : GateOutcome.Permit,
             reason,
             results,
-            holdResolution: resolution);
+            holdResolution: resolution,
+            envelope: outcome == GateEvaluatorOutcome.Permit ? PickEnvelope(results) : null);
+    }
+
+    /// <summary>Lifts the compiled path envelope off the evaluator that produced it.</summary>
+    /// <remarks>The envelope travels on every Path-resource permit, so the capability layer applies one object whichever permit kind produced it.</remarks>
+    /// <param name="results">One result per evaluator run.</param>
+    /// <returns>The Path evaluator's carry, or null when the call carried none. Never null.</returns>
+    private static GatePathEnvelope? PickEnvelope(IReadOnlyList<GateEvaluatorResult> results)
+    {
+        foreach (GateEvaluatorResult result in results)
+        {
+            if (result.PathEnvelope is not null)
+                return result.PathEnvelope;
+        }
+
+        return null;
     }
 
     /// <inheritdoc/>

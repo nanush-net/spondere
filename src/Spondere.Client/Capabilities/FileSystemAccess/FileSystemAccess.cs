@@ -11,11 +11,11 @@ namespace Spondere.Client.Capabilities;
 /// </remarks>
 internal sealed partial class FileSystemAccess : IFileSystemAccess
 {
-    private readonly GatePathScopeEnvelope _envelope;
+    private readonly GatePathEnvelope _envelope;
 
     /// <summary>Creates the access over one call's envelope.</summary>
     /// <param name="envelope">The envelope the gate produced for the call.</param>
-    internal FileSystemAccess(GatePathScopeEnvelope envelope)
+    internal FileSystemAccess(GatePathEnvelope envelope)
     {
         _envelope = envelope;
     }

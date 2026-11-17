@@ -14,7 +14,7 @@ internal sealed class PolicyBundle
     /// <param name="fsRules">The user's filesystem rules for the project.</param>
     /// <param name="budget">The resolved budget for the stream.</param>
     /// <param name="serverDenyPatterns">Server deny patterns that apply to this operating system.</param>
-    /// <param name="zones">The protected zone and policy folder paths.</param>
+    /// <param name="protectedZones">The protected zone and policy folder paths.</param>
     /// <param name="hitlRules">The HITL requirements for the project.</param>
     /// <param name="approvals">The valid stream approvals.</param>
     /// <param name="tools">The restriction each restricted tool carries, keyed by tool name.</param>
@@ -22,7 +22,7 @@ internal sealed class PolicyBundle
         IReadOnlyList<PathRule> fsRules,
         BudgetPolicy budget,
         IReadOnlyList<string> serverDenyPatterns,
-        PolicyZones zones,
+        PolicyZones protectedZones,
         IReadOnlyList<HitlRule> hitlRules,
         IReadOnlyList<ApprovalRecord> approvals,
         IReadOnlyDictionary<string, ToolRestriction> tools)
@@ -30,7 +30,7 @@ internal sealed class PolicyBundle
         FsRules = fsRules;
         Budget = budget;
         ServerDenyPatterns = serverDenyPatterns;
-        Zones = zones;
+        ProtectedZones = protectedZones;
         HitlRules = hitlRules;
         Approvals = approvals;
         Tools = tools;
@@ -48,7 +48,7 @@ internal sealed class PolicyBundle
     internal IReadOnlyList<string> ServerDenyPatterns { get; }
 
     /// <summary>The protected zone and policy folder paths.</summary>
-    internal PolicyZones Zones { get; }
+    internal PolicyZones ProtectedZones { get; }
 
     /// <summary>The HITL requirements for the project.</summary>
     /// <value>Empty when no rule requires approval. Never null.</value>

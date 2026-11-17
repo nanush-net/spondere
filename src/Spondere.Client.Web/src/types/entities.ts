@@ -71,12 +71,15 @@ export interface KnowledgeBaseBinding {
 }
 
 // One filesystem access rule for a (user, project) pair. The path is the rule's
-// identity. The type and access names arrive verbatim from the C# enums.
+// identity, and one rule carries a read cell and a write cell. Both cells are
+// concrete whenever the rule exists: a row with no entry is inheritance, which is
+// the absence of a rule rather than a stored value. The level names arrive verbatim
+// from the C# PolicyRuleType enum.
 export interface PathRule {
   path: string;
-  type: "Allow" | "Deny";
   includeSubfolders: boolean;
-  access: "ReadOnly" | "ReadWrite";
+  readType: "Allow" | "Hitl" | "Deny";
+  writeType: "Allow" | "Hitl" | "Deny";
 }
 
 // The outcome of a project archive request. Blocked names the streams whose runs

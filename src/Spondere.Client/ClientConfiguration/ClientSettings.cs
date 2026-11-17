@@ -20,6 +20,17 @@ public sealed class ClientSettings
     /// </remarks>
     public string CacheDir { get; set; } = Path.Combine(Path.GetTempPath(), "spondere-projection-cache");
 
+    /// <summary>Whether the user's path rules govern network filesystems rather than the gate refusing them.</summary>
+    /// <remarks>
+    /// False: the gate classifies every path, and a path on a network filesystem is refused. True: no classification
+    /// runs, and a network path is governed by the project's path rules like any other path.
+    /// <para>
+    /// Flippable without a rebuild. A network path is never permitted by the flag alone: with the flag on, the path
+    /// still needs a rule that permits it.
+    /// </para>
+    /// </remarks>
+    public bool AllowNetworkPaths { get; set; }
+
     /// <summary>Whether the client refuses to publish its browser listener beyond this machine.</summary>
     /// <remarks>
     /// The browser hop carries no TLS, because it never crosses a network: the browser runs on this machine and

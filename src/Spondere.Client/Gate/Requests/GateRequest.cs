@@ -27,7 +27,7 @@ internal sealed class GateRequest
     /// <summary>Name of the tool called, verbatim.</summary>
     internal string ToolName { get; }
 
-    /// <summary>Argument values, verbatim.</summary>
+    /// <summary>Argument value for each declared parameters</summary>
     internal IReadOnlyDictionary<string, object?> Arguments { get; }
 
     /// <summary>Stream, run, node, and loop context attached by the node.</summary>

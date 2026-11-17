@@ -68,9 +68,12 @@ internal sealed partial class FileSystemAccess
 
         int skipped = 0;
 
+        // A copy's source side is a read: the envelope's check takes one action, so the dual action is translated here.
+        (GatePathAction sourceAction, _) = Translate(GatePathAction.Copy);
+
         foreach (string childPath in Directory.EnumerateFileSystemEntries(sourcePath))
         {
-            GatePathCheckOutcome check = _envelope.Check(childPath, GatePathAction.Copy);
+            GatePathCheckOutcome check = _envelope.Check(childPath, sourceAction);
 
             if (check == GatePathCheckOutcome.Hidden)
                 continue;

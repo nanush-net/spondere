@@ -16,21 +16,21 @@ internal sealed class GateEvaluatorInput
     /// <param name="user">Id of the signed-in user, resolved by the gate from the login session.</param>
     /// <param name="project">Id of the project the call acts within, resolved by the gate from the stream's entity, in the server-minted string form.</param>
     /// <param name="policy">The policy bundle gathered for this evaluation.</param>
-    /// <param name="resolution">The hold's resolution on re-evaluation, or null on arrival.</param>
+    /// <param name="holdResolution">The hold's resolution on re-evaluation, or null on arrival.</param>
     internal GateEvaluatorInput(
         GateRequest request,
         IReadOnlyList<ToolParameterDeclaration> declarations,
         Guid? user,
         string? project,
         PolicyBundle policy,
-        GateHoldResolution? resolution)
+        GateHoldResolution? holdResolution)
     {
         Request = request;
         Declarations = declarations;
         User = user;
         Project = project;
         Policy = policy;
-        Resolution = resolution;
+        HoldResolution = holdResolution;
     }
 
     /// <summary>The submitted tool call.</summary>
@@ -50,5 +50,5 @@ internal sealed class GateEvaluatorInput
     internal PolicyBundle Policy { get; }
 
     /// <summary>The hold's resolution on re-evaluation, or null on arrival.</summary>
-    internal GateHoldResolution? Resolution { get; }
+    internal GateHoldResolution? HoldResolution { get; }
 }

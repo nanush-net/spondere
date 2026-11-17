@@ -1,142 +1,133 @@
 import { useState } from 'react';
-import { useHubs } from '../../connection/HubContext';
+import { ChevronDown, ChevronRight, File as FileIcon, Folder, FolderOpen, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { FolderSearch, X } from 'lucide-react';
-import { IconButton } from '../ui/IconButton';
-import { Modal } from '../ui/Modal';
-import { Tooltip } from '../ui/Tooltip';
-import { AddCard } from './AddCard';
-import { FileSystemPickerModal } from './FileSystemPickerModal';
-import { CollapsibleSection } from '../ui/CollapsibleSection';
-import { useFolderPicker } from './useFolderPicker';
+import { useHubs } from '../../connection/HubContext';
 import { queryKeys } from '../../queries/keys';
 import type { PathRule } from '../../types/entities';
+import type { DirectoryListing } from '../../types/projects';
+import { CollapsibleSection } from '../ui/CollapsibleSection';
+import { Modal } from '../ui/Modal';
+import { AddCard } from './AddCard';
+import { useFolderPicker } from './useFolderPicker';
+import { FileSystemPickerModal } from './FileSystemPickerModal';
+import {
+  LEVELS,
+  applyCellEdit,
+  buildTree,
+  cellOf,
+  morePermissiveDescendants,
+  removeRules,
+  replaceRule,
+  type AccessLevel,
+  type Axis,
+  type DeclinePrompt,
+  type TreeRow,
+} from './fileAccessTree';
 
 interface FileAccessSectionProps {
   projectId: string;
   rules: PathRule[];
 }
 
-// What a rule's select offers. The three options are the rule's whole contract:
-// whether it permits or refuses, and how much it grants when it permits. A deny
-// rule carries an access that means nothing, because it refuses the path outright.
-type RuleAccessChoice = 'ReadOnly' | 'ReadWrite' | 'Deny';
-
-const RULE_ACCESS_LABEL: Record<RuleAccessChoice, string> = {
-  ReadOnly: 'Read only',
-  ReadWrite: 'Read write',
-  Deny: 'Deny',
-};
-
-const RULE_ACCESS_MEANING: Record<RuleAccessChoice, string> = {
-  ReadOnly: 'Read only: streams in this project may read the path and nothing else.',
-  ReadWrite: 'Read write: streams in this project may read and change the path.',
-  Deny: 'Deny: the path is refused, and a deny wins over any allow that names it.',
-};
-
-// The rule's select position, read from the rule. A deny is its own position; an
-// allow reports the access it grants.
-function accessChoiceOf(rule: PathRule): RuleAccessChoice {
-  return rule.type === 'Deny' ? 'Deny' : rule.access;
-}
-
-// The rule a choice produces. Switching to deny keeps the stored access, which
-// the rule no longer uses: rewriting it would change a value the user never
-// touched.
-function ruleWithChoice(rule: PathRule, choice: RuleAccessChoice): PathRule {
-  if (choice === 'Deny') {
-    return { ...rule, type: 'Deny' };
-  }
-
-  return { ...rule, type: 'Allow', access: choice };
-}
-
-// The project's filesystem rules: what its streams may reach, and how.
+// The project's filesystem rules, as a tree of folders.
 //
-// The rule list is read from the client's policy folder through the hub, and
-// every change goes back through the same single write path. The browser never
-// touches the policy file - it is a protected zone.
+// A rule carries a read cell and a write cell, and a row with no rule inherits from
+// the nearest rule above it that covers its subtree. Inheritance is rendered, never
+// stored: the store holds rules, and a path with no rule is a path the gate refuses.
+//
+// Every change goes back through the one write path. The browser never touches the
+// policy file - it is a protected zone.
 export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) {
   const { projects: projectsHub } = useHubs();
   const queryClient = useQueryClient();
   const picker = useFolderPicker();
+
+  const [listings, setListings] = useState<Record<string, DirectoryListing>>({});
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [decline, setDecline] = useState<DeclinePrompt | null>(null);
+
+  const tree = buildTree(rules, listings);
 
   const writeRules = async (next: PathRule[]) => {
     await projectsHub.invoke('WritePathRules', projectId, next);
     await queryClient.invalidateQueries({ queryKey: queryKeys.pathRules(projectId) });
   };
 
-  // A rule names a folder that already exists, so adding one starts at the picker:
-  // the location is chosen, not typed. The rule it writes allows read-write across
-  // what is under the folder, which is the broadest thing a rule can say and the
-  // setting a user can then narrow from the row itself.
-  const addRule = async (path: string, includeSubfolders: boolean) => {
-    await writeRules([
-      ...rules.filter((rule) => rule.path !== path),
-      { path, type: 'Allow', includeSubfolders, access: 'ReadWrite' },
-    ]);
+  // A folder is listed the first time it opens. The listing comes from the client
+  // process, which owns this machine's filesystem.
+  const expand = async (path: string) => {
+    const opening = expanded[path] !== true;
+    setExpanded((current) => ({ ...current, [path]: opening }));
+
+    if (!opening || listings[path] !== undefined) return;
+
+    try {
+      const listing = await projectsHub.invoke<DirectoryListing>('BrowseClientDirectory', path);
+      setListings((current) => ({ ...current, [path]: listing }));
+    } catch {
+      // A folder that cannot be listed stays as the rule tree knows it. The tree is
+      // still correct without the listing: it is the rules, not the disk.
+    }
   };
 
-  const removeRule = async (path: string) => {
-    await writeRules(rules.filter((rule) => rule.path !== path));
-  };
-
-  // A path is the rule's identity, so changing one replaces the rule rather than
-  // editing a field. The replacement goes last, which is what makes it win over
-  // the rule it replaces: the store collapses two rules naming one path to the
-  // last one given.
-  const commitPath = async (previousPath: string, nextPath: string, includeSubfolders: boolean) => {
-    const trimmed = nextPath.trim();
-    if (trimmed.length === 0) return;
-
-    const rule = rules.find((candidate) => candidate.path === previousPath);
-    if (!rule) return;
-
-    await writeRules([
-      ...rules.filter((candidate) => candidate.path !== previousPath && candidate.path !== trimmed),
-      { ...rule, path: trimmed, includeSubfolders },
-    ]);
-  };
-
-  const changeChoice = async (path: string, choice: RuleAccessChoice) => {
-    await writeRules(
-      rules.map((rule) => (rule.path === path ? ruleWithChoice(rule, choice) : rule)),
-    );
-  };
-
-  const changeSubfolders = async (path: string, includeSubfolders: boolean) => {
-    await writeRules(
-      rules.map((rule) => (rule.path === path ? { ...rule, includeSubfolders } : rule)),
-    );
-  };
-
-  // Both origins - adding a rule and changing one row's path - ask the same
-  // question, so both go through the one picker hook. What differs is where the
-  // answer lands.
-  const requestFolder = async (previousPath: string | null, startPath: string, includeSubfolders: boolean) => {
-    const choice = await picker.pick({
-      title: previousPath === null ? 'Add a path rule' : 'Change the rule path',
-      startPath,
-      includeSubfolders,
-    });
-
-    if (choice === null) return;
-
-    if (previousPath === null) {
-      await addRule(choice.path, choice.includeSubfolders);
-      return;
+  // A cell edit, with the invariant that a stricter parent over more permissive
+  // children is the user's decision rather than a silent loss.
+  const changeCell = async (row: TreeRow, axis: Axis, level: AccessLevel) => {
+    if (level === 'Deny') {
+      const descendants = morePermissiveDescendants(rules, row, axis, level);
+      if (descendants.length > 0) {
+        setDecline({ row, axis, descendants });
+        return;
+      }
     }
 
-    await commitPath(previousPath, choice.path, choice.includeSubfolders);
+    await writeRules(applyCellEdit(rules, row, axis, level));
   };
+
+  // Clearing a row removes its rule, so the row inherits again. Both cells clear
+  // together, because a rule is one row.
+  const clearRow = async (row: TreeRow) => {
+    await writeRules(replaceRule(rules, row.path, null));
+  };
+
+  const changeSubfolders = async (row: TreeRow, includeSubfolders: boolean) => {
+    if (row.rule === null) return;
+    await writeRules(replaceRule(rules, row.path, { ...row.rule, includeSubfolders }));
+  };
+
+  // Adding a rule starts at the folder dialog. The rule it writes allows read-write
+  // across what is under the folder, which the row can then narrow.
+  const requestFolder = async (startPath: string) => {
+    const choice = await picker.pick({ title: 'Add a path rule', startPath, includeSubfolders: true });
+    if (choice === null) return;
+
+    const rule: PathRule = {
+      path: choice.path,
+      includeSubfolders: choice.includeSubfolders,
+      readType: 'Allow',
+      writeType: 'Allow',
+    };
+
+    await writeRules(replaceRule(rules, choice.path, rule));
+  };
+
+  const resolveDecline = async (clearChildren: boolean) => {
+    if (decline === null) return;
+
+    const next = clearChildren
+      ? removeRules(rules, decline.descendants.map((rule) => rule.path))
+      : rules;
+
+    setDecline(null);
+    await writeRules(applyCellEdit(next, decline.row, decline.axis, 'Deny'));
+  };
+
+  const rows = flatten(tree, expanded);
 
   return (
     <>
       <CollapsibleSection title="File Access" count={rules.length} defaultOpen={false}>
-        <AddCard
-          label="Add rule"
-          onClick={() => void requestFolder(null, homeStartPath(rules), true)}
-        />
+        <AddCard label="Add rule" onClick={() => void requestFolder(rules[0]?.path ?? '')} />
 
         {rules.length === 0 && (
           <p className="project-section-empty">
@@ -144,17 +135,28 @@ export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) 
           </p>
         )}
 
-        {rules.map((rule) => (
-          <RuleRow
-            key={rule.path}
-            rule={rule}
-            onPathCommit={(next) => void commitPath(rule.path, next, rule.includeSubfolders)}
-            onBrowse={() => void requestFolder(rule.path, rule.path, rule.includeSubfolders)}
-            onChoiceChange={(choice) => void changeChoice(rule.path, choice)}
-            onSubfoldersChange={(include) => void changeSubfolders(rule.path, include)}
-            onRemove={() => void removeRule(rule.path)}
-          />
-        ))}
+        {rows.length > 0 && (
+          <div className="fs-access">
+            <div className="fs-access-head">
+              <span className="fs-access-head-cell">read</span>
+              <span className="fs-access-head-cell">write</span>
+              <span className="fs-access-head-cell">sub</span>
+              <span className="fs-access-head-cell fs-access-head-tree">tree</span>
+            </div>
+
+            {rows.map((row) => (
+              <AccessRow
+                key={row.path}
+                row={row}
+                expanded={expanded[row.path] === true}
+                onToggle={() => void expand(row.path)}
+                onCellChange={(axis, level) => void changeCell(row, axis, level)}
+                onSubfoldersChange={(include) => void changeSubfolders(row, include)}
+                onClear={() => void clearRow(row)}
+              />
+            ))}
+          </div>
+        )}
       </CollapsibleSection>
 
       {/* The in-browser picker, used only when this machine cannot present its own
@@ -168,143 +170,159 @@ export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) 
         initialPath={picker.fallbackStartPath}
         onSelect={picker.resolveFallback}
       />
+
+      {/* A stricter parent over more permissive children is a real change of what the
+          project may reach, so the user says whether the children go with it. */}
+      <Modal
+        open={decline !== null}
+        onClose={() => setDecline(null)}
+        title="Deny under this folder"
+        message={
+          decline === null
+            ? ''
+            : `"${decline.row.path}" denies ${decline.axis} access, and ${decline.descendants.length} rule${
+                decline.descendants.length === 1 ? '' : 's'
+              } under it still allow it. Clear those rules so they inherit this denial?`
+        }
+        buttons={[
+          { label: 'Keep them', onClick: () => void resolveDecline(false) },
+          { label: 'Clear them', tone: 'danger', onClick: () => void resolveDecline(true) },
+        ]}
+      />
     </>
   );
 }
 
-// Where a new rule's dialog opens. The first rule's folder is a better guess than
-// the filesystem root, and an empty list lets the platform decide.
-function homeStartPath(rules: PathRule[]): string {
-  return rules[0]?.path ?? '';
-}
+// Flattens the tree into the rows a folded tree shows.
+function flatten(rows: TreeRow[], expanded: Record<string, boolean>): TreeRow[] {
+  const visible: TreeRow[] = [];
 
-interface RuleRowProps {
-  rule: PathRule;
-  onPathCommit: (next: string) => void;
-  onBrowse: () => void;
-  onChoiceChange: (choice: RuleAccessChoice) => void;
-  onSubfoldersChange: (include: boolean) => void;
-  onRemove: () => void;
-}
-
-// One rule, framed as a single row: the path it names, what it grants, and
-// whether that covers what is under it.
-//
-// The path is the rule's identity, so it is a field rather than a label - a
-// mistyped path is fixed in place instead of removed and re-entered - and it
-// carries its own browse button for the case where the path is easier to pick
-// than to type.
-//
-// The access select carries the deny option because it is the rule's whole
-// contract: permit-read, permit-write, or refuse. Its label's tooltip states what
-// the chosen option means, so the control teaches the policy it writes.
-function RuleRow({
-  rule,
-  onPathCommit,
-  onBrowse,
-  onChoiceChange,
-  onSubfoldersChange,
-  onRemove,
-}: RuleRowProps) {
-  const [draft, setDraft] = useState(rule.path);
-  const [confirmingRemove, setConfirmingRemove] = useState(false);
-  const choice = accessChoiceOf(rule);
-
-  // A rename lands through the hub, which returns the stored rule under its new
-  // path. The field follows the stored value rather than holding the draft, so a
-  // rejected write leaves the field showing what is actually stored.
-  const [lastPath, setLastPath] = useState(rule.path);
-  if (rule.path !== lastPath) {
-    setLastPath(rule.path);
-    setDraft(rule.path);
-  }
-
-  const commit = () => {
-    if (draft.trim() === rule.path) return;
-    onPathCommit(draft);
+  const walk = (row: TreeRow) => {
+    visible.push(row);
+    if (expanded[row.path] === true) row.children.forEach(walk);
   };
 
+  rows.forEach(walk);
+  return visible;
+}
+
+interface AccessRowProps {
+  row: TreeRow;
+  expanded: boolean;
+  onToggle: () => void;
+  onCellChange: (axis: Axis, level: AccessLevel) => void;
+  onSubfoldersChange: (include: boolean) => void;
+  onClear: () => void;
+}
+
+// One row of the tree: what the path resolves to for reading and for writing,
+// whether the rule covers what is under it, and the folder itself.
+function AccessRow({
+  row,
+  expanded,
+  onToggle,
+  onCellChange,
+  onSubfoldersChange,
+  onClear,
+}: AccessRowProps) {
+  const hasRule = row.rule !== null;
+
   return (
-    <div className="project-rule">
-      <label className="project-rule-path">
-        <span className="project-rule-label">Path</span>
-        <input
-          className="project-rule-path-input"
-          value={draft}
-          spellCheck={false}
-          placeholder="Absolute path"
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={commit}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') commit();
-            if (event.key === 'Escape') setDraft(rule.path);
-          }}
-        />
-      </label>
-
-      <label className="project-rule-field">
-        <Tooltip content={RULE_ACCESS_MEANING[choice]}>
-          <span className="project-rule-label">Access</span>
-        </Tooltip>
-        <select
-          className="project-rule-select"
-          value={choice}
-          onChange={(event) => onChoiceChange(event.target.value as RuleAccessChoice)}
-        >
-          {(Object.keys(RULE_ACCESS_LABEL) as RuleAccessChoice[]).map((option) => (
-            <option key={option} value={option}>
-              {RULE_ACCESS_LABEL[option]}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <label className="project-rule-check">
-        <input
-          type="checkbox"
-          checked={rule.includeSubfolders}
-          onChange={(event) => onSubfoldersChange(event.target.checked)}
-        />
-        <span className="project-rule-check-label">Include subfolders</span>
-      </label>
-
-      <div className="project-rule-actions">
-        <IconButton
-          icon={FolderSearch}
-          tooltip="Browse for a path"
-          size={26}
-          iconSize={16}
-          onClick={onBrowse}
-        />
-        <IconButton
-          icon={X}
-          tooltip="Remove rule"
-          size={26}
-          iconSize={16}
-          onClick={() => setConfirmingRemove(true)}
-        />
-      </div>
-
-      {/* Removing a rule takes away access the project's streams may depend on, and
-          the loss is silent until something reaches a path that is no longer
-          permitted. The confirmation names the path, so it says what is lost. */}
-      <Modal
-        open={confirmingRemove}
-        onClose={() => setConfirmingRemove(false)}
-        title="Remove rule"
-        message={`Remove the rule for "${rule.path}"? Streams in this project lose the access it grants.`}
-        buttons={[
-          { label: 'Cancel', onClick: () => setConfirmingRemove(false) },
-          {
-            label: 'Remove',
-            tone: 'danger',
-            onClick: () => {
-              setConfirmingRemove(false);
-              onRemove();
-            },
-          },
-        ]}
+    <div className="fs-access-row">
+      <AccessCell
+        axis="read"
+        row={row}
+        onChange={(level) => onCellChange('read', level)}
       />
+      <AccessCell
+        axis="write"
+        row={row}
+        onChange={(level) => onCellChange('write', level)}
+      />
+
+      <span className="fs-access-sub">
+        {hasRule && (
+          <input
+            type="checkbox"
+            checked={row.rule?.includeSubfolders ?? false}
+            title="Apply this rule to everything under the path"
+            onChange={(event) => onSubfoldersChange(event.target.checked)}
+          />
+        )}
+      </span>
+
+      <span className="fs-access-tree" style={{ paddingLeft: `${row.depth * 16}px` }}>
+        {row.isDirectory ? (
+          <button type="button" className="fs-access-chev" title="Open" onClick={onToggle}>
+            {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+          </button>
+        ) : (
+          <span className="fs-access-chev-spacer" />
+        )}
+
+        {row.isDirectory ? (
+          expanded ? <FolderOpen size={13} className="fs-access-icon" /> : <Folder size={13} className="fs-access-icon" />
+        ) : (
+          <FileIcon size={13} className="fs-access-icon" />
+        )}
+
+        <span className={row.isDirectory ? 'fs-access-name fs-access-name--folder' : 'fs-access-name'}>
+          {row.name}
+        </span>
+
+        {hasRule && (
+          <button type="button" className="fs-access-clear" title="Clear this rule back to inherited" onClick={onClear}>
+            <X size={11} />
+          </button>
+        )}
+      </span>
     </div>
+  );
+}
+
+interface AccessCellProps {
+  axis: Axis;
+  row: TreeRow;
+  onChange: (level: AccessLevel) => void;
+}
+
+// One cell: the rule's own level when the row carries a rule, and the inherited
+// level faded when it does not. Inherit is not an option in the list, because it is
+// not a value the store holds.
+function AccessCell({ axis, row, onChange }: AccessCellProps) {
+  const own = row.rule === null ? null : cellOf(row.rule, axis);
+  const effective = own ?? row.inherited[axis];
+  const shown = effective ?? 'Deny';
+
+  const source =
+    own !== null
+      ? 'this rule'
+      : row.inherited.from === null
+        ? 'no rule above it, so the path is refused'
+        : `inherited from ${row.inherited.from}`;
+
+  return (
+    <span className="fs-access-cell">
+      <select
+        className={`fs-access-select fs-access-select--${shown.toLowerCase()}${own === null ? ' fs-access-select--inherited' : ''}`}
+        value={own ?? ''}
+        title={source}
+        onChange={(event) => onChange(event.target.value as AccessLevel)}
+      >
+        {/* A row with no rule shows what it resolves to, but that value is not one
+            of the three the control offers: the list holds only levels the store can
+            hold, so choosing any of them writes a rule and the row stops inheriting. */}
+        {own === null && (
+          <option value="" disabled hidden>
+            {shown}
+          </option>
+        )}
+        {LEVELS.map((level) => (
+          <option key={level.value} value={level.value}>
+            {level.word}
+          </option>
+        ))}
+      </select>
+    </span>
   );
 }

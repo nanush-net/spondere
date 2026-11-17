@@ -5,15 +5,19 @@ using static Spondere.Client.Capabilities.FileSystemAccessHelpers;
 
 namespace Spondere.Client.Capabilities;
 
-// Extract: the archive path is checked with Archive, every destination touch is a Write check; every entry is
-// zip-slip guarded.
+// Extract: the archive path is checked with the archive's source action, read, and every destination touch is a Write
+// check; every entry is zip-slip guarded.
 internal sealed partial class FileSystemAccess
 {
     /// <inheritdoc/>
     public async Task<FileSystemTransferResult> ExtractAsync(
         string archivePath, string destinationPath, CancellationToken cancellationToken = default)
     {
-        GatePathCheckOutcome archiveCheck = _envelope.Check(archivePath, GatePathAction.Archive);
+        // Extraction reads the archive and writes its entries, so the dual action translates into those two single
+        // actions.
+        (GatePathAction sourceAction, _) = Translate(GatePathAction.Archive);
+
+        GatePathCheckOutcome archiveCheck = _envelope.Check(archivePath, sourceAction);
         if (archiveCheck != GatePathCheckOutcome.Permitted)
             return MapCheckOutcomeToResult(
                 archiveCheck,

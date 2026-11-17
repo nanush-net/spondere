@@ -62,9 +62,10 @@ internal sealed partial class FileSystemAccess
 
     /// <summary>Walks one directory and adds its permitted children to the archive.</summary>
     /// <remarks>
-    /// The caller has authorized touching <paramref name="directoryPath"/>. Each child is checked with the Archive
-    /// action; a hidden child is skipped without a count and a user-policy denial is counted, so the archive holds
-    /// exactly the paths the tool was permitted to see.
+    /// The caller has authorized touching <paramref name="directoryPath"/>. Each child is checked with the archive's
+    /// source action, which is read, because packing only reads the source tree. A hidden child is skipped without a
+    /// count and a user-policy denial is counted, so the archive holds exactly the paths the tool was permitted to
+    /// see.
     /// </remarks>
     /// <param name="zip">The archive being built.</param>
     /// <param name="directoryPath">The directory to walk.</param>
@@ -78,9 +79,12 @@ internal sealed partial class FileSystemAccess
 
         int skipped = 0;
 
+        // Packing only reads its source tree; the archive destination was checked once by TransferCheck.
+        (GatePathAction sourceAction, _) = Translate(GatePathAction.Archive);
+
         foreach (string childPath in childPaths)
         {
-            GatePathCheckOutcome check = _envelope.Check(childPath, GatePathAction.Archive);
+            GatePathCheckOutcome check = _envelope.Check(childPath, sourceAction);
 
             if (check == GatePathCheckOutcome.Hidden)
                 continue;

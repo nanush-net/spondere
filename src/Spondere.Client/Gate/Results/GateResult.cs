@@ -13,14 +13,14 @@ internal sealed class GateResult
     /// <param name="evaluatorResults">The observable trail: each evaluator's returned result, filed verbatim.</param>
     /// <param name="endRun">Present on an EndRun-rule exhaustion denial: the node relays it through the run-control stop funnel.</param>
     /// <param name="holdResolution">Present when a hold resolved; names the hold, not the stage that produced it.</param>
-    /// <param name="envelope">For scope permits: the compiled authorization the capabilities apply.</param>
+    /// <param name="envelope">For Path-resource permits: the compiled authorization the capabilities apply.</param>
     internal GateResult(
         GateOutcome outcome,
         string reason,
         IReadOnlyList<GateEvaluatorResult> evaluatorResults,
         bool endRun = false,
         GateHoldResolution? holdResolution = null,
-        GatePathScopeEnvelope? envelope = null)
+        GatePathEnvelope? envelope = null)
     {
         Outcome = outcome;
         Reason = reason;
@@ -45,6 +45,6 @@ internal sealed class GateResult
     /// <summary>Present when a hold resolved: the resolution object.</summary>
     internal GateHoldResolution? HoldResolution { get; }
 
-    /// <summary>For scope permits: the compiled authorization object the capabilities apply.</summary>
-    internal GatePathScopeEnvelope? Envelope { get; }
+    /// <summary>For Path-resource permits: the compiled authorization object the capabilities apply.</summary>
+    internal GatePathEnvelope? Envelope { get; }
 }
