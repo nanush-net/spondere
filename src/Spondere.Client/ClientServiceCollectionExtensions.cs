@@ -428,7 +428,6 @@ internal static class ClientServiceCollectionExtensions
             graphTypeRegistry.Register<LlmInferenceRequest>();
             graphTypeRegistry.Register<InferenceParameters>();
             graphTypeRegistry.Register<BoolFlag>();
-            graphTypeRegistry.Register<Payload>();
             graphTypeRegistry.Register<TriggerRef>();
             graphTypeRegistry.Register<StringValue>();
             graphTypeRegistry.Register<IntValue>();
