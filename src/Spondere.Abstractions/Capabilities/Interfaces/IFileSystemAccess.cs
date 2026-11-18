@@ -189,6 +189,8 @@ public sealed record FSAccessResult<T>
 
     /// <summary>The operation's payload. Null unless the outcome is Succeeded.</summary>
     public required T? Value { get; init; }
+
+    public required string Message { get; init; }
 }
 
 /// <summary>The outcome of a move, copy, or delete.</summary>

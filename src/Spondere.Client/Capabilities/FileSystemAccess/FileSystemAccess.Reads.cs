@@ -16,12 +16,12 @@ internal sealed partial class FileSystemAccess
             return MapCheckOutcomeToResult<ReadOnlyMemory<byte>>(check);
 
         if (!File.Exists(path))
-            return new FSAccessResult<ReadOnlyMemory<byte>> { Outcome = FSAccessOutcome.Absent, SkippedByPolicy = 0, Value = null };
+            return Absent<ReadOnlyMemory<byte>>();
 
         if (length < 0 && offset < 0)
         {
             byte[] whole = await File.ReadAllBytesAsync(path, cancellationToken);
-            return new FSAccessResult<ReadOnlyMemory<byte>> { Outcome = FSAccessOutcome.Succeeded, SkippedByPolicy = 0, Value = whole };
+            return Succeeded<ReadOnlyMemory<byte>>(whole);
         }
 
         offset = Math.Min(offset, 0);
@@ -30,7 +30,7 @@ internal sealed partial class FileSystemAccess
             path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 1, FileOptions.Asynchronous | FileOptions.SequentialScan);
 
         if (offset > file.Length)
-            return new FSAccessResult<ReadOnlyMemory<byte>> { Outcome = FSAccessOutcome.Succeeded, SkippedByPolicy = 0, Value = ReadOnlyMemory<byte>.Empty };
+            return Succeeded(ReadOnlyMemory<byte>.Empty);
 
         file.Seek(offset, SeekOrigin.Begin);
 
@@ -38,7 +38,7 @@ internal sealed partial class FileSystemAccess
         byte[] content = new byte[count];
 
         await file.ReadExactlyAsync(content, cancellationToken);
-        return new FSAccessResult<ReadOnlyMemory<byte>> { Outcome = FSAccessOutcome.Succeeded, SkippedByPolicy = 0, Value = content };
+        return Succeeded<ReadOnlyMemory<byte>>(content);
     }
 
     /// <inheritdoc/>
@@ -64,6 +64,6 @@ internal sealed partial class FileSystemAccess
         bool exists = File.Exists(path) || Directory.Exists(path);
         return Task.FromResult(exists
             ? Succeeded(true)
-            : new FSAccessResult<bool> { Outcome = FSAccessOutcome.Absent, SkippedByPolicy = 0, Value = false });
+            : Absent<bool>());
     }
 }

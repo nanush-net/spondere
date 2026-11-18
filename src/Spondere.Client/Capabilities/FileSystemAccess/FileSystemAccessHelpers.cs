@@ -50,18 +50,8 @@ internal static class FileSystemAccessHelpers
     /// <returns>The matching result. Never null.</returns>
     internal static FSAccessResult<T> MapCheckOutcomeToResult<T>(GatePathCheckOutcome check) => check switch
     {
-        GatePathCheckOutcome.DeniedByUserPolicy => new FSAccessResult<T>
-        {
-            Outcome = FSAccessOutcome.DeniedByPolicy,
-            SkippedByPolicy = 0,
-            Value = default,
-        },
-        GatePathCheckOutcome.Hidden => new FSAccessResult<T>
-        {
-            Outcome = FSAccessOutcome.Absent,
-            SkippedByPolicy = 0,
-            Value = default,
-        },
+        GatePathCheckOutcome.DeniedByUserPolicy => Denied<T>(),
+        GatePathCheckOutcome.Hidden => Absent<T>(),
         _ => throw new InvalidOperationException(
             $"A permitted check reached the denial mapper; every caller must test for GatePathCheckOutcome.Permitted before mapping."),
     };
@@ -118,6 +108,7 @@ internal static class FileSystemAccessHelpers
         Outcome = FSAccessOutcome.Succeeded,
         SkippedByPolicy = 0,
         Value = value,
+        Message = string.Empty
     };
 
     /// <summary>Builds the result of an absent path.</summary>
@@ -128,6 +119,15 @@ internal static class FileSystemAccessHelpers
         Outcome = FSAccessOutcome.Absent,
         SkippedByPolicy = 0,
         Value = default,
+        Message = "Path does not exist"
+    };
+
+    internal static FSAccessResult<T> Denied<T>() => new()
+    {
+        Outcome = FSAccessOutcome.DeniedByPolicy,
+        SkippedByPolicy = 0,
+        Value = default,
+        Message = "Path denied by policy"
     };
 
     /// <summary>Builds the result of a completed transfer.</summary>

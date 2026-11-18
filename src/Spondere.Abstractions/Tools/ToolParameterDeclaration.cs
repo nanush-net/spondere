@@ -14,5 +14,6 @@ public sealed record ToolParameterDeclaration(
     string ParameterName,
     string Description,
     Type ValueType,
-    string? Resource,
-    string? Action);
+    bool Required = true,
+    string? Resource = null,
+    string? Action = null);
