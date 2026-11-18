@@ -9,6 +9,7 @@ public sealed record LlmInferenceResponse : IGraphType
 {
     /// <summary>The response's text.</summary>
     public required string Text { get; init; }
+    public string? Reasoning { get; init; }
 
     /// <summary>The type metadata for the response.</summary>
     public static GraphTypeDefinition GraphTypeDefinition =>

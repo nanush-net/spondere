@@ -174,7 +174,7 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
             Seq = (int)(envelope.Seq ?? 0),
             Content = [new ContentPart
             {
-                Type = "text",
+                Type = ContentPartType.Text,
                 Text = Encoding.UTF8.GetString(content.Span),
                 ContentRef = contentRef
             }],

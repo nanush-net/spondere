@@ -206,10 +206,10 @@ public sealed class OpenAIAdapter : IInferenceAdapter
     /// <exception cref="NotSupportedException">The part carries a type the adapter does not map.</exception>
     private JsonNode SerializeContentPart(ContentPart part) => part.Type switch
     {
-        "text" => new JsonObject { ["type"] = "text", ["text"] = part.Text ?? string.Empty },
-        "image" => SerializeBinaryPart("image_url", part),
-        "audio" => SerializeBinaryPart("input_audio", part),
-        "video" => SerializeBinaryPart("video_url", part),
+        ContentPartType.Text => new JsonObject { ["type"] = "text", ["text"] = part.Text ?? string.Empty },
+        ContentPartType.Image => SerializeBinaryPart("image_url", part),
+        ContentPartType.Audio => SerializeBinaryPart("input_audio", part),
+        ContentPartType.Video => SerializeBinaryPart("video_url", part),
         _ => UnsupportedContentType(part)
     };
 

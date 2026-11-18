@@ -11,7 +11,7 @@ public sealed record ContentPart
 {
     /// <summary>The part's content type.</summary>
     /// <value>"text", "image", "audio", or "video".</value>
-    public required string Type { get; init; }
+    public required ContentPartType Type { get; init; }
 
     /// <summary>The part's text.</summary>
     /// <value>Set when <see cref="Type"/> is "text"; null otherwise.</value>
@@ -33,5 +33,13 @@ public sealed record ContentPart
     /// <param name="text">Text content.</param>
     /// <returns>A part with <see cref="Type"/> set to "text". Never null.</returns>
     public static ContentPart FromText(string text) =>
-        new() { Type = "text", Text = text };
+        new() { Type = ContentPartType.Text, Text = text };
+}
+
+public enum ContentPartType
+{
+    Text,
+    Image,
+    Video,
+    Audio,
 }

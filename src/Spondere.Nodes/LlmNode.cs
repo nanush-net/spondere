@@ -100,9 +100,11 @@ public sealed class LlmNode : INode
             return NodeResult.Fail($"Inference failed: {ex.Message}");
         }
 
+        string? reasoningText = null;
+
         if (result.Reasoning is { Count: > 0 })
         {
-            string reasoningText = result.Reasoning[0].Text ?? string.Empty;
+            reasoningText = result.Reasoning[0].Text ?? string.Empty;
             if (reasoningText.Length > 0)
             {
                 byte[] reasoningBytes = Encoding.UTF8.GetBytes(reasoningText);
@@ -137,7 +139,7 @@ public sealed class LlmNode : INode
             responseBytes,
             cancellationToken);
 
-        return NodeResult.SetOutputPort(InferenceResponse, new LlmInferenceResponse { Text = responseText }).Complete();
+        return NodeResult.SetOutputPort(InferenceResponse, new LlmInferenceResponse { Text = responseText , Reasoning = reasoningText}).Complete();
     }
 
     /// <summary>Persists content that streamed before an abort or a failure.</summary>
