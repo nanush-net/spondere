@@ -11,7 +11,7 @@ internal sealed partial class FileSystemAccess
     public async Task<FSAccessResult> WriteAsync(
         string path, ReadOnlyMemory<byte> content, bool append = false, CancellationToken cancellationToken = default)
     {
-        GatePathCheckOutcome check = _envelope.Check(path, GatePathAction.Write);
+        GatePathCheckOutcome check = _envelope.Check(path, PathAccessLevel.Write);
         if (check != GatePathCheckOutcome.Permitted)
             return MapCheckOutcomeToResult(check);
 
@@ -28,7 +28,7 @@ internal sealed partial class FileSystemAccess
     /// <inheritdoc/>
     public async Task<FSAccessResult> CreateDirectoryAsync(string path, CancellationToken cancellationToken = default)
     {
-        GatePathCheckOutcome check = _envelope.Check(path, GatePathAction.Write);
+        GatePathCheckOutcome check = _envelope.Check(path, PathAccessLevel.Write);
         if (check != GatePathCheckOutcome.Permitted)
             return MapCheckOutcomeToResult(check);
 
@@ -45,7 +45,7 @@ internal sealed partial class FileSystemAccess
 
         foreach (string missingLevel in missing)
         {
-            GatePathCheckOutcome levelCheck = _envelope.Check(missingLevel, GatePathAction.Write);
+            GatePathCheckOutcome levelCheck = _envelope.Check(missingLevel, PathAccessLevel.Write);
             if (levelCheck != GatePathCheckOutcome.Permitted)
                 return MapCheckOutcomeToResult(levelCheck);
         }

@@ -1,3 +1,4 @@
+using Spondere.Abstractions.Tools;
 using Spondere.Client.Configuration;
 using Spondere.Client.Policy;
 using Spondere.Core.Content;
@@ -6,8 +7,9 @@ namespace Spondere.Client.Gate;
 
 /// <summary>The evaluator for resource type Path: everything that touches the filesystem decides here.</summary>
 /// <remarks>
-/// Runs the four-stage pipeline over the paths a call's declarations name. The stages: resolve, permit/deny,
-/// supervision, consume. The path evaluator does not run the consume stage; budget is the Tool evaluator's stage.
+/// Runs the path pipeline over the paths a call's declarations name: resolve, then permit/deny. The path evaluator
+/// runs neither the supervision stage nor the consume stage; supervision belongs to the gate core, and budget is the
+/// Tool evaluator's stage.
 /// <para>
 /// Every declared path is resolved to its canonical form before any rule is read, and the project's rules are
 /// canonicalized once for the whole evaluation. The order then runs per path: the network floor, the zones, the
@@ -45,12 +47,11 @@ internal sealed class PathEvaluator : IGateEvaluator
 
     /// <inheritdoc/>
     /// <remarks>
-    /// The stages run in order: resolve, permit/deny, then supervision. The outcome is the strictest of the stages
-    /// that answered, so a denial survives a supervision requirement. The consume stage does not run.
+    /// The stages run in order: resolve, then permit/deny. The consume stage does not run.
     /// <para>
-    /// On re-evaluation the attached resolution is read first: a deny decision denies, and an approval satisfies the
-    /// supervision requirement. The permit/deny stage always re-evaluates the current policy, so a denial that
-    /// appeared while the hold was open wins over the approval.
+    /// On re-evaluation the attached resolution is read first: a deny decision denies, and an approval folds the Hitl
+    /// cells of the paths that held to allow. The permit/deny stage always re-evaluates the current policy, so a
+    /// denial that appeared while the hold was open wins over the approval.
     /// </para>
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">A declaration names an action the Path vocabulary does not know.</exception>
@@ -67,15 +68,7 @@ internal sealed class PathEvaluator : IGateEvaluator
                 $"The call does not name a path for the declared parameter '{unresolvedParameter}'."));
         }
 
-        GateEvaluatorResult decided = EvaluateAllResolvedPaths(input, resolved);
-
-        if (decided.Outcome != GateEvaluatorOutcome.Permit)
-            return Task.FromResult(decided);
-
-        if (!IsHoldApproved(input.HoldResolution) && SupervisionRequired(input))
-            return Task.FromResult(Hold("The path requires approval."));
-
-        return Task.FromResult(decided);
+        return Task.FromResult(EvaluateAllResolvedPaths(input, resolved));
     }
 
     /// <summary>Resolves every declared path to its canonical form.</summary>
@@ -132,7 +125,7 @@ internal sealed class PathEvaluator : IGateEvaluator
 
         foreach ((ToolParameterDeclaration declaration, string canonicalPath) in resolvedPaths)
         {
-            if (!PathRuleMapper.TryGetStrictestAccessLevel(declaration.Actions, out PathAccessLevel accessLevel))
+            if (!PathRuleMapper.TryGetAccessLevel(declaration.Action!, out PathAccessLevel accessLevel))
             {
                 return Deny(
                     $"The declaration for parameter '{declaration.ParameterName}' names an action the Path vocabulary does not know.");
@@ -151,10 +144,10 @@ internal sealed class PathEvaluator : IGateEvaluator
             PolicyRuleType levelPolicyRule = PathRuleMapper.GetAccessLevelPolicyRule(rule, accessLevel);
 
             if (levelPolicyRule == PolicyRuleType.Deny)
-                return Deny("The path rules deny the path.");
+                return Deny($"The path rules deny the path: {resolvedPaths}");
 
             if (levelPolicyRule == PolicyRuleType.Hitl)
-                return Hold("The path requires approval.");
+                return Hold($"The path requires approval: {resolvedPaths}");
         }
 
         GatePathEnvelope envelope = CompileEnvelope(resolvedPaths, governing, exclusions, denyPatternMatcher);
@@ -170,13 +163,13 @@ internal sealed class PathEvaluator : IGateEvaluator
     /// </remarks>
     /// <param name="input">The request context and the declarations for this resource type.</param>
     /// <param name="resolved">One entry per declaration, each with its canonical path.</param>
-    /// <param name="governing">The rules that govern the call, canonical, with this call's approvals folded in.</param>
+    /// <param name="governingRules">The rules that govern the call, canonical, with this call's approvals folded in.</param>
     /// <param name="protectedZones">The zone regions, canonical.</param>
     /// <param name="denyPatternMatcher">The compiled deny pattern matcher the envelope carries. Cannot be null.</param>
     /// <returns>The compiled envelope. Never null.</returns>
     private GatePathEnvelope CompileEnvelope(
         IReadOnlyList<(ToolParameterDeclaration Declaration, string CanonicalPath)> resolved,
-        IReadOnlyList<PathRule> governing,
+        IReadOnlyList<PathRule> governingRules,
         IReadOnlyList<GateProtectedZone> protectedZones,
         DenyPatternMatcher denyPatternMatcher)
     {
@@ -184,9 +177,7 @@ internal sealed class PathEvaluator : IGateEvaluator
 
         foreach ((ToolParameterDeclaration toolParamDeclaration, string canonicalPath) in resolved)
         {
-            IReadOnlyList<PathRule> rulesFromDeclarations = toolParamDeclaration.PathScope == GatePathScope.Scope
-                ? _ruleMatcher.RulesInScope(governing, canonicalPath)
-                : SingleCoveringRule(governing, canonicalPath);
+            IReadOnlyList<PathRule> rulesFromDeclarations = _ruleMatcher.RulesInScope(governingRules, canonicalPath);
 
             foreach (PathRule rule in rulesFromDeclarations)
                 envelopeRules[rule.Path] = rule;
@@ -204,8 +195,8 @@ internal sealed class PathEvaluator : IGateEvaluator
 
     /// <summary>Folds this call's approvals into the rule cells.</summary>
     /// <remarks>
-    /// An approval covers exactly the paths that produced the hold. Every access level the declaration's actions
-    /// name folds: a cell that reads Hitl is folded to Allow. A cell that reads Deny is never folded: a denial that
+    /// An approval covers exactly the paths that produced the hold. The access level the declaration names folds:
+    /// a cell that reads Hitl is folded to Allow. A cell that reads Deny is never folded: a denial that
     /// appeared while the hold was open wins over the approval. Without an approval the rules are returned unchanged.
     /// </remarks>
     /// <param name="rules">The project's rules, canonical.</param>
@@ -224,9 +215,7 @@ internal sealed class PathEvaluator : IGateEvaluator
 
         foreach ((ToolParameterDeclaration declaration, string canonicalPath) in resolved)
         {
-            List<PathAccessLevel> levels = PathRuleMapper.GetRequiredAccessLevels(declaration.Actions);
-
-            if (levels.Count == 0)
+            if (!PathRuleMapper.TryGetAccessLevel(declaration.Action!, out PathAccessLevel accessLevel))
                 continue;
 
             PathRule? matchedRule = _ruleMatcher.FindMostSpecificRule(rules, canonicalPath);
@@ -236,17 +225,14 @@ internal sealed class PathEvaluator : IGateEvaluator
 
             PathRule stamped = ruleForStampingByPath[matchedRule.Path];
 
-            foreach (PathAccessLevel accessLevel in levels)
-            {
-                if (PathRuleMapper.GetAccessLevelPolicyRule(stamped, accessLevel) != PolicyRuleType.Hitl)
-                    continue;
+            if (PathRuleMapper.GetAccessLevelPolicyRule(stamped, accessLevel) != PolicyRuleType.Hitl)
+                continue;
 
-                stamped = new PathRule(
-                    stamped.Path,
-                    stamped.IncludeSubfolders,
-                    accessLevel == PathAccessLevel.Read ? PolicyRuleType.Allow : stamped.ReadType,
-                    accessLevel == PathAccessLevel.Write ? PolicyRuleType.Allow : stamped.WriteType);
-            }
+            stamped = new PathRule(
+                stamped.Path,
+                stamped.IncludeSubfolders,
+                accessLevel == PathAccessLevel.Read ? PolicyRuleType.Allow : stamped.ReadType,
+                accessLevel == PathAccessLevel.Write ? PolicyRuleType.Allow : stamped.WriteType);
 
             ruleForStampingByPath[matchedRule.Path] = stamped;
         }
@@ -259,41 +245,6 @@ internal sealed class PathEvaluator : IGateEvaluator
     /// <returns>True when the resolution approves this call or the stream.</returns>
     private static bool IsHoldApproved(GateHoldResolution? resolution)
         => resolution?.Decision is GateHoldDecision.Approve or GateHoldDecision.ApproveStream;
-
-    /// <summary>Answers whether policy requires a human resolution for any declared path.</summary>
-    /// <param name="input">The request context and the declarations for this resource type.</param>
-    /// <returns>True when a requirement covers a declared path.</returns>
-    private static bool SupervisionRequired(GateEvaluatorInput input)
-    {
-        foreach (ToolParameterDeclaration declaration in input.Declarations)
-        {
-            if (SupervisionStage(declaration.Resource, declaration.Actions, input.Request.ToolName, input.Policy))
-                return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>Answers whether policy requires a human resolution before the call proceeds.</summary>
-    /// <remarks>
-    /// The one supervision check every evaluator calls, parameterized by the resource, the actions, and the tool
-    /// name. An empty HITL section means no requirement. This method is a placeholder that answers no requirement;
-    /// the shared supervision component replaces it.
-    /// </remarks>
-    /// <param name="resource">The resource type the check runs for.</param>
-    /// <param name="actions">The actions the declaration names for the parameter.</param>
-    /// <param name="toolName">Name of the tool called.</param>
-    /// <param name="policy">The policy bundle the HITL and tool restriction sections are read from.</param>
-    /// <returns>True when a requirement covers the call.</returns>
-    private static bool SupervisionStage(
-        string resource,
-        IReadOnlyList<string> actions,
-        string toolName,
-        PolicyBundle policy)
-    {
-        // placeholder: the shared supervision component answers here
-        return false;
-    }
 
     /// <summary>Finds the one rule that covers a path.</summary>
     /// <param name="rules">The project's rules, canonical.</param>

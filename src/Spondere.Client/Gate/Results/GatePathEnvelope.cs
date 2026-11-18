@@ -67,10 +67,9 @@ internal sealed class GatePathEnvelope
     /// path it reaches. The checks run in order, and the first one that match decide the check outcome.
     /// </remarks>
     /// <param name="path">The path being touched.</param>
-    /// <param name="gatePathAction">The action the touch performs.</param>
+    /// <param name="pathAccessLevel">The access level the touch carries.</param>
     /// <returns>Permitted, or the denial state.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="gatePathAction"/> is a dual-path action.</exception>
-    internal GatePathCheckOutcome Check(string path, GatePathAction gatePathAction)
+    internal GatePathCheckOutcome Check(string path, PathAccessLevel pathAccessLevel)
     {
         string canonicalPath = _canonicalizer.Canonicalize(path);
 
@@ -84,7 +83,7 @@ internal sealed class GatePathEnvelope
         if (rule is null)
             return GatePathCheckOutcome.DeniedByUserPolicy;
 
-        PolicyRuleType cell = PathRuleMapper.GetAccessLevelPolicyRule(rule, PathRuleMapper.ActionToAccessLevel(gatePathAction));
+        PolicyRuleType cell = PathRuleMapper.GetAccessLevelPolicyRule(rule, pathAccessLevel);
 
         return cell == PolicyRuleType.Allow
             ? GatePathCheckOutcome.Permitted

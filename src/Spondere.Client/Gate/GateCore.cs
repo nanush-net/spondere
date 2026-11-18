@@ -1,3 +1,4 @@
+using Spondere.Abstractions.Tools;
 using Spondere.Client.Policy;
 
 namespace Spondere.Client.Gate;
@@ -107,7 +108,7 @@ internal sealed class GateCore : IGate
         foreach (ToolParameterDeclaration declared in declarations)
         {
             // The Tool evaluator runs unconditionally; a Tool declaration in a tool definition is a defect.
-            if (declared.Resource == GateResourceTypes.Tool)
+            if (declared.Resource is null or GateResourceTypes.Tool)
                 continue;
 
             if (!groups.TryGetValue(declared.Resource, out List<ToolParameterDeclaration>? group))
@@ -146,6 +147,8 @@ internal sealed class GateCore : IGate
         IReadOnlyList<GateEvaluatorResult> results = await RunEvaluatorsAsync(
             request, declarationsByResource, user, project, policy, resolution: null, cancellationToken);
 
+        results = ApplySupervision(results, request.ToolName, declarationsByResource, policy, resolution: null);
+
         (GateEvaluatorOutcome outcome, string reason) = PickStrictestOutcome(results);
 
         while (outcome == GateEvaluatorOutcome.Hold)
@@ -157,6 +160,7 @@ internal sealed class GateCore : IGate
 
             results = await RunEvaluatorsAsync(
                 request, declarationsByResource, user, project, policy, resolution, cancellationToken);
+            results = ApplySupervision(results, request.ToolName, declarationsByResource, policy, resolution);
             (outcome, reason) = PickStrictestOutcome(results);
         }
 
@@ -165,14 +169,91 @@ internal sealed class GateCore : IGate
             reason,
             results,
             holdResolution: resolution,
-            envelope: outcome == GateEvaluatorOutcome.Permit ? PickEnvelope(results) : null);
+            envelope: outcome == GateEvaluatorOutcome.Permit ? GetPathEnvelope(results) : null);
     }
 
-    /// <summary>Lifts the compiled path envelope off the evaluator that produced it.</summary>
-    /// <remarks>The envelope travels on every Path-resource permit, so the capability layer applies one object whichever permit kind produced it.</remarks>
+    /// <summary>Applies the supervision stage to the call and files its result into the trail.</summary>
+    /// <remarks>
+    /// Supervision runs once for the whole call, after the evaluators have run and before the cascade reads the trail:
+    /// a requirement is a property of the tool and its declarations, not of one resource type. A requirement the
+    /// call's resolution does not satisfy files a Hold result for the Tool resource, and the cascade picks it up like
+    /// any other hold. An approved call files nothing, so the call proceeds.
+    /// </remarks>
+    /// <param name="results">The trail of the evaluation that just ran.</param>
+    /// <param name="toolName">Name of the tool called.</param>
+    /// <param name="declarationsByResource">The tool's declared parameters, grouped by resource type.</param>
+    /// <param name="policy">The policy bundle gathered for this evaluation.</param>
+    /// <param name="resolution">The hold's resolution on re-evaluation, or null on arrival.</param>
+    /// <returns>The trail with the supervision result filed, or the trail unchanged. Never null.</returns>
+    private static IReadOnlyList<GateEvaluatorResult> ApplySupervision(
+        IReadOnlyList<GateEvaluatorResult> results,
+        string toolName,
+        IReadOnlyDictionary<string, IReadOnlyList<ToolParameterDeclaration>> declarationsByResource,
+        PolicyBundle policy,
+        GateHoldResolution? resolution)
+    {
+        if (resolution?.Decision is GateHoldDecision.Approve or GateHoldDecision.ApproveStream)
+            return results;
+
+        if (!SupervisionRequired(toolName, declarationsByResource, policy))
+            return results;
+
+        List<GateEvaluatorResult> withSupervision = [.. results];
+
+        withSupervision.Add(new GateEvaluatorResult(
+            GateResourceTypes.Tool, GateEvaluatorOutcome.Hold, "The call requires approval."));
+
+        return withSupervision;
+    }
+
+    /// <summary>Answers whether policy requires a human resolution for any declaration of the call.</summary>
+    /// <param name="toolName">Name of the tool called.</param>
+    /// <param name="declarationsByResource">The tool's declared parameters, grouped by resource type.</param>
+    /// <param name="policy">The policy bundle the HITL and tool restriction sections are read from.</param>
+    /// <returns>True when a requirement covers a declaration of the call.</returns>
+    private static bool SupervisionRequired(
+        string toolName,
+        IReadOnlyDictionary<string, IReadOnlyList<ToolParameterDeclaration>> declarationsByResource,
+        PolicyBundle policy)
+    {
+        foreach ((string resource, IReadOnlyList<ToolParameterDeclaration> declarations) in declarationsByResource)
+        {
+            foreach (ToolParameterDeclaration declaration in declarations)
+            {
+                if (declaration.Action != null && SupervisionStage(resource, declaration.Action, toolName, policy))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Answers whether policy requires a human resolution before the call proceeds.</summary>
+    /// <remarks>
+    /// The one supervision check the gate core calls, parameterized by the resource, the action, and the tool name.
+    /// An empty HITL section means no requirement. This method is a placeholder that answers no requirement; the
+    /// shared supervision component replaces it.
+    /// </remarks>
+    /// <param name="resource">The resource type the check runs for.</param>
+    /// <param name="action">The action the declaration names for the parameter.</param>
+    /// <param name="toolName">Name of the tool called.</param>
+    /// <param name="policy">The policy bundle the HITL and tool restriction sections are read from.</param>
+    /// <returns>True when a requirement covers the call.</returns>
+    private static bool SupervisionStage(
+        string resource,
+        string action,
+        string toolName,
+        PolicyBundle policy)
+    {
+        // placeholder: the shared supervision component answers here
+        return false;
+    }
+
+    /// <summary>Gets the compiled path envelope produced by a Path Evaluator from the results.</summary>
+    /// <remarks>Only the Path evaluator carries an envelope. The capability layer receives one object for the call.</remarks>
     /// <param name="results">One result per evaluator run.</param>
-    /// <returns>The Path evaluator's carry, or null when the call carried none. Never null.</returns>
-    private static GatePathEnvelope? PickEnvelope(IReadOnlyList<GateEvaluatorResult> results)
+    /// <returns>The Path evaluator path envelope, or null when the call does not use a path</returns>
+    private static GatePathEnvelope? GetPathEnvelope(IReadOnlyList<GateEvaluatorResult> results)
     {
         foreach (GateEvaluatorResult result in results)
         {

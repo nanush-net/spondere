@@ -4,14 +4,14 @@ using static Spondere.Client.Capabilities.FileSystemAccessHelpers;
 
 namespace Spondere.Client.Capabilities;
 
-// Deletion: the root is checked with Delete, recursive deletes walk permitted children and count user-policy skips.
+// Deletion: the root is checked as a write, recursive deletes walk permitted children and count user-policy skips.
 internal sealed partial class FileSystemAccess
 {
     /// <inheritdoc/>
     public Task<FileSystemTransferResult> DeleteAsync(
         string path, bool recursive = false, CancellationToken cancellationToken = default)
     {
-        GatePathCheckOutcome check = _envelope.Check(path, GatePathAction.Delete);
+        GatePathCheckOutcome check = _envelope.Check(path, PathAccessLevel.Write);
         if (check != GatePathCheckOutcome.Permitted)
             return Task.FromResult(MapCheckOutcomeToResult(
                 check,
@@ -51,7 +51,7 @@ internal sealed partial class FileSystemAccess
 
         foreach (string childPath in Directory.EnumerateFileSystemEntries(directoryPath))
         {
-            GatePathCheckOutcome check = _envelope.Check(childPath, GatePathAction.Delete);
+            GatePathCheckOutcome check = _envelope.Check(childPath, PathAccessLevel.Write);
 
             if (check == GatePathCheckOutcome.Hidden)
                 continue;

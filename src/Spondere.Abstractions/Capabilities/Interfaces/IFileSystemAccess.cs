@@ -96,28 +96,6 @@ public interface IFileSystemAccess : ICapability
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is signalled.</exception>
     Task<FileSystemTransferResult> CopyAsync(
         string fromPath, string toPath, bool recursive = false, CancellationToken cancellationToken = default);
-
-    /// <summary>Packs a file or directory into an archive file; the source stays in place.</summary>
-    /// <param name="path">Path to pack.</param>
-    /// <param name="archivePath">Destination path of the archive file. An existing destination file is overwritten.</param>
-    /// <param name="cancellationToken">Cancels the packing.</param>
-    /// <returns>The outcome.</returns>
-    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is signalled.</exception>
-    Task<FileSystemTransferResult> ArchiveAsync(
-        string path, string archivePath, CancellationToken cancellationToken = default);
-
-    /// <summary>Extracts an archive file under a destination directory.</summary>
-    /// <remarks>
-    /// Each entry name is canonicalized and must resolve under the destination root; an entry that escapes is skipped.
-    /// Entries denied by the user's policy are skipped and counted. Missing destination parents are created.
-    /// </remarks>
-    /// <param name="archivePath">Path of the archive file.</param>
-    /// <param name="destinationPath">Path of the directory the archive extracts under. Created when missing.</param>
-    /// <param name="cancellationToken">Cancels the extraction.</param>
-    /// <returns>The outcome.</returns>
-    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is signalled.</exception>
-    Task<FileSystemTransferResult> ExtractAsync(
-        string archivePath, string destinationPath, CancellationToken cancellationToken = default);
 }
 
 /// <summary>One entry in an enumerated directory, with its stat.</summary>
@@ -213,7 +191,7 @@ public sealed record FSAccessResult<T>
     public required T? Value { get; init; }
 }
 
-/// <summary>The outcome of a move, copy, archive, extract, or delete.</summary>
+/// <summary>The outcome of a move, copy, or delete.</summary>
 public sealed record FileSystemTransferResult
 {
     /// <summary>What the transfer ended as.</summary>

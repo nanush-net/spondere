@@ -3,54 +3,24 @@ using Spondere.Client.Gate;
 
 namespace Spondere.Client.Capabilities;
 
-// Shared statics: the dual-to-single action translation, the check-to-result mapping, the result builders, and the
-// stat utilities every concern uses.
+// Shared statics: the check-to-result mapping, the result builders, and the stat utilities every concern uses.
 internal static class FileSystemAccessHelpers
 {
-    /// <summary>The single actions each dual-path action translates into, source side then destination side.</summary>
+    /// <summary>Checks a move or copy's touched paths; null when the transfer may proceed.</summary>
     /// <remarks>
-    /// A move deletes the source and writes the destination. A copy reads the source and writes the destination. An
-    /// archive reads the source, which stays in place, and writes the destination. The envelope's check takes one
-    /// action, so this table is the only place a dual-path action becomes two single actions.
-    /// </remarks>
-    private static readonly IReadOnlyDictionary<GatePathAction, (GatePathAction Source, GatePathAction Destination)>
-        DualActionTranslation = new Dictionary<GatePathAction, (GatePathAction Source, GatePathAction Destination)>
-        {
-            { GatePathAction.Copy, (GatePathAction.Read, GatePathAction.Write) },
-            { GatePathAction.Move, (GatePathAction.Delete, GatePathAction.Write) },
-            { GatePathAction.Archive, (GatePathAction.Read, GatePathAction.Write) },
-        };
-
-    /// <summary>Translates a dual-path action into the single action each touched side is checked with.</summary>
-    /// <param name="gatePathAction">The dual-path action the transfer performs.</param>
-    /// <returns>The source side's action and the destination side's action.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="gatePathAction"/> is not a dual-path action.</exception>
-    internal static (GatePathAction Source, GatePathAction Destination) Translate(GatePathAction gatePathAction)
-        => DualActionTranslation.TryGetValue(gatePathAction, out (GatePathAction Source, GatePathAction Destination) actions)
-            ? actions
-            : throw new ArgumentOutOfRangeException(
-                nameof(gatePathAction),
-                gatePathAction,
-                "Only a dual-path action translates into two single actions.");
-
-    /// <summary>Checks a move, copy, or archive's touched paths; null when the transfer may proceed.</summary>
-    /// <remarks>
-    /// The transfer action is translated into its two single actions, and each side is checked with its own: the
-    /// source at the source action and the destination at the destination action. A hidden denial is refused as
-    /// absence; a user-policy denial is refused with its reason.
+    /// Each side is checked with its own access level: the source at the source level and the destination at the
+    /// destination level. A hidden denial is refused as absence; a user-policy denial is refused with its reason.
     /// </remarks>
     /// <param name="envelope">The envelope to check against.</param>
     /// <param name="sourcePath">The path being transferred.</param>
+    /// <param name="sourceAccessLevel">The access level the source touch carries.</param>
     /// <param name="destinationPath">The path the transfer produces.</param>
-    /// <param name="gatePathAction">The dual-path action the transfer performs.</param>
+    /// <param name="destinationAccessLevel">The access level the destination touch carries.</param>
     /// <returns>The refusal result when a touched path is absent or denied; null when the transfer may proceed.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="gatePathAction"/> is not a dual-path action.</exception>
     internal static FileSystemTransferResult? TransferCheck(
-        GatePathEnvelope envelope, string sourcePath, string destinationPath, GatePathAction gatePathAction)
+        GatePathEnvelope envelope, string sourcePath, PathAccessLevel sourceAccessLevel, string destinationPath, PathAccessLevel destinationAccessLevel)
     {
-        (GatePathAction sourceAction, GatePathAction destinationAction) = Translate(gatePathAction);
-
-        GatePathCheckOutcome sourceCheck = envelope.Check(sourcePath, sourceAction);
+        GatePathCheckOutcome sourceCheck = envelope.Check(sourcePath, sourceAccessLevel);
 
         if (sourceCheck == GatePathCheckOutcome.Hidden)
             return AbsentTransfer($"Source path '{sourcePath}' does not exist.");
@@ -58,7 +28,7 @@ internal static class FileSystemAccessHelpers
         if (sourceCheck == GatePathCheckOutcome.DeniedByUserPolicy)
             return DeniedTransfer($"Source path '{sourcePath}' was denied by the user's policy.");
 
-        GatePathCheckOutcome destinationCheck = envelope.Check(destinationPath, destinationAction);
+        GatePathCheckOutcome destinationCheck = envelope.Check(destinationPath, destinationAccessLevel);
 
         if (destinationCheck == GatePathCheckOutcome.Hidden)
             return AbsentTransfer($"Destination path '{destinationPath}' does not exist.");

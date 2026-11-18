@@ -11,7 +11,7 @@ internal sealed partial class FileSystemAccess
     public async Task<FSAccessResult<ReadOnlyMemory<byte>>> ReadAsync(
         string path, long offset = -1, long length = -1, CancellationToken cancellationToken = default)
     {
-        GatePathCheckOutcome check = _envelope.Check(path, GatePathAction.Read);
+        GatePathCheckOutcome check = _envelope.Check(path, PathAccessLevel.Read);
         if (check != GatePathCheckOutcome.Permitted)
             return MapCheckOutcomeToResult<ReadOnlyMemory<byte>>(check);
 
@@ -44,7 +44,7 @@ internal sealed partial class FileSystemAccess
     /// <inheritdoc/>
     public Task<FSAccessResult<FileSystemStatResult>> StatAsync(string path, CancellationToken cancellationToken = default)
     {
-        GatePathCheckOutcome check = _envelope.Check(path, GatePathAction.Stat);
+        GatePathCheckOutcome check = _envelope.Check(path, PathAccessLevel.Read);
         if (check != GatePathCheckOutcome.Permitted)
             return Task.FromResult(MapCheckOutcomeToResult<FileSystemStatResult>(check));
 
@@ -57,7 +57,7 @@ internal sealed partial class FileSystemAccess
     /// <inheritdoc/>
     public Task<FSAccessResult<bool>> ExistsAsync(string path, CancellationToken cancellationToken = default)
     {
-        GatePathCheckOutcome check = _envelope.Check(path, GatePathAction.Exists);
+        GatePathCheckOutcome check = _envelope.Check(path, PathAccessLevel.Read);
         if (check != GatePathCheckOutcome.Permitted)
             return Task.FromResult(MapCheckOutcomeToResult<bool>(check));
 

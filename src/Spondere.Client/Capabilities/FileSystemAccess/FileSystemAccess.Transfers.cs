@@ -10,7 +10,7 @@ internal sealed partial class FileSystemAccess
     /// <inheritdoc/>
     public Task<FileSystemTransferResult> MoveAsync(string fromPath, string toPath, CancellationToken cancellationToken = default)
     {
-        FileSystemTransferResult? refusal = TransferCheck(_envelope, fromPath, toPath, GatePathAction.Move);
+        FileSystemTransferResult? refusal = TransferCheck(_envelope, fromPath, PathAccessLevel.Write, toPath, PathAccessLevel.Write);
         if (refusal is not null)
             return Task.FromResult(refusal);
 
@@ -29,7 +29,7 @@ internal sealed partial class FileSystemAccess
     public Task<FileSystemTransferResult> CopyAsync(
         string fromPath, string toPath, bool recursive = false, CancellationToken cancellationToken = default)
     {
-        FileSystemTransferResult? refusal = TransferCheck(_envelope, fromPath, toPath, GatePathAction.Copy);
+        FileSystemTransferResult? refusal = TransferCheck(_envelope, fromPath, PathAccessLevel.Read, toPath, PathAccessLevel.Write);
         if (refusal is not null)
             return Task.FromResult(refusal);
 
@@ -61,19 +61,16 @@ internal sealed partial class FileSystemAccess
     /// <returns>How many entries the user's policy skipped.</returns>
     private int CopyDirectory(string sourcePath, string destinationPath)
     {
-        if (_envelope.Check(destinationPath, GatePathAction.Write) != GatePathCheckOutcome.Permitted)
+        if (_envelope.Check(destinationPath, PathAccessLevel.Write) != GatePathCheckOutcome.Permitted)
             return 0;
 
         Directory.CreateDirectory(destinationPath);
 
         int skipped = 0;
 
-        // A copy's source side is a read: the envelope's check takes one action, so the dual action is translated here.
-        (GatePathAction sourceAction, _) = Translate(GatePathAction.Copy);
-
         foreach (string childPath in Directory.EnumerateFileSystemEntries(sourcePath))
         {
-            GatePathCheckOutcome check = _envelope.Check(childPath, sourceAction);
+            GatePathCheckOutcome check = _envelope.Check(childPath, PathAccessLevel.Read);
 
             if (check == GatePathCheckOutcome.Hidden)
                 continue;
@@ -88,7 +85,7 @@ internal sealed partial class FileSystemAccess
 
             if (Directory.Exists(childPath))
             {
-                int destinationDenied = _envelope.Check(childDestination, GatePathAction.Write) != GatePathCheckOutcome.Permitted ? 1 : 0;
+                int destinationDenied = _envelope.Check(childDestination, PathAccessLevel.Write) != GatePathCheckOutcome.Permitted ? 1 : 0;
 
                 skipped += destinationDenied;
                 skipped += CopyDirectory(childPath, childDestination);

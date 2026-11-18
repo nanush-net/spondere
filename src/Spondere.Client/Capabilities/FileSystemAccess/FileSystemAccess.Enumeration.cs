@@ -4,7 +4,7 @@ using static Spondere.Client.Capabilities.FileSystemAccessHelpers;
 
 namespace Spondere.Client.Capabilities;
 
-// Multi-touch listing: the root is checked with List, every entry with Stat, user-policy denials are counted.
+// Multi-touch listing: the root and every entry are checked as reads, user-policy denials are counted.
 internal sealed partial class FileSystemAccess
 {
     /// <inheritdoc/>
@@ -14,7 +14,7 @@ internal sealed partial class FileSystemAccess
         EnumerationOptions options,
         CancellationToken cancellationToken = default)
     {
-        GatePathCheckOutcome check = _envelope.Check(path, GatePathAction.List);
+        GatePathCheckOutcome check = _envelope.Check(path, PathAccessLevel.Read);
         if (check != GatePathCheckOutcome.Permitted)
             return Task.FromResult(MapCheckOutcomeToResult<IReadOnlyList<FileSystemEntry>>(check));
 
@@ -30,7 +30,7 @@ internal sealed partial class FileSystemAccess
         // effect, not in the walk. Revisit when the path evaluator's envelope semantics land.
         foreach (string entryPath in Directory.EnumerateFileSystemEntries(path, searchPattern ?? "*", options))
         {
-            GatePathCheckOutcome entryCheck = _envelope.Check(entryPath, GatePathAction.Stat);
+            GatePathCheckOutcome entryCheck = _envelope.Check(entryPath, PathAccessLevel.Read);
 
             if (entryCheck == GatePathCheckOutcome.Hidden)
                 continue;

@@ -1,11 +1,11 @@
 namespace Spondere.Client.Gate;
 
-/// <summary>The two access levels, Read & Write.</summary>
+/// <summary>The two access levels a path touch carries: Read and Write.</summary>
 internal enum PathAccessLevel
 {
-    /// <summary>The read axis: the read, list, stat, and exists actions.</summary>
+    /// <summary>Any action that leaves the target unchanged.</summary>
     Read,
 
-    /// <summary>The write axis: the write and delete actions.</summary>
+    /// <summary>Any action that changes the target.</summary>
     Write,
 }
