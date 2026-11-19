@@ -1,6 +1,6 @@
 import { CollapsibleChip } from "../ui/CollapsibleChip";
 import { Tooltip } from "../ui/Tooltip";
-import { EventDataView, readContentRef } from "./EventDataView";
+import { EventDataView } from "./EventDataView";
 import { ContentRefValue } from "./ContentRefValue";
 import { formatMessageTime } from "../chat/formatTime";
 import { readStringField } from "../../types/fieldAccess";
@@ -34,10 +34,10 @@ export function EventRow({ item, nodeNames }: EventRowProps) {
   const runId = readStringField(item, "run_id");
   const loopContext = readStringField(item, "loop_context");
   const data = readStringField(item, "data") ?? null;
+  const contentRef = readStringField(item, "content_ref") ?? null;
 
   const outcome = readOutcome(type, data);
   const nodeName = nodeId ? nodeNames.get(nodeId) : undefined;
-  const contentRef = readContentRef(data);
 
   const header = (
     <>

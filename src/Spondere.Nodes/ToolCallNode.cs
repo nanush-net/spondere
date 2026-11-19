@@ -67,8 +67,7 @@ public sealed class ToolCallNode : INode
                 SemanticEventTypes.ToolCallCompleted,
                 new Dictionary<string, object?>
                 {
-                    ["outcome"] = callResult.Outcome,
-                    [EventDataFields.ContentRef] = contentRef
+                    ["outcome"] = callResult.Outcome
                 },
                 contentRef,
                 contentBytes,

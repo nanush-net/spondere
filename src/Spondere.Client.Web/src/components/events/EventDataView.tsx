@@ -1,32 +1,11 @@
 import { useMemo } from "react";
-import { ContentRefValue } from "./ContentRefValue";
-
-// The payload field that names content in the content store.
-const CONTENT_REF_FIELD = "content_ref";
-
-// The content reference an event's payload carries, or null when it carries none.
-// The row shows it on its collapsed line and the body shows it among the fields,
-// so both read it from here rather than each parsing the payload its own way.
-export function readContentRef(dataJson: string | null): string | null {
-  const entries = parsePayload(dataJson);
-  if (entries === null) return null;
-
-  for (const [key, value] of entries) {
-    if (key === CONTENT_REF_FIELD && typeof value === "string" && value.length > 0) {
-      return value;
-    }
-  }
-
-  return null;
-}
 
 // The event's payload, rendered as key and value rows. The payload arrives as
 // JSON text, so one parser covers every event type, including a type a node
 // defines after this pane was written - the pane never enumerates event types.
 //
-// A content reference renders as a hover card. Every other value renders as its
-// text; a nested object or array is shown as JSON, which is what a config
-// change's old and new values are.
+// A value renders as its text; a nested object or array is shown as JSON, which
+// is what a config change's old and new values are.
 export function EventDataView({ dataJson }: { dataJson: string | null }) {
   const entries = useMemo(() => parsePayload(dataJson), [dataJson]);
 
@@ -43,13 +22,7 @@ export function EventDataView({ dataJson }: { dataJson: string | null }) {
       {entries.map(([key, value]) => (
         <div className="event-data-row" key={key}>
           <dt className="event-data-key">{key}</dt>
-          <dd className="event-data-value">
-            {key === CONTENT_REF_FIELD && typeof value === "string" ? (
-              <ContentRefValue contentRef={value} />
-            ) : (
-              formatValue(value)
-            )}
-          </dd>
+          <dd className="event-data-value">{formatValue(value)}</dd>
         </div>
       ))}
     </dl>

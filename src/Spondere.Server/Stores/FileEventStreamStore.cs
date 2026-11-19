@@ -40,6 +40,7 @@ internal sealed class FileEventStreamStore : IEventStreamStore
     /// <param name="projectRef">Id of the project the stream was created in.</param>
     /// <param name="cancellationToken">Cancels the initialization.</param>
     internal async Task InitializeAsync(
+        string streamId,
         string instanceRef,
         string projectRef,
         CancellationToken cancellationToken)
@@ -62,7 +63,7 @@ internal sealed class FileEventStreamStore : IEventStreamStore
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
 
             long birthSeq = await _sequencer.Next(cancellationToken);
-            EventEnvelope streamCreated = CreateStreamCreatedEnvelope(birthSeq, instanceRef, projectRef);
+            EventEnvelope streamCreated = CreateStreamCreatedEnvelope(birthSeq, streamId, instanceRef, projectRef);
 
             await using FileStream file = new(FilePath, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
             await using StreamWriter writer = new(file);
@@ -244,10 +245,11 @@ internal sealed class FileEventStreamStore : IEventStreamStore
     /// birth record names both.
     /// </remarks>
     /// <param name="seq">Sequence number to record on the event.</param>
+    /// <param name="streamId"></param>
     /// <param name="instanceRef">Id of the instance the stream was created from.</param>
     /// <param name="projectRef">Id of the project the stream was created in.</param>
     /// <returns>The stream-created event. Never null.</returns>
-    private static EventEnvelope CreateStreamCreatedEnvelope(long seq, string instanceRef, string projectRef) => WithSeq(
+    private static EventEnvelope CreateStreamCreatedEnvelope(long seq, string streamId, string instanceRef, string projectRef) => WithSeq(
         new EventEnvelope(
             type: StructuralEventTypes.StreamCreated,
             schemaVersion: EventEnvelope.CurrentSchemaVersion,
@@ -259,10 +261,12 @@ internal sealed class FileEventStreamStore : IEventStreamStore
             loopContext: null,
             seq: null,
             data: new StreamCreatedData(
+                streamId:  streamId,
                 instanceRef: instanceRef,
                 projectRef: projectRef,
                 archetypeHash: null,
-                configHash: null)),
+                configHash: null),
+            contentRef: null),
         seq: seq);
 
     /// <summary>Returns a copy of an envelope with a sequence number.</summary>
@@ -279,7 +283,8 @@ internal sealed class FileEventStreamStore : IEventStreamStore
         nodeType: envelope.NodeType,
         loopContext: envelope.LoopContext,
         seq: seq,
-        data: envelope.Data);
+        data: envelope.Data,
+        contentRef: envelope.ContentRef);
 
     private static async Task WriteEnvelopeAsync(StreamWriter writer, EventEnvelope envelope, CancellationToken cancellationToken)
     {

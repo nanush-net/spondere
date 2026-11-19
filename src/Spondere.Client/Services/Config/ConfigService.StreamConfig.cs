@@ -6,6 +6,8 @@ using Spondere.Core.Entities;
 
 namespace Spondere.Client.Services.Config;
 
+using EDF = Spondere.Abstractions.Events.EventDataFields;
+
 public sealed partial class ConfigService // Stream Config
 {
     /// <summary>Records a config override on to the Event Stream.</summary>
@@ -40,13 +42,14 @@ public sealed partial class ConfigService // Stream Config
             nodeType: null,
             loopContext: null,
             seq: null,
-            data: new
+            data: new Dictionary<string, object?>()
             {
-                config_key = configKey,
-                old_value = oldValue,
-                new_value = newValue,
-                source = source?.ToString()
-            });
+                [EDF.ConfigKey] = configKey,
+                [EDF.OldValue] = oldValue,
+                [EDF.NewValue] = newValue,
+                [EDF.Source] = source?.ToString()
+            },
+            contentRef: null);
 
         await _busRegistry.GetOrCreate(eventStreamId).AppendAsync(envelope, cancellationToken);
         _logger.LogInformation("Applied config override {ConfigKey} to stream {EventStreamId}", configKey, eventStreamId);

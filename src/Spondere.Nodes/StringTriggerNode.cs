@@ -40,10 +40,7 @@ public sealed class StringTriggerNode : INode
         byte[] contentBytes = Encoding.UTF8.GetBytes(stringValue.Text);
         string contentRef = ContentHasher.ComputeHash(contentBytes);
 
-        Dictionary<string, object?> eventData = new()
-        {
-            [EventDataFields.ContentRef] = contentRef,
-        };
+        Dictionary<string, object?> eventData = new();
 
         if (context.TriggerKey is { } triggerKey)
             eventData[EventDataFields.TriggerKey] = triggerKey;

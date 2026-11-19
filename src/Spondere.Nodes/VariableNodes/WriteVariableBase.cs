@@ -62,7 +62,6 @@ public abstract class WriteVariableBase : INode
             {
                 [EventDataFields.VariableId] = variable.VariableId,
                 [EventDataFields.VariableName] = variable.Text,
-                [EventDataFields.ContentRef] = contentRef,
             },
             contentRef,
             content,

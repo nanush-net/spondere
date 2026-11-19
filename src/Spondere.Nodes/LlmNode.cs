@@ -142,7 +142,6 @@ public sealed class LlmNode : INode
             new Dictionary<string, object?>
             {
                 ["model"] = model,
-                [EventDataFields.ContentRef] = contentRef,
             },
             contentRef,
             contentBytes,
@@ -159,7 +158,6 @@ public sealed class LlmNode : INode
             new Dictionary<string, object?>
             {
                 ["model"] = model,
-                [EventDataFields.ContentRef] = contentRef,
             },
             contentRef,
             contentBytes,
@@ -197,7 +195,7 @@ public sealed class LlmNode : INode
 
         await context.EventEmitter.EmitAsync(
             eventType,
-            new Dictionary<string, object?> { [EventDataFields.ContentRef] = contentRef },
+            new Dictionary<string, object?>(),
             contentRef,
             bytes,
             CancellationToken.None);

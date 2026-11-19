@@ -7,7 +7,8 @@ namespace Spondere.Client.Engine.Runtime;
 /// <summary>Emits a node's semantic events onto the run's stream.</summary>
 /// <remarks>
 /// Wraps each event in an envelope carrying the run and node identity, then appends it to the event sink.
-/// When content is supplied alongside its reference, the content is stored before the event is appended.
+/// When content is supplied alongside its reference, the content is stored before the event is appended, and
+/// the reference rides the envelope as the event's content pointer.
 /// Every event carries the node's loop context, so a node's semantic events are stamped exactly as its
 /// structural events are.
 /// </remarks>
@@ -63,7 +64,8 @@ internal sealed class EventEmitter : IEventEmitter
             nodeType: _nodeType,
             loopContext: _loopContext,
             seq: null,
-            data: data ?? new { });
+            data: data ?? new { },
+            contentRef: contentRef);
 
         await _eventSink.AppendAsync(envelope, cancellationToken);
     }

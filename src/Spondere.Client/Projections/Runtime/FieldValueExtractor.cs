@@ -102,6 +102,7 @@ internal static class FieldValueExtractor
             "node_type" => envelope.NodeType,
             "loop_context" => ExtractLoopContext(envelope),
             "seq" => envelope.Seq?.ToString(),
+            "content_ref" => envelope.ContentRef,
             _ => null,
         };
     }

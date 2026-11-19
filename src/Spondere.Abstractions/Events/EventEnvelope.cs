@@ -46,6 +46,14 @@ public sealed record EventEnvelope
     /// <value>The payload object, or null when the event carries none.</value>
     public object? Data { get; }
 
+    /// <summary>The content the event carries.</summary>
+    /// <remarks>
+    /// The reference names content in the content store, which is content-addressed, so the reference is the
+    /// pointer and the bytes live elsewhere. An event that carries no content has null.
+    /// </remarks>
+    /// <value>The content reference, or null when the event carries no content.</value>
+    public string? ContentRef { get; }
+
     /// <summary>Creates an event envelope.</summary>
     /// <param name="type">Event type name.</param>
     /// <param name="schemaVersion">Schema version of the payload.</param>
@@ -57,6 +65,7 @@ public sealed record EventEnvelope
     /// <param name="loopContext">Nested loop context, or null.</param>
     /// <param name="seq">Position on the stream, or null.</param>
     /// <param name="data">Event payload, or null.</param>
+    /// <param name="contentRef">Content the event carries, or null.</param>
     public EventEnvelope(
         string type,
         int schemaVersion,
@@ -67,7 +76,8 @@ public sealed record EventEnvelope
         string? nodeType,
         IReadOnlyList<LoopContextEntry>? loopContext,
         long? seq,
-        object? data)
+        object? data,
+        string? contentRef)
     {
         Type = type;
         SchemaVersion = schemaVersion;
@@ -79,6 +89,7 @@ public sealed record EventEnvelope
         LoopContext = loopContext;
         Seq = seq;
         Data = data;
+        ContentRef = contentRef;
     }
 
     /// <summary>The schema version current emitters write.</summary>

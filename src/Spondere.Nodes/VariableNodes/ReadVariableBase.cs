@@ -99,9 +99,8 @@ public abstract class ReadVariableBase : EventStreamReaderNode
                 [EventDataFields.VariableId] = variable.VariableId,
                 [EventDataFields.VariableName] = variable.Text,
                 [EventDataFields.VariableSeq] = lastWrite.Seq,
-                [EventDataFields.ContentRef] = contentRef,
             },
-            null,
+            contentRef,
             null,
             cancellationToken);
 

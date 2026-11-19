@@ -15,7 +15,9 @@ namespace Spondere.Server.Stores;
 /// </remarks>
 internal static class ContentDeduction
 {
-    private const string ContentRefField = $"\"{EventDataFields.ContentRef}\":\"";
+    /// <summary>The serialized content ref field, as the shared JSON profile writes it.</summary>
+    /// <remarks>The envelope carries the reference and the snake-case profile writes it under this name.</remarks>
+    private const string ContentRefField = "\"content_ref\":\"";
 
     /// <summary>Reads every content ref one tape carries.</summary>
     /// <remarks>A missing tape holds no refs, so a stream whose tape never landed contributes nothing.</remarks>

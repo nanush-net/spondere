@@ -10,9 +10,6 @@ namespace Spondere.Abstractions.Events;
 /// </remarks>
 public static class EventDataFields
 {
-    /// <summary>The content reference field on a content-bearing event's payload.</summary>
-    public const string ContentRef = "content_ref";
-
     /// <summary>The variable id field on a variable event's payload.</summary>
     /// <remarks>
     /// Carries the id of the variable declaration the node referenced. The read's event filter matches by event
@@ -42,4 +39,17 @@ public static class EventDataFields
     /// Absent when the trigger was not activated by a control.
     /// </remarks>
     public const string TriggerKey = "trigger_key";
+
+    /// <summary>The terminal status field on a node-completed event's payload.</summary>
+    /// <remarks>
+    /// Carries the node's outcome, written by the engine as its node-completed payload record. A projection
+    /// rule reads it to select the failed nodes, so the writer's typed field and the reader's payload name
+    /// share this one source.
+    /// </remarks>
+    public const string Status = "status";
+
+    public const string OldValue = "old_value";
+    public const string NewValue = "new_value";
+    public const string ConfigKey = "config_key";
+    public const string Source = "source";
 }

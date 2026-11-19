@@ -87,13 +87,13 @@ public abstract class EventStreamReaderNode : INode
                 ? element.GetString()
                 : null;
 
-    /// <summary>Reads the content reference off an event's payload.</summary>
+    /// <summary>Reads the content reference off an event.</summary>
     /// <param name="envelope">The event to read.</param>
     /// <param name="contentRef">The event's content reference. Empty when the event carries no content.</param>
     /// <returns>True when the event carries a non-empty content reference; false otherwise.</returns>
     protected static bool TryGetContentRef(EventEnvelope envelope, out string contentRef)
     {
-        contentRef = ReadEnvelopeDataField(envelope, EventDataFields.ContentRef) ?? string.Empty;
+        contentRef = envelope.ContentRef ?? string.Empty;
         return contentRef.Length > 0;
     }
 }

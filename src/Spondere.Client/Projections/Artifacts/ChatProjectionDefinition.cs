@@ -1,10 +1,6 @@
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Projections;
 using Spondere.Abstractions.Types.Resources;
-using Spondere.Core.Events;
-
-// Alias for brevity: the data field constants are used throughout the reducer rules.
-using EDF = Spondere.Abstractions.Events.EventDataFields;
 
 namespace Spondere.Client.Projections;
 
@@ -122,7 +118,7 @@ internal static class ChatProjectionDefinition
                     [
                         new FieldMapping("seq", ValueSource.EventEnvelopeField, sourceFieldName: "seq"),
                         new FieldMapping("timestamp", ValueSource.EventEnvelopeField, sourceFieldName: "timestamp"),
-                        new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: EDF.ContentRef),
+                        new FieldMapping("content_ref", ValueSource.EventEnvelopeField, sourceFieldName: "content_ref"),
                         new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
                         new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
                     ])),
@@ -164,7 +160,7 @@ internal static class ChatProjectionDefinition
                     setFields:
                     [
                         new FieldMapping("status", literalValue: "Final"),
-                        new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: EDF.ContentRef),
+                        new FieldMapping("content_ref", ValueSource.EventEnvelopeField, sourceFieldName: "content_ref"),
                     ])),
 
             new ReducerRule(
@@ -223,7 +219,7 @@ internal static class ChatProjectionDefinition
                 [
                     new FilterCondition(FilterType.EventType, StructuralEventTypes.NodeCompleted),
                     new FilterCondition(FilterType.NodeType, "LlmNode"),
-                    new FilterCondition(FilterType.EventDataField, "failed", eventDataFieldName: "status"),
+                    new FilterCondition(FilterType.EventDataField, "failed", eventDataFieldName: EventDataFields.Status),
                 ],
                 action: new RuleAction(
                     RuleActionType.Update,
@@ -244,7 +240,7 @@ internal static class ChatProjectionDefinition
                 [
                     new FilterCondition(FilterType.EventType, StructuralEventTypes.NodeCompleted),
                     new FilterCondition(FilterType.NodeType, "LlmNode"),
-                    new FilterCondition(FilterType.EventDataField, "failed", eventDataFieldName: "status"),
+                    new FilterCondition(FilterType.EventDataField, "failed", eventDataFieldName: EventDataFields.Status),
                 ],
                 action: new RuleAction(
                     RuleActionType.Update,
@@ -279,7 +275,7 @@ internal static class ChatProjectionDefinition
                         new FieldMapping("seq", ValueSource.EventEnvelopeField, sourceFieldName: "seq"),
                         new FieldMapping("timestamp", ValueSource.EventEnvelopeField, sourceFieldName: "timestamp"),
                         new FieldMapping("status", literalValue: "Final"),
-                        new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: EDF.ContentRef),
+                        new FieldMapping("content_ref", ValueSource.EventEnvelopeField, sourceFieldName: "content_ref"),
                     ])),
 
             new ReducerRule(
@@ -299,7 +295,7 @@ internal static class ChatProjectionDefinition
                     ],
                     setFields:
                     [
-                        new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: EDF.ContentRef),
+                        new FieldMapping("content_ref", ValueSource.EventEnvelopeField, sourceFieldName: "content_ref"),
                     ])),
 
             new ReducerRule(
@@ -319,7 +315,7 @@ internal static class ChatProjectionDefinition
                     setFields:
                     [
                         new FieldMapping("status", literalValue: "Streaming"),
-                        new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: EDF.ContentRef),
+                        new FieldMapping("content_ref", ValueSource.EventEnvelopeField, sourceFieldName: "content_ref"),
                     ])),
         ];
 

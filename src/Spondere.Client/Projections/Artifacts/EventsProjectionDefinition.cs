@@ -49,6 +49,7 @@ internal static class EventsProjectionDefinition
                     new FieldDef("node_type", FieldType.String),
                     new FieldDef("run_id", FieldType.String),
                     new FieldDef("loop_context", FieldType.LoopContext),
+                    new FieldDef("content_ref", FieldType.ContentRef),
                     new FieldDef("data", FieldType.String),
                 ]),
             ]);
@@ -73,6 +74,7 @@ internal static class EventsProjectionDefinition
                         new FieldMapping("node_type", ValueSource.EventEnvelopeField, sourceFieldName: "node_type"),
                         new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
                         new FieldMapping("loop_context", ValueSource.EventEnvelopeField, sourceFieldName: "loop_context"),
+                        new FieldMapping("content_ref", ValueSource.EventEnvelopeField, sourceFieldName: "content_ref"),
                         new FieldMapping("data", ValueSource.EventData),
                     ])),
         ];

@@ -64,7 +64,7 @@ internal sealed class EventStreamService
         try
         {
             FileEventStreamStore tapeStore = GetOrAddTapeStore(userId, eventStreamId);
-            await tapeStore.InitializeAsync(instanceRef, projectRef, cancellationToken);
+            await tapeStore.InitializeAsync(eventStreamId, instanceRef, projectRef, cancellationToken);
         }
         catch (Exception ex)
         {
