@@ -136,7 +136,7 @@ public sealed class LlmNode : INode
 
     private static async Task EmitContentPartEvent(string semanticEvent, INodeContext context, string content, string model, CancellationToken cancellationToken)
     {
-        var (contentBytes, contentRef) = GetContentBytesAndRef(content);
+        var (contentBytes, contentRef) = NodeUtils.GetContentBytesAndRef(content);
         await context.EventEmitter.EmitAsync(
             semanticEvent,
             new Dictionary<string, object?>
@@ -152,7 +152,7 @@ public sealed class LlmNode : INode
     private static async Task EmitToolCallEvent(INodeContext context, ToolCall toolCall, string model, CancellationToken cancellationToken)
     {
         string content = JsonSerializer.Serialize(toolCall, SpondereJson.Options);
-        var (contentBytes, contentRef) = GetContentBytesAndRef(content);
+        var (contentBytes, contentRef) = NodeUtils.GetContentBytesAndRef(content);
 
         await context.EventEmitter.EmitAsync(
             SemanticEventTypes.ToolCallRequested,
@@ -193,7 +193,7 @@ public sealed class LlmNode : INode
     /// <param name="text">Channel text. Must be non-empty.</param>
     private static async Task EmitPartialAsync(INodeContext context, string eventType, string text)
     {
-        var (bytes, contentRef) = GetContentBytesAndRef(text);
+        var (bytes, contentRef) = NodeUtils.GetContentBytesAndRef(text);
 
         await context.EventEmitter.EmitAsync(
             eventType,
@@ -202,12 +202,4 @@ public sealed class LlmNode : INode
             bytes,
             CancellationToken.None);
     }
-
-    private static (byte[], string) GetContentBytesAndRef(string content)
-    {
-        byte[] bytes = Encoding.UTF8.GetBytes(content);
-        string contentRef = ContentHasher.ComputeHash(bytes);
-        return (bytes, contentRef);
-    }
-
 }

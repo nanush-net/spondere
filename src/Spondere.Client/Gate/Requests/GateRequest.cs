@@ -13,12 +13,13 @@ internal sealed class GateRequest
     /// <param name="toolName">Name of the tool called, verbatim.</param>
     /// <param name="arguments">Argument values, verbatim.</param>
     /// <param name="context">Stream, run, node, and loop context attached by the tool execution node.</param>
-    internal GateRequest(string toolName, IReadOnlyDictionary<string, object?> arguments, GateCallContext context)
+    /// <param name="streamId">The ID of the stream the call belongs to</param>
+    internal GateRequest(string toolName, IReadOnlyDictionary<string, object?> arguments, string streamId)
     {
         RequestId = Guid.CreateVersion7();
         ToolName = toolName;
         Arguments = arguments;
-        Context = context;
+        StreamId = streamId;
     }
 
     /// <summary>Id minted at submission; correlates the hold, the resolution, and the events.</summary>
@@ -30,6 +31,6 @@ internal sealed class GateRequest
     /// <summary>Argument value for each declared parameters</summary>
     internal IReadOnlyDictionary<string, object?> Arguments { get; }
 
-    /// <summary>Stream, run, node, and loop context attached by the node.</summary>
-    internal GateCallContext Context { get; }
+    ///<summary>The ID of the stream the call belongs to</summary>
+    internal string StreamId { get; }
 }

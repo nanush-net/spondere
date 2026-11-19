@@ -38,6 +38,9 @@ public static class SemanticEventTypes
     /// <remarks>Carries the variable name, the sequence number of the write that was read, and the content reference that was read.</remarks>
     public const string VariableRead = "Spondere.VariableRead";
 
+    /// <summary>Emitted when a tool is held for supervision approval.</summary>
+    public const string GateHeld =  "Spondere.GateHold";
+
     /// <summary>Emitted when a tool call is requested by the LLM.</summary>
     /// <remarks>Dormant: no tool nodes exist yet. Declared so the extractor's item mapping has one source when tool extraction lands.</remarks>
     public const string ToolCallRequested = "Spondere.ToolCallRequested";

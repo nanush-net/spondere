@@ -1,0 +1,82 @@
+using Spondere.Abstractions.Capabilities;
+using Spondere.Abstractions.Capabilities.ToolCalls;
+using Spondere.Abstractions.Capabilities.Interfaces;
+using Spondere.Abstractions.Events;
+using Spondere.Abstractions.Inference;
+using Spondere.Abstractions.Nodes;
+using Spondere.Abstractions.Ports;
+using Spondere.Abstractions.Types.Resources;
+
+namespace Spondere.Nodes;
+
+public sealed class ToolCallNode : INode
+{
+    public static readonly InputPort<InferenceResult> InferenceResult = new ("inference_result", tooltip: "The inference result the node needs in order to parse and dispatch tool calls");
+    public static readonly OutputPort<BoolFlag> HasToolCalls = new ("has_tool_calls", tooltip: "Output `true` when the inference result contains a tool call");
+
+    public NodeDescriptor Descriptor { get; } =
+        new(
+            NodeVersion: 1,
+            Category: "Spondere",
+            Description: "Tool calling node, parses and pass tool calls to the gate for execution",
+            InputPorts: [InferenceResult.ToDescriptor()],
+            OutputPorts: [HasToolCalls.ToDescriptor()],
+            EmittedEvents: [SemanticEventTypes.Describe(SemanticEventTypes.ToolCallCompleted)],
+            Capabilities: Capability.Use<IRunControl, IToolExecutionGate>()
+        );
+
+    public NodeDefaults? Defaults => null;
+
+    public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
+    {
+        var reader = this.ReadInputs(context)
+            .Get(InferenceResult, out InferenceResult inferenceResult);
+
+        if (reader.Fail is { } fail)
+            return fail;
+
+        IRunControl? runControl = context.GetCapability<IRunControl>();
+        if (runControl == null) return NodeResult.Fail("Could not get the `Run Control` capability");
+
+        IToolExecutionGate? toolExecutionGate = context.GetCapability<IToolExecutionGate>();
+        if (toolExecutionGate == null) return NodeResult.Fail("Could not get the `Tool Execution Gate` capability");
+
+        var toolCallRequests = inferenceResult.Parts.Where(p => p.Kind == InferencePartKind.ToolCall).Cast<ToolCall>().ToList();
+
+        foreach (var toolCallRequest in toolCallRequests)
+        {
+            ToolCallGateRequest gateRequest = new ()
+            {
+                ToolName = toolCallRequest.Name,
+                Arguments = toolCallRequest.Arguments,
+                StreamId = context.StreamId
+            };
+
+            ToolCallGateResult callResult =
+                await toolExecutionGate.RequestToolCallAsync(gateRequest, context.EventEmitter, cancellationToken);
+
+            var (contentBytes, contentRef) = NodeUtils.GetContentBytesAndRef(callResult.ToolCallResult);
+
+            if (callResult.Outcome == ToolCallOutcome.EndRun)
+            {
+                runControl.Stop("User requested end of turn at a tool call gate approval.");
+                break;
+            }
+
+            await context.EventEmitter.EmitAsync(
+                SemanticEventTypes.ToolCallCompleted,
+                new Dictionary<string, object?>
+                {
+                    ["outcome"] = callResult.Outcome,
+                    [EventDataFields.ContentRef] = contentRef
+                },
+                contentRef,
+                contentBytes,
+                cancellationToken);
+
+        }
+
+        bool hasCalls = toolCallRequests.Count > 0;
+        return NodeResult.SetOutputPort(HasToolCalls, new BoolFlag { Value = hasCalls }).Complete();
+    }
+}

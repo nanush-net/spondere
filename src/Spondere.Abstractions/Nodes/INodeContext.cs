@@ -15,6 +15,9 @@ public interface INodeContext
     /// <summary>The id of the node being executed.</summary>
     string NodeId { get; }
 
+    /// <summary>The ID of the stream the node is running in</summary>
+    string StreamId { get; }
+
     /// <summary>The node's inputs, keyed by port name.</summary>
     /// <value>One entry per port that received a value. Each entry holds the values delivered to the port.</value>
     IReadOnlyDictionary<string, IReadOnlyList<object?>> Inputs { get; }

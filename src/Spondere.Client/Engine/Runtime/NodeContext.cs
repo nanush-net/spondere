@@ -3,38 +3,38 @@ using Spondere.Abstractions.Nodes;
 
 namespace Spondere.Client.Engine.Runtime;
 
-/// <summary>The context one node execution reaches the engine through.</summary>
-/// <remarks>Carries the node's inputs, its value fields, its trigger payload, its loop context, its event emitter, and the capabilities granted to the run.</remarks>
+/// <inheritdoc/>
 internal sealed record NodeContext : INodeContext
 {
-    /// <summary>The id of the node being executed.</summary>
+    /// <inheritdoc/>
     public string NodeId { get; }
 
-    /// <summary>The node's inputs, keyed by port name.</summary>
+    /// <inheritdoc/>
+    public string StreamId { get; }
+
+    /// <inheritdoc/>
     public IReadOnlyDictionary<string, IReadOnlyList<object?>> Inputs { get; }
 
-    /// <summary>The node's value fields, keyed by field name.</summary>
-    /// <value>One entry per value field the node declares that resolved to a value. Empty when the node declares none.</value>
+    /// <inheritdoc/>
     public IReadOnlyDictionary<string, object> ValueFields { get; }
 
-    /// <summary>The payload that triggered the node.</summary>
-    /// <value>The trigger payload, or null when the node was not started by a trigger.</value>
+    /// <inheritdoc/>
     public object? TriggerPayload { get; }
 
-    /// <summary>The semantic key of the trigger activation, or null when the node was not trigger-activated.</summary>
+    /// <inheritdoc/>
     public string? TriggerKey { get; }
 
-    /// <summary>The loop context the node executes in.</summary>
-    /// <value>The enclosing loop iterations outermost first, or null when the node runs outside every loop.</value>
+    /// <inheritdoc/>
     public IReadOnlyList<LoopContextEntry>? LoopContext { get; }
 
-    /// <summary>The emitter for the run's stream.</summary>
+    /// <inheritdoc/>
     public IEventEmitter EventEmitter { get; }
 
     private readonly IReadOnlyDictionary<Type, object> _capabilities;
 
     /// <summary>Creates a node context.</summary>
     /// <param name="nodeId">Id of the node being executed.</param>
+    /// <param name="streamId">The ID of the stream the node is running in</param>
     /// <param name="inputs">Inputs keyed by port name.</param>
     /// <param name="valueFields">Value fields keyed by field name.</param>
     /// <param name="triggerPayload">Payload that triggered the node, or null.</param>
@@ -44,6 +44,7 @@ internal sealed record NodeContext : INodeContext
     /// <param name="capabilities">Granted capabilities, keyed by interface.</param>
     public NodeContext(
         string nodeId,
+        string streamId,
         IReadOnlyDictionary<string, IReadOnlyList<object?>> inputs,
         IReadOnlyDictionary<string, object> valueFields,
         object? triggerPayload,
@@ -53,6 +54,7 @@ internal sealed record NodeContext : INodeContext
         IReadOnlyDictionary<Type, object> capabilities)
     {
         NodeId = nodeId;
+        StreamId = streamId;
         Inputs = inputs;
         ValueFields = valueFields;
         TriggerPayload = triggerPayload;
@@ -62,9 +64,7 @@ internal sealed record NodeContext : INodeContext
         _capabilities = capabilities;
     }
 
-    /// <summary>Resolves a capability granted to the run.</summary>
-    /// <typeparam name="T">The capability interface to resolve.</typeparam>
-    /// <returns>The granted capability, or null when the run did not grant it.</returns>
+    /// <inheritdoc/>
     public T? GetCapability<T>() where T : class =>
         _capabilities.TryGetValue(typeof(T), out object? capability) ? (T)capability : null;
 }

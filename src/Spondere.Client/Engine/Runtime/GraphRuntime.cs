@@ -415,6 +415,7 @@ internal sealed class GraphRuntime : IDisposable
 
         return new NodeContext(
             node.NodeId,
+            _eventStreamId,
             inputs,
             valueFields,
             _triggerPayloads.GetValueOrDefault(node.NodeId),

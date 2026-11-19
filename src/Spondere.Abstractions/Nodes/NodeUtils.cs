@@ -1,12 +1,17 @@
+using System.Text;
+using Spondere.Abstractions.Content;
+
 namespace Spondere.Abstractions.Nodes;
 
-/// <summary>Reads a node's inputs through the node's own declared defaults.</summary>
-/// <remarks>
-/// A node reads the context's inputs through this extension, so an author declares defaults on the node and
-/// never passes them at the read site.
-/// </remarks>
-public static class NodeInputExtensions
+public static class NodeUtils
 {
+    public static (byte[], string) GetContentBytesAndRef(string content)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(content);
+        string contentRef = ContentHasher.ComputeHash(bytes);
+        return (bytes, contentRef);
+    }
+
     /// <summary>Starts a read of the node's inputs.</summary>
     /// <param name="node">The node whose defaults apply to the read.</param>
     /// <param name="context">The node's execution context.</param>

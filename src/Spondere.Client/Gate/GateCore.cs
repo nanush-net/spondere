@@ -1,4 +1,6 @@
+using Spondere.Abstractions.Capabilities.ToolCalls;
 using Spondere.Abstractions.Tools;
+using Spondere.Client.Gate.Results;
 using Spondere.Client.Policy;
 
 namespace Spondere.Client.Gate;
@@ -78,7 +80,7 @@ internal sealed class GateCore : IGate
         if (user is null)
             return DenyNoUser();
 
-        string? project = await _projectId(request.Context.StreamId);
+        string? project = await _projectId(request.StreamId);
         if (project is null)
             return DenyNoProject();
 
@@ -86,7 +88,7 @@ internal sealed class GateCore : IGate
         try
         {
             policy = await _policyProvider.GetPolicyAsync(
-                user.Value, project, request.Context.StreamId, cancellationToken);
+                user.Value, project, request.StreamId, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -415,9 +417,8 @@ internal sealed class GateCore : IGate
     /// <returns>The deny result carrying the end-run signal. Never null.</returns>
     private static GateResult EndRunResult(IReadOnlyList<GateEvaluatorResult> results, GateHoldResolution resolution) =>
         new(
-            GateOutcome.Deny,
+            GateOutcome.EndRun,
             resolution.Message ?? "The run was ended by the user while the call was held.",
             results,
-            endRun: true,
             holdResolution: resolution);
 }
