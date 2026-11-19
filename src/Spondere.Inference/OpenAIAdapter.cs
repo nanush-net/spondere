@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Inference;
 using Microsoft.Extensions.Logging;
+using Spondere.Abstractions.Tools;
 using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Inference;
@@ -80,7 +81,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         if (request.Tools is { } tools && tools.Count > 0)
         {
             JsonArray toolsArray = new();
-            foreach (ToolDefinition tool in tools)
+            foreach (ToolDescriptor tool in tools)
                 toolsArray.Add(SerializeTool(tool));
 
             root["tools"] = toolsArray;
@@ -240,22 +241,62 @@ public sealed class OpenAIAdapter : IInferenceAdapter
 
     /// <summary>Serializes one tool definition as a function the model may call.</summary>
     /// <remarks>The description and the parameter schema are sent only when the definition carries them.</remarks>
-    /// <exception cref="JsonException">The tool's parameter schema is not valid JSON.</exception>
-    private static JsonNode SerializeTool(ToolDefinition tool)
+    private static JsonNode SerializeTool(ToolDescriptor tool)
     {
-        JsonObject function = new() { ["name"] = tool.Name };
+        JsonObject function = new() { ["name"] = tool.ToolName };
 
-        if (tool.Description is not null)
-            function["description"] = tool.Description;
+        function["description"] = tool.Description;
 
-        if (tool.ParametersSchema is not null)
-            function["parameters"] = JsonNode.Parse(tool.ParametersSchema);
+        if (tool.Parameters is { Count: > 0 })
+            function["parameters"] = SerializeParameterSchema(tool.Parameters);
 
         return new JsonObject
         {
             ["type"] = "function",
             ["function"] = function
         };
+    }
+
+    /// <summary>Serializes the declared parameters as the JSON schema object the provider expects.</summary>
+    /// <remarks>A declared parameter becomes one property, and a required declaration also joins the required list.</remarks>
+    private static JsonObject SerializeParameterSchema(IReadOnlyList<ToolParameterDeclaration> declarations)
+    {
+        JsonObject properties = new();
+        JsonArray required = new();
+
+        foreach (ToolParameterDeclaration declaration in declarations)
+        {
+            properties[declaration.ParameterName] = new JsonObject
+            {
+                ["type"] = JsonSchemaType(declaration.ValueType),
+                ["description"] = declaration.Description
+            };
+
+            if (declaration.Required)
+                required.Add(declaration.ParameterName);
+        }
+
+        return new JsonObject
+        {
+            ["type"] = "object",
+            ["properties"] = properties,
+            ["required"] = required
+        };
+    }
+
+    /// <summary>Maps a declared parameter value type to its JSON schema type.</summary>
+    private static string JsonSchemaType(Type valueType)
+    {
+        if (valueType == typeof(string))
+            return "string";
+
+        if (valueType == typeof(bool))
+            return "boolean";
+
+        if (valueType == typeof(int) || valueType == typeof(long))
+            return "integer";
+
+        return "number";
     }
 
     /// <summary>Reads a provider's streaming response into the canonical result.</summary>

@@ -1,3 +1,4 @@
+using Spondere.Abstractions.Tools;
 using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
 
@@ -20,7 +21,7 @@ public sealed record LlmInferenceRequest : IGraphType
 
     /// <summary>The tools the model may call.</summary>
     /// <value>Null when the request offers no tool.</value>
-    public IReadOnlyList<ToolDefinition>? Tools { get; init; }
+    public IReadOnlyList<ToolDescriptor>? Tools { get; init; }
 
     /// <summary>The sampling parameters.</summary>
     /// <value>Null when the request carries none.</value>
