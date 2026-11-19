@@ -318,12 +318,7 @@ internal sealed class GraphRuntime : IDisposable
 
         IContentStream? contentStream = context.GetCapability<IContentStream>();
         if (contentStream is not null)
-        {
-            if (contentStream is ContentStream cs)
-                cs.EventEmitter = context.EventEmitter;
-
             ContentStreamCreated?.Invoke(contentStream);
-        }
 
         _ = ExecuteNodeAsync(node, run, context);
     }

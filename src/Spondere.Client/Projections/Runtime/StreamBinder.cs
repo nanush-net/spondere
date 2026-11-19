@@ -64,10 +64,14 @@ internal sealed class StreamBinder
         if (!_state.CollectionSlots.TryGetValue(binding.TargetSlot, out List<CollectionItem>? collection))
             return;
 
+        // A row created here has no event of its own, so it takes the newest reduced sequence as its position.
+        // Reading it per token keeps the position current without the stream having to carry one.
+        long streamSeq = _state.LastSeq;
+
         CollectionItem? matchingItem = null;
         foreach (CollectionItem item in collection)
         {
-            if (FieldValueExtractor.MatchesItem(binding.MatchConditions, item, eventStreamId: null, envelope: null, streamNodeId: nodeId, streamRunId: runId))
+            if (FieldValueExtractor.MatchesItem(binding.MatchConditions, item, eventStreamId: null, envelope: null, streamNodeId: nodeId, streamRunId: runId, streamSeq))
             {
                 matchingItem = item;
                 break;
@@ -92,7 +96,7 @@ internal sealed class StreamBinder
         CollectionItem newItem = new();
         foreach (FieldMapping field in binding.CreateFields)
         {
-            object? value = FieldValueExtractor.ExtractValue(field, eventStreamId: null, envelope: null, streamNodeId: nodeId, streamRunId: runId);
+            object? value = FieldValueExtractor.ExtractValue(field, eventStreamId: null, envelope: null, streamNodeId: nodeId, streamRunId: runId, streamSeq);
             newItem.SetField(field.TargetItemFieldName, value);
         }
 

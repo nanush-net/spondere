@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Inference;
 using Microsoft.Extensions.Logging;
+using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Inference;
 
@@ -260,13 +261,17 @@ public sealed class OpenAIAdapter : IInferenceAdapter
     /// <summary>Reads a provider's streaming response into the canonical result.</summary>
     /// <remarks>
     /// Reads server-sent event lines from the chat-completions stream. Content tokens go to the "response"
-    /// channel of the content stream and accumulate into the result content; reasoning tokens go to the
-    /// "thinking" channel and accumulate into the result reasoning. Reasoning is read from the reasoning
-    /// content field, falling back to the reasoning field.
+    /// channel of the content stream and reasoning tokens go to the "thinking" channel. Reasoning is read from
+    /// the reasoning content field, falling back to the reasoning field.
+    /// The result carries its parts in the order the provider streamed them: a run of content tokens becomes a
+    /// content part, a run of reasoning tokens a reasoning part, and each tool call a tool call part.
+    /// Tool calls stream as fragments: the id and the function name arrive on the first fragment for an index,
+    /// and the argument JSON arrives in pieces across the fragments that follow. Fragments accumulate by index
+    /// and assemble into tool call parts when the stream ends.
     /// Reading ends at the done marker or at the end of the stream, and a stream that ends without a finish
     /// reason yields a null finish reason.
     /// </remarks>
-    /// <returns>The parsed result. The result carries the response content and, when the provider supplies it, reasoning content and a finish reason.</returns>
+    /// <returns>The parsed result. The result carries its parts in arrival order and, when the provider supplies it, a finish reason.</returns>
     /// <exception cref="JsonException">A data line is not valid JSON.</exception>
     /// <exception cref="OperationCanceledException">The read is cancelled.</exception>
     public async Task<InferenceResult> ParseStreamingResponseAsync(
@@ -274,8 +279,8 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         IContentStream? contentStream,
         CancellationToken cancellationToken)
     {
-        StringBuilder content = new();
-        StringBuilder reasoning = new();
+        PartAccumulator parts = new();
+        SortedDictionary<int, PendingToolCall> pendingToolCalls = new();
         string? finishReason = null;
 
         while (true)
@@ -300,23 +305,29 @@ public sealed class OpenAIAdapter : IInferenceAdapter
 
             if (choice.TryGetProperty("delta", out JsonElement delta))
             {
-                if (TryReadDeltaText(delta, "content", out string contentToken))
+                if (TryReadText(delta, "content", out string contentToken))
                 {
-                    content.Append(contentToken);
+                    parts.AppendText(InferencePartKind.Content, contentToken);
 
                     if (contentStream is not null)
-                        await contentStream.GetChannel("response").WriteTokenAsync(contentToken);
+                        contentStream.GetChannel("response").WriteToken(contentToken);
                 }
 
                 // Reasoning models stream thinking tokens before content:
                 // reasoning_content (Ollama), falling back to reasoning.
-                if (TryReadDeltaText(delta, "reasoning_content", out string reasoningToken) ||
-                    TryReadDeltaText(delta, "reasoning", out reasoningToken))
+                if (TryReadText(delta, "reasoning_content", out string reasoningToken) ||
+                    TryReadText(delta, "reasoning", out reasoningToken))
                 {
-                    reasoning.Append(reasoningToken);
+                    parts.AppendText(InferencePartKind.Reasoning, reasoningToken);
 
                     if (contentStream is not null)
-                        await contentStream.GetChannel("thinking").WriteTokenAsync(reasoningToken);
+                        contentStream.GetChannel("thinking").WriteToken(reasoningToken);
+                }
+
+                if (delta.TryGetProperty("tool_calls", out JsonElement toolCallFragments) &&
+                    toolCallFragments.ValueKind == JsonValueKind.Array)
+                {
+                    AppendToolCallFragments(pendingToolCalls, toolCallFragments);
                 }
             }
 
@@ -329,24 +340,182 @@ public sealed class OpenAIAdapter : IInferenceAdapter
 
         return new InferenceResult
         {
-            Content = [ContentPart.FromText(content.ToString())],
-            Reasoning = reasoning.Length > 0 ? [ContentPart.FromText(reasoning.ToString())] : null,
+            Parts = parts.Complete(AssembleToolCalls(pendingToolCalls)),
             FinishReason = finishReason
         };
     }
 
-    /// <summary>Reads a string-valued property from a delta object.</summary>
-    /// <returns>True when the property is present and holds a string; false when it is absent or holds another kind.</returns>
-    private static bool TryReadDeltaText(JsonElement delta, string propertyName, out string value)
+    /// <summary>Accumulates one chunk's tool call fragments by index.</summary>
+    /// <remarks>
+    /// The index identifies the call a fragment belongs to. The id arrives on the first fragment for an index,
+    /// while the function name and the argument JSON may arrive in pieces, so both concatenate in arrival order.
+    /// A fragment without an index cannot be placed in any call and is dropped.
+    /// </remarks>
+    /// <param name="pendingToolCalls">The calls being assembled, keyed by index.</param>
+    /// <param name="fragments">The chunk's tool call fragments.</param>
+    private void AppendToolCallFragments(
+        SortedDictionary<int, PendingToolCall> pendingToolCalls,
+        JsonElement fragments)
     {
-        if (delta.TryGetProperty(propertyName, out JsonElement element) &&
-            element.ValueKind == JsonValueKind.String)
+        foreach (JsonElement fragment in fragments.EnumerateArray())
         {
-            value = element.GetString() ?? string.Empty;
+            if (fragment.ValueKind != JsonValueKind.Object ||
+                !fragment.TryGetProperty("index", out JsonElement indexElement) ||
+                !indexElement.TryGetInt32(out int index))
+            {
+                _logger.LogDebug("Dropping a tool call fragment that carries no index");
+                continue;
+            }
+
+            if (!pendingToolCalls.TryGetValue(index, out PendingToolCall? pending))
+            {
+                pending = new PendingToolCall();
+                pendingToolCalls[index] = pending;
+            }
+
+            if (TryReadText(fragment, "id", out string id))
+                pending.Id ??= id;
+
+            if (fragment.TryGetProperty("function", out JsonElement function) &&
+                function.ValueKind == JsonValueKind.Object)
+            {
+                if (TryReadText(function, "name", out string name))
+                    pending.Name.Append(name);
+
+                if (TryReadText(function, "arguments", out string arguments))
+                    pending.Arguments.Append(arguments);
+            }
+        }
+    }
+
+    /// <summary>Assembles the accumulated fragments into the result tool calls.</summary>
+    /// <remarks>
+    /// A fragment that never carried an id or a function name does not name a callable tool, so it is dropped
+    /// rather than reported as an incomplete call.
+    /// </remarks>
+    /// <param name="pendingToolCalls">The calls accumulated from the stream, keyed by index.</param>
+    /// <returns>The tool calls in index order, or null when the stream carried no tool call.</returns>
+    private IReadOnlyList<ToolCall>? AssembleToolCalls(SortedDictionary<int, PendingToolCall> pendingToolCalls)
+    {
+        if (pendingToolCalls.Count == 0)
+            return null;
+
+        List<ToolCall> toolCalls = new(pendingToolCalls.Count);
+
+        foreach (KeyValuePair<int, PendingToolCall> entry in pendingToolCalls)
+        {
+            PendingToolCall pending = entry.Value;
+            string? id = pending.Id;
+
+            if (string.IsNullOrEmpty(id) || pending.Name.Length == 0)
+            {
+                _logger.LogDebug(
+                    "Dropping the tool call at index {ToolCallIndex}: the stream carried no id or no function name",
+                    entry.Key);
+                continue;
+            }
+
+            toolCalls.Add(new ToolCall
+            {
+                Kind = InferencePartKind.ToolCall,
+                Id = id,
+                Name = pending.Name.ToString(),
+                Arguments = pending.Arguments.Length > 0 ? pending.Arguments.ToString() : null
+            });
+        }
+
+        return toolCalls.Count > 0 ? toolCalls : null;
+    }
+
+    /// <summary>Reads a string-valued property from a JSON object.</summary>
+    /// <returns>True when the property is present and holds a string; false when it is absent or holds another kind.</returns>
+    private static bool TryReadText(JsonElement element, string propertyName, out string value)
+    {
+        if (element.TryGetProperty(propertyName, out JsonElement property) &&
+            property.ValueKind == JsonValueKind.String)
+        {
+            value = property.GetString() ?? string.Empty;
             return true;
         }
 
         value = string.Empty;
         return false;
+    }
+
+    /// <summary>Accumulates streamed tokens into result parts, keeping the order they arrived in.</summary>
+    /// <remarks>
+    /// A token extends the part at the end of the list when that part carries the same kind, so a run of tokens
+    /// of one kind settles into a single part. A token of another kind starts a new part, which is what makes the
+    /// part list follow arrival order rather than grouping by kind.
+    /// </remarks>
+    private sealed class PartAccumulator
+    {
+        private readonly List<(InferencePartKind Kind, StringBuilder Text)> _runs = [];
+
+        /// <summary>Appends a streamed token to the part it belongs to, starting a part when the kind changes.</summary>
+        /// <remarks>
+        /// An empty token carries nothing and returns before it can start a part. Providers send an empty content
+        /// field on reasoning chunks, and a part boundary there would split one run into alternating parts.
+        /// </remarks>
+        /// <param name="kind">The kind of part the token belongs to.</param>
+        /// <param name="token">The token to append.</param>
+        public void AppendText(InferencePartKind kind, string token)
+        {
+            if (token.Length == 0)
+                return;
+
+            if (_runs.Count > 0 && _runs[^1].Kind == kind)
+            {
+                _runs[^1].Text.Append(token);
+                return;
+            }
+
+            StringBuilder text = new(token);
+            _runs.Add((kind, text));
+        }
+
+        /// <summary>Completes the accumulated parts, followed by the assembled tool calls.</summary>
+        /// <remarks>
+        /// Tool calls are the one part that cannot settle as it arrives: a call is only named once its last
+        /// fragment lands, so the calls follow the streamed text as one block.
+        /// </remarks>
+        /// <param name="toolCalls">The tool calls assembled from the stream, or null when it carried none.</param>
+        /// <returns>The result's parts in arrival order. Never null; empty when the stream carried no part.</returns>
+        public IReadOnlyList<IInferencePart> Complete(IReadOnlyList<ToolCall>? toolCalls)
+        {
+            List<IInferencePart> parts = new(_runs.Count + (toolCalls?.Count ?? 0));
+
+            foreach ((InferencePartKind kind, StringBuilder text) in _runs)
+            {
+                parts.Add(new ContentPart
+                {
+                    Kind = kind,
+                    Type = ContentPartType.Text,
+                    Text = text.ToString()
+                });
+            }
+
+            if (toolCalls is not null)
+                parts.AddRange(toolCalls);
+
+            return parts;
+        }
+    }
+
+    /// <summary>One tool call being assembled from stream fragments.</summary>
+    /// <remarks>
+    /// The id arrives once, on the first fragment for the call's index. The function name and the argument JSON
+    /// may each arrive in pieces, so both accumulate in arrival order.
+    /// </remarks>
+    private sealed class PendingToolCall
+    {
+        /// <summary>The provider's id for the call, or null until a fragment carries it.</summary>
+        public string? Id { get; set; }
+
+        /// <summary>The function name, accumulated across fragments.</summary>
+        public StringBuilder Name { get; } = new();
+
+        /// <summary>The argument JSON, accumulated across fragments.</summary>
+        public StringBuilder Arguments { get; } = new();
     }
 }

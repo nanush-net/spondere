@@ -1,4 +1,5 @@
 using Spondere.Abstractions.Inference;
+using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Abstractions.Capabilities.Interfaces;
 

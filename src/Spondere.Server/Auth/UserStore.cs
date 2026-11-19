@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Core.Persistence;
 
 namespace Spondere.Server.Auth;

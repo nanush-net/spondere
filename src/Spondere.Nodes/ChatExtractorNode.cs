@@ -59,7 +59,7 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
 
     /// <summary>Selects the event types to read from the conversation.</summary>
     /// <remarks>
-    /// Always reads user input, completed inference, and partial inference. Thinking events are added when
+    /// Always reads user input, settled response content, and partial inference. Thinking events are added when
     /// the thinking flag is set; tool call and tool result events are added when the tool flag is set.
     /// </remarks>
     /// <param name="context">The node's execution context. Carries the inclusion flags.</param>
@@ -80,13 +80,13 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
         List<string> eventTypes =
         [
             SemanticEventTypes.TriggerInputReceived,
-            SemanticEventTypes.InferenceCompleted,
+            SemanticEventTypes.InferenceContent,
             SemanticEventTypes.InferencePartial
         ];
 
         if (includeThinking.Value)
         {
-            eventTypes.Add(SemanticEventTypes.ThinkingCompleted);
+            eventTypes.Add(SemanticEventTypes.ThinkingContent);
             eventTypes.Add(SemanticEventTypes.ThinkingPartial);
         }
 
@@ -194,9 +194,9 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
     {
         SemanticEventTypes.TriggerInputReceived => UserInputTypeFor(envelope),
 
-        SemanticEventTypes.InferenceCompleted or SemanticEventTypes.InferencePartial => LlmContextItemTypes.AssistantResponse,
+        SemanticEventTypes.InferenceContent or SemanticEventTypes.InferencePartial => LlmContextItemTypes.AssistantResponse,
 
-        SemanticEventTypes.ThinkingCompleted or SemanticEventTypes.ThinkingPartial => LlmContextItemTypes.Thinking,
+        SemanticEventTypes.ThinkingContent or SemanticEventTypes.ThinkingPartial => LlmContextItemTypes.Thinking,
 
         SemanticEventTypes.ToolCallRequested => LlmContextItemTypes.ToolCall,
 

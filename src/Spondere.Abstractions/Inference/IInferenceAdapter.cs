@@ -1,5 +1,6 @@
 using System.IO;
 using Spondere.Abstractions.Capabilities.Interfaces;
+using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Abstractions.Inference;
 

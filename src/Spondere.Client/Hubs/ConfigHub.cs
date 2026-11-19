@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Types;
 using Spondere.Client.Config;
 using Spondere.Client.Services;

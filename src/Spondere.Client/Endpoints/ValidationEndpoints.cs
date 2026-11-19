@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Client.Engine.Validation;
 using Spondere.Client.Hubs;
 using Spondere.Client.Projections;

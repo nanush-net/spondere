@@ -1,14 +1,17 @@
 namespace Spondere.Abstractions.Inference;
 
-/// <summary>One part of a message's content.</summary>
+/// <summary>One part of a message's content. used to receive and send inference requests</summary>
 /// <remarks>
 /// A part is either text or binary, decided by <see cref="Type"/>. For "text", <see cref="Text"/> carries
 /// the resolved text. For "image", "audio", or "video", <see cref="Bytes"/> and <see cref="MediaType"/>
 /// carry the binary payload and the adapter encodes it as a base64 data URI.
 /// The content is resolved before the part reaches an adapter, so the adapter fetches nothing.
 /// </remarks>
-public sealed record ContentPart
+public sealed record ContentPart : IInferencePart
 {
+    /// <inheritdoc/>
+    public  InferencePartKind Kind { get; init; }
+
     /// <summary>The part's content type.</summary>
     /// <value>"text", "image", "audio", or "video".</value>
     public required ContentPartType Type { get; init; }

@@ -18,14 +18,14 @@ public static class SemanticEventTypes
     /// <summary>Emitted when inference completes. Carries the response content reference.</summary>
     public const string InferenceCompleted = "Spondere.InferenceCompleted";
 
-    /// <summary>Emitted with the response content that streamed before an abort or a failure.</summary>
-    public const string InferencePartial = "Spondere.InferencePartial";
-
-    /// <summary>Emitted when a thinking trace starts streaming.</summary>
-    public const string ThinkingStarted = "Spondere.ThinkingStarted";
+    /// <summary>Emitted when text content complete. Carries the text content reference.</summary>
+    public const string InferenceContent = "Spondere.InferenceContent";
 
     /// <summary>Emitted when a thinking trace is complete. Carries the reasoning content reference.</summary>
-    public const string ThinkingCompleted = "Spondere.ThinkingCompleted";
+    public const string ThinkingContent = "Spondere.ThinkingContent";
+
+    /// <summary>Emitted with the response content that streamed before an abort or a failure.</summary>
+    public const string InferencePartial = "Spondere.InferencePartial";
 
     /// <summary>Emitted with the thinking content that streamed before an abort or a failure.</summary>
     public const string ThinkingPartial = "Spondere.ThinkingPartial";
@@ -38,7 +38,7 @@ public static class SemanticEventTypes
     /// <remarks>Carries the variable name, the sequence number of the write that was read, and the content reference that was read.</remarks>
     public const string VariableRead = "Spondere.VariableRead";
 
-    /// <summary>Emitted when a tool call is requested.</summary>
+    /// <summary>Emitted when a tool call is requested by the LLM.</summary>
     /// <remarks>Dormant: no tool nodes exist yet. Declared so the extractor's item mapping has one source when tool extraction lands.</remarks>
     public const string ToolCallRequested = "Spondere.ToolCallRequested";
 
@@ -52,10 +52,10 @@ public static class SemanticEventTypes
     {
         [TriggerInputReceived] = "Trigger input entered the graph.",
         [InferenceStarted] = "Inference is being dispatched.",
-        [InferenceCompleted] = "Inference completed; carries the response content.",
+        [InferenceCompleted] = "Inference completed",
+        [InferenceContent] = "Inference content completed; carries the response content.",
+        [ThinkingContent] = "Thinking trace completed; carries the reasoning content.",
         [InferencePartial] = "Response content that streamed before an abort or a failure.",
-        [ThinkingStarted] = "A thinking trace started streaming.",
-        [ThinkingCompleted] = "Thinking trace completed; carries the reasoning content.",
         [ThinkingPartial] = "Thinking content that streamed before an abort or a failure.",
         [VariableWritten] = "A named variable was written; carries the value's content.",
         [VariableRead] = "A named variable was read; carries the write's sequence number and content.",

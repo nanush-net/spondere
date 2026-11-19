@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Spondere.Core.Persistence;
+namespace Spondere.Abstractions.Infrastructure;
 
 /// <summary>The one JSON profile the whole system serializes with.</summary>
 /// <remarks>

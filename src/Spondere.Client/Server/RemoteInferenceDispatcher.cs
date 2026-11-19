@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Inference;
+using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Client.Server;
 
@@ -323,7 +324,7 @@ internal sealed class RemoteInferenceDispatcher : IInferenceDispatcher
             string channel = channelElement.GetString()!;
 
             if (contentStream is not null)
-                await contentStream.GetChannel(channel).WriteTokenAsync(token);
+                contentStream.GetChannel(channel).WriteToken(token);
 
             return null;
         }

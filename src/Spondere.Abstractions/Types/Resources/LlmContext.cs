@@ -1,6 +1,6 @@
-using Spondere.Abstractions.Types;
+using Spondere.Abstractions.Inference;
 
-namespace Spondere.Abstractions.Inference;
+namespace Spondere.Abstractions.Types.Resources;
 
 /// <summary>The conversation history for an inference request.</summary>
 /// <remarks>

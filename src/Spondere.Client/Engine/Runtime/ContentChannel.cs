@@ -6,21 +6,17 @@ namespace Spondere.Client.Engine.Runtime;
 /// <summary>One named channel of a content stream.</summary>
 /// <remarks>
 /// Tokens accumulate in order. Writing a token raises the token-written event for the projection's stream
-/// binding. An optional callback runs once, before that event, on the first token; the stream uses it to
-/// report that a thinking trace started.
+/// binding.
 /// Closing a channel is idempotent: the close event is raised once.
 /// </remarks>
 internal sealed class ContentChannel : IContentChannel
 {
     private readonly StringBuilder _content = new();
-    private readonly Func<string, Task>? _onFirstToken;
-    private bool _firstTokenHandled;
     private bool _closed;
 
-    internal ContentChannel(string kind, Func<string, Task>? onFirstToken = null)
+    internal ContentChannel(string kind)
     {
         Kind = kind;
-        _onFirstToken = onFirstToken;
     }
 
     /// <summary>The channel's kind.</summary>
@@ -32,18 +28,9 @@ internal sealed class ContentChannel : IContentChannel
 
     /// <summary>Writes one token to the channel.</summary>
     /// <param name="token">Token to append.</param>
-    public async Task WriteTokenAsync(string token)
+    public void WriteToken(string token)
     {
         _content.Append(token);
-
-        if (!_firstTokenHandled)
-        {
-            _firstTokenHandled = true;
-
-            if (_onFirstToken is not null)
-                await _onFirstToken(token);
-        }
-
         TokenWritten?.Invoke(token);
     }
 

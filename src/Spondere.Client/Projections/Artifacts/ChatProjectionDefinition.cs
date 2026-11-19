@@ -150,21 +150,21 @@ internal static class ChatProjectionDefinition
             new ReducerRule(
                 filters:
                 [
-                    new FilterCondition(FilterType.EventType, SemanticEventTypes.ThinkingStarted),
+                    new FilterCondition(FilterType.EventType, SemanticEventTypes.InferenceContent),
                     new FilterCondition(FilterType.NodeType, "LlmNode"),
                 ],
                 action: new RuleAction(
-                    RuleActionType.Append,
-                    targetSlot: "thinking_traces",
-                    setFields:
+                    RuleActionType.Upsert,
+                    targetSlot: "assistant_messages",
+                    matchConditions:
                     [
-                        new FieldMapping("seq", ValueSource.EventEnvelopeField, sourceFieldName: "seq"),
-                        new FieldMapping("timestamp", ValueSource.EventEnvelopeField, sourceFieldName: "timestamp"),
-                        new FieldMapping("content_ref", literalValue: null),
                         new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
                         new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
-                        new FieldMapping("status", literalValue: "Streaming"),
-                        new FieldMapping("live_content", literalValue: ""),
+                    ],
+                    setFields:
+                    [
+                        new FieldMapping("status", literalValue: "Final"),
+                        new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: EDF.ContentRef),
                     ])),
 
             new ReducerRule(
@@ -185,7 +185,6 @@ internal static class ChatProjectionDefinition
                     setFields:
                     [
                         new FieldMapping("status", literalValue: "Final"),
-                        new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: EDF.ContentRef),
                         new FieldMapping("live_content", literalValue: ""),
                     ])),
 
@@ -264,7 +263,7 @@ internal static class ChatProjectionDefinition
             new ReducerRule(
                 filters:
                 [
-                    new FilterCondition(FilterType.EventType, SemanticEventTypes.ThinkingCompleted),
+                    new FilterCondition(FilterType.EventType, SemanticEventTypes.ThinkingContent),
                     new FilterCondition(FilterType.NodeType, "LlmNode"),
                 ],
                 action: new RuleAction(
@@ -277,6 +276,8 @@ internal static class ChatProjectionDefinition
                     ],
                     setFields:
                     [
+                        new FieldMapping("seq", ValueSource.EventEnvelopeField, sourceFieldName: "seq"),
+                        new FieldMapping("timestamp", ValueSource.EventEnvelopeField, sourceFieldName: "timestamp"),
                         new FieldMapping("status", literalValue: "Final"),
                         new FieldMapping("content_ref", ValueSource.EventDataField, sourceFieldName: EDF.ContentRef),
                     ])),
@@ -337,6 +338,7 @@ internal static class ChatProjectionDefinition
                 ],
                 createFields:
                 [
+                    new FieldMapping("seq", ValueSource.StreamField, sourceFieldName: "seq"),
                     new FieldMapping("node_id", ValueSource.StreamField, sourceFieldName: "node_id"),
                     new FieldMapping("run_id", ValueSource.StreamField, sourceFieldName: "run_id"),
                     new FieldMapping("status", literalValue: "Streaming"),
@@ -356,6 +358,7 @@ internal static class ChatProjectionDefinition
                 ],
                 createFields:
                 [
+                    new FieldMapping("seq", ValueSource.StreamField, sourceFieldName: "seq"),
                     new FieldMapping("node_id", ValueSource.StreamField, sourceFieldName: "node_id"),
                     new FieldMapping("run_id", ValueSource.StreamField, sourceFieldName: "run_id"),
                     new FieldMapping("status", literalValue: "Streaming"),

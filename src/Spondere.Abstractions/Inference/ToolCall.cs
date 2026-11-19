@@ -1,9 +1,11 @@
 namespace Spondere.Abstractions.Inference;
 
 /// <summary>A tool call in the canonical result.</summary>
-/// <remarks>Dormant for alpha: no tool nodes exist yet, so a result carries no tool call.</remarks>
-public sealed record ToolCall
+public sealed record ToolCall : IInferencePart
 {
+    /// <inheritdoc/>
+    public InferencePartKind Kind { get; init; }
+
     /// <summary>The provider's id for the call.</summary>
     public required string Id { get; init; }
 

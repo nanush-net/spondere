@@ -92,7 +92,7 @@ internal sealed class ProjectionReducer
             return null;
 
         FieldMapping mapping = action.SetFields[0];
-        object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null);
+        object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null, streamSeq: null);
         state.ValueSlots[action.TargetSlot] = value;
 
         return action.TargetSlot;
@@ -116,7 +116,7 @@ internal sealed class ProjectionReducer
         CollectionItem item = new();
         foreach (FieldMapping mapping in action.SetFields)
         {
-            object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null);
+            object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null, streamSeq: null);
             item.SetField(mapping.TargetItemFieldName, value);
         }
 
@@ -147,12 +147,12 @@ internal sealed class ProjectionReducer
 
         foreach (CollectionItem item in collection)
         {
-            if (!FieldValueExtractor.MatchesItem(action.MatchConditions, item, eventStreamId, envelope, streamNodeId: null, streamRunId: null))
+            if (!FieldValueExtractor.MatchesItem(action.MatchConditions, item, eventStreamId, envelope, streamNodeId: null, streamRunId: null, streamSeq: null))
                 continue;
 
             foreach (FieldMapping mapping in action.SetFields)
             {
-                object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null);
+                object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null, streamSeq: null);
                 item.SetField(mapping.TargetItemFieldName, value);
             }
 
@@ -189,12 +189,12 @@ internal sealed class ProjectionReducer
 
         foreach (CollectionItem item in collection)
         {
-            if (!FieldValueExtractor.MatchesItem(action.MatchConditions, item, eventStreamId, envelope, streamNodeId: null, streamRunId: null))
+            if (!FieldValueExtractor.MatchesItem(action.MatchConditions, item, eventStreamId, envelope, streamNodeId: null, streamRunId: null, streamSeq: null))
                 continue;
 
             foreach (FieldMapping mapping in action.SetFields)
             {
-                object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null);
+                object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null, streamSeq: null);
                 item.SetField(mapping.TargetItemFieldName, value);
             }
 
@@ -207,13 +207,13 @@ internal sealed class ProjectionReducer
         CollectionItem created = new();
         foreach (FieldMapping mapping in action.MatchConditions)
         {
-            object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null);
+            object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null, streamSeq: null);
             created.SetField(mapping.TargetItemFieldName, value);
         }
 
         foreach (FieldMapping mapping in action.SetFields)
         {
-            object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null);
+            object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null, streamSeq: null);
             created.SetField(mapping.TargetItemFieldName, value);
         }
 

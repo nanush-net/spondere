@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Inference;
+using Spondere.Abstractions.Types.Resources;
 using Spondere.Inference;
 
 namespace Spondere.Server.Inference;

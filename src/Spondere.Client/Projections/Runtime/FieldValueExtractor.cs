@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Spondere.Abstractions.Events;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Core.Events;
 using Spondere.Core.Persistence;
 
@@ -15,8 +16,9 @@ internal static class FieldValueExtractor
     /// <param name="envelope">The event envelope, or null when the value comes from a stream.</param>
     /// <param name="streamNodeId">The stream's node id, or null when the value comes from an event.</param>
     /// <param name="streamRunId">The stream's run id, or null when the value comes from an event.</param>
+    /// <param name="streamSeq">The sequence a live row is created at, or null when the value comes from an event.</param>
     /// <returns>The value the mapping names, or null when the mapping is a literal or the field is absent.</returns>
-    internal static object? ExtractValue(FieldMapping mapping, string? eventStreamId, EventEnvelope? envelope, string? streamNodeId, Guid? streamRunId)
+    internal static object? ExtractValue(FieldMapping mapping, string? eventStreamId, EventEnvelope? envelope, string? streamNodeId, Guid? streamRunId, long? streamSeq)
     {
         if (mapping.Source is null)
             return mapping.LiteralValue;
@@ -26,7 +28,7 @@ internal static class FieldValueExtractor
             ValueSource.EventEnvelopeField => ExtractEnvelopeField(envelope, mapping.SourceFieldName),
             ValueSource.EventDataField => ExtractDataField(envelope, mapping.SourceFieldName),
             ValueSource.EventData => ExtractDataPayload(envelope),
-            ValueSource.StreamField => ExtractStreamField(streamNodeId, streamRunId, mapping.SourceFieldName),
+            ValueSource.StreamField => ExtractStreamField(streamNodeId, streamRunId, streamSeq, mapping.SourceFieldName),
             ValueSource.EventStreamId => eventStreamId,
             _ => null,
         };
@@ -63,12 +65,13 @@ internal static class FieldValueExtractor
     /// <param name="envelope">The event envelope, or null when the values come from a stream.</param>
     /// <param name="streamNodeId">The stream's node id, or null when the values come from an event.</param>
     /// <param name="streamRunId">The stream's run id, or null when the values come from an event.</param>
+    /// <param name="streamSeq">The sequence a live row is created at, or null when the values come from an event.</param>
     /// <returns>True when every condition matches; false otherwise.</returns>
-    internal static bool MatchesItem(IReadOnlyList<FieldMapping> matchConditions, CollectionItem item, string? eventStreamId, EventEnvelope? envelope, string? streamNodeId, Guid? streamRunId)
+    internal static bool MatchesItem(IReadOnlyList<FieldMapping> matchConditions, CollectionItem item, string? eventStreamId, EventEnvelope? envelope, string? streamNodeId, Guid? streamRunId, long? streamSeq)
     {
         foreach (FieldMapping condition in matchConditions)
         {
-            object? expected = ExtractValue(condition, eventStreamId, envelope, streamNodeId, streamRunId);
+            object? expected = ExtractValue(condition, eventStreamId, envelope, streamNodeId, streamRunId, streamSeq);
             object? actual = item.GetField(condition.TargetItemFieldName);
 
             if (!ValuesEqual(expected, actual))
@@ -162,12 +165,18 @@ internal static class FieldValueExtractor
         return null;
     }
 
-    /// <summary>Reads a field of the content stream's identity by name.</summary>
+    /// <summary>Reads a field of the live row a stream creates by name.</summary>
+    /// <remarks>
+    /// The node id and the run id come from the stream's identity. The sequence is the state's sequence at the
+    /// moment the row is created, which is where the row belongs in the timeline: a live row has no event of its
+    /// own, so its position is the newest event reduced when it appeared.
+    /// </remarks>
     /// <param name="streamNodeId">The stream's node id, or null.</param>
     /// <param name="streamRunId">The stream's run id, or null.</param>
+    /// <param name="streamSeq">The sequence the row is created at, or null.</param>
     /// <param name="fieldName">The field's name.</param>
     /// <returns>The field's value as text, or null when the field is absent.</returns>
-    private static object? ExtractStreamField(string? streamNodeId, Guid? streamRunId, string? fieldName)
+    private static object? ExtractStreamField(string? streamNodeId, Guid? streamRunId, long? streamSeq, string? fieldName)
     {
         if (fieldName is null)
             return null;
@@ -176,6 +185,7 @@ internal static class FieldValueExtractor
         {
             "node_id" => streamNodeId,
             "run_id" => streamRunId?.ToString(),
+            "seq" => streamSeq?.ToString(),
             _ => null,
         };
     }

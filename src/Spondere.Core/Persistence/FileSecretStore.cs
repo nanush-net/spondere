@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Spondere.Abstractions.Inference;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Types;
 
 namespace Spondere.Core.Persistence;

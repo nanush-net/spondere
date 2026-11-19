@@ -1,6 +1,5 @@
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Content;
-using Spondere.Abstractions.Events;
 
 namespace Spondere.Client.Engine.Runtime;
 
@@ -21,10 +20,6 @@ internal sealed class ContentStream : IContentStream
         RunId = runId;
     }
 
-    /// <summary>The emitter the thinking channel reports through.</summary>
-    /// <value>Set by the runtime at node start. Drives the thinking channel's first-token start event. Null before that.</value>
-    internal IEventEmitter? EventEmitter { get; set; }
-
     /// <summary>The stream's identity.</summary>
     public string Id { get; }
 
@@ -44,24 +39,7 @@ internal sealed class ContentStream : IContentStream
     {
         if (!_channels.TryGetValue(kind, out ContentChannel? channel))
         {
-            if (kind == "thinking" && EventEmitter is not null)
-            {
-                Func<string, Task> onFirstToken = async token =>
-                {
-                    await EventEmitter.EmitAsync(
-                        SemanticEventTypes.ThinkingStarted,
-                        data: null,
-                        contentRef: null,
-                        content: null,
-                        CancellationToken.None);
-                };
-                channel = new ContentChannel(kind, onFirstToken);
-            }
-            else
-            {
-                channel = new ContentChannel(kind);
-            }
-
+            channel = new ContentChannel(kind);
             _channels[kind] = channel;
         }
 

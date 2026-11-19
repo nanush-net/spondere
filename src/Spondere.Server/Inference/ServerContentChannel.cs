@@ -33,12 +33,11 @@ internal sealed class ServerContentChannel : IContentChannel
     /// <summary>Writes one token to the channel.</summary>
     /// <param name="token">Token to append.</param>
     /// <returns>A completed task; the token is appended to the buffer synchronously.</returns>
-    public Task WriteTokenAsync(string token)
+    public void WriteToken(string token)
     {
         _content.Append(token);
         string line = JsonSerializer.Serialize(new { token, channel = _kind });
         _stream.AppendLine(line);
-        return Task.CompletedTask;
     }
 
     /// <summary>Does nothing; the stream owns the buffer's lifetime.</summary>

@@ -18,7 +18,7 @@ public interface IContentChannel
 
     /// <summary>Writes one token to the channel.</summary>
     /// <param name="token">Token to append. Order of arrival is the order of <see cref="Content"/>.</param>
-    Task WriteTokenAsync(string token);
+    void WriteToken(string token);
 
     /// <summary>Closes the channel.</summary>
     void Close();

@@ -3,6 +3,7 @@ using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Client.Events;
 using Spondere.Core;
 using Spondere.Abstractions.Events;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Core.Events;
 using Spondere.Core.Persistence;
 

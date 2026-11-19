@@ -116,9 +116,10 @@ export function composeAssistantMessages(
 
     // One entry per inference pass. Within a pass the order is thinking then
     // content - NOT seq order: InferenceStarted (which creates the content
-    // item) is emitted before ThinkingStarted (first reasoning token), so a
-    // seq sort would put content above thinking. Passes are ordered by when
-    // they started (min seq of their items), so a loop reads
+    // item) is emitted before the thinking trace's row is created (by the
+    // thinking channel's stream binding, on its first token), so a seq sort
+    // would put content above thinking. Passes are ordered by when they
+    // started (min seq of their items), so a loop reads
     // thinking -> content -> (tool call) -> thinking -> content.
     const passes: { seq: number; steps: AssistantStep[] }[] = [];
     for (const key of passKeys) {

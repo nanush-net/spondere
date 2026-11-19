@@ -1,5 +1,4 @@
 using Spondere.Abstractions.Content;
-using Spondere.Abstractions.Events;
 
 namespace Spondere.Abstractions.Capabilities.Interfaces;
 
@@ -9,9 +8,8 @@ namespace Spondere.Abstractions.Capabilities.Interfaces;
 /// stream to the producer that writes tokens; the node does not write tokens itself.
 /// The stream is multi-channel: a channel exists per kind, for example "response", "thinking", or
 /// "tool_call", and is created on first request.
-/// The thinking channel emits the <see cref="SemanticEventTypes.ThinkingStarted"/> event on the node's
-/// behalf when it receives its first token, so a node that declares this capability declares that event
-/// on its surface.
+/// A channel's tokens reach the projection's live state through its stream binding, which creates the item it
+/// targets when no event has yet done so.
 /// The engine opens the stream at node start and closes it when the node completes or is cancelled.
 /// </remarks>
 public interface IContentStream : ICapability

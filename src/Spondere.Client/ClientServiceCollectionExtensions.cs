@@ -423,7 +423,7 @@ internal static class ClientServiceCollectionExtensions
             graphTypeRegistry.Register<EndpointRef>();
             graphTypeRegistry.Register<SystemPrompt>();
             graphTypeRegistry.Register<UserMessage>();
-            graphTypeRegistry.Register<LlmInferenceResponse>();
+            graphTypeRegistry.Register<InferenceResult>();
             graphTypeRegistry.Register<LlmContext>();
             graphTypeRegistry.Register<LlmInferenceRequest>();
             graphTypeRegistry.Register<InferenceParameters>();
