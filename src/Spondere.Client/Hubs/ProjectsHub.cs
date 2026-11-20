@@ -16,18 +16,15 @@ public sealed class ProjectsHub : Hub
     private readonly KnowledgeBaseBindingService _knowledgeBaseBindingService;
     private readonly FileSystemBrowser _fileSystemBrowser;
     private readonly IPathPicker _pathPicker;
-    private readonly Func<Guid?> _userIdProvider;
 
     public ProjectsHub(
         KnowledgeBaseBindingService knowledgeBaseBindingService,
         FileSystemBrowser fileSystemBrowser,
-        IPathPicker pathPicker,
-        Func<Guid?> userIdProvider)
+        IPathPicker pathPicker)
     {
         _knowledgeBaseBindingService = knowledgeBaseBindingService;
         _fileSystemBrowser = fileSystemBrowser;
         _pathPicker = pathPicker;
-        _userIdProvider = userIdProvider;
     }
 
     /// <summary>Lists a directory on this machine, by name and kind.</summary>
@@ -110,11 +107,4 @@ public sealed class ProjectsHub : Hub
     public Task<KnowledgeBaseBindResult> RemoveKnowledgeBaseSlot(string projectId, string slotName)
         => _knowledgeBaseBindingService.RemoveKnowledgeBaseSlotAsync(
             projectId, slotName, Context.ConnectionAborted);
-
-    /// <summary>Reads the signed-in user's id, which keys the policy folder.</summary>
-    /// <returns>The user id. Never null.</returns>
-    /// <exception cref="InvalidOperationException">No user is signed in.</exception>
-    private Guid RequireUserId()
-        => _userIdProvider()
-            ?? throw new InvalidOperationException("A project operation needs a signed-in user.");
 }
