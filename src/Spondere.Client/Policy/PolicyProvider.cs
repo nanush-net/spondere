@@ -20,20 +20,20 @@ namespace Spondere.Client.Policy;
 /// </remarks>
 internal sealed class PolicyProvider : IPolicyProvider
 {
-    private readonly PathPolicyStore _pathPolicyStore;
+    private readonly FilePathPolicyStore _filePathPolicyStore;
     private readonly ConfigService _configService;
     private readonly ClientDataLayout _dataLayout;
 
     /// <summary>Creates the provider over the services that own each section.</summary>
-    /// <param name="pathPolicyStore">The policy store that owns filesystem rules.</param>
+    /// <param name="filePathPolicyStore">The policy store that owns filesystem rules.</param>
     /// <param name="configService">The config service that resolves a stream's profile.</param>
     /// <param name="dataLayout">The client data layout that owns the zone paths.</param>
     internal PolicyProvider(
-        PathPolicyStore pathPolicyStore,
+        FilePathPolicyStore filePathPolicyStore,
         ConfigService configService,
         ClientDataLayout dataLayout)
     {
-        _pathPolicyStore = pathPolicyStore;
+        _filePathPolicyStore = filePathPolicyStore;
         _configService = configService;
         _dataLayout = dataLayout;
     }
@@ -46,7 +46,7 @@ internal sealed class PolicyProvider : IPolicyProvider
         string streamId,
         CancellationToken cancellationToken)
     {
-        IReadOnlyList<PathRule> fsRules = await _pathPolicyStore.ReadRulesAsync(
+        IReadOnlyList<PathRule> fsRules = await _filePathPolicyStore.ReadRulesAsync(
             userId, projectId, cancellationToken);
 
         BudgetPolicy budget = await _configService.ResolveStreamBudgetAsync(streamId, cancellationToken);

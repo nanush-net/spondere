@@ -7,10 +7,10 @@ import type { PathRule } from "../types/entities";
 // projects hub. The policy folder is a protected zone: the browser never touches
 // it, and every write goes back through the same hub method.
 export function usePathRules(projectId: string) {
-  const { projects } = useHubs();
+  const { policy } = useHubs();
 
   return useQuery<PathRule[]>({
     queryKey: queryKeys.pathRules(projectId),
-    queryFn: async () => await projects.invoke("GetPathRules", projectId),
+    queryFn: async () => await policy.invoke("GetPathRules", projectId),
   });
 }

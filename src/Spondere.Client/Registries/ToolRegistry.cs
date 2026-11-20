@@ -1,0 +1,20 @@
+using Spondere.Abstractions.Tools;
+
+namespace Spondere.Client.Registries;
+
+internal sealed class ToolRegistry
+{
+    private readonly Dictionary<string, ITool> _tools = new(StringComparer.Ordinal);
+
+    public void Register(ITool tool) => _tools[tool.Descriptor.ToolName] = tool;
+
+    public ToolDescriptor? GetDescriptor(string toolName) =>
+        _tools.TryGetValue(toolName, out var tool) ? tool.Descriptor : null;
+
+    public IReadOnlyList<ToolDescriptor> GetAllDescriptors() =>
+        _tools.Values.Select(t => t.Descriptor).ToList();
+
+    public ITool? GetTool(string toolName) => _tools.GetValueOrDefault(toolName);
+}
+
+

@@ -33,6 +33,7 @@ using Spondere.Client.Registries;
 using Spondere.Inference;
 using Spondere.Nodes;
 using Spondere.Nodes.VariableNodes;
+using Spondere.Tools;
 
 namespace Spondere.Client;
 
@@ -170,8 +171,11 @@ internal static class ClientServiceCollectionExtensions
     /// <param name="services">The service collection to add to.</param>
     private static void AddProjectLocationServices(IServiceCollection services)
     {
-        services.AddSingleton(sp => new PathPolicyStore(
+        services.AddSingleton<IPolicyStore<PathRule>>(sp => new FilePathPolicyStore(
             sp.GetRequiredService<ClientDataLayout>().PolicyRoot));
+
+        services.AddSingleton<IPolicyStore<ToolRule>>(sp => new RemoteToolPolicyStore(
+            sp.GetRequiredService<ServerTransport>()));
 
         services.AddSingleton(sp => new FileSystemBrowser());
 
@@ -197,7 +201,7 @@ internal static class ClientServiceCollectionExtensions
     private static void AddGate(IServiceCollection services)
     {
         services.AddSingleton<IPolicyProvider>(sp => new PolicyProvider(
-            sp.GetRequiredService<PathPolicyStore>(),
+            sp.GetRequiredService<FilePathPolicyStore>(),
             sp.GetRequiredService<ConfigService>(),
             sp.GetRequiredService<ClientDataLayout>()));
 
@@ -229,12 +233,12 @@ internal static class ClientServiceCollectionExtensions
                     sp.GetRequiredService<INetworkPathClassifier>(),
                     sp.GetRequiredService<ClientSettings>()),
             ],
-            toolName => null, // placeholder: the declarations lookup finds nothing until the tool catalog lands with the tool definition model
+            toolName => sp.GetRequiredService<ToolRegistry>().GetDescriptor(toolName)?.Parameters,
             sp.GetRequiredService<IPolicyProvider>(),
             () => sp.GetRequiredService<AuthService>().GetUserId(),
             async streamId => (await sp.GetRequiredService<EntityService>()
                 .GetEventStreamAsync(streamId, CancellationToken.None))?.ProjectRef, // the seam carries no token, so the read runs uncancelled
-            (request, cancellationToken) => throw new NotImplementedException())); // placeholder: the hold procedure lands with the modal hook
+            (request, cancellationToken) => throw new NotImplementedException())); // placeholder: the hold procedure will be implemented with the modal hook
     }
 
     /// <summary>Registers the path picker for this platform.</summary>
@@ -464,6 +468,13 @@ internal static class ClientServiceCollectionExtensions
         });
 
         services.AddSingleton(_ => new TriggerRouter());
+
+        services.AddSingleton(_ =>
+        {
+            ToolRegistry toolRegistry = new();
+            toolRegistry.Register(new ReadFileTool());
+            return toolRegistry;
+        });
     }
 
     /// <summary>Registers the auth services: the session tokens, the server auth client, and the service that holds the key material.</summary>

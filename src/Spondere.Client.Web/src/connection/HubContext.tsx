@@ -15,6 +15,7 @@ import { createEditorConnection } from "./editorHub";
 import { createConfigConnection } from "./configHub";
 import { createPoolConnection } from "./poolHub";
 import { createProjectsConnection } from "./projectsHub";
+import { createPolicyConnection } from "./policyHub";
 import { createStreamConnection } from "./streamHub";
 import { queryKeys } from "../queries/keys";
 
@@ -25,6 +26,7 @@ export interface HubConnections {
   config: HubConnection;
   pool: HubConnection;
   projects: HubConnection;
+  policy: HubConnection;
   stream: HubConnection;
 }
 
@@ -51,8 +53,9 @@ export function HubProvider({
     const config = createConfigConnection(queryClient);
     const pool = createPoolConnection(queryClient);
     const projects = createProjectsConnection(queryClient);
+    const policy = createPolicyConnection(queryClient);
     const stream = createStreamConnection(queryClient);
-    ref.current = { entity, run, editor, config, pool, projects, stream };
+    ref.current = { entity, run, editor, config, pool, projects, policy, stream };
 
     void Promise.all([
       entity.start(),
@@ -61,12 +64,13 @@ export function HubProvider({
       config.start(),
       pool.start(),
       projects.start(),
+      policy.start(),
       stream.start(),
     ]).then(() => {
       // Seed the initial connection state. onreconnected/onclose only fire on
       // a change, so the first successful start must set Connected explicitly.
       queryClient.setQueryData(queryKeys.connection(), "Connected");
-      setHubs({ entity, run, editor, config, pool, projects, stream });
+      setHubs({ entity, run, editor, config, pool, projects, policy, stream });
     });
 
     // Cleanup: stop all seven connections on unmount. StrictMode will unmount
@@ -81,6 +85,7 @@ export function HubProvider({
       void config.stop();
       void pool.stop();
       void projects.stop();
+      void policy.stop();
       void stream.stop();
     };
   }, [queryClient]);

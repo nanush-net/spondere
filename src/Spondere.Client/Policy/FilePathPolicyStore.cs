@@ -16,7 +16,7 @@ namespace Spondere.Client.Policy;
 /// themselves.
 /// </para>
 /// </remarks>
-public sealed class PathPolicyStore
+public sealed class FilePathPolicyStore : IPolicyStore<PathRule>
 {
     private readonly string _policyRoot;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
@@ -24,7 +24,7 @@ public sealed class PathPolicyStore
     /// <summary>Creates the store over the policy folder root.</summary>
     /// <remarks>The constructor stays internal because only this assembly composes the store.</remarks>
     /// <param name="policyRoot">Root of the client policy folder.</param>
-    internal PathPolicyStore(string policyRoot)
+    internal FilePathPolicyStore(string policyRoot)
     {
         _policyRoot = policyRoot;
     }
@@ -88,6 +88,16 @@ public sealed class PathPolicyStore
 
         return [.. byPath.Values];
     }
+
+    /// <inheritdoc/>
+    Task<IReadOnlyList<PathRule>> IPolicyStore<PathRule>.ReadAsync(
+        Guid userId, string scopeId, CancellationToken cancellationToken)
+        => ReadRulesAsync(userId, scopeId, cancellationToken);
+
+    /// <inheritdoc/>
+    Task IPolicyStore<PathRule>.WriteAsync(
+        Guid userId, string scopeId, IReadOnlyList<PathRule> rules, CancellationToken cancellationToken)
+        => WriteRulesAsync(userId, scopeId, rules, cancellationToken);
 
     /// <summary>Builds the rules file path for a (user, project) pair.</summary>
     /// <param name="userId">Id of the user, rendered to its standard string form.</param>

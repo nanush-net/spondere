@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Inference;
+using Spondere.Core.Content;
 using Spondere.Core.Crypto;
 using Spondere.Core.Persistence;
 using Spondere.Inference;
@@ -81,6 +82,7 @@ builder.Services.AddSingleton(contentStoreRegistry);
 builder.Services.AddSingleton(storeRegistry);
 builder.Services.AddSingleton(poolStore);
 builder.Services.AddSingleton(folderLayout);
+builder.Services.AddSingleton<IPolicyStore<ToolRule>>(sp => new FileToolPolicyStore(sp.GetRequiredService<ServerDataLayout>()));
 builder.Services.AddSingleton(sp => new EventStreamService(
     sp.GetRequiredService<EventSequencer>(),
     sp.GetRequiredService<StoreRegistry>(),
@@ -134,6 +136,7 @@ app.MapEventStreamEndpoints(app.Services.GetRequiredService<EventStreamService>(
 app.MapContentStoreEndpoints();
 app.MapInferenceEndpoints();
 app.MapStoreEndpoints(storeRegistry);
+app.MapPolicyEndpoints(app.Services.GetRequiredService<IPolicyStore<ToolRule>>());
 app.MapArchiveEndpoints(app.Services.GetRequiredService<ArchiveService>());
 app.MapPoolEndpoints(poolStore);
 app.MapPairingEndpoints(pairingTokens, userStore, serverCertificate);

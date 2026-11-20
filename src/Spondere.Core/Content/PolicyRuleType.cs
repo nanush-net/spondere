@@ -1,6 +1,6 @@
 namespace Spondere.Core.Content;
 
-/// <summary>What a policy rule does with its path.</summary>
+/// <summary>A policy permission level. Allow, HITL, Deny</summary>
 public enum PolicyRuleType
 {
     /// <summary>Permits the path.</summary>

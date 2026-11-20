@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Spondere.Abstractions.Infrastructure;
 using Spondere.Client.FileSystem;
-using Spondere.Client.Policy;
 using Spondere.Client.Services;
 using Spondere.Client.Services.KnowledgeBase;
 using Spondere.Core.Content;
@@ -10,24 +9,21 @@ using Spondere.Core.Entities;
 
 namespace Spondere.Client.Hubs;
 
-/// <summary>The hub the browser holds for a project's locations: path rules, knowledge base bindings, and the picker.</summary>
+/// <summary>The hub the browser holds for a project's locations: knowledge base bindings and the folder picker.</summary>
 [Authorize]
 public sealed class ProjectsHub : Hub
 {
-    private readonly PathPolicyStore _pathPolicyStore;
     private readonly KnowledgeBaseBindingService _knowledgeBaseBindingService;
     private readonly FileSystemBrowser _fileSystemBrowser;
     private readonly IPathPicker _pathPicker;
     private readonly Func<Guid?> _userIdProvider;
 
     public ProjectsHub(
-        PathPolicyStore pathPolicyStore,
         KnowledgeBaseBindingService knowledgeBaseBindingService,
         FileSystemBrowser fileSystemBrowser,
         IPathPicker pathPicker,
         Func<Guid?> userIdProvider)
     {
-        _pathPolicyStore = pathPolicyStore;
         _knowledgeBaseBindingService = knowledgeBaseBindingService;
         _fileSystemBrowser = fileSystemBrowser;
         _pathPicker = pathPicker;
@@ -67,14 +63,6 @@ public sealed class ProjectsHub : Hub
         return System.Net.IPAddress.TryParse(address, out System.Net.IPAddress? parsed)
             && System.Net.IPAddress.IsLoopback(parsed);
     }
-
-    /// <summary>Reads a project's filesystem rules from the policy folder.</summary>
-    public Task<IReadOnlyList<PathRule>> GetPathRules(string projectId)
-        => _pathPolicyStore.ReadRulesAsync(RequireUserId(), projectId, Context.ConnectionAborted);
-
-    /// <summary>Replaces a project's filesystem rules as one atomic write.</summary>
-    public Task WritePathRules(string projectId, IReadOnlyList<PathRule> rules)
-        => _pathPolicyStore.WriteRulesAsync(RequireUserId(), projectId, rules, Context.ConnectionAborted);
 
     /// <summary>Adds one location to a knowledge base slot.</summary>
     public Task<KnowledgeBaseBindResult> AddKnowledgeBaseBinding(

@@ -4,6 +4,7 @@
     <ProjectReference Include="..\Spondere.Abstractions\Spondere.Abstractions.csproj" />
     <ProjectReference Include="..\Spondere.Inference\Spondere.Inference.csproj" />
     <ProjectReference Include="..\Spondere.Nodes\Spondere.Nodes.csproj" />
+    <ProjectReference Include="..\Spondere.Tools\Spondere.Tools.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Engine\" />

@@ -96,6 +96,13 @@ internal sealed class ServerDataLayout
     /// <returns>The user's content directory. Never null.</returns>
     internal string ContentRoot(string userId) => Path.Combine(UserRoot(userId), ContentFolderName);
 
+    /// <summary>Gets the file path for an instance's tool policy.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <param name="instanceId">Id of the instance.</param>
+    /// <returns>The tool policy file path. Never null.</returns>
+    internal string InstanceToolPolicyPath(string userId, string instanceId)
+        => Path.Combine(InstancesRoot(userId), $"{instanceId}-tool-policy.json");
+
     /// <summary>Gets the directory holding a user's project entities.</summary>
     /// <param name="userId">Id of the user.</param>
     /// <returns>The user's project directory. Never null.</returns>
