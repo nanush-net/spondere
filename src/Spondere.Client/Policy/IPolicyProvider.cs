@@ -32,6 +32,10 @@ public interface IPolicyProvider
         string streamId,
         CancellationToken cancellationToken);
 
+    Task<IReadOnlyDictionary<string, PolicyRuleType>> GatherStreamEffectiveToolsPolicyAsync(
+        string streamId,
+        CancellationToken cancellationToken);
+
     /// <summary>Records a tool policy override on the stream's tape.</summary>
     /// <remarks>
     /// The override narrows the instance's tool policy at the stream scope. A null restriction removes the

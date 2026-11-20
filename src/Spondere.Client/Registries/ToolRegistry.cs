@@ -11,6 +11,9 @@ internal sealed class ToolRegistry
     public ToolDescriptor? GetDescriptor(string toolName) =>
         _tools.TryGetValue(toolName, out var tool) ? tool.Descriptor : null;
 
+    public IReadOnlyList<ToolDescriptor> GetDescriptors(IReadOnlyList<string> toolNames) =>
+        toolNames.Where(name => _tools.ContainsKey(name)).Select(name => _tools[name].Descriptor).ToList();
+
     public IReadOnlyList<ToolDescriptor> GetAllDescriptors() =>
         _tools.Values.Select(t => t.Descriptor).ToList();
 

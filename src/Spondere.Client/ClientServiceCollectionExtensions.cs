@@ -2,6 +2,7 @@ using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Types.Resources;
 using Spondere.Client.Auth;
+using Spondere.Client.Capabilities;
 using Spondere.Client.Configuration;
 using Spondere.Client.Events;
 using Spondere.Client.FileSystem;
@@ -468,6 +469,11 @@ internal static class ClientServiceCollectionExtensions
             IContentStore contentStore = sp.GetRequiredService<IContentStore>();
             capabilityRegistry.RegisterRun<IEventStreamAccess>(
                 run => new EventStreamAccess(run.StreamId, eventStreamStore, contentStore));
+
+            IPolicyProvider policyProvider = sp.GetRequiredService<IPolicyProvider>();
+            ToolRegistry toolRegistry = sp.GetRequiredService<ToolRegistry>();
+            capabilityRegistry.RegisterRun<IToolListProvider>(
+                run => new ToolListProvider(run.StreamId, policyProvider, toolRegistry));
 
             return capabilityRegistry;
         });

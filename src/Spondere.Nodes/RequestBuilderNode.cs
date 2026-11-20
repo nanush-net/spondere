@@ -3,6 +3,7 @@ using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
+using Spondere.Abstractions.Tools;
 using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
 
@@ -42,13 +43,14 @@ public sealed class RequestBuilderNode : INode
     public NodeDefaults? Defaults => null;
 
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares four input ports and one output port. Declares no capability. Never null.</value>
+    /// <value>Declares four input ports, one output port, and the tool list provider capability. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Spondere",
         Description: "Combines the LlmContext with model, system prompt and parameters into an LlmInferenceRequest.",
         InputPorts: [Context.ToDescriptor(), Model.ToDescriptor(), SystemPrompt.ToDescriptor(), Parameters.ToDescriptor()],
-        OutputPorts: [Request.ToDescriptor()]);
+        OutputPorts: [Request.ToDescriptor()],
+        Capabilities: Capability.Use<IToolListProvider>());
 
     /// <summary>Composes the request from the node's inputs.</summary>
     /// <remarks>
@@ -69,12 +71,18 @@ public sealed class RequestBuilderNode : INode
 
         if (inputReader.Fail is { } fail) return fail;
 
+        IToolListProvider? toolListProvider = context.GetCapability<IToolListProvider>();
+        if (toolListProvider is null) return NodeResult.Fail("Unable to get tool list provider.");
+
+        IReadOnlyList<ToolDescriptor>? tools = await toolListProvider.GetToolListAsync(cancellationToken);
+
         LlmInferenceRequest request = new()
         {
             Model = model,
             SystemPrompt = systemPrompt.Text,
             Parameters = parameters,
-            LlmContext = llmContext
+            LlmContext = llmContext,
+            Tools = tools
         };
 
         return NodeResult.SetOutputPort(Request, request).Complete();

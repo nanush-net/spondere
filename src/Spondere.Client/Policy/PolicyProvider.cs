@@ -74,11 +74,47 @@ internal sealed class PolicyProvider : IPolicyProvider
         PolicyZones zones = new(_dataLayout.SecretsRoot, _dataLayout.SafetyConfigRoot, _dataLayout.PolicyRoot);
         IReadOnlyList<HitlRule> hitlRules = await GatherHitlRulesAsync();
         IReadOnlyList<ApprovalRecord> approvals = await GatherApprovalsAsync();
-        IReadOnlyDictionary<string, PolicyRuleType> toolRestrictions = await GatherToolRestrictionsAsync(streamId, cancellationToken);
+        IReadOnlyDictionary<string, PolicyRuleType> streamTools = await GatherStreamEffectiveToolsPolicyAsync(streamId, cancellationToken);
         IReadOnlyList<string> serverDenyPatterns = []; // the server holds no deny patterns in alpha
 
         return new PolicyBundle(
-            fsRules, budget, serverDenyPatterns, zones, hitlRules, approvals, toolRestrictions);
+            fsRules, budget, serverDenyPatterns, zones, hitlRules, approvals, streamTools);
+    }
+
+    /// <summary>Gathers the tool restrictions for the stream's instance, narrowed by the stream's tape.</summary>
+    /// <remarks>
+    /// Reads the instance tool rules from the tool policy store. These are the base: Allow means the tool is
+    /// assigned, Deny means it is not assigned to the instance, Hitl means it is assigned but need supervision. Then reads the
+    /// stream's tool policy override events from the tape in order and applies them on top: a stream
+    /// can only narrow (Deny or Hitl) or remove its own narrowing (null restriction reverts to the instance base).
+    /// A stream cannot widen what the instance denied.
+    /// </remarks>
+    /// <param name="streamId">The stream whose instance holds the tool rules.</param>
+    /// <param name="cancellationToken">Cancels the gather.</param>
+    /// <returns>One entry per restricted tool, keyed by tool name. Empty when no tool is restricted. Never null.</returns>
+    public async Task<IReadOnlyDictionary<string, PolicyRuleType>> GatherStreamEffectiveToolsPolicyAsync(
+        string streamId,
+        CancellationToken cancellationToken)
+    {
+        Instance instance = await _configService.GetStreamInstanceAsync(streamId, cancellationToken);
+        Dictionary<string, PolicyRuleType> instanceBase = await GetInstanceToolAccess(instance, cancellationToken);
+        Dictionary<string, PolicyRuleType?> streamOverrides = await ReadToolPolicyOverridesAsync(streamId, cancellationToken);
+        Dictionary<string, PolicyRuleType> effectiveToolPolicies = new(StringComparer.Ordinal);
+
+        foreach ((string toolName, PolicyRuleType baseAccess) in instanceBase)
+        {
+            // Tools denied at the instance level are not added to the stream effective tools list
+            if (baseAccess == PolicyRuleType.Deny) continue;
+
+            PolicyRuleType effective = baseAccess;
+
+            if (streamOverrides.TryGetValue(toolName, out PolicyRuleType? streamRestriction) && streamRestriction is not null)
+                effective = Strictest(baseAccess, streamRestriction.Value);
+
+            effectiveToolPolicies[toolName] = effective;
+        }
+
+        return effectiveToolPolicies;
     }
 
     /// <summary>Gathers the HITL requirements that apply to the project.</summary>
@@ -95,39 +131,6 @@ internal sealed class PolicyProvider : IPolicyProvider
     {
         // placeholder: stream approvals, read from the server's approval store
         return Task.FromResult<IReadOnlyList<ApprovalRecord>>([]);
-    }
-
-    /// <summary>Gathers the tool restrictions for the stream's instance, narrowed by the stream's tape.</summary>
-    /// <remarks>
-    /// Reads the instance tool rules from the tool policy store. These are the base: Allow means the tool is
-    /// assigned, Deny means it is not assigned to the instance, Hitl means it is assigned but need supervision. Then reads the
-    /// stream's tool policy override events from the tape in order and applies them on top: a stream
-    /// can only narrow (Deny or Hitl) or remove its own narrowing (null restriction reverts to the instance base).
-    /// A stream cannot widen what the instance denied.
-    /// </remarks>
-    /// <param name="streamId">The stream whose instance holds the tool rules.</param>
-    /// <param name="cancellationToken">Cancels the gather.</param>
-    /// <returns>One entry per restricted tool, keyed by tool name. Empty when no tool is restricted. Never null.</returns>
-    private async Task<IReadOnlyDictionary<string, PolicyRuleType>> GatherToolRestrictionsAsync(
-        string streamId,
-        CancellationToken cancellationToken)
-    {
-        Instance instance = await _configService.GetStreamInstanceAsync(streamId, cancellationToken);
-        Dictionary<string, PolicyRuleType> instanceBase = await GetInstanceToolAccess(cancellationToken, instance);
-        Dictionary<string, PolicyRuleType?> streamOverrides = await ReadToolPolicyOverridesAsync(streamId, cancellationToken);
-        Dictionary<string, PolicyRuleType> effectiveToolPolicies = new(StringComparer.Ordinal);
-
-        foreach ((string toolName, PolicyRuleType baseAccess) in instanceBase)
-        {
-            PolicyRuleType effective = baseAccess;
-
-            if (streamOverrides.TryGetValue(toolName, out PolicyRuleType? streamRestriction) && streamRestriction is not null)
-                effective = Strictest(baseAccess, streamRestriction.Value);
-
-            effectiveToolPolicies[toolName] = effective;
-        }
-
-        return effectiveToolPolicies;
     }
 
     /// <summary>Reads a stream's recorded tool policy overrides from the tape, indexed by tool name.</summary>
@@ -153,7 +156,7 @@ internal sealed class PolicyProvider : IPolicyProvider
             if (envelope is null || envelope.Type != StructuralEventTypes.ToolPolicyChanged)
                 continue;
 
-            JsonElement data = envelope.Data as JsonElement? ?? throw new InvalidOperationException("Tool policy event has no data, which means the Event Stream is malformed and might have been tempered with.");
+            JsonElement data = envelope.Data as JsonElement? ?? throw new InvalidOperationException("Tool policy event has no data, which means the Event Stream is malformed and might have been tampered with.");
 
             ToolPolicyOverrideData? overrideData = data.Deserialize<ToolPolicyOverrideData>(SpondereJson.Options);
             if (overrideData is null)
@@ -171,10 +174,10 @@ internal sealed class PolicyProvider : IPolicyProvider
     private sealed record ToolPolicyOverrideData(string ToolName, PolicyRuleType? Restriction);
 
     /// <summary>Reads an instance's tool rules as an access map keyed by tool name.</summary>
-    /// <param name="cancellationToken">Cancels the read.</param>
     /// <param name="instance">The instance whose tool rules are read.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>One entry per assigned tool. Empty when the instance holds no rule. Never null.</returns>
-    private async Task<Dictionary<string, PolicyRuleType>> GetInstanceToolAccess(CancellationToken cancellationToken, Instance instance)
+    private async Task<Dictionary<string, PolicyRuleType>> GetInstanceToolAccess(Instance instance, CancellationToken cancellationToken)
     {
         return (await _toolPolicyStore.ReadAsync(instance.Id, cancellationToken))
             .ToDictionary(r => r.ToolName, r => r.PolicyRule, StringComparer.Ordinal);
