@@ -14,20 +14,22 @@ internal static class PolicyEndpoints
 {
     /// <summary>Maps the policy endpoints.</summary>
     /// <param name="app">The application to map onto.</param>
-    /// <param name="toolPolicyStore">The tool policy store.</param>
-    internal static void MapPolicyEndpoints(this WebApplication app, IPolicyStore<ToolRule> toolPolicyStore)
+    /// <param name="registry">The registry that holds one tool policy store per user.</param>
+    internal static void MapPolicyEndpoints(this WebApplication app, PolicyStoreRegistry registry)
     {
         app.MapGet("/instances/{id}/tool-policy", async (string id, HttpContext ctx, CancellationToken ct) =>
         {
-            Guid userId = Guid.Parse(AuthTokenValidator.UserIdOf(ctx));
-            IReadOnlyList<ToolRule> rules = await toolPolicyStore.ReadAsync(userId, id, ct);
+            string userId = AuthTokenValidator.UserIdOf(ctx);
+            IPolicyStore<ToolRule> store = registry.GetOrAdd(userId);
+            IReadOnlyList<ToolRule> rules = await store.ReadAsync(id, ct);
             return Results.Json(rules);
         });
 
         app.MapPut("/instances/{id}/tool-policy", async (string id, IReadOnlyList<ToolRule> rules, HttpContext ctx, CancellationToken ct) =>
         {
-            Guid userId = Guid.Parse(AuthTokenValidator.UserIdOf(ctx));
-            await toolPolicyStore.WriteAsync(userId, id, rules, ct);
+            string userId = AuthTokenValidator.UserIdOf(ctx);
+            IPolicyStore<ToolRule> store = registry.GetOrAdd(userId);
+            await store.WriteAsync(id, rules, ct);
             return Results.Ok();
         });
     }

@@ -9,7 +9,7 @@ namespace Spondere.Client.Policy;
 /// <summary>A tool policy store backed by the server over HTTP.</summary>
 /// <remarks>
 /// Reads and writes one blob of tool rules per instance. The whole set is replaced on every write.
-/// The server resolves the user from the auth token, so the user id parameter is unused.
+/// The server resolves the user from the auth token.
 /// </remarks>
 internal sealed class RemoteToolPolicyStore : IPolicyStore<ToolRule>
 {
@@ -21,7 +21,7 @@ internal sealed class RemoteToolPolicyStore : IPolicyStore<ToolRule>
     }
 
     /// <inheritdoc/>
-    public async Task<IReadOnlyList<ToolRule>> ReadAsync(Guid userId, string scopeId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ToolRule>> ReadAsync(string scopeId, CancellationToken cancellationToken)
     {
         string? response = await _transport.TryGetAsync($"/instances/{scopeId}/tool-policy", cancellationToken);
 
@@ -32,7 +32,7 @@ internal sealed class RemoteToolPolicyStore : IPolicyStore<ToolRule>
     }
 
     /// <inheritdoc/>
-    public async Task WriteAsync(Guid userId, string scopeId, IReadOnlyList<ToolRule> rules, CancellationToken cancellationToken)
+    public async Task WriteAsync(string scopeId, IReadOnlyList<ToolRule> rules, CancellationToken cancellationToken)
     {
         string body = JsonSerializer.Serialize(rules, SpondereJson.Options);
         await _transport.PutAsync($"/instances/{scopeId}/tool-policy", body, cancellationToken);

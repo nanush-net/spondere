@@ -1,15 +1,14 @@
 using System.Text.Json;
 using Spondere.Abstractions.Infrastructure;
-using Spondere.Core.Content;
 using Spondere.Core.Persistence;
 
 namespace Spondere.Client.Policy;
 
 /// <summary>Owns the policy folder's IO for filesystem rules.</summary>
 /// <remarks>
-/// One JSON file per (user, project) at {policyRoot}/{userId}/projects/{projectId}.json, plain text, snake_case
-/// through the shared JSON profile. One rule per path. The store keys on the user id and renders it in its
-/// standard string form in one place, so one format reaches every read and every write.
+/// One JSON file per project under the policy root, plain text, snake_case through the shared JSON
+/// profile. One rule per path. The store resolves the signed-in user from a provider supplied at
+/// composition, so the caller never passes a user id.
 /// <para>
 /// Every write flows through <see cref="WriteAsync"/>: a second write path is a defect, because the single
 /// entry point is what a future signing scheme gates.
@@ -18,23 +17,25 @@ namespace Spondere.Client.Policy;
 public sealed class FilePathPolicyStore : IPolicyStore<PathRule>
 {
     private readonly string _policyRoot;
+    private readonly Func<string> _userId;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
 
-    /// <summary>Creates the store over the policy folder root.</summary>
+    /// <summary>Creates the store over the policy root and the user-id provider.</summary>
     /// <remarks>The constructor stays internal because only this assembly composes the store.</remarks>
     /// <param name="policyRoot">Root of the client policy folder.</param>
-    internal FilePathPolicyStore(string policyRoot)
+    /// <param name="userId">Resolves the signed-in user's id as a string. Called on every read and write.</param>
+    internal FilePathPolicyStore(string policyRoot, Func<string> userId)
     {
         _policyRoot = policyRoot;
+        _userId = userId;
     }
 
     /// <inheritdoc/>
     public async Task<IReadOnlyList<PathRule>> ReadAsync(
-        Guid userId,
         string scopeId,
         CancellationToken cancellationToken)
     {
-        string path = RulesFilePath(userId.ToString(), scopeId);
+        string path = RulesFilePath(scopeId);
 
         if (!File.Exists(path))
             return [];
@@ -45,13 +46,12 @@ public sealed class FilePathPolicyStore : IPolicyStore<PathRule>
 
     /// <inheritdoc/>
     public async Task WriteAsync(
-        Guid userId,
         string scopeId,
         IReadOnlyList<PathRule> rules,
         CancellationToken cancellationToken)
     {
         IReadOnlyList<PathRule> collapsed = CollapseByPath(rules);
-        string path = RulesFilePath(userId.ToString(), scopeId);
+        string path = RulesFilePath(scopeId);
 
         await _writeGate.WaitAsync(cancellationToken);
         try
@@ -79,10 +79,9 @@ public sealed class FilePathPolicyStore : IPolicyStore<PathRule>
         return [.. byPath.Values];
     }
 
-    /// <summary>Builds the rules file path for a (user, project) pair.</summary>
-    /// <param name="userId">Id of the user, rendered to its standard string form.</param>
+    /// <summary>Builds the rules file path for one project.</summary>
     /// <param name="projectId">Id of the project.</param>
     /// <returns>The rules file path. Never null.</returns>
-    private string RulesFilePath(string userId, string projectId) =>
-        Path.Combine(_policyRoot, userId, "projects", $"{projectId}.json");
+    private string RulesFilePath(string projectId) =>
+        Path.Combine(_policyRoot, _userId(), "projects", $"{projectId}.json");
 }

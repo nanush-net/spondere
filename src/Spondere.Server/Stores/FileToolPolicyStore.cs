@@ -7,23 +7,23 @@ namespace Spondere.Server.Stores;
 
 /// <summary>The server-side store for instance tool policy.</summary>
 /// <remarks>
-/// One JSON file per (user, instance) under the instance's directory. The whole set is replaced on every write
+/// One JSON file per instance under the store's root directory. The whole set is replaced on every write
 /// through one method, so a future signing scheme has one entry point to gate.
 /// </remarks>
 internal sealed class FileToolPolicyStore : IPolicyStore<ToolRule>
 {
-    private readonly ServerDataLayout _dataLayout;
+    private readonly string _root;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
 
-    internal FileToolPolicyStore(ServerDataLayout dataLayout)
+    internal FileToolPolicyStore(string instancesRoot)
     {
-        _dataLayout = dataLayout;
+        _root = instancesRoot;
     }
 
     /// <inheritdoc/>
-    public async Task<IReadOnlyList<ToolRule>> ReadAsync(Guid userId, string scopeId, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<ToolRule>> ReadAsync(string scopeId, CancellationToken cancellationToken)
     {
-        string path = _dataLayout.InstanceToolPolicyPath(userId.ToString(), scopeId);
+        string path = Path.Combine(_root, $"{scopeId}-tool-policy.json");
 
         if (!File.Exists(path))
             return [];
@@ -33,9 +33,9 @@ internal sealed class FileToolPolicyStore : IPolicyStore<ToolRule>
     }
 
     /// <inheritdoc/>
-    public async Task WriteAsync(Guid userId, string scopeId, IReadOnlyList<ToolRule> rules, CancellationToken cancellationToken)
+    public async Task WriteAsync(string scopeId, IReadOnlyList<ToolRule> rules, CancellationToken cancellationToken)
     {
-        string path = _dataLayout.InstanceToolPolicyPath(userId.ToString(), scopeId);
+        string path = Path.Combine(_root, $"{scopeId}-tool-policy.json");
         string directory = Path.GetDirectoryName(path)!;
         Directory.CreateDirectory(directory);
 

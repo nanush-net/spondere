@@ -67,14 +67,14 @@ internal sealed class PolicyProvider : IPolicyProvider
         string streamId,
         CancellationToken cancellationToken)
     {
-        IReadOnlyList<PathRule> fsRules = await _pathPolicyStore.ReadAsync(
-            userId, projectId, cancellationToken);
+        IReadOnlyList<PathRule> fsRules = await _pathPolicyStore
+            .ReadAsync(projectId, cancellationToken);
 
         BudgetPolicy budget = await _configService.ResolveStreamBudgetAsync(streamId, cancellationToken);
         PolicyZones zones = new(_dataLayout.SecretsRoot, _dataLayout.SafetyConfigRoot, _dataLayout.PolicyRoot);
         IReadOnlyList<HitlRule> hitlRules = await GatherHitlRulesAsync();
         IReadOnlyList<ApprovalRecord> approvals = await GatherApprovalsAsync();
-        IReadOnlyDictionary<string, PolicyRuleType> toolRestrictions = await GatherToolRestrictionsAsync(userId, streamId, cancellationToken);
+        IReadOnlyDictionary<string, PolicyRuleType> toolRestrictions = await GatherToolRestrictionsAsync(streamId, cancellationToken);
         IReadOnlyList<string> serverDenyPatterns = []; // the server holds no deny patterns in alpha
 
         return new PolicyBundle(
@@ -105,17 +105,15 @@ internal sealed class PolicyProvider : IPolicyProvider
     /// can only narrow (Deny or Hitl) or remove its own narrowing (null restriction reverts to the instance base).
     /// A stream cannot widen what the instance denied.
     /// </remarks>
-    /// <param name="userId">The signed-in user's id.</param>
     /// <param name="streamId">The stream whose instance holds the tool rules.</param>
     /// <param name="cancellationToken">Cancels the gather.</param>
     /// <returns>One entry per restricted tool, keyed by tool name. Empty when no tool is restricted. Never null.</returns>
     private async Task<IReadOnlyDictionary<string, PolicyRuleType>> GatherToolRestrictionsAsync(
-        Guid userId,
         string streamId,
         CancellationToken cancellationToken)
     {
         Instance instance = await _configService.GetStreamInstanceAsync(streamId, cancellationToken);
-        Dictionary<string, PolicyRuleType> instanceBase = await GetInstanceToolAccess(userId, cancellationToken, instance);
+        Dictionary<string, PolicyRuleType> instanceBase = await GetInstanceToolAccess(cancellationToken, instance);
         Dictionary<string, PolicyRuleType?> streamOverrides = await ReadToolPolicyOverridesAsync(streamId, cancellationToken);
         Dictionary<string, PolicyRuleType> effectiveToolPolicies = new(StringComparer.Ordinal);
 
@@ -172,9 +170,13 @@ internal sealed class PolicyProvider : IPolicyProvider
     /// <param name="Restriction">The restriction to apply, or null to remove the stream's narrowing for the tool.</param>
     private sealed record ToolPolicyOverrideData(string ToolName, PolicyRuleType? Restriction);
 
-    private async Task<Dictionary<string, PolicyRuleType>> GetInstanceToolAccess(Guid userId, CancellationToken cancellationToken, Instance instance)
+    /// <summary>Reads an instance's tool rules as an access map keyed by tool name.</summary>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <param name="instance">The instance whose tool rules are read.</param>
+    /// <returns>One entry per assigned tool. Empty when the instance holds no rule. Never null.</returns>
+    private async Task<Dictionary<string, PolicyRuleType>> GetInstanceToolAccess(CancellationToken cancellationToken, Instance instance)
     {
-        return (await _toolPolicyStore.ReadAsync(userId, instance.Id, cancellationToken))
+        return (await _toolPolicyStore.ReadAsync(instance.Id, cancellationToken))
             .ToDictionary(r => r.ToolName, r => r.PolicyRule, StringComparer.Ordinal);
     }
 

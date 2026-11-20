@@ -172,7 +172,9 @@ internal static class ClientServiceCollectionExtensions
     private static void AddProjectLocationServices(IServiceCollection services)
     {
         services.AddSingleton<IPolicyStore<PathRule>>(sp => new FilePathPolicyStore(
-            sp.GetRequiredService<ClientDataLayout>().PolicyRoot));
+            sp.GetRequiredService<ClientDataLayout>().PolicyRoot,
+            () => sp.GetRequiredService<AuthService>().GetUserId()?.ToString()
+                ?? throw new InvalidOperationException("A policy operation needs a signed-in user.")));
 
         services.AddSingleton<IPolicyStore<ToolRule>>(sp => new RemoteToolPolicyStore(
             sp.GetRequiredService<ServerTransport>()));
