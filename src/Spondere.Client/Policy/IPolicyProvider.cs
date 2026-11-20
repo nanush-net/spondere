@@ -1,8 +1,10 @@
+using Spondere.Core.Content;
+
 namespace Spondere.Client.Policy;
 
-/// <summary>The uniform read surface for every policy section the gate consumes.</summary>
+/// <summary>The policy provider: gathers every policy section the gate consumes, and records stream-level policy overrides.</summary>
 /// <remarks>
-/// Gathers; never decides, never merges, never writes. Storage location and gate-policy role are different axes:
+/// Gathers; never decides, never merges. Storage location and gate-policy role are different axes:
 /// filesystem rules are local, budget values come from the config chain, server deny patterns come from the
 /// server, and zone paths come from the client data layout. The provider gathers all of them, so an evaluator
 /// consumes a section without knowing where it lives.
@@ -15,7 +17,7 @@ namespace Spondere.Client.Policy;
 /// An edit takes effect on the next evaluation.
 /// </para>
 /// </remarks>
-internal interface IPolicyProvider
+public interface IPolicyProvider
 {
     /// <summary>Gathers the policy bundle for one evaluation.</summary>
     /// <remarks>The caller resolves the user and the project; neither is supplied by the model.</remarks>
@@ -28,5 +30,20 @@ internal interface IPolicyProvider
         Guid userId,
         string projectId,
         string streamId,
+        CancellationToken cancellationToken);
+
+    /// <summary>Records a tool policy override on the stream's tape.</summary>
+    /// <remarks>
+    /// The override narrows the instance's tool policy at the stream scope. A null restriction removes the
+    /// stream's narrowing for the tool, reverting it to the instance base.
+    /// </remarks>
+    /// <param name="streamId">Id of the stream.</param>
+    /// <param name="toolName">The tool the override applies to.</param>
+    /// <param name="restriction">The restriction to apply, or null to remove the stream's narrowing for the tool.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    Task RecordToolPolicyOverrideAsync(
+        string streamId,
+        string toolName,
+        PolicyRuleType? restriction,
         CancellationToken cancellationToken);
 }

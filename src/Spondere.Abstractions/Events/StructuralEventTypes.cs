@@ -32,6 +32,9 @@ public static class StructuralEventTypes
     /// <summary>Emitted when stream config changes.</summary>
     public const string ConfigChanged = "Spondere.ConfigChanged";
 
+    /// <summary>Emitted when a stream's tool policy changes.</summary>
+    public const string ToolPolicyChanged = "Spondere.ToolPolicyChanged";
+
     /// <summary>Every structural type name.</summary>
     /// <value>Built from the constants above, so the names have one source. Never null.</value>
     public static IReadOnlySet<string> Names { get; } = new HashSet<string>
@@ -44,6 +47,7 @@ public static class StructuralEventTypes
         RunAborted,
         RunCompleted,
         ConfigChanged,
+        ToolPolicyChanged,
     };
 
     /// <summary>Reports whether an event type name is one the engine emits.</summary>

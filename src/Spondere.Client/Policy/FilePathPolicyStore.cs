@@ -11,9 +11,8 @@ namespace Spondere.Client.Policy;
 /// through the shared JSON profile. One rule per path. The store keys on the user id and renders it in its
 /// standard string form in one place, so one format reaches every read and every write.
 /// <para>
-/// Every write flows through <see cref="WriteRulesAsync"/>: a second write path is a defect, because the single
-/// entry point is what a future signing scheme gates. The convenience methods compose it rather than write
-/// themselves.
+/// Every write flows through <see cref="WriteAsync"/>: a second write path is a defect, because the single
+/// entry point is what a future signing scheme gates.
 /// </para>
 /// </remarks>
 public sealed class FilePathPolicyStore : IPolicyStore<PathRule>
@@ -29,17 +28,13 @@ public sealed class FilePathPolicyStore : IPolicyStore<PathRule>
         _policyRoot = policyRoot;
     }
 
-    /// <summary>Reads a (user, project) pair's rules.</summary>
-    /// <param name="userId">Id of the user.</param>
-    /// <param name="projectId">Id of the project.</param>
-    /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>The rules. Empty when the pair has no file yet. Never null.</returns>
-    internal async Task<IReadOnlyList<PathRule>> ReadRulesAsync(
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<PathRule>> ReadAsync(
         Guid userId,
-        string projectId,
+        string scopeId,
         CancellationToken cancellationToken)
     {
-        string path = RulesFilePath(userId.ToString(), projectId);
+        string path = RulesFilePath(userId.ToString(), scopeId);
 
         if (!File.Exists(path))
             return [];
@@ -48,20 +43,15 @@ public sealed class FilePathPolicyStore : IPolicyStore<PathRule>
         return JsonSerializer.Deserialize<List<PathRule>>(json, SpondereJson.Options) ?? [];
     }
 
-    /// <summary>Replaces a (user, project) pair's rules as one atomic write.</summary>
-    /// <remarks>The only write path. Duplicate paths collapse to the last rule given for each path.</remarks>
-    /// <param name="userId">Id of the user.</param>
-    /// <param name="projectId">Id of the project.</param>
-    /// <param name="rules">The rules to store. The file is replaced whole.</param>
-    /// <param name="cancellationToken">Cancels the write.</param>
-    internal async Task WriteRulesAsync(
+    /// <inheritdoc/>
+    public async Task WriteAsync(
         Guid userId,
-        string projectId,
+        string scopeId,
         IReadOnlyList<PathRule> rules,
         CancellationToken cancellationToken)
     {
         IReadOnlyList<PathRule> collapsed = CollapseByPath(rules);
-        string path = RulesFilePath(userId.ToString(), projectId);
+        string path = RulesFilePath(userId.ToString(), scopeId);
 
         await _writeGate.WaitAsync(cancellationToken);
         try
@@ -88,16 +78,6 @@ public sealed class FilePathPolicyStore : IPolicyStore<PathRule>
 
         return [.. byPath.Values];
     }
-
-    /// <inheritdoc/>
-    Task<IReadOnlyList<PathRule>> IPolicyStore<PathRule>.ReadAsync(
-        Guid userId, string scopeId, CancellationToken cancellationToken)
-        => ReadRulesAsync(userId, scopeId, cancellationToken);
-
-    /// <inheritdoc/>
-    Task IPolicyStore<PathRule>.WriteAsync(
-        Guid userId, string scopeId, IReadOnlyList<PathRule> rules, CancellationToken cancellationToken)
-        => WriteRulesAsync(userId, scopeId, rules, cancellationToken);
 
     /// <summary>Builds the rules file path for a (user, project) pair.</summary>
     /// <param name="userId">Id of the user, rendered to its standard string form.</param>

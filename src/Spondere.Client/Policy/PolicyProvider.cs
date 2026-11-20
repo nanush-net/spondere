@@ -1,41 +1,62 @@
+using System.Text.Json;
+using Spondere.Abstractions.Events;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Client.Configuration;
+using Spondere.Client.Events;
 using Spondere.Client.Services.Config;
 using Spondere.Core.Content;
+using Spondere.Core.Entities;
+using Spondere.Core.Events;
+using Spondere.Core.Persistence;
 
 namespace Spondere.Client.Policy;
 
 /// <summary>Gathers every policy section the gate consumes from the layer that holds it.</summary>
 /// <remarks>
-/// Reads filesystem rules through the policy store, budget values through the config service, and zone
-/// paths from the client data layout. Merges nothing: each section keeps its layer identity. Writes nothing: the
-/// policy store remains the only write path.
+/// Reads filesystem rules through the path policy store, tool rules through the tool policy store and the
+/// stream tape, budget values through the config service, and zone paths from the client data layout.
+/// Merges nothing across sections: each section keeps its layer identity. Writes nothing: the policy stores
+/// and the tape remain the only write paths.
 /// <para>
-/// Every call gathers fresh through the underlying services. The provider owns no cache, so an edit takes effect
-/// on the next evaluation.
+/// Every call gathers fresh through the underlying services. The provider owns no cache, so an edit takes
+/// effect on the next evaluation.
 /// </para>
 /// <para>
-/// An empty section is policy: no authored requirement means no hold, and no assignment row means allowed. The
-/// HITL, approval, and tool assignment sections stay empty until the layers that hold their rows have a reader.
+/// An empty section is policy: no authored requirement means no hold, and no tool rule means the tool is
+/// not assigned. The HITL and approval sections stay empty until the layers that hold their rows have a
+/// reader.
 /// </para>
 /// </remarks>
 internal sealed class PolicyProvider : IPolicyProvider
 {
-    private readonly FilePathPolicyStore _filePathPolicyStore;
+    private readonly IPolicyStore<PathRule> _pathPolicyStore;
+    private readonly IPolicyStore<ToolRule> _toolPolicyStore;
     private readonly ConfigService _configService;
     private readonly ClientDataLayout _dataLayout;
+    private readonly IEventStreamStore _eventStreamStore;
+    private readonly EventBusRegistry _busRegistry;
 
     /// <summary>Creates the provider over the services that own each section.</summary>
-    /// <param name="filePathPolicyStore">The policy store that owns filesystem rules.</param>
-    /// <param name="configService">The config service that resolves a stream's profile.</param>
+    /// <param name="pathPolicyStore">The policy store that owns filesystem rules.</param>
+    /// <param name="toolPolicyStore">The policy store that owns instance tool rules.</param>
+    /// <param name="configService">The config service that resolves a stream's profile and instance.</param>
     /// <param name="dataLayout">The client data layout that owns the zone paths.</param>
+    /// <param name="eventStreamStore">The event stream store that holds the stream tapes.</param>
+    /// <param name="busRegistry">The event bus registry for appending events to a stream's tape.</param>
     internal PolicyProvider(
-        FilePathPolicyStore filePathPolicyStore,
+        IPolicyStore<PathRule> pathPolicyStore,
+        IPolicyStore<ToolRule> toolPolicyStore,
         ConfigService configService,
-        ClientDataLayout dataLayout)
+        ClientDataLayout dataLayout,
+        IEventStreamStore eventStreamStore,
+        EventBusRegistry busRegistry)
     {
-        _filePathPolicyStore = filePathPolicyStore;
+        _pathPolicyStore = pathPolicyStore;
+        _toolPolicyStore = toolPolicyStore;
         _configService = configService;
         _dataLayout = dataLayout;
+        _eventStreamStore = eventStreamStore;
+        _busRegistry = busRegistry;
     }
 
     /// <inheritdoc/>
@@ -46,14 +67,14 @@ internal sealed class PolicyProvider : IPolicyProvider
         string streamId,
         CancellationToken cancellationToken)
     {
-        IReadOnlyList<PathRule> fsRules = await _filePathPolicyStore.ReadRulesAsync(
+        IReadOnlyList<PathRule> fsRules = await _pathPolicyStore.ReadAsync(
             userId, projectId, cancellationToken);
 
         BudgetPolicy budget = await _configService.ResolveStreamBudgetAsync(streamId, cancellationToken);
         PolicyZones zones = new(_dataLayout.SecretsRoot, _dataLayout.SafetyConfigRoot, _dataLayout.PolicyRoot);
         IReadOnlyList<HitlRule> hitlRules = await GatherHitlRulesAsync();
         IReadOnlyList<ApprovalRecord> approvals = await GatherApprovalsAsync();
-        IReadOnlyDictionary<string, ToolRestriction> toolRestrictions = await GatherToolRestrictionsAsync();
+        IReadOnlyDictionary<string, PolicyRuleType> toolRestrictions = await GatherToolRestrictionsAsync(userId, streamId, cancellationToken);
         IReadOnlyList<string> serverDenyPatterns = []; // the server holds no deny patterns in alpha
 
         return new PolicyBundle(
@@ -76,12 +97,122 @@ internal sealed class PolicyProvider : IPolicyProvider
         return Task.FromResult<IReadOnlyList<ApprovalRecord>>([]);
     }
 
-    /// <summary>Gathers the restriction each restricted tool carries.</summary>
-    /// <returns>One entry per restricted tool. Empty until the restriction rows have a producer. Never null.</returns>
-    private static Task<IReadOnlyDictionary<string, ToolRestriction>> GatherToolRestrictionsAsync()
+    /// <summary>Gathers the tool restrictions for the stream's instance, narrowed by the stream's tape.</summary>
+    /// <remarks>
+    /// Reads the instance tool rules from the tool policy store. These are the base: Allow means the tool is
+    /// assigned, Deny means it is not assigned to the instance, Hitl means it is assigned but need supervision. Then reads the
+    /// stream's tool policy override events from the tape in order and applies them on top: a stream
+    /// can only narrow (Deny or Hitl) or remove its own narrowing (null restriction reverts to the instance base).
+    /// A stream cannot widen what the instance denied.
+    /// </remarks>
+    /// <param name="userId">The signed-in user's id.</param>
+    /// <param name="streamId">The stream whose instance holds the tool rules.</param>
+    /// <param name="cancellationToken">Cancels the gather.</param>
+    /// <returns>One entry per restricted tool, keyed by tool name. Empty when no tool is restricted. Never null.</returns>
+    private async Task<IReadOnlyDictionary<string, PolicyRuleType>> GatherToolRestrictionsAsync(
+        Guid userId,
+        string streamId,
+        CancellationToken cancellationToken)
     {
-        // placeholder: tool restriction rows, read from the project entity data
-        return Task.FromResult<IReadOnlyDictionary<string, ToolRestriction>>(
-            new Dictionary<string, ToolRestriction>());
+        Instance instance = await _configService.GetStreamInstanceAsync(streamId, cancellationToken);
+        Dictionary<string, PolicyRuleType> instanceBase = await GetInstanceToolAccess(userId, cancellationToken, instance);
+        Dictionary<string, PolicyRuleType?> streamOverrides = await ReadToolPolicyOverridesAsync(streamId, cancellationToken);
+        Dictionary<string, PolicyRuleType> effectiveToolPolicies = new(StringComparer.Ordinal);
+
+        foreach ((string toolName, PolicyRuleType baseAccess) in instanceBase)
+        {
+            PolicyRuleType effective = baseAccess;
+
+            if (streamOverrides.TryGetValue(toolName, out PolicyRuleType? streamRestriction) && streamRestriction is not null)
+                effective = Strictest(baseAccess, streamRestriction.Value);
+
+            effectiveToolPolicies[toolName] = effective;
+        }
+
+        return effectiveToolPolicies;
+    }
+
+    /// <summary>Reads a stream's recorded tool policy overrides from the tape, indexed by tool name.</summary>
+    /// <remarks>
+    /// Reads every tool policy changed event from the tape in tape order. Last event per tool wins. A line
+    /// that is not a tool policy change, or that carries no tool name, is skipped.
+    /// </remarks>
+    /// <param name="streamId">Id of the stream.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The overrides keyed by tool name. Empty when none were recorded. Never null.</returns>
+    private async Task<Dictionary<string, PolicyRuleType?>> ReadToolPolicyOverridesAsync(
+        string streamId,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<string> lines = await _eventStreamStore.ReadAllAsync(streamId, cancellationToken);
+
+        Dictionary<string, PolicyRuleType?> overrides = new(StringComparer.Ordinal);
+
+        foreach (string line in lines)
+        {
+            EventEnvelope? envelope = JsonSerializer.Deserialize<EventEnvelope>(line, SpondereJson.Options);
+
+            if (envelope is null || envelope.Type != StructuralEventTypes.ToolPolicyChanged)
+                continue;
+
+            JsonElement data = envelope.Data as JsonElement? ?? throw new InvalidOperationException("Tool policy event has no data, which means the Event Stream is malformed and might have been tempered with.");
+
+            ToolPolicyOverrideData? overrideData = data.Deserialize<ToolPolicyOverrideData>(SpondereJson.Options);
+            if (overrideData is null)
+                continue;
+
+            overrides[overrideData.ToolName] = overrideData.Restriction;
+        }
+
+        return overrides;
+    }
+
+    /// <summary>The payload of a tool policy changed event on the stream tape.</summary>
+    /// <param name="ToolName">The tool the override applies to.</param>
+    /// <param name="Restriction">The restriction to apply, or null to remove the stream's narrowing for the tool.</param>
+    private sealed record ToolPolicyOverrideData(string ToolName, PolicyRuleType? Restriction);
+
+    private async Task<Dictionary<string, PolicyRuleType>> GetInstanceToolAccess(Guid userId, CancellationToken cancellationToken, Instance instance)
+    {
+        return (await _toolPolicyStore.ReadAsync(userId, instance.Id, cancellationToken))
+            .ToDictionary(r => r.ToolName, r => r.PolicyRule, StringComparer.Ordinal);
+    }
+
+    private static PolicyRuleType Strictest(PolicyRuleType a, PolicyRuleType b) => (PolicyRuleType)Math.Max((int)a, (int)b);
+
+    /// <summary>Records a tool policy override on the stream's tape.</summary>
+    /// <remarks>
+    /// The override narrows the instance's tool policy at the stream scope. A null restriction removes the
+    /// stream's narrowing for the tool, reverting it to the instance base. The write goes through the stream's
+    /// bus, which persists it to the tape.
+    /// </remarks>
+    /// <param name="streamId">Id of the stream.</param>
+    /// <param name="toolName">The tool the override applies to.</param>
+    /// <param name="restriction">The restriction to apply, or null to remove the stream's narrowing for the tool.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    public async Task RecordToolPolicyOverrideAsync(
+        string streamId,
+        string toolName,
+        PolicyRuleType? restriction,
+        CancellationToken cancellationToken)
+    {
+        EventEnvelope envelope = new(
+            StructuralEventTypes.ToolPolicyChanged,
+            EventEnvelope.CurrentSchemaVersion,
+            DateTimeOffset.UtcNow,
+            runId: null,
+            parentRunId: null,
+            nodeId: null,
+            nodeType: null,
+            loopContext: null,
+            seq: null,
+            data: new Dictionary<string, object?>
+            {
+                [EventDataFields.ToolName] = toolName,
+                [EventDataFields.Restriction] = restriction?.ToString()
+            },
+            contentRef: null);
+
+        await _busRegistry.GetOrCreate(streamId).AppendAsync(envelope, cancellationToken);
     }
 }

@@ -8,7 +8,7 @@ namespace Spondere.Client.Policy;
 /// identity, because the path evaluator's evaluation order is the merge algorithm. A section with no data is
 /// empty, never null.
 /// </remarks>
-internal sealed class PolicyBundle
+public sealed class PolicyBundle
 {
     /// <summary>Creates a policy bundle.</summary>
     /// <param name="fsRules">The user's filesystem rules for the project.</param>
@@ -25,7 +25,7 @@ internal sealed class PolicyBundle
         PolicyZones protectedZones,
         IReadOnlyList<HitlRule> hitlRules,
         IReadOnlyList<ApprovalRecord> approvals,
-        IReadOnlyDictionary<string, ToolRestriction> tools)
+        IReadOnlyDictionary<string, PolicyRuleType> tools)
     {
         FsRules = fsRules;
         Budget = budget;
@@ -60,5 +60,5 @@ internal sealed class PolicyBundle
 
     /// <summary>The restriction each restricted tool carries, keyed by tool name.</summary>
     /// <value>Empty when no tool is restricted. A tool with no entry is allowed. Never null.</value>
-    internal IReadOnlyDictionary<string, ToolRestriction> Tools { get; }
+    internal IReadOnlyDictionary<string, PolicyRuleType> Tools { get; }
 }

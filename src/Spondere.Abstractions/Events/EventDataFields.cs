@@ -52,4 +52,11 @@ public static class EventDataFields
     public const string NewValue = "new_value";
     public const string ConfigKey = "config_key";
     public const string Source = "source";
+
+    /// <summary>The tool name field on a tool policy changed event's payload.</summary>
+    public const string ToolName = "tool_name";
+
+    /// <summary>The restriction field on a tool policy changed event's payload.</summary>
+    /// <remarks>Carries the restriction to apply, or null to remove the stream's narrowing for the tool.</remarks>
+    public const string Restriction = "restriction";
 }

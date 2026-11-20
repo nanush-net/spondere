@@ -201,9 +201,12 @@ internal static class ClientServiceCollectionExtensions
     private static void AddGate(IServiceCollection services)
     {
         services.AddSingleton<IPolicyProvider>(sp => new PolicyProvider(
-            sp.GetRequiredService<FilePathPolicyStore>(),
+            sp.GetRequiredService<IPolicyStore<PathRule>>(),
+            sp.GetRequiredService<IPolicyStore<ToolRule>>(),
             sp.GetRequiredService<ConfigService>(),
-            sp.GetRequiredService<ClientDataLayout>()));
+            sp.GetRequiredService<ClientDataLayout>(),
+            sp.GetRequiredService<IEventStreamStore>(),
+            sp.GetRequiredService<EventBusRegistry>()));
 
         if (OperatingSystem.IsWindows())
             services.AddSingleton<IPathCanonicalizer, WindowsPathCanonicalizer>();
