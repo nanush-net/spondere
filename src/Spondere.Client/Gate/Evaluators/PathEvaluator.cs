@@ -62,11 +62,7 @@ internal sealed class PathEvaluator : IGateEvaluator
         if (input.HoldResolution?.Decision == GateHoldDecision.Deny)
             return Task.FromResult(Deny("The user denied the call."));
 
-        if (!TryResolveCanonicalPaths(input, out IReadOnlyList<(ToolParameterDeclaration Declaration, string CanonicalPath)> resolved, out string? unresolvedParameter))
-        {
-            return Task.FromResult(Deny(
-                $"The call does not name a path for the declared parameter '{unresolvedParameter}'."));
-        }
+        var resolved = GetResolveCanonicalPaths(input);
 
         return Task.FromResult(EvaluateAllResolvedPaths(input, resolved));
     }
@@ -77,29 +73,18 @@ internal sealed class PathEvaluator : IGateEvaluator
     /// <param name="resolved">One entry per declaration, in declaration order: the declaration and its canonical path.</param>
     /// <param name="unresolvedParameter">The declared parameter whose argument is missing or is not a path, when resolution fails.</param>
     /// <returns>True when every declared path resolved; false when one argument is missing or is not a string.</returns>
-    private bool TryResolveCanonicalPaths(
-        GateEvaluatorInput input,
-        out IReadOnlyList<(ToolParameterDeclaration Declaration, string CanonicalPath)> resolved,
-        out string? unresolvedParameter)
+    private IReadOnlyList<(ToolParameterDeclaration Declaration, string CanonicalPath)> GetResolveCanonicalPaths(
+        GateEvaluatorInput input)
     {
         List<(ToolParameterDeclaration Declaration, string CanonicalPath)> paths = [];
 
         foreach (ToolParameterDeclaration declaration in input.Declarations)
         {
-            if (!input.Request.Arguments.TryGetValue(declaration.ParameterName, out object? argument)
-                || argument is not string path)
-            {
-                resolved = [];
-                unresolvedParameter = declaration.ParameterName;
-                return false;
-            }
-
+            string path = (string)input.Request.Arguments[declaration.ParameterName];
             paths.Add((declaration, _canonicalizer.Canonicalize(path)));
         }
 
-        resolved = paths;
-        unresolvedParameter = null;
-        return true;
+        return paths;
     }
 
     /// <summary>Runs the evaluation order over every resolved path and compiles the envelope.</summary>

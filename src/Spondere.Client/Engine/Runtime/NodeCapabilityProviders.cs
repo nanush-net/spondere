@@ -10,19 +10,19 @@ namespace Spondere.Client.Engine.Runtime;
 /// is built by its factory at construction. A node-scoped capability is built by its factory per node, when
 /// the node's snapshot is taken.
 /// </remarks>
-internal sealed class CapabilityProviders
+internal sealed class NodeCapabilityProviders
 {
     private readonly Dictionary<Type, object> _providersByInterface = [];
-    private readonly Dictionary<Type, CapabilityEntry> _nodeScopedEntries = [];
+    private readonly Dictionary<Type, NodeCapabilityEntry> _nodeScopedEntries = [];
     private readonly NodeBinder _binder;
     private readonly GraphRunState _run;
 
-    internal CapabilityProviders(GraphRunState run, NodeBinder binder)
+    internal NodeCapabilityProviders(GraphRunState run, NodeBinder binder)
     {
         _binder = binder;
         _run = run;
 
-        foreach (CapabilityEntry entry in binder.AllGrantedCapabilities())
+        foreach (NodeCapabilityEntry entry in binder.AllGrantedCapabilities())
         {
             if (_providersByInterface.ContainsKey(entry.InterfaceType))
                 continue;
@@ -51,7 +51,7 @@ internal sealed class CapabilityProviders
     {
         Dictionary<Type, object> capabilities = [];
 
-        foreach (CapabilityEntry entry in _binder.GetGrantedCapabilities(node.NodeId))
+        foreach (NodeCapabilityEntry entry in _binder.GetGrantedCapabilities(node.NodeId))
         {
             if (entry.Scope == CapabilityScope.Node)
                 capabilities[entry.InterfaceType] = entry.NodeFactory!(_run, node);

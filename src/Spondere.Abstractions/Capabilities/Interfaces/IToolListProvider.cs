@@ -6,7 +6,7 @@ namespace Spondere.Abstractions.Capabilities.Interfaces;
 /// <remarks>
 /// This interface marks a capability contract. A node declares it on its descriptor and resolves it through INodeContext.GetCapability<T>().
 /// </remarks>
-public interface IToolListProvider : ICapability
+public interface IToolListProvider : INodeCapability
 {
     /// <summary>Retrieves the list of available tool descriptors.</summary>
     /// <param name="cancellationToken">Cancels the operation.</param>

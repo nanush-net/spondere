@@ -4,7 +4,7 @@ namespace Spondere.Abstractions.Capabilities.Interfaces;
 /// <remarks>
 /// Declared as a capability on a node's descriptor and granted per run.
 /// </remarks>
-public interface IRunControl : ICapability
+public interface IRunControl : INodeCapability
 {
     /// <summary>Stops the run.</summary>
     /// <remarks>The run finishes its in-flight node work and records the stop as an aborted run.</remarks>

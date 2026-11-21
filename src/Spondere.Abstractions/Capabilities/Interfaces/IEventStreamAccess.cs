@@ -9,7 +9,7 @@ namespace Spondere.Abstractions.Capabilities.Interfaces;
 /// Reads events through the run's event stream store and content through the run's content store.
 /// A failure of the backing store surfaces to the caller as the store's own exception.
 /// </remarks>
-public interface IEventStreamAccess : ICapability
+public interface IEventStreamAccess : INodeCapability
 {
     /// <summary>The stream id this access is bound to.</summary>
     /// <value>Set by the engine at run start. A node reads the run's own stream through this id.</value>

@@ -84,7 +84,7 @@ internal sealed class GraphRuntime : IDisposable
     /// <summary>The semantic key per trigger node id, for the trigger about to fire.</summary>
     /// <remarks>Concurrent for the same reason as <see cref="_triggerPayloads"/>.</remarks>
     private readonly ConcurrentDictionary<string, string?> _triggerKeys = [];
-    private CapabilityProviders? _capabilityProviders;
+    private NodeCapabilityProviders? _capabilityProviders;
     private readonly HashSet<string> _selfSatisfiedNodes = [];
 
     /// <summary>The task that completes when the current run finishes.</summary>
@@ -99,7 +99,7 @@ internal sealed class GraphRuntime : IDisposable
         ILoggerFactory loggerFactory,
         IValidatedGraph graph,
         NodeRegistry nodeRegistry,
-        CapabilityRegistry capabilityRegistry,
+        NodeCapabilityRegistry nodeCapabilityRegistry,
         IContentStore? contentStore,
         string eventStreamId,
         ConfigValues? resolvedConfig = null)
@@ -114,7 +114,7 @@ internal sealed class GraphRuntime : IDisposable
         _contentStore = contentStore;
         _eventStreamId = eventStreamId;
         _resolvedConfig = resolvedConfig;
-        _nodeBinder = new NodeBinder(eventSink, loggerFactory, _nodes, _edges, nodeRegistry, capabilityRegistry);
+        _nodeBinder = new NodeBinder(eventSink, loggerFactory, _nodes, _edges, nodeRegistry, nodeCapabilityRegistry);
     }
 
     /// <summary>Replaces the config the runtime resolves node inputs from.</summary>
@@ -187,7 +187,7 @@ internal sealed class GraphRuntime : IDisposable
     private void StartRun()
     {
         GraphRunState run = new(Guid.NewGuid(), _eventStreamId);
-        _capabilityProviders = new CapabilityProviders(run, _nodeBinder);
+        _capabilityProviders = new NodeCapabilityProviders(run, _nodeBinder);
         _run = run;
         SeedSourceNodes();
         _ = RunUntilCompletedAsync(run);

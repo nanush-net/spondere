@@ -22,7 +22,7 @@ public sealed class ToolCallNode : INode
             InputPorts: [InferenceResult.ToDescriptor()],
             OutputPorts: [HasToolCalls.ToDescriptor()],
             EmittedEvents: [SemanticEventTypes.Describe(SemanticEventTypes.ToolCallCompleted)],
-            Capabilities: Capability.Use<IRunControl, IToolExecutionGate>()
+            Capabilities: Capability.Use<IRunControl, IToolExecution>()
         );
 
     public NodeDefaults? Defaults => null;
@@ -38,7 +38,7 @@ public sealed class ToolCallNode : INode
         IRunControl? runControl = context.GetCapability<IRunControl>();
         if (runControl == null) return NodeResult.Fail("Could not get the `Run Control` capability");
 
-        IToolExecutionGate? toolExecutionGate = context.GetCapability<IToolExecutionGate>();
+        IToolExecution? toolExecutionGate = context.GetCapability<IToolExecution>();
         if (toolExecutionGate == null) return NodeResult.Fail("Could not get the `Tool Execution Gate` capability");
 
         var toolCallRequests = inferenceResult.Parts.Where(p => p.Kind == InferencePartKind.ToolCall).Cast<ToolCall>().ToList();

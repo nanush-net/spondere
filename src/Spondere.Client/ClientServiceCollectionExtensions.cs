@@ -454,28 +454,28 @@ internal static class ClientServiceCollectionExtensions
 
         services.AddSingleton(sp =>
         {
-            CapabilityRegistry capabilityRegistry = new();
+            NodeCapabilityRegistry nodeCapabilityRegistry = new();
 
             IInferenceDispatcher dispatcher = sp.GetRequiredService<IInferenceDispatcher>();
-            capabilityRegistry.RegisterApplication<IInferenceDispatcher>(dispatcher);
+            nodeCapabilityRegistry.RegisterApplication<IInferenceDispatcher>(dispatcher);
 
-            capabilityRegistry.RegisterNode<IContentStream>(
+            nodeCapabilityRegistry.RegisterNode<IContentStream>(
                 (run, node) => new ContentStream(node.NodeId, node.NodeType, run.RunId));
 
-            capabilityRegistry.RegisterRun<IRunControl>(
+            nodeCapabilityRegistry.RegisterRun<IRunControl>(
                 run => new RunControlProvider(run));
 
             IEventStreamStore eventStreamStore = sp.GetRequiredService<IEventStreamStore>();
             IContentStore contentStore = sp.GetRequiredService<IContentStore>();
-            capabilityRegistry.RegisterRun<IEventStreamAccess>(
+            nodeCapabilityRegistry.RegisterRun<IEventStreamAccess>(
                 run => new EventStreamAccess(run.StreamId, eventStreamStore, contentStore));
 
             IPolicyProvider policyProvider = sp.GetRequiredService<IPolicyProvider>();
             ToolRegistry toolRegistry = sp.GetRequiredService<ToolRegistry>();
-            capabilityRegistry.RegisterRun<IToolListProvider>(
+            nodeCapabilityRegistry.RegisterRun<IToolListProvider>(
                 run => new ToolListProvider(run.StreamId, policyProvider, toolRegistry));
 
-            return capabilityRegistry;
+            return nodeCapabilityRegistry;
         });
 
         services.AddSingleton(_ => new TriggerRouter());
@@ -526,7 +526,7 @@ internal static class ClientServiceCollectionExtensions
     {
         services.AddSingleton(sp => new GraphRuntimeFactory(
             sp.GetRequiredService<NodeRegistry>(),
-            sp.GetRequiredService<CapabilityRegistry>(),
+            sp.GetRequiredService<NodeCapabilityRegistry>(),
             sp.GetRequiredService<IContentStore>(),
             sp.GetRequiredService<ProjectionService>(),
             sp.GetRequiredService<ILoggerFactory>()));

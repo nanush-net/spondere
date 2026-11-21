@@ -18,13 +18,13 @@ internal sealed class NodeBinder
     private readonly IReadOnlyList<GraphNode> _nodes;
     private readonly IReadOnlyList<GraphEdge> _edges;
     private readonly NodeRegistry _nodeRegistry;
-    private readonly CapabilityRegistry _capabilityRegistry;
+    private readonly NodeCapabilityRegistry _nodeCapabilityRegistry;
 
     private readonly Dictionary<string, GraphNode> _nodesById = [];
     private readonly Dictionary<string, INode> _nodeImplementations = [];
     private readonly Dictionary<string, NodeDescriptor> _descriptorsByNode = [];
     private readonly Dictionary<string, NodeDefaults?> _defaultsByNode = [];
-    private readonly Dictionary<string, List<CapabilityEntry>> _grantedCapabilities = [];
+    private readonly Dictionary<string, List<NodeCapabilityEntry>> _grantedCapabilities = [];
 
     internal NodeBinder(
         IEventSink eventSink,
@@ -32,14 +32,14 @@ internal sealed class NodeBinder
         IReadOnlyList<GraphNode> nodes,
         IReadOnlyList<GraphEdge> edges,
         NodeRegistry nodeRegistry,
-        CapabilityRegistry capabilityRegistry)
+        NodeCapabilityRegistry nodeCapabilityRegistry)
     {
         _eventSink = eventSink;
         _loggerFactory = loggerFactory;
         _nodes = nodes;
         _edges = edges;
         _nodeRegistry = nodeRegistry;
-        _capabilityRegistry = capabilityRegistry;
+        _nodeCapabilityRegistry = nodeCapabilityRegistry;
     }
 
     internal IEventSink EventSink => _eventSink;
@@ -62,10 +62,10 @@ internal sealed class NodeBinder
             _descriptorsByNode[node.NodeId] = nodeImplementation.Descriptor;
             _defaultsByNode[node.NodeId] = nodeImplementation.Defaults;
 
-            List<CapabilityEntry> granted = [];
+            List<NodeCapabilityEntry> granted = [];
             foreach (Type capabilityType in nodeImplementation.Descriptor.Capabilities ?? [])
             {
-                if (!_capabilityRegistry.TryGet(capabilityType, out CapabilityEntry entry))
+                if (!_nodeCapabilityRegistry.TryGet(capabilityType, out NodeCapabilityEntry entry))
                     throw new InvalidOperationException(
                         $"Capability '{capabilityType.Name}' required by node '{node.NodeId}' has no registered provider.");
 
@@ -84,10 +84,10 @@ internal sealed class NodeBinder
     /// <summary>Gets the capabilities granted to a node.</summary>
     /// <param name="nodeId">The node's id.</param>
     /// <returns>The granted capability entries. Empty when the node declares none.</returns>
-    internal IReadOnlyList<CapabilityEntry> GetGrantedCapabilities(string nodeId) => _grantedCapabilities[nodeId];
+    internal IReadOnlyList<NodeCapabilityEntry> GetGrantedCapabilities(string nodeId) => _grantedCapabilities[nodeId];
 
     /// <summary>Gets every capability granted anywhere in the graph.</summary>
     /// <returns>The granted entries across all nodes, in node order. May hold the same interface more than once.</returns>
-    internal IEnumerable<CapabilityEntry> AllGrantedCapabilities() =>
+    internal IEnumerable<NodeCapabilityEntry> AllGrantedCapabilities() =>
         _grantedCapabilities.Values.SelectMany(g => g);
 }

@@ -7,3 +7,6 @@ namespace Spondere.Abstractions.Capabilities;
 /// real capability interfaces.
 /// </remarks>
 public interface ICapability;
+
+public interface INodeCapability : ICapability;
+public interface IToolCapability : ICapability;

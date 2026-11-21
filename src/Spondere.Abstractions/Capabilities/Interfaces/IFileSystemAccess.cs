@@ -3,7 +3,7 @@ using System.IO.Enumeration;
 namespace Spondere.Abstractions.Capabilities.Interfaces;
 
 /// <summary>The filesystem access point for tools and nodes. Every call is checked against the permission envelope before any IO happens.</summary>
-public interface IFileSystemAccess : ICapability
+public interface IFileSystemAccess : IToolCapability
 {
     /// <summary>Reads a file's content, whole file or a byte range.</summary>
     /// <param name="path">Path of the file to read.</param>

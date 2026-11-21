@@ -12,7 +12,7 @@ namespace Spondere.Abstractions.Capabilities.Interfaces;
 /// targets when no event has yet done so.
 /// The engine opens the stream at node start and closes it when the node completes or is cancelled.
 /// </remarks>
-public interface IContentStream : ICapability
+public interface IContentStream : INodeCapability
 {
     /// <summary>The stream's identity.</summary>
     /// <value>Unique per stream. Never null.</value>

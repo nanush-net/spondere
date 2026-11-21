@@ -418,7 +418,7 @@ internal sealed class GateCore : IGate
     private static GateResult EndRunResult(IReadOnlyList<GateEvaluatorResult> results, GateHoldResolution resolution) =>
         new(
             GateOutcome.EndRun,
-            resolution.Message ?? "The run was ended by the user while the call was held.",
+            resolution.Message ?? "The user ended the run at the gate supervision request.",
             results,
             holdResolution: resolution);
 }

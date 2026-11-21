@@ -9,7 +9,7 @@ namespace Spondere.Abstractions.Capabilities.Interfaces;
 /// node requests inference and the application decides who dispatches it.
 /// A provider or transport failure surfaces to the caller as the implementation's own exception.
 /// </remarks>
-public interface IInferenceDispatcher : ICapability
+public interface IInferenceDispatcher : INodeCapability
 {
     /// <summary>Invokes inference and returns the structured result.</summary>
     /// <param name="request">The composed inference request.</param>

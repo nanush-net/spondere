@@ -19,20 +19,20 @@ namespace Spondere.Client.Services.Runs;
 internal sealed class GraphRuntimeFactory
 {
     private readonly NodeRegistry _nodeRegistry;
-    private readonly CapabilityRegistry _capabilityRegistry;
+    private readonly NodeCapabilityRegistry _nodeCapabilityRegistry;
     private readonly IContentStore _contentStore;
     private readonly ProjectionService _projectionService;
     private readonly ILoggerFactory _loggerFactory;
 
     internal GraphRuntimeFactory(
         NodeRegistry nodeRegistry,
-        CapabilityRegistry capabilityRegistry,
+        NodeCapabilityRegistry nodeCapabilityRegistry,
         IContentStore contentStore,
         ProjectionService projectionService,
         ILoggerFactory loggerFactory)
     {
         _nodeRegistry = nodeRegistry;
-        _capabilityRegistry = capabilityRegistry;
+        _nodeCapabilityRegistry = nodeCapabilityRegistry;
         _contentStore = contentStore;
         _projectionService = projectionService;
         _loggerFactory = loggerFactory;
@@ -55,7 +55,7 @@ internal sealed class GraphRuntimeFactory
         string eventStreamId)
     {
         GraphRuntime runtime = new(
-            bus, _loggerFactory, validatedGraph, _nodeRegistry, _capabilityRegistry, _contentStore,
+            bus, _loggerFactory, validatedGraph, _nodeRegistry, _nodeCapabilityRegistry, _contentStore,
             eventStreamId, resolvedConfigValues);
 
         runtime.ContentStreamCreated += contentStream =>

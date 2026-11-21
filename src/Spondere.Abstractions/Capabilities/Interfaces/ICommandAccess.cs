@@ -5,7 +5,7 @@ namespace Spondere.Abstractions.Capabilities.Interfaces;
 /// Declared as a capability on a node's descriptor.
 /// The command's policy check lands with the command evaluator.
 /// </remarks>
-public interface ICommandAccess : ICapability
+public interface ICommandAccess : IToolCapability
 {
     /// <summary>Spawns a command and collects its output.</summary>
     /// <param name="command">The executable to run.</param>

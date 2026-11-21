@@ -18,6 +18,7 @@ internal sealed class ToolRegistry
         _tools.Values.Select(t => t.Descriptor).ToList();
 
     public ITool? GetTool(string toolName) => _tools.GetValueOrDefault(toolName);
+    public bool TryGetTool(string toolName, out ITool? tool) => _tools.TryGetValue(toolName, out tool);
 }
 
 

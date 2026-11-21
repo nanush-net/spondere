@@ -47,6 +47,8 @@ public static class EventDataFields
     /// share this one source.
     /// </remarks>
     public const string Status = "status";
+    
+    public const string Reason = "reason";
 
     public const string OldValue = "old_value";
     public const string NewValue = "new_value";
