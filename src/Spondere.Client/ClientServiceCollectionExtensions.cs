@@ -238,6 +238,7 @@ internal static class ClientServiceCollectionExtensions
                     sp.GetRequiredService<PathRuleMatcher>(),
                     sp.GetRequiredService<INetworkPathClassifier>(),
                     sp.GetRequiredService<ClientSettings>()),
+                new ToolEvaluator(),
             ],
             toolName => sp.GetRequiredService<ToolRegistry>().GetDescriptor(toolName)?.Parameters,
             sp.GetRequiredService<IPolicyProvider>(),
