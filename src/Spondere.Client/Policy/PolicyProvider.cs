@@ -103,7 +103,7 @@ internal sealed class PolicyProvider : IPolicyProvider
 
         foreach ((string toolName, PolicyRuleType baseAccess) in instanceBase)
         {
-            // Tools denied at the instance level are not added to the stream effective tools list
+            // Tools denied at the instance level are not added to the stream effective tools list so the LLM cannot se them at all
             if (baseAccess == PolicyRuleType.Deny) continue;
 
             PolicyRuleType effective = baseAccess;

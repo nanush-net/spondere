@@ -38,26 +38,31 @@ internal sealed class GateCore : IGate
         Func<string, Task<string?>> projectId,
         Func<GateRequest, CancellationToken, Task> startHoldProcedure)
     {
-        Dictionary<string, IGateEvaluator> byResource = new(StringComparer.Ordinal);
-
-        foreach (IGateEvaluator evaluator in evaluators)
-        {
-            if (!byResource.TryAdd(evaluator.ResourceType, evaluator))
-                throw new ArgumentException(
-                    $"A gate evaluator for resource type '{evaluator.ResourceType}' is already registered.",
-                    nameof(evaluators));
-        }
-
-        if (!byResource.ContainsKey(GateResourceTypes.Tool))
-            throw new InvalidOperationException(
-                "The gate requires a Tool evaluator; the composition is incomplete.");
-
-        _evaluators = byResource;
+        IReadOnlyDictionary<string, IGateEvaluator> evaluatorByResource = BuildEvaluatorByResource(evaluators);
+        _evaluators = evaluatorByResource;
         _declarationsLookup = declarationsLookup;
         _policyProvider = policyProvider;
         _userId = userId;
         _projectId = projectId;
         _startHoldProcedure = startHoldProcedure;
+    }
+
+    private static Dictionary<string, IGateEvaluator> BuildEvaluatorByResource(IEnumerable<IGateEvaluator> evaluators)
+    {
+        Dictionary<string, IGateEvaluator> evaluatorByResource = new(StringComparer.Ordinal);
+
+        foreach (IGateEvaluator evaluator in evaluators)
+        {
+            if (!evaluatorByResource.TryAdd(evaluator.ResourceType, evaluator))
+                throw new ArgumentException(
+                    $"A gate evaluator for resource type '{evaluator.ResourceType}' is already registered.",
+                    nameof(evaluators));
+        }
+
+        if (!evaluatorByResource.ContainsKey(GateResourceTypes.Tool))
+            throw new InvalidOperationException(
+                "The gate requires a Tool evaluator; the composition is incomplete.");
+        return evaluatorByResource;
     }
 
     /// <inheritdoc/>

@@ -42,4 +42,23 @@ internal sealed class GateEvaluatorResult
 
     /// <summary>The compiled path envelope on a Path-resource permit, or null.</summary>
     internal GatePathEnvelope? PathEnvelope { get; }
+
+    public static GateEvaluatorResult Permit(string resourceType, string reason, bool consume = false, GatePathEnvelope? envelope = null) => new(
+        resourceType,
+        GateEvaluatorOutcome.Permit,
+        reason,
+        consume,
+        envelope);
+
+    public static GateEvaluatorResult Deny(string resourceType, string reason, bool consume = false) => new(
+        resourceType,
+        GateEvaluatorOutcome.Deny,
+        reason,
+        consume);
+
+    public static GateEvaluatorResult Hold(string resourceType, string reason, bool consume = false) => new(
+        resourceType,
+        GateEvaluatorOutcome.Hold,
+        reason,
+        consume);
 }

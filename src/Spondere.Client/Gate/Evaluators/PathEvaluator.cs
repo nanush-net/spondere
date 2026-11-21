@@ -60,7 +60,7 @@ internal sealed class PathEvaluator : IGateEvaluator
         cancellationToken.ThrowIfCancellationRequested();
 
         if (input.HoldResolution?.Decision == GateHoldDecision.Deny)
-            return Task.FromResult(Deny("The user denied the call."));
+            return Task.FromResult(GateEvaluatorResult.Deny(ResourceType, "The user denied the call."));
 
         var resolved = GetResolveCanonicalPaths(input);
 
@@ -112,33 +112,33 @@ internal sealed class PathEvaluator : IGateEvaluator
         {
             if (!PathRuleMapper.TryGetAccessLevel(declaration.Action!, out PathAccessLevel accessLevel))
             {
-                return Deny(
+                return GateEvaluatorResult.Deny(
+                    ResourceType,
                     $"The declaration for parameter '{declaration.ParameterName}' names an action the Path vocabulary does not know.");
             }
 
             if (ProtectedPathsChecker.IsProtectedPath(
                     canonicalPath, exclusions, denyPatternMatcher, _networkClassifier, _settings.AllowNetworkPaths))
-                return Deny("The path is not available.");
+                return GateEvaluatorResult.Deny(ResourceType, "The path is not available.");
 
 
             PathRule? rule = _ruleMatcher.FindMostSpecificRule(governing, canonicalPath);
 
             if (rule is null)
-                return Deny("No rule permits the path.");
+                return GateEvaluatorResult.Deny(ResourceType, "No rule permits the path.");
 
             PolicyRuleType levelPolicyRule = PathRuleMapper.GetAccessLevelPolicyRule(rule, accessLevel);
 
             if (levelPolicyRule == PolicyRuleType.Deny)
-                return Deny($"The path rules deny the path: {resolvedPaths}");
+                return GateEvaluatorResult.Deny(ResourceType, $"The path rules deny the path: {resolvedPaths}");
 
             if (levelPolicyRule == PolicyRuleType.Hitl)
-                return Hold($"The path requires approval: {resolvedPaths}");
+                return GateEvaluatorResult.Hold(ResourceType, $"The path requires approval: {resolvedPaths}");
         }
 
         GatePathEnvelope envelope = CompileEnvelope(resolvedPaths, governing, exclusions, denyPatternMatcher);
 
-        return new GateEvaluatorResult(
-            ResourceType, GateEvaluatorOutcome.Permit, "The path evaluator permitted the call.", pathEnvelope: envelope);
+        return GateEvaluatorResult.Permit(ResourceType, "The path evaluator permitted the call.", envelope: envelope);
     }
 
     /// <summary>Compiles the envelope the call's capabilities check every touch against.</summary>
@@ -257,16 +257,4 @@ internal sealed class PathEvaluator : IGateEvaluator
         new(_canonicalizer.Canonicalize(zones.SafetyConfigRoot), GateProtectedZoneType.SafetyConfigZone),
         new(_canonicalizer.Canonicalize(zones.PolicyRoot), GateProtectedZoneType.PolicyFolder),
     ];
-
-    /// <summary>Builds a deny result for this evaluator.</summary>
-    /// <param name="reason">Human-readable reason.</param>
-    /// <returns>The result. Never null.</returns>
-    private GateEvaluatorResult Deny(string reason)
-        => new(ResourceType, GateEvaluatorOutcome.Deny, reason);
-
-    /// <summary>Builds a hold result for this evaluator.</summary>
-    /// <param name="reason">Human-readable reason.</param>
-    /// <returns>The result. Never null.</returns>
-    private GateEvaluatorResult Hold(string reason)
-        => new(ResourceType, GateEvaluatorOutcome.Hold, reason);
 }
