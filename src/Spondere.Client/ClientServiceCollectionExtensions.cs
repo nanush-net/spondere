@@ -475,6 +475,11 @@ internal static class ClientServiceCollectionExtensions
             nodeCapabilityRegistry.RegisterRun<IToolListProvider>(
                 run => new ToolListProvider(run.StreamId, policyProvider, toolRegistry));
 
+            nodeCapabilityRegistry.RegisterRun<IToolExecution>(run => new ToolExecutionService(
+                sp.GetRequiredService<GateCore>(),
+                sp.GetRequiredService<ToolRegistry>(),
+                run.StreamId));
+
             return nodeCapabilityRegistry;
         });
 
