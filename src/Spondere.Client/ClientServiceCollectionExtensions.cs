@@ -422,6 +422,7 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new ReadStringVariable());
             nodeRegistry.Register(new ReadIntVariable());
             nodeRegistry.Register(new ReadBoolVariable());
+            nodeRegistry.Register(new ToolCallNode());
             return nodeRegistry;
         });
 

@@ -1,6 +1,7 @@
 using System.Text;
 using Spondere.Abstractions.Capabilities;
 using Spondere.Abstractions.Capabilities.Interfaces;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Tools;
 
 namespace Spondere.Tools;
@@ -13,7 +14,7 @@ public class ReadFileTool : ITool
         Description: "Read a text file",
         Parameters:
         [
-            new ToolParameterDeclaration("path", "The path of the file", typeof(string),true, "path", "read"),
+            new ToolParameterDeclaration("path", "The path of the file", typeof(string),true, ResourceTypes.Path, "read"),
             new ToolParameterDeclaration("start_line", "The line to start read from (inclusive)", typeof(int),false),
             new ToolParameterDeclaration("end_line", "The line to end the read at (inclusive)", typeof(int),false)
         ],

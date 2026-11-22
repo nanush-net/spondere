@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Spondere.Abstractions.Capabilities.ToolCalls;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Tools;
 using Spondere.Client.Gate.Results;
 using Spondere.Client.Policy;
@@ -110,7 +111,7 @@ internal sealed class GateCore : IGate
         foreach (ToolParameterDeclaration declared in declarations)
         {
             // The Tool evaluator runs unconditionally; a Tool declaration in a tool definition is a defect.
-            if (declared.Resource is null or GateResourceTypes.Tool)
+            if (declared.Resource is null or ResourceTypes.Tool)
                 continue;
 
             if (!groups.TryGetValue(declared.Resource, out List<ToolParameterDeclaration>? group))
@@ -189,7 +190,7 @@ internal sealed class GateCore : IGate
         List<GateEvaluatorResult> results = [];
 
         // The Tool evaluator always runs, checking if the tool is allowed and registered.
-        IGateEvaluator toolEvaluator = _evaluators[GateResourceTypes.Tool];
+        IGateEvaluator toolEvaluator = _evaluators[ResourceTypes.Tool];
         var toolEvalInput = new GateEvaluatorInput(request, [], user, project, policy, resolution);
         results.Add(await toolEvaluator.EvaluateAsync(toolEvalInput, cancellationToken));
 
@@ -239,7 +240,7 @@ internal sealed class GateCore : IGate
 
     private static Dictionary<string, IGateEvaluator> BuildEvaluatorByResource(IEnumerable<IGateEvaluator> evaluators)
     {
-        Dictionary<string, IGateEvaluator> evaluatorByResource = new(StringComparer.Ordinal);
+        Dictionary<string, IGateEvaluator> evaluatorByResource = new(StringComparer.OrdinalIgnoreCase);
 
         foreach (IGateEvaluator evaluator in evaluators)
         {
@@ -249,7 +250,7 @@ internal sealed class GateCore : IGate
                     nameof(evaluators));
         }
 
-        if (!evaluatorByResource.ContainsKey(GateResourceTypes.Tool))
+        if (!evaluatorByResource.ContainsKey(ResourceTypes.Tool))
             throw new InvalidOperationException(
                 "The gate requires a Tool evaluator; the composition is incomplete.");
         return evaluatorByResource;

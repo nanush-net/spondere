@@ -1,3 +1,4 @@
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Tools;
 using Spondere.Client.Configuration;
 using Spondere.Client.Policy;
@@ -37,7 +38,7 @@ internal sealed class PathEvaluator : IGateEvaluator
     }
 
     /// <inheritdoc/>
-    public string ResourceType => GateResourceTypes.Path;
+    public string ResourceType => ResourceTypes.Path;
 
     /// <inheritdoc/>
     /// <remarks>

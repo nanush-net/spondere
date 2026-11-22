@@ -1,3 +1,4 @@
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Client.Policy;
 using Spondere.Core.Content;
 
@@ -5,7 +6,7 @@ namespace Spondere.Client.Gate;
 
 internal sealed class ToolEvaluator :IGateEvaluator
 {
-    public string ResourceType => GateResourceTypes.Tool;
+    public string ResourceType => ResourceTypes.Tool;
 
     public Task<GateEvaluatorResult> EvaluateAsync(GateEvaluatorInput input, CancellationToken cancellationToken)
     {

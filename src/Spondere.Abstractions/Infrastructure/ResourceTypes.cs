@@ -1,11 +1,11 @@
-namespace Spondere.Client.Gate;
+namespace Spondere.Abstractions.Infrastructure;
 
 /// <summary>The resource type names a tool declaration's resource field can carry.</summary>
 /// <remarks>
 /// One source for the names: a name without a registered evaluator denies the call and names the resource type.
 /// New resource types land alongside the evaluator that governs them.
 /// </remarks>
-internal static class GateResourceTypes
+public static class ResourceTypes
 {
     /// <summary>The tool invocation itself: every call touches it, so its evaluator runs on every request.</summary>
     public const string Tool = "Tool";
