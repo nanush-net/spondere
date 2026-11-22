@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Spondere.Abstractions.Tools;
 using Spondere.Client.Policy;
 using Spondere.Core.Content;
 using Spondere.Core.Persistence;
@@ -37,9 +38,28 @@ public sealed class PolicyHub : Hub
     public Task WritePathRules(string projectId, IReadOnlyList<PathRule> rules)
         => _pathPolicyStore.WriteAsync(projectId, rules, Context.ConnectionAborted);
 
-    /// <summary>Reads an instance's tool rules from the server.</summary>
-    public Task<IReadOnlyList<ToolRule>> GetInstanceToolRules(string instanceId)
-        => _toolPolicyStore.ReadAsync(instanceId, Context.ConnectionAborted);
+    /// <summary>Reads an instance's tool policy: every registered tool with its current rule and descriptor.</summary>
+    /// <param name="instanceId">Id of the instance.</param>
+    /// <returns>One entry per registered tool. Tools with no saved rule carry Deny. Never null.</returns>
+    public async Task<IReadOnlyList<InstanceToolPolicyDto>> GetInstanceToolPolicy(string instanceId)
+    {
+        (IReadOnlyList<ToolRule> rules, IReadOnlyList<ToolDescriptor> descriptors) =
+            await _policyProvider.GatherInstanceToolsPolicyAsync(instanceId, Context.ConnectionAborted);
+
+        Dictionary<string, ToolDescriptor> byName = descriptors.ToDictionary(d => d.ToolName, StringComparer.Ordinal);
+
+        return rules
+            .Select(r =>
+            {
+                ToolDescriptor? d = byName.GetValueOrDefault(r.ToolName);
+                return new InstanceToolPolicyDto(
+                    r.ToolName,
+                    d?.DisplayName ?? r.ToolName,
+                    d?.Description ?? string.Empty,
+                    r.PolicyRule);
+            })
+            .ToList();
+    }
 
     /// <summary>Replaces an instance's tool rules as one atomic write.</summary>
     public Task WriteInstanceToolRules(string instanceId, IReadOnlyList<ToolRule> rules)

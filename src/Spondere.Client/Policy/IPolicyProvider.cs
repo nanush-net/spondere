@@ -1,3 +1,4 @@
+using Spondere.Abstractions.Tools;
 using Spondere.Core.Content;
 
 namespace Spondere.Client.Policy;
@@ -34,6 +35,10 @@ public interface IPolicyProvider
 
     Task<IReadOnlyDictionary<string, PolicyRuleType>> GatherStreamEffectiveToolsPolicyAsync(
         string streamId,
+        CancellationToken cancellationToken);
+
+    Task<(IReadOnlyList<ToolRule> Rules, IReadOnlyList<ToolDescriptor> Descriptors)> GatherInstanceToolsPolicyAsync(
+        string instanceId,
         CancellationToken cancellationToken);
 
     /// <summary>Records a tool policy override on the stream's tape.</summary>

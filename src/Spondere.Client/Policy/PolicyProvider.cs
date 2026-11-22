@@ -1,8 +1,10 @@
 using System.Text.Json;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Infrastructure;
+using Spondere.Abstractions.Tools;
 using Spondere.Client.Configuration;
 using Spondere.Client.Events;
+using Spondere.Client.Registries;
 using Spondere.Client.Services.Config;
 using Spondere.Core.Content;
 using Spondere.Core.Entities;
@@ -35,6 +37,7 @@ internal sealed class PolicyProvider : IPolicyProvider
     private readonly ClientDataLayout _dataLayout;
     private readonly IEventStreamStore _eventStreamStore;
     private readonly EventBusRegistry _busRegistry;
+    private readonly ToolRegistry _toolRegistry;
 
     /// <summary>Creates the provider over the services that own each section.</summary>
     /// <param name="pathPolicyStore">The policy store that owns filesystem rules.</param>
@@ -43,13 +46,15 @@ internal sealed class PolicyProvider : IPolicyProvider
     /// <param name="dataLayout">The client data layout that owns the zone paths.</param>
     /// <param name="eventStreamStore">The event stream store that holds the stream tapes.</param>
     /// <param name="busRegistry">The event bus registry for appending events to a stream's tape.</param>
+    /// <param name="toolRegistry">Tool Registry</param>
     internal PolicyProvider(
         IPolicyStore<PathRule> pathPolicyStore,
         IPolicyStore<ToolRule> toolPolicyStore,
         ConfigService configService,
         ClientDataLayout dataLayout,
         IEventStreamStore eventStreamStore,
-        EventBusRegistry busRegistry)
+        EventBusRegistry busRegistry,
+        ToolRegistry toolRegistry)
     {
         _pathPolicyStore = pathPolicyStore;
         _toolPolicyStore = toolPolicyStore;
@@ -57,6 +62,7 @@ internal sealed class PolicyProvider : IPolicyProvider
         _dataLayout = dataLayout;
         _eventStreamStore = eventStreamStore;
         _busRegistry = busRegistry;
+        _toolRegistry = toolRegistry;
     }
 
     /// <inheritdoc/>
@@ -115,6 +121,25 @@ internal sealed class PolicyProvider : IPolicyProvider
         }
 
         return effectiveToolPolicies;
+    }
+
+    public async Task<(IReadOnlyList<ToolRule> Rules, IReadOnlyList<ToolDescriptor> Descriptors)> GatherInstanceToolsPolicyAsync(string instanceId, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<ToolDescriptor> toolDescriptors = _toolRegistry.GetAllDescriptors();
+        IReadOnlyList<ToolRule> currentPolicy = await _toolPolicyStore.ReadAsync(instanceId, cancellationToken);
+
+        currentPolicy = currentPolicy.IntersectBy(
+            toolDescriptors.Select(d => d.ToolName), r => r.ToolName).ToList();
+
+        Dictionary<string, ToolRule> currentByTool = currentPolicy.ToDictionary(r => r.ToolName);
+
+        List<ToolRule> mergedRules = toolDescriptors
+            .Select(d => currentByTool.TryGetValue(d.ToolName, out ToolRule? current)
+                ? current
+                : new ToolRule(d.ToolName, PolicyRuleType.Deny))
+            .ToList();
+
+        return (mergedRules, toolDescriptors);
     }
 
     /// <summary>Gathers the HITL requirements that apply to the project.</summary>

@@ -209,7 +209,8 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<ConfigService>(),
             sp.GetRequiredService<ClientDataLayout>(),
             sp.GetRequiredService<IEventStreamStore>(),
-            sp.GetRequiredService<EventBusRegistry>()));
+            sp.GetRequiredService<EventBusRegistry>(),
+            sp.GetRequiredService<ToolRegistry>()));
 
         if (OperatingSystem.IsWindows())
             services.AddSingleton<IPathCanonicalizer, WindowsPathCanonicalizer>();
