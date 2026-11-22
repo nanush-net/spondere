@@ -240,7 +240,6 @@ internal static class ClientServiceCollectionExtensions
                     sp.GetRequiredService<ClientSettings>()),
                 new ToolEvaluator(),
             ],
-            toolName => sp.GetRequiredService<ToolRegistry>().GetDescriptor(toolName)?.Parameters,
             sp.GetRequiredService<IPolicyProvider>(),
             () => sp.GetRequiredService<AuthService>().GetUserId(),
             async streamId => (await sp.GetRequiredService<EntityService>()

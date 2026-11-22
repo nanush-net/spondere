@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Spondere.Abstractions.Capabilities.ToolCalls;
 using Spondere.Abstractions.Tools;
 using Spondere.Client.Gate.Results;
@@ -15,7 +16,6 @@ namespace Spondere.Client.Gate;
 internal sealed class GateCore : IGate
 {
     private readonly IReadOnlyDictionary<string, IGateEvaluator> _evaluators;
-    private readonly Func<string, IReadOnlyList<ToolParameterDeclaration>?> _declarationsLookup;
     private readonly IPolicyProvider _policyProvider;
     private readonly Func<Guid?> _userId;
     private readonly Func<string, Task<string?>> _projectId;
@@ -25,61 +25,32 @@ internal sealed class GateCore : IGate
 
     /// <summary>Creates the gate over its evaluators and resolver seams.</summary>
     /// <param name="evaluators">One evaluator per resource type. The composition fails without the Tool evaluator. A duplicate resource type fails the composition.</param>
-    /// <param name="declarationsLookup">Resolves a tool name to its declared parameters, or null when the catalog does not know the tool.</param>
     /// <param name="policyProvider">Gathers the policy bundle the evaluators read.</param>
     /// <param name="userId">Resolved signed-in user's id, or null when no user is signed in.</param>
     /// <param name="projectId">Resolves a stream id to the project the stream acts within, or null when the stream has none.</param>
     /// <param name="startHoldProcedure">Starts the hold procedure with the full request attached.</param>
     internal GateCore(
         IEnumerable<IGateEvaluator> evaluators,
-        Func<string, IReadOnlyList<ToolParameterDeclaration>?> declarationsLookup,
         IPolicyProvider policyProvider,
         Func<Guid?> userId,
         Func<string, Task<string?>> projectId,
         Func<GateRequest, CancellationToken, Task> startHoldProcedure)
     {
-        IReadOnlyDictionary<string, IGateEvaluator> evaluatorByResource = BuildEvaluatorByResource(evaluators);
-        _evaluators = evaluatorByResource;
-        _declarationsLookup = declarationsLookup;
+        _evaluators = BuildEvaluatorByResource(evaluators);
         _policyProvider = policyProvider;
         _userId = userId;
         _projectId = projectId;
         _startHoldProcedure = startHoldProcedure;
     }
 
-    private static Dictionary<string, IGateEvaluator> BuildEvaluatorByResource(IEnumerable<IGateEvaluator> evaluators)
-    {
-        Dictionary<string, IGateEvaluator> evaluatorByResource = new(StringComparer.Ordinal);
-
-        foreach (IGateEvaluator evaluator in evaluators)
-        {
-            if (!evaluatorByResource.TryAdd(evaluator.ResourceType, evaluator))
-                throw new ArgumentException(
-                    $"A gate evaluator for resource type '{evaluator.ResourceType}' is already registered.",
-                    nameof(evaluators));
-        }
-
-        if (!evaluatorByResource.ContainsKey(GateResourceTypes.Tool))
-            throw new InvalidOperationException(
-                "The gate requires a Tool evaluator; the composition is incomplete.");
-        return evaluatorByResource;
-    }
-
     /// <inheritdoc/>
     public async Task<GateResult> EvaluateAsync(GateRequest request, CancellationToken cancellationToken)
     {
-        IReadOnlyList<ToolParameterDeclaration>? declarations = _declarationsLookup(request.ToolName);
-        if (declarations is null)
-            return DenyUnknownTool(request);
-
         IReadOnlyDictionary<string, IReadOnlyList<ToolParameterDeclaration>> declarationsByResource =
-            BuildDeclarationsByResource(declarations);
+            BuildDeclarationsByResource(request.Declarations);
 
         foreach (string resource in declarationsByResource.Keys)
-        {
-            if (!_evaluators.ContainsKey(resource))
-                return DenyUnregisteredResource(request, resource);
-        }
+            if (!_evaluators.ContainsKey(resource)) return DenyUnregisteredResource(request, resource);
 
         Guid? user = _userId();
         if (user is null)
@@ -101,15 +72,39 @@ internal sealed class GateCore : IGate
             return DenyPolicyUnavailable(exception);
         }
 
-        return await EvaluateWithHoldsAsync(request, declarationsByResource, user, project, policy, cancellationToken);
+        GateHoldResolution? resolution = null;
+
+        IReadOnlyList<GateEvaluatorResult> results =
+            await RunEvaluatorsAsync(request, declarationsByResource, user, project, policy, resolution: null, cancellationToken);
+        (GateEvaluatorOutcome outcome, string reason) = PickStrictestOutcome(results);
+
+        while (outcome == GateEvaluatorOutcome.Hold)
+        {
+            resolution = await HoldAsync(request, cancellationToken);
+
+            if (resolution.Decision == GateHoldDecision.EndRun)
+                return EndRunResult(results, resolution);
+
+            results = await RunEvaluatorsAsync(request, declarationsByResource, user, project, policy, resolution, cancellationToken);
+            (outcome, reason) = PickStrictestOutcome(results);
+        }
+
+        return new GateResult(
+            outcome == GateEvaluatorOutcome.Deny ? GateOutcome.Deny : GateOutcome.Permit,
+            reason,
+            results,
+            holdResolution: resolution,
+            envelope: outcome == GateEvaluatorOutcome.Permit ? GetPathEnvelope(results) : null);
     }
 
     /// <summary>Groups a tool's declared parameters by resource type.</summary>
     /// <param name="declarations">The tool's per-parameter declarations.</param>
     /// <returns>Each resource type with its declared parameters. Never null.</returns>
     private static IReadOnlyDictionary<string, IReadOnlyList<ToolParameterDeclaration>> BuildDeclarationsByResource(
-        IReadOnlyList<ToolParameterDeclaration> declarations)
+        IReadOnlyList<ToolParameterDeclaration>? declarations)
     {
+        if (declarations == null) return new ConcurrentDictionary<string, IReadOnlyList<ToolParameterDeclaration>>();
+
         Dictionary<string, List<ToolParameterDeclaration>> groups = new(StringComparer.Ordinal);
 
         foreach (ToolParameterDeclaration declared in declarations)
@@ -131,129 +126,6 @@ internal sealed class GateCore : IGate
             group => group.Key,
             group => (IReadOnlyList<ToolParameterDeclaration>)group.Value,
             StringComparer.Ordinal);
-    }
-
-    /// <summary>Runs the evaluation cycle: pipeline, then hold-and-resolve while a hold re-emerges.</summary>
-    /// <param name="request">The submitted tool call.</param>
-    /// <param name="declarationsByResource">The tool's declared parameters, grouped by resource type.</param>
-    /// <param name="user">Resolved signed-in user's id, or null when no user is signed in.</param>
-    /// <param name="project">Resolved project the call acts within, or null when the stream has none.</param>
-    /// <param name="policy">The policy bundle gathered for this evaluation.</param>
-    /// <param name="cancellationToken">Cancels the evaluation.</param>
-    /// <returns>The final result after the aggregate is no longer a hold. Never null.</returns>
-    private async Task<GateResult> EvaluateWithHoldsAsync(
-        GateRequest request,
-        IReadOnlyDictionary<string, IReadOnlyList<ToolParameterDeclaration>> declarationsByResource,
-        Guid? user,
-        string? project,
-        PolicyBundle policy,
-        CancellationToken cancellationToken)
-    {
-        GateHoldResolution? resolution = null;
-
-        IReadOnlyList<GateEvaluatorResult> results = await RunEvaluatorsAsync(
-            request, declarationsByResource, user, project, policy, resolution: null, cancellationToken);
-
-        results = ApplySupervision(results, request.ToolName, declarationsByResource, policy, resolution: null);
-
-        (GateEvaluatorOutcome outcome, string reason) = PickStrictestOutcome(results);
-
-        while (outcome == GateEvaluatorOutcome.Hold)
-        {
-            resolution = await HoldAsync(request, cancellationToken);
-
-            if (resolution.Decision == GateHoldDecision.EndRun)
-                return EndRunResult(results, resolution);
-
-            results = await RunEvaluatorsAsync(
-                request, declarationsByResource, user, project, policy, resolution, cancellationToken);
-            results = ApplySupervision(results, request.ToolName, declarationsByResource, policy, resolution);
-            (outcome, reason) = PickStrictestOutcome(results);
-        }
-
-        return new GateResult(
-            outcome == GateEvaluatorOutcome.Deny ? GateOutcome.Deny : GateOutcome.Permit,
-            reason,
-            results,
-            holdResolution: resolution,
-            envelope: outcome == GateEvaluatorOutcome.Permit ? GetPathEnvelope(results) : null);
-    }
-
-    /// <summary>Applies the supervision stage to the call and files its result into the trail.</summary>
-    /// <remarks>
-    /// Supervision runs once for the whole call, after the evaluators have run and before the cascade reads the trail:
-    /// a requirement is a property of the tool and its declarations, not of one resource type. A requirement the
-    /// call's resolution does not satisfy files a Hold result for the Tool resource, and the cascade picks it up like
-    /// any other hold. An approved call files nothing, so the call proceeds.
-    /// </remarks>
-    /// <param name="results">The trail of the evaluation that just ran.</param>
-    /// <param name="toolName">Name of the tool called.</param>
-    /// <param name="declarationsByResource">The tool's declared parameters, grouped by resource type.</param>
-    /// <param name="policy">The policy bundle gathered for this evaluation.</param>
-    /// <param name="resolution">The hold's resolution on re-evaluation, or null on arrival.</param>
-    /// <returns>The trail with the supervision result filed, or the trail unchanged. Never null.</returns>
-    private static IReadOnlyList<GateEvaluatorResult> ApplySupervision(
-        IReadOnlyList<GateEvaluatorResult> results,
-        string toolName,
-        IReadOnlyDictionary<string, IReadOnlyList<ToolParameterDeclaration>> declarationsByResource,
-        PolicyBundle policy,
-        GateHoldResolution? resolution)
-    {
-        if (resolution?.Decision is GateHoldDecision.Approve or GateHoldDecision.ApproveStream)
-            return results;
-
-        if (!SupervisionRequired(toolName, declarationsByResource, policy))
-            return results;
-
-        List<GateEvaluatorResult> withSupervision = [.. results];
-
-        withSupervision.Add(new GateEvaluatorResult(
-            GateResourceTypes.Tool, GateEvaluatorOutcome.Hold, "The call requires approval."));
-
-        return withSupervision;
-    }
-
-    /// <summary>Answers whether policy requires a human resolution for any declaration of the call.</summary>
-    /// <param name="toolName">Name of the tool called.</param>
-    /// <param name="declarationsByResource">The tool's declared parameters, grouped by resource type.</param>
-    /// <param name="policy">The policy bundle the HITL and tool restriction sections are read from.</param>
-    /// <returns>True when a requirement covers a declaration of the call.</returns>
-    private static bool SupervisionRequired(
-        string toolName,
-        IReadOnlyDictionary<string, IReadOnlyList<ToolParameterDeclaration>> declarationsByResource,
-        PolicyBundle policy)
-    {
-        foreach ((string resource, IReadOnlyList<ToolParameterDeclaration> declarations) in declarationsByResource)
-        {
-            foreach (ToolParameterDeclaration declaration in declarations)
-            {
-                if (declaration.Action != null && SupervisionStage(resource, declaration.Action, toolName, policy))
-                    return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>Answers whether policy requires a human resolution before the call proceeds.</summary>
-    /// <remarks>
-    /// The one supervision check the gate core calls, parameterized by the resource, the action, and the tool name.
-    /// An empty HITL section means no requirement. This method is a placeholder that answers no requirement; the
-    /// shared supervision component replaces it.
-    /// </remarks>
-    /// <param name="resource">The resource type the check runs for.</param>
-    /// <param name="action">The action the declaration names for the parameter.</param>
-    /// <param name="toolName">Name of the tool called.</param>
-    /// <param name="policy">The policy bundle the HITL and tool restriction sections are read from.</param>
-    /// <returns>True when a requirement covers the call.</returns>
-    private static bool SupervisionStage(
-        string resource,
-        string action,
-        string toolName,
-        PolicyBundle policy)
-    {
-        // placeholder: the shared supervision component answers here
-        return false;
     }
 
     /// <summary>Gets the compiled path envelope produced by a Path Evaluator from the results.</summary>
@@ -365,6 +237,24 @@ internal sealed class GateCore : IGate
         }
     }
 
+    private static Dictionary<string, IGateEvaluator> BuildEvaluatorByResource(IEnumerable<IGateEvaluator> evaluators)
+    {
+        Dictionary<string, IGateEvaluator> evaluatorByResource = new(StringComparer.Ordinal);
+
+        foreach (IGateEvaluator evaluator in evaluators)
+        {
+            if (!evaluatorByResource.TryAdd(evaluator.ResourceType, evaluator))
+                throw new ArgumentException(
+                    $"A gate evaluator for resource type '{evaluator.ResourceType}' is already registered.",
+                    nameof(evaluators));
+        }
+
+        if (!evaluatorByResource.ContainsKey(GateResourceTypes.Tool))
+            throw new InvalidOperationException(
+                "The gate requires a Tool evaluator; the composition is incomplete.");
+        return evaluatorByResource;
+    }
+
     /// <summary>Picks the strictest outcome and its reason: deny, then hold, then permit.</summary>
     /// <param name="results">One result per evaluator run.</param>
     /// <returns>The strictest outcome and the reason of the evaluator that produced it. Never null.</returns>
@@ -385,41 +275,18 @@ internal sealed class GateCore : IGate
         return (GateEvaluatorOutcome.Permit, "All evaluators permitted the call.");
     }
 
-    /// <summary>Builds the result for a call submitted with no user signed in.</summary>
-    /// <returns>The deny result. Never null.</returns>
     private static GateResult DenyNoUser() =>
         new(GateOutcome.Deny, "No user is signed in.", []);
 
-    /// <summary>Builds the result for a call whose stream resolves to no project.</summary>
-    /// <returns>The deny result. Never null.</returns>
     private static GateResult DenyNoProject() =>
         new(GateOutcome.Deny, "The stream does not resolve to a project.", []);
 
-    /// <summary>Builds the result for a call whose policy could not be gathered.</summary>
-    /// <param name="exception">The failure that ended the gather.</param>
-    /// <returns>The deny result. Never null.</returns>
     private static GateResult DenyPolicyUnavailable(Exception exception) =>
         new(GateOutcome.Deny, $"The policy could not be gathered: {exception.Message}", []);
 
-    /// <summary>Builds the result for a call naming a tool the catalog does not know.</summary>
-    /// <param name="request">The submitted tool call.</param>
-    /// <returns>The deny result. Never null.</returns>
-    private static GateResult DenyUnknownTool(GateRequest request) =>
-        new(GateOutcome.Deny, $"Unknown tool '{request.ToolName}'.", []);
-
-    /// <summary>Builds the result for a declaration naming a resource type no evaluator covers.</summary>
-    /// <remarks>A missing evaluator is a defect in the system, not permission; the call denies and names the resource type.</remarks>
-    /// <param name="request">The submitted tool call.</param>
-    /// <param name="resource">Resource type no evaluator covers.</param>
-    /// <returns>The deny result. Never null.</returns>
     private static GateResult DenyUnregisteredResource(GateRequest request, string resource) =>
         new(GateOutcome.Deny, $"No evaluator is registered for resource type '{resource}', declared by tool '{request.ToolName}'.", []);
 
-    /// <summary>Builds the terminal result for an end-run resolution.</summary>
-    /// <remarks>The end-run decision is terminal and never reaches a pipeline stage; re-evaluation short-circuits here.</remarks>
-    /// <param name="results">The trail of the evaluation that held.</param>
-    /// <param name="resolution">The end-run resolution.</param>
-    /// <returns>The deny result carrying the end-run signal. Never null.</returns>
     private static GateResult EndRunResult(IReadOnlyList<GateEvaluatorResult> results, GateHoldResolution resolution) =>
         new(
             GateOutcome.EndRun,

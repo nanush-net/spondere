@@ -5,18 +5,12 @@ using Spondere.Core.Content;
 
 namespace Spondere.Client.Gate;
 
-/// <summary>The evaluator for resource type Path: everything that touches the filesystem decides here.</summary>
+/// <summary>The evaluator for resource type Path: everything action that touches the filesystem pass through this evaluator.</summary>
 /// <remarks>
-/// Runs the path pipeline over the paths a call's declarations name: resolve, then permit/deny. The path evaluator
-/// runs neither the supervision stage nor the consume stage; supervision belongs to the gate core, and budget is the
-/// Tool evaluator's stage.
-/// <para>
 /// Every declared path is resolved to its canonical form before any rule is read, and the project's rules are
-/// canonicalized once for the whole evaluation. The order then runs per path: the network floor, the zones, the
-/// server deny patterns, the user rules, and default deny. On permit the evaluator compiles the envelope and returns
-/// it as its pathEnvelope; a scope call compiles the rules that govern its root, and a single-path call compiles the one
-/// rule that covers its path.
-/// </para>
+/// canonicalized once for the whole evaluation. The order then runs per path: the network guard, the protected zones, the
+/// server deny patterns, the user rules, and default deny for path with no defined governing rule.
+/// On permit the evaluator compiles and returns the envelope
 /// </remarks>
 internal sealed class PathEvaluator : IGateEvaluator
 {
@@ -62,9 +56,41 @@ internal sealed class PathEvaluator : IGateEvaluator
         if (input.HoldResolution?.Decision == GateHoldDecision.Deny)
             return Task.FromResult(GateEvaluatorResult.Deny(ResourceType, "The user denied the call."));
 
-        var resolved = GetResolveCanonicalPaths(input);
+        var resolved = ResolveCanonicalPaths(input);
 
-        return Task.FromResult(EvaluateAllResolvedPaths(input, resolved));
+        IReadOnlyList<PathRule> rules = CanonicalizeProjectRulesPaths(input.Policy.FsRules);
+        IReadOnlyList<GateProtectedZone> exclusions = BuildProtectedZonesExclusions(input.Policy.ProtectedZones);
+        DenyPatternMatcher denyPatternMatcher = new(input.Policy.ServerDenyPatterns, _canonicalizer);
+
+        IReadOnlyList<PathRule> governing = StampApprovedHeldPaths(
+            rules, resolved, input.HoldResolution);
+
+        foreach ((ToolParameterDeclaration declaration, string canonicalPath) in resolved)
+        {
+            if (!PathRuleMapper.TryParseAccessLevel(declaration.Action!, out PathAccessLevel accessLevel))
+                return Task.FromResult(GateEvaluatorResult.Deny(ResourceType, $"The declaration for parameter '{declaration.ParameterName}' names an action the is not Read or Write."));
+
+            if (ProtectedPathsChecker.IsProtectedPath(
+                    canonicalPath, exclusions, denyPatternMatcher, _networkClassifier, _settings.AllowNetworkPaths))
+                return Task.FromResult(GateEvaluatorResult.Deny(ResourceType, "The path is not available."));
+
+            PathRule? rule = _ruleMatcher.FindMostSpecificRule(governing, canonicalPath);
+
+            if (rule is null)
+                return Task.FromResult(GateEvaluatorResult.Deny(ResourceType, $"No rule permits the path '{canonicalPath}', access denied."));
+
+            PolicyRuleType levelPolicyRule = PathRuleMapper.GetAccessLevelPolicyRule(rule, accessLevel);
+
+            if (levelPolicyRule == PolicyRuleType.Deny)
+                return Task.FromResult(GateEvaluatorResult.Deny(ResourceType, $"The path rules deny the path: {resolved}"));
+
+            if (levelPolicyRule == PolicyRuleType.Hitl)
+                return Task.FromResult(GateEvaluatorResult.Hold(ResourceType, $"The path requires approval: {resolved}"));
+        }
+
+        GatePathEnvelope envelope = CompileEnvelope(resolved, governing, exclusions, denyPatternMatcher);
+
+        return Task.FromResult(GateEvaluatorResult.Permit(ResourceType, "The path evaluator permitted the call.", envelope: envelope));
     }
 
     /// <summary>Resolves every declared path to its canonical form.</summary>
@@ -73,7 +99,7 @@ internal sealed class PathEvaluator : IGateEvaluator
     /// <param name="resolved">One entry per declaration, in declaration order: the declaration and its canonical path.</param>
     /// <param name="unresolvedParameter">The declared parameter whose argument is missing or is not a path, when resolution fails.</param>
     /// <returns>True when every declared path resolved; false when one argument is missing or is not a string.</returns>
-    private IReadOnlyList<(ToolParameterDeclaration Declaration, string CanonicalPath)> GetResolveCanonicalPaths(
+    private IReadOnlyList<(ToolParameterDeclaration Declaration, string CanonicalPath)> ResolveCanonicalPaths(
         GateEvaluatorInput input)
     {
         List<(ToolParameterDeclaration Declaration, string CanonicalPath)> paths = [];
@@ -85,60 +111,6 @@ internal sealed class PathEvaluator : IGateEvaluator
         }
 
         return paths;
-    }
-
-    /// <summary>Runs the evaluation order over every resolved path and compiles the envelope.</summary>
-    /// <remarks>
-    /// The order: the network floor, the zones, the server deny patterns, the user rules, and default deny. A floor
-    /// answer is reported without naming the floor, because a hidden denial must not be reported. The result carries
-    /// the compiled envelope when the stage permits.
-    /// </remarks>
-    /// <param name="input">The request context and the declarations for this resource type.</param>
-    /// <param name="resolvedPaths">One entry per declaration, each with its canonical path.</param>
-    /// <returns>The stage's result. Never null.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">A declaration names an action the Path vocabulary does not know.</exception>
-    private GateEvaluatorResult EvaluateAllResolvedPaths(
-        GateEvaluatorInput input,
-        IReadOnlyList<(ToolParameterDeclaration Declaration, string CanonicalPath)> resolvedPaths)
-    {
-        IReadOnlyList<PathRule> rules = CanonicalizeProjectRulesPaths(input.Policy.FsRules);
-        IReadOnlyList<GateProtectedZone> exclusions = BuildProtectedZonesExclusions(input.Policy.ProtectedZones);
-        DenyPatternMatcher denyPatternMatcher = new(input.Policy.ServerDenyPatterns, _canonicalizer);
-
-        IReadOnlyList<PathRule> governing = StampApprovedHeldPaths(
-            rules, resolvedPaths, input.HoldResolution);
-
-        foreach ((ToolParameterDeclaration declaration, string canonicalPath) in resolvedPaths)
-        {
-            if (!PathRuleMapper.TryGetAccessLevel(declaration.Action!, out PathAccessLevel accessLevel))
-            {
-                return GateEvaluatorResult.Deny(
-                    ResourceType,
-                    $"The declaration for parameter '{declaration.ParameterName}' names an action the Path vocabulary does not know.");
-            }
-
-            if (ProtectedPathsChecker.IsProtectedPath(
-                    canonicalPath, exclusions, denyPatternMatcher, _networkClassifier, _settings.AllowNetworkPaths))
-                return GateEvaluatorResult.Deny(ResourceType, "The path is not available.");
-
-
-            PathRule? rule = _ruleMatcher.FindMostSpecificRule(governing, canonicalPath);
-
-            if (rule is null)
-                return GateEvaluatorResult.Deny(ResourceType, "No rule permits the path.");
-
-            PolicyRuleType levelPolicyRule = PathRuleMapper.GetAccessLevelPolicyRule(rule, accessLevel);
-
-            if (levelPolicyRule == PolicyRuleType.Deny)
-                return GateEvaluatorResult.Deny(ResourceType, $"The path rules deny the path: {resolvedPaths}");
-
-            if (levelPolicyRule == PolicyRuleType.Hitl)
-                return GateEvaluatorResult.Hold(ResourceType, $"The path requires approval: {resolvedPaths}");
-        }
-
-        GatePathEnvelope envelope = CompileEnvelope(resolvedPaths, governing, exclusions, denyPatternMatcher);
-
-        return GateEvaluatorResult.Permit(ResourceType, "The path evaluator permitted the call.", envelope: envelope);
     }
 
     /// <summary>Compiles the envelope the call's capabilities check every touch against.</summary>
@@ -200,7 +172,7 @@ internal sealed class PathEvaluator : IGateEvaluator
 
         foreach ((ToolParameterDeclaration declaration, string canonicalPath) in resolved)
         {
-            if (!PathRuleMapper.TryGetAccessLevel(declaration.Action!, out PathAccessLevel accessLevel))
+            if (!PathRuleMapper.TryParseAccessLevel(declaration.Action!, out PathAccessLevel accessLevel))
                 continue;
 
             PathRule? matchedRule = _ruleMatcher.FindMostSpecificRule(rules, canonicalPath);
@@ -225,22 +197,12 @@ internal sealed class PathEvaluator : IGateEvaluator
         return [.. ruleForStampingByPath.Values];
     }
 
-    /// <summary>Answers whether the attached resolution approves the call.</summary>
-    /// <param name="resolution">The hold's resolution on re-evaluation, or null on arrival.</param>
-    /// <returns>True when the resolution approves this call or the stream.</returns>
     private static bool IsHoldApproved(GateHoldResolution? resolution)
         => resolution?.Decision is GateHoldDecision.Approve or GateHoldDecision.ApproveStream;
 
-    /// <summary>Finds the one rule that covers a path.</summary>
-    /// <param name="rules">The project's rules, canonical.</param>
-    /// <param name="canonicalPath">The canonical path being covered.</param>
-    /// <returns>The covering rule as a one-entry list, or an empty list when no rule covers the path. Never null.</returns>
-    private IReadOnlyList<PathRule> SingleCoveringRule(IReadOnlyList<PathRule> rules, string canonicalPath)
-        => _ruleMatcher.FindMostSpecificRule(rules, canonicalPath) is { } rule ? [rule] : [];
-
-    /// <summary>Canonicalizes a project's rules.</summary>
+    /// <summary>Canonicalizes the paths in a set of path rules.</summary>
     /// <param name="rules">The rules as stored.</param>
-    /// <returns>The rules with canonical paths. Never null.</returns>
+    /// <returns>A copy of the  rules with canonical paths.</returns>
     private IReadOnlyList<PathRule> CanonicalizeProjectRulesPaths(IReadOnlyList<PathRule> rules)
         => [.. rules.Select(rule => new PathRule(
             _canonicalizer.Canonicalize(rule.Path),
@@ -248,9 +210,9 @@ internal sealed class PathEvaluator : IGateEvaluator
             rule.ReadType,
             rule.WriteType))];
 
-    /// <summary>Builds the zone regions no touch reaches.</summary>
-    /// <param name="zones">The zone paths as the policy states them.</param>
-    /// <returns>One exclusion per zone, canonical. Never null.</returns>
+    /// <summary>Builds a set of protected zone</summary>
+    /// <param name="zones">The zone paths.</param>
+    /// <returns>One exclusion per zone with canonical paths</returns>
     private IReadOnlyList<GateProtectedZone> BuildProtectedZonesExclusions(PolicyZones zones) =>
     [
         new(_canonicalizer.Canonicalize(zones.SecretsRoot), GateProtectedZoneType.SecretsZone),

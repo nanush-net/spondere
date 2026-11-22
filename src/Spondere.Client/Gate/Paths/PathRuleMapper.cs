@@ -6,11 +6,11 @@ namespace Spondere.Client.Gate;
 /// <summary>Selects the access level a declared action name carries, and reads the rule for it.</summary>
 internal static class PathRuleMapper
 {
-    /// <summary>Reads the access level a declared action name carries.</summary>
+    /// <summary>Try parsing an action into a read/write enum</summary>
     /// <param name="action">The action name the declaration states, matched ignoring case.</param>
     /// <param name="accessLevel">The access level the name carries, when the name is known.</param>
-    /// <returns>True when the name is an access level name; false when it is outside the vocabulary.</returns>
-    internal static bool TryGetAccessLevel(string action, out PathAccessLevel accessLevel)
+    /// <returns>True when the action is an access level: Read/Write.</returns>
+    internal static bool TryParseAccessLevel(string action, out PathAccessLevel accessLevel)
         => Enum.TryParse(action, ignoreCase: true, out accessLevel) && Enum.IsDefined(accessLevel);
 
     /// <summary>Reads the policy cell that governs one access level of a rule.</summary>

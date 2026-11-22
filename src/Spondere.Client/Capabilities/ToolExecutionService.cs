@@ -31,7 +31,7 @@ internal sealed class ToolExecutionService : IToolExecution
         IReadOnlyDictionary<string, object?> args = ParseArguments(request);
         if (!TryValidateArguments(args, descriptor, out var validatedArgs, out var toolCallGateResult)) return toolCallGateResult!;
 
-        GateRequest gateRequest = new(request.ToolName, validatedArgs, _streamId);
+        GateRequest gateRequest = new(request.ToolName, validatedArgs, _streamId, descriptor.Parameters);
         GateResult gateResult = await _gateCore.EvaluateAsync(gateRequest, cancellationToken);
 
         if (gateResult.Outcome == GateOutcome.EndRun)

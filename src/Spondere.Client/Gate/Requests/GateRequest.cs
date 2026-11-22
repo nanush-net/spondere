@@ -1,3 +1,5 @@
+using Spondere.Abstractions.Tools;
+
 namespace Spondere.Client.Gate;
 
 /// <summary>The whole tool call as the gate receives it.</summary>
@@ -14,12 +16,18 @@ internal sealed class GateRequest
     /// <param name="arguments">Argument values, verbatim.</param>
     /// <param name="context">Stream, run, node, and loop context attached by the tool execution node.</param>
     /// <param name="streamId">The ID of the stream the call belongs to</param>
-    internal GateRequest(string toolName, IReadOnlyDictionary<string, object> arguments, string streamId)
+    /// <param name="declarations">The tool's declared parameters, or null when the catalog does not know the tool.</param>
+    internal GateRequest(
+        string toolName,
+        IReadOnlyDictionary<string, object> arguments,
+        string streamId,
+        IReadOnlyList<ToolParameterDeclaration>? declarations)
     {
         RequestId = Guid.CreateVersion7();
         ToolName = toolName;
         Arguments = arguments;
         StreamId = streamId;
+        Declarations = declarations;
     }
 
     /// <summary>Id minted at submission; correlates the hold, the resolution, and the events.</summary>
@@ -33,4 +41,7 @@ internal sealed class GateRequest
 
     ///<summary>The ID of the stream the call belongs to</summary>
     internal string StreamId { get; }
+
+    /// <summary>The tool's declared parameters, or null when the catalog does not know the tool.</summary>
+    internal IReadOnlyList<ToolParameterDeclaration>? Declarations { get; }
 }
