@@ -314,12 +314,54 @@
 /* -----------------------------------------------------------------------
    File Access tree
 
-   The rule set as a folder tree: two level controls per row, the subtree
-   checkbox, and the folder itself. The two level columns are fixed width so the
-   letters line up down the tree, and the tree column takes whatever is left -
-   a glance down the level columns answers "what can this project reach, and how"
-   without reading a single path.
+   The rule set as a folder tree: two level controls per row, the clear button,
+   the subtree checkbox, and the folder itself. The two level columns are fixed
+   width so the words line up down the tree, and the tree column takes whatever
+   is left - a glance down the level columns answers "what can this project
+   reach, and how" without reading a single path.
+
+   A cell whose value is not the row's own reads faded: an inherited level, or
+   nothing at all resolving to the default deny. A row's own rule reads at full
+   strength.
    ----------------------------------------------------------------------- */
+
+.fs-access-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+
+.fs-access-toolbar .project-add {
+  margin-top: var(--space-l);
+  flex: 1 1 auto;
+}
+
+.fs-access-toolbar-actions {
+  display: flex;
+  gap: var(--space-xs);
+  margin-top: var(--space-l);
+  flex: none;
+}
+
+.fs-access-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  padding: var(--space-xs) var(--space-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  letter-spacing: var(--letter-spacing-s);
+  color: var(--color-text-subtle);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.fs-access-tool:hover {
+  background: var(--color-bg-2);
+  color: var(--color-text);
+}
 
 .fs-access {
   display: flex;
@@ -356,6 +398,16 @@
   flex: none;
 }
 
+.fs-access-head-clr {
+  width: 1.6rem;
+  text-align: center;
+}
+
+.fs-access-head-sub {
+  width: 1.6rem;
+  text-align: center;
+}
+
 .fs-access-head-tree {
   width: auto;
   flex: 1 1 auto;
@@ -370,8 +422,27 @@
   border-bottom: 0;
 }
 
-.fs-access-row:hover {
+.fs-access-row--striped {
   background: var(--color-bg-1);
+}
+
+.fs-access-row:hover {
+  background: var(--color-bg-2);
+}
+
+/* A row an add just landed on: a brief wash of the primary colour so the eye
+   finds it. */
+.fs-access-row--highlight {
+  animation: fs-access-flash 1.6s ease-out;
+}
+
+@keyframes fs-access-flash {
+  0% {
+    background: var(--color-primary-wash);
+  }
+  100% {
+    background: transparent;
+  }
 }
 
 .fs-access-cell {
@@ -413,10 +484,25 @@
   border-color: var(--color-success);
 }
 
+/* Nothing assigned anywhere on the path: the default deny shows faded, so an
+   unruled path reads as refused without shouting. */
+.fs-access-select--unassigned {
+  color: var(--color-danger);
+  border-color: var(--color-hairline);
+  opacity: 0.45;
+}
+
 /* An inherited level is the level the row resolves to, not one it states, so it
    reads faded. The row's own rules read at full strength. */
 .fs-access-select--inherited {
   opacity: 0.45;
+}
+
+.fs-access-clr {
+  width: 1.6rem;
+  flex: none;
+  display: flex;
+  justify-content: center;
 }
 
 .fs-access-sub {
@@ -442,29 +528,43 @@
   min-width: 0;
 }
 
-.fs-access-chev {
-  width: 16px;
-  height: 16px;
+.fs-access-toggle {
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: var(--space-xxs);
   flex: none;
-  color: var(--color-text-subtle);
+  padding: 1px 3px;
   border-radius: var(--radius-s);
+  color: var(--color-text-subtle);
+  cursor: pointer;
 }
 
-.fs-access-chev:hover {
+.fs-access-toggle:hover {
   background: var(--color-bg-2);
 }
 
+.fs-access-toggle-chev {
+  flex: none;
+}
+
 .fs-access-chev-spacer {
-  width: 16px;
+  /* Matches the folder toggle's leading padding + chevron + gap, so file
+     icons line up with folder icons down the tree. */
+  width: 17px;
   flex: none;
 }
 
 .fs-access-icon {
   flex: none;
-  color: var(--color-text-subtle);
+}
+
+.fs-access-icon--folder {
+  color: var(--color-info);
+  fill: var(--color-info-wash);
+}
+
+.fs-access-icon--file {
+  color: var(--color-detail);
 }
 
 .fs-access-name {
@@ -489,15 +589,25 @@
   width: 16px;
   height: 16px;
   flex: none;
-  margin-left: auto;
   color: var(--color-text-subtle);
   border: 1px solid var(--color-hairline);
   border-radius: var(--radius-s);
+  cursor: pointer;
 }
 
 .fs-access-clear:hover {
   color: var(--color-danger);
   border-color: var(--color-danger);
+}
+
+.fs-access-clear--off {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.fs-access-clear--off:hover {
+  color: var(--color-text-subtle);
+  border-color: var(--color-hairline);
 }
 
 .project-rule-label {

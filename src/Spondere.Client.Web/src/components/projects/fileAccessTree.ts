@@ -97,11 +97,15 @@ export function buildTree(
 
   const rowsByPath = new Map<string, TreeRow>();
   for (const path of [...nodePaths].sort(byDepth)) {
+    // A path with a rule is treated as a folder even before its listing is known:
+    // rules come from the folder picker, so the row must be expandable to reach
+    // what is under it.
+    const isDirectory = directories.has(path) || hasChild(nodePaths, path) || ruleByPath.has(path);
     rowsByPath.set(path, {
       path,
       name: nameOf(path),
       depth: 0,
-      isDirectory: directories.has(path) || hasChild(nodePaths, path),
+      isDirectory,
       rule: ruleByPath.get(path) ?? null,
       children: [],
       listed: listings[path] !== undefined,
@@ -120,7 +124,11 @@ export function buildTree(
     parent.children.push(row);
   }
 
-  const order = (left: TreeRow, right: TreeRow) => left.name.localeCompare(right.name);
+  // Folders first, then files, alphabetical within each group.
+  const order = (left: TreeRow, right: TreeRow) => {
+    if (left.isDirectory !== right.isDirectory) return left.isDirectory ? -1 : 1;
+    return left.name.localeCompare(right.name);
+  };
   const settle = (rows: TreeRow[], ancestors: TreeRow[], inherited: InheritedCells) => {
     rows.sort(order);
     for (const row of rows) {
@@ -221,6 +229,38 @@ function pullReadAncestors(row: TreeRow, level: AccessLevel): PathRule[] {
   }
 
   return raised;
+}
+
+// Sets the subtree flag on a row's rule. A row without a rule gets one materialized
+// from what it inherits, the same first-touch rule the cell edits follow.
+export function withSubfolders(
+  rules: PathRule[],
+  row: TreeRow,
+  includeSubfolders: boolean,
+): PathRule[] {
+  const base: PathRule = row.rule ?? {
+    path: row.path,
+    includeSubfolders,
+    readType: row.inherited.read ?? "Deny",
+    writeType: row.inherited.write ?? "Deny",
+  };
+  return replaceRule(rules, row.path, { ...base, includeSubfolders });
+}
+
+// The chain of ancestor paths from the root down to the path itself. Used to
+// unfold the rows a newly added path sits under.
+export function ancestorPaths(path: string): string[] {
+  const chain: string[] = [];
+  let current: string | null = withoutTrailingSeparator(path);
+
+  while (current !== null) {
+    chain.unshift(current);
+    const parent: string | null = parentOf(current);
+    if (parent === current) break;
+    current = parent;
+  }
+
+  return chain;
 }
 
 // Replaces a row's rule, or removes it when the replacement is null.

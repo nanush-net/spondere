@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ChevronDown, ChevronRight, File as FileIcon, Folder, FolderOpen, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, File as FileIcon, Folder, FolderOpen, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useHubs } from '../../connection/HubContext';
 import { queryKeys } from '../../queries/keys';
@@ -7,6 +7,7 @@ import type { PathRule } from '../../types/entities';
 import type { DirectoryListing } from '../../types/projects';
 import { CollapsibleSection } from '../ui/CollapsibleSection';
 import { Modal } from '../ui/Modal';
+import { Tooltip } from '../ui/Tooltip';
 import { AddCard } from './AddCard';
 import { useFolderPicker } from './useFolderPicker';
 import { FileSystemPickerModal } from './FileSystemPickerModal';
@@ -18,6 +19,8 @@ import {
   morePermissiveDescendants,
   removeRules,
   replaceRule,
+  withSubfolders,
+  ancestorPaths,
   type AccessLevel,
   type Axis,
   type DeclinePrompt,
@@ -34,6 +37,8 @@ interface FileAccessSectionProps {
 // A rule carries a read cell and a write cell, and a row with no rule inherits from
 // the nearest rule above it that covers its subtree. Inheritance is rendered, never
 // stored: the store holds rules, and a path with no rule is a path the gate refuses.
+// A cell showing an inherited value, or no value at all, renders faded; only a row's
+// own entry reads at full strength.
 //
 // Every change goes back through the one write path. The browser never touches the
 // policy file - it is a protected zone.
@@ -45,29 +50,80 @@ export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) 
   const [listings, setListings] = useState<Record<string, DirectoryListing>>({});
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [decline, setDecline] = useState<DeclinePrompt | null>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const highlightTimer = useRef<number | null>(null);
 
   const tree = buildTree(rules, listings);
+  const rows = flatten(tree, expanded);
+
+  useEffect(() => () => {
+    if (highlightTimer.current !== null) window.clearTimeout(highlightTimer.current);
+  }, []);
+
+  const fetchListing = async (path: string): Promise<DirectoryListing | null> => {
+    if (listings[path] !== undefined) return listings[path];
+
+    try {
+      const listing = await projectsHub.invoke<DirectoryListing>('BrowseClientDirectory', path);
+      setListings((current) => ({ ...current, [path]: listing }));
+      return listing;
+    } catch {
+      // A folder that cannot be listed stays as the rule tree knows it. The tree is
+      // still correct without the listing: it is the rules, not the disk.
+      return null;
+    }
+  };
 
   const writeRules = async (next: PathRule[]) => {
     await policyHub.invoke('WritePathRules', projectId, next);
     await queryClient.invalidateQueries({ queryKey: queryKeys.pathRules(projectId) });
   };
 
-  // A folder is listed the first time it opens. The listing comes from the client
-  // process, which owns this machine's filesystem.
   const expand = async (path: string) => {
     const opening = expanded[path] !== true;
     setExpanded((current) => ({ ...current, [path]: opening }));
 
-    if (!opening || listings[path] !== undefined) return;
+    if (!opening) return;
+    await fetchListing(path);
+  };
 
-    try {
-      const listing = await projectsHub.invoke<DirectoryListing>('BrowseClientDirectory', path);
-      setListings((current) => ({ ...current, [path]: listing }));
-    } catch {
-      // A folder that cannot be listed stays as the rule tree knows it. The tree is
-      // still correct without the listing: it is the rules, not the disk.
+  // Expanding everything means every folder at every depth, including folders that
+  // are only discovered by listing their parent. Fetch listings depth-first and
+  // accumulate the full path set before committing the expanded state.
+  const setAllExpanded = (value: boolean) => {
+    if (!value) {
+      setExpanded({});
+      return;
     }
+
+    const open: Record<string, boolean> = {};
+    const walk = async (rows: TreeRow[]) => {
+      for (const row of rows) {
+        if (!row.isDirectory) continue;
+        open[row.path] = true;
+        const listing = await fetchListing(row.path);
+        if (listing === null) continue;
+        // The listing may reveal folders the rule tree does not know yet. They
+        // become rows only after the state update, so recurse over a locally
+        // built child view instead of the rendered tree.
+        const childRows: TreeRow[] = listing.entries
+          .filter((entry) => entry.isDirectory)
+          .map((entry) => ({
+            path: entry.fullPath,
+            name: entry.name,
+            depth: row.depth + 1,
+            isDirectory: true,
+            rule: null,
+            children: [],
+            listed: true,
+            inherited: { read: null, write: null, from: null },
+            ancestors: [],
+          }));
+        await walk(childRows);
+      }
+    };
+
+    void walk(tree).then(() => setExpanded({ ...open }));
   };
 
   // A cell edit, with the invariant that a stricter parent over more permissive
@@ -91,14 +147,21 @@ export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) 
   };
 
   const changeSubfolders = async (row: TreeRow, includeSubfolders: boolean) => {
-    if (row.rule === null) return;
-    await writeRules(replaceRule(rules, row.path, { ...row.rule, includeSubfolders }));
+    await writeRules(withSubfolders(rules, row, includeSubfolders));
   };
 
-  // Adding a rule starts at the folder dialog. The rule it writes allows read-write
-  // across what is under the folder, which the row can then narrow.
-  const requestFolder = async (startPath: string) => {
-    const choice = await picker.pick({ title: 'Add a path rule', startPath, includeSubfolders: true });
+  // Flash a row so the user can see where an add landed.
+  const flashRow = (path: string) => {
+    if (highlightTimer.current !== null) window.clearTimeout(highlightTimer.current);
+    setHighlight(path);
+    highlightTimer.current = window.setTimeout(() => setHighlight(null), 1600);
+  };
+
+  // Adding a root path writes a rule at the picked folder, unfolds every row on the
+  // path to it, and flashes the row it created. A path that lands inside an existing
+  // branch is revealed in place; a path above one becomes its new branch root.
+  const requestRootPath = async () => {
+    const choice = await picker.pick({ title: 'Add a root path', startPath: rules[0]?.path ?? '', includeSubfolders: true });
     if (choice === null) return;
 
     const rule: PathRule = {
@@ -109,6 +172,15 @@ export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) 
     };
 
     await writeRules(replaceRule(rules, choice.path, rule));
+
+    // Unfold every ancestor of the new path so the row is on screen, then the row
+    // itself so its children are listed.
+    const opening: Record<string, boolean> = {};
+    for (const ancestor of ancestorPaths(choice.path)) opening[ancestor] = true;
+    setExpanded((current) => ({ ...current, ...opening }));
+    for (const ancestor of Object.keys(opening)) await fetchListing(ancestor);
+
+    flashRow(choice.path);
   };
 
   const resolveDecline = async (clearChildren: boolean) => {
@@ -122,12 +194,26 @@ export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) 
     await writeRules(applyCellEdit(next, decline.row, decline.axis, 'Deny'));
   };
 
-  const rows = flatten(tree, expanded);
-
   return (
     <>
       <CollapsibleSection title="File Access" count={rules.length} defaultOpen={false}>
-        <AddCard label="Add rule" onClick={() => void requestFolder(rules[0]?.path ?? '')} />
+        <div className="fs-access-toolbar">
+          <AddCard label="Add Root Path" onClick={() => void requestRootPath()} />
+          <div className="fs-access-toolbar-actions">
+            <Tooltip content="Expand every folder in the tree">
+              <button type="button" className="fs-access-tool" onClick={() => setAllExpanded(true)}>
+                <ChevronsUpDown size={13} />
+                <span>Expand all</span>
+              </button>
+            </Tooltip>
+            <Tooltip content="Collapse every folder in the tree">
+              <button type="button" className="fs-access-tool" onClick={() => setAllExpanded(false)}>
+                <ChevronsDownUp size={13} />
+                <span>Collapse all</span>
+              </button>
+            </Tooltip>
+          </div>
+        </div>
 
         {rules.length === 0 && (
           <p className="project-section-empty">
@@ -140,14 +226,17 @@ export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) 
             <div className="fs-access-head">
               <span className="fs-access-head-cell">read</span>
               <span className="fs-access-head-cell">write</span>
-              <span className="fs-access-head-cell">sub</span>
+              <span className="fs-access-head-cell fs-access-head-clr">clr</span>
+              <span className="fs-access-head-cell fs-access-head-sub">sub</span>
               <span className="fs-access-head-cell fs-access-head-tree">tree</span>
             </div>
 
-            {rows.map((row) => (
+            {rows.map((row, index) => (
               <AccessRow
                 key={row.path}
                 row={row}
+                striped={index % 2 === 1}
+                highlighted={highlight === row.path}
                 expanded={expanded[row.path] === true}
                 onToggle={() => void expand(row.path)}
                 onCellChange={(axis, level) => void changeCell(row, axis, level)}
@@ -208,6 +297,8 @@ function flatten(rows: TreeRow[], expanded: Record<string, boolean>): TreeRow[] 
 
 interface AccessRowProps {
   row: TreeRow;
+  striped: boolean;
+  highlighted: boolean;
   expanded: boolean;
   onToggle: () => void;
   onCellChange: (axis: Axis, level: AccessLevel) => void;
@@ -219,6 +310,8 @@ interface AccessRowProps {
 // whether the rule covers what is under it, and the folder itself.
 function AccessRow({
   row,
+  striped,
+  highlighted,
   expanded,
   onToggle,
   onCellChange,
@@ -226,9 +319,16 @@ function AccessRow({
   onClear,
 }: AccessRowProps) {
   const hasRule = row.rule !== null;
+  const rowClass = [
+    'fs-access-row',
+    striped ? 'fs-access-row--striped' : '',
+    highlighted ? 'fs-access-row--highlight' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
-    <div className="fs-access-row">
+    <div className={rowClass}>
       <AccessCell
         axis="read"
         row={row}
@@ -240,41 +340,53 @@ function AccessRow({
         onChange={(level) => onCellChange('write', level)}
       />
 
+      <span className="fs-access-clr">
+        <Tooltip content={hasRule ? 'Clear this rule back to inherited' : 'No rule to clear'}>
+          <button
+            type="button"
+            className={`fs-access-clear${hasRule ? '' : ' fs-access-clear--off'}`}
+            disabled={!hasRule}
+            onClick={onClear}
+          >
+            <X size={11} />
+          </button>
+        </Tooltip>
+      </span>
+
       <span className="fs-access-sub">
-        {hasRule && (
-          <input
-            type="checkbox"
-            checked={row.rule?.includeSubfolders ?? false}
-            title="Apply this rule to everything under the path"
-            onChange={(event) => onSubfoldersChange(event.target.checked)}
-          />
+        {row.isDirectory && (
+          <Tooltip content="Apply this rule to everything under the path">
+            <input
+              type="checkbox"
+              checked={row.rule?.includeSubfolders ?? false}
+              onChange={(event) => onSubfoldersChange(event.target.checked)}
+            />
+          </Tooltip>
         )}
       </span>
 
       <span className="fs-access-tree" style={{ paddingLeft: `${row.depth * 16}px` }}>
         {row.isDirectory ? (
-          <button type="button" className="fs-access-chev" title="Open" onClick={onToggle}>
-            {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-          </button>
+          <Tooltip content={expanded ? 'Collapse' : 'Expand'}>
+            <button type="button" className="fs-access-toggle" onClick={onToggle}>
+              {expanded ? <ChevronDown size={12} className="fs-access-toggle-chev" /> : <ChevronRight size={12} className="fs-access-toggle-chev" />}
+              {expanded ? (
+                <FolderOpen size={13} className="fs-access-icon fs-access-icon--folder" />
+              ) : (
+                <Folder size={13} className="fs-access-icon fs-access-icon--folder" />
+              )}
+            </button>
+          </Tooltip>
         ) : (
-          <span className="fs-access-chev-spacer" />
-        )}
-
-        {row.isDirectory ? (
-          expanded ? <FolderOpen size={13} className="fs-access-icon" /> : <Folder size={13} className="fs-access-icon" />
-        ) : (
-          <FileIcon size={13} className="fs-access-icon" />
+          <>
+            <span className="fs-access-chev-spacer" />
+            <FileIcon size={13} className="fs-access-icon fs-access-icon--file" />
+          </>
         )}
 
         <span className={row.isDirectory ? 'fs-access-name fs-access-name--folder' : 'fs-access-name'}>
           {row.name}
         </span>
-
-        {hasRule && (
-          <button type="button" className="fs-access-clear" title="Clear this rule back to inherited" onClick={onClear}>
-            <X size={11} />
-          </button>
-        )}
       </span>
     </div>
   );
@@ -293,6 +405,7 @@ function AccessCell({ axis, row, onChange }: AccessCellProps) {
   const own = row.rule === null ? null : cellOf(row.rule, axis);
   const effective = own ?? row.inherited[axis];
   const shown = effective ?? 'Deny';
+  const unassigned = effective === null;
 
   const source =
     own !== null
@@ -301,14 +414,18 @@ function AccessCell({ axis, row, onChange }: AccessCellProps) {
         ? 'no rule above it, so the path is refused'
         : `inherited from ${row.inherited.from}`;
 
+  const stateClass = unassigned
+    ? 'fs-access-select--unassigned'
+    : `fs-access-select--${shown.toLowerCase()}`;
+
   return (
     <span className="fs-access-cell">
-      <select
-        className={`fs-access-select fs-access-select--${shown.toLowerCase()}${own === null ? ' fs-access-select--inherited' : ''}`}
-        value={own ?? ''}
-        title={source}
-        onChange={(event) => onChange(event.target.value as AccessLevel)}
-      >
+      <Tooltip content={source} side="top">
+        <select
+          className={`fs-access-select ${stateClass}${own === null ? ' fs-access-select--inherited' : ''}`}
+          value={own ?? ''}
+          onChange={(event) => onChange(event.target.value as AccessLevel)}
+        >
         {/* A row with no rule shows what it resolves to, but that value is not one
             of the three the control offers: the list holds only levels the store can
             hold, so choosing any of them writes a rule and the row stops inheriting. */}
@@ -317,12 +434,13 @@ function AccessCell({ axis, row, onChange }: AccessCellProps) {
             {shown}
           </option>
         )}
-        {LEVELS.map((level) => (
-          <option key={level.value} value={level.value}>
-            {level.word}
-          </option>
-        ))}
-      </select>
+          {LEVELS.map((level) => (
+            <option key={level.value} value={level.value}>
+              {level.word}
+            </option>
+          ))}
+        </select>
+      </Tooltip>
     </span>
   );
 }
