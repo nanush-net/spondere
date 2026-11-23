@@ -31,7 +31,7 @@
   padding: 0.4rem 0.6rem;
   color: var(--color-text);
   font-family: var(--font-body);
-  font-size: var(--font-size-s);
+  font-size: var(--font-size-l);
   line-height: 1.5;
   outline: none;
 }
