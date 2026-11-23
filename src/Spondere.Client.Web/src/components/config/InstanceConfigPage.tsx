@@ -10,6 +10,7 @@ import { useConfigStore } from "../../store/configStore";
 import { ConfigHeader } from "./ConfigHeader";
 import { ConfigForm } from "./ConfigForm";
 import { InstanceDescriptionSection } from "./InstanceDescriptionSection";
+import { InstanceToolPolicySection } from "./InstanceToolPolicySection";
 import { isDirty, buildProfile } from "../../lib/configUtils";
 import { scopeKey } from "../../lib/scopeKey";
 import { useNavigation } from "../shell/NavigationContext";
@@ -106,6 +107,8 @@ export function InstanceConfigPage({
         {/* Two sections: what the instance is (description), then how it runs
             (profile). Each saves independently. */}
         <InstanceDescriptionSection instanceId={instanceId} description={instance?.description} />
+
+        <InstanceToolPolicySection instanceId={instanceId} />
 
         <section className="instance-profile-section">
           <header className="instance-profile-header">

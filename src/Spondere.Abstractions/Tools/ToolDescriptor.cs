@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Spondere.Abstractions.Tools;
 
 public sealed record ToolDescriptor(
@@ -5,4 +7,4 @@ public sealed record ToolDescriptor(
     string DisplayName,
     string Description,
     IReadOnlyList<ToolParameterDeclaration>? Parameters,
-    IReadOnlyList<Type>? Capabilities = null);
+    [property: JsonIgnore] IReadOnlyList<Type>? Capabilities = null);

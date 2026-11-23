@@ -156,8 +156,16 @@ internal sealed class ToolExecutionService : IToolExecution
         return true;
     }
 
-    private static bool TryDeserializeValue(object value, Type expectedType, string argName, out object? deserialized, out ToolCallGateResult? result)
+    private static bool TryDeserializeValue(object value, string valueType, string argName, out object? deserialized, out ToolCallGateResult? result)
     {
+        Type? expectedType = Type.GetType(valueType);
+        if (expectedType is null)
+        {
+            deserialized = null;
+            result = ToolCallGateResult.Failed($"'{argName}' has an unknown parameter type '{valueType}'");
+            return false;
+        }
+
         if (value is JsonElement element)
         {
             try

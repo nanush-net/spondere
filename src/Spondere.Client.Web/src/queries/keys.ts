@@ -42,6 +42,8 @@ export const queryKeys = {
   project: (projectId: string) => ["projects", projectId] as const,
   // A project's filesystem rules, from the client's policy folder.
   pathRules: (projectId: string) => ["projects", projectId, "pathRules"] as const,
+  instanceToolPolicy: (instanceId: string) => ["instances", instanceId, "toolPolicy"] as const,
+  streamToolPolicy: (streamId: string) => ["streams", streamId, "toolPolicy"] as const,
   crashDrafts: () => ["crashDrafts"] as const,
   nodeDescriptors: () => ["nodeDescriptors"] as const,
   registeredProjections: () => ["projections"] as const,

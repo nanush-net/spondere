@@ -33,7 +33,7 @@ public interface IPolicyProvider
         string streamId,
         CancellationToken cancellationToken);
 
-    Task<IReadOnlyDictionary<string, PolicyRuleType>> GatherStreamEffectiveToolsPolicyAsync(
+    Task<StreamEffectiveToolsPolicy> GatherStreamEffectiveToolsPolicyAsync(
         string streamId,
         CancellationToken cancellationToken);
 

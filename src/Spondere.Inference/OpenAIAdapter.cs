@@ -268,7 +268,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         {
             properties[declaration.ParameterName] = new JsonObject
             {
-                ["type"] = JsonSchemaType(declaration.ValueType),
+                ["type"] = JsonSchemaType(Type.GetType(declaration.ValueType, throwOnError: true)!),
                 ["description"] = declaration.Description
             };
 

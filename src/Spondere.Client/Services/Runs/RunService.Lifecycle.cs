@@ -115,22 +115,36 @@ public sealed partial class RunService // Lifecycle
     /// <summary>Releases one stream runtime and raises the lifecycle event.</summary>
     /// <remarks>
     /// The single release path, called by the dispose action and by stream deletion, so a runtime is never
-    /// released halfway. The order matters: the routes go first, so nothing can fire into the runtime while it is
-    /// being torn down; then the subscription, so no further event reaches the run state handler; then the runtime
-    /// itself.
+    /// released halfway. The teardown is shared with the build failure path; only the lifecycle event is
+    /// specific to a runtime that was published.
     /// </remarks>
     /// <param name="eventStreamId">Id of the stream whose runtime is released.</param>
     /// <param name="streamRuntime">The runtime to release.</param>
     private void ReleaseRuntime(string eventStreamId, StreamRuntime streamRuntime)
     {
-        _triggerRouter.Unbind(eventStreamId);
-        streamRuntime.ConfigSubscription.Dispose();
-        streamRuntime.Subscription.Dispose();
-        streamRuntime.Runtime.Dispose();
-
-        _runtimes.Remove(eventStreamId, out _);
+        TeardownRuntime(eventStreamId, streamRuntime);
 
         _logger.LogInformation("Runtime released for stream {EventStreamId}", eventStreamId);
         RuntimeStateChanged?.Invoke(eventStreamId, false);
+    }
+
+    /// <summary>Tears down a runtime's routes, subscriptions, and runtime, and drops it from the table.</summary>
+    /// <remarks>
+    /// The shared teardown for the release path and the build failure path. The order matters: the routes go
+    /// first, so nothing can fire into the runtime while it is being torn down; then the subscriptions, so no
+    /// further event reaches the run state handler; then the runtime itself. Raises no event: a runtime that
+    /// failed to build was never published.
+    /// </remarks>
+    /// <param name="eventStreamId">Id of the stream whose runtime is torn down.</param>
+    /// <param name="streamRuntime">The runtime to tear down.</param>
+    private void TeardownRuntime(string eventStreamId, StreamRuntime streamRuntime)
+    {
+        _triggerRouter.Unbind(eventStreamId);
+        streamRuntime.ConfigSubscription.Dispose();
+        streamRuntime.RunStatusSubscription.Dispose();
+        _entityService.OnInstanceUpdated -= streamRuntime.InstanceConfigSubscription;
+        streamRuntime.Runtime.Dispose();
+
+        _runtimes.Remove(eventStreamId, out _);
     }
 }

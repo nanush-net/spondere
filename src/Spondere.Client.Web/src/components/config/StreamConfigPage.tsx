@@ -5,6 +5,7 @@ import { useStreamConfig, useApplyConfigOverride } from "../../queries/useStream
 import { useConfigStore } from "../../store/configStore";
 import { ConfigHeader } from "./ConfigHeader";
 import { ConfigForm } from "./ConfigForm";
+import { StreamToolPolicySection } from "./StreamToolPolicySection";
 import { Modal } from "../ui/Modal";
 import { isDirty, saveStreamOverrides, valueEquals } from "../../lib/configUtils";
 import { scopeKey } from "../../lib/scopeKey";
@@ -128,6 +129,8 @@ export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigP
         onRevert={handleRevert}
         onChange={handleChange}
       />
+
+      <StreamToolPolicySection streamId={streamId} />
 
       <Modal
         open={revertingKey !== null}

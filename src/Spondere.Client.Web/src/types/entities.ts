@@ -82,6 +82,21 @@ export interface PathRule {
   writeType: "Allow" | "Hitl" | "Deny";
 }
 
+export type ToolPolicyRuleType = "Allow" | "Hitl" | "Deny";
+
+// One tool's policy as the browser renders it. The instance surface reads
+// instancePolicyRule only. The stream surface reads all three: streamOverride is
+// null when the stream has no override for the tool, streamEffective is the
+// strictest of the instance base and the stream override.
+export interface ToolPolicyDto {
+  toolName: string;
+  displayName: string;
+  description: string;
+  instancePolicyRule: ToolPolicyRuleType;
+  streamOverride: ToolPolicyRuleType | null;
+  streamEffective: ToolPolicyRuleType | null;
+}
+
 // The outcome of a project archive request. Blocked names the streams whose runs
 // stopped it, so the surface can say which ones to stop.
 export interface ArchiveProjectResult {

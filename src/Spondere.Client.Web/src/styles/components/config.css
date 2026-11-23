@@ -302,4 +302,62 @@
   color: var(--color-primary);
 }
 
+/* ------------------------------------------------------------------------
+   Tool policy rows
+   ----------------------------------------------------------------------- */
+
+.tool-policy {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-s);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+}
+
+.tool-policy-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  min-height: 1.9rem;
+  padding: var(--space-xs) var(--space-s) var(--space-xs) var(--space-m);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.tool-policy-row:last-child {
+  border-bottom: 0;
+}
+
+.tool-policy-row:hover {
+  background: var(--color-bg-1);
+}
+
+.tool-policy-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.tool-policy-name {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+}
+
+.tool-policy-description {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-policy-select {
+  width: 5.4rem;
+  flex: none;
+}
+
 

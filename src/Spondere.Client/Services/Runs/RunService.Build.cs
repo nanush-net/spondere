@@ -48,17 +48,42 @@ public sealed partial class RunService // Build
         GraphRuntime runtime = _graphRuntimeFactory.Create(
             bus, validatedGraph, valuesResult.ConfigValues!, eventStreamId);
 
-        IDisposable subscription = bus.Subscribe(RaiseRunStateChanged);
+        IDisposable runStatusSubscription = bus.Subscribe(RaiseRunStateChanged);
         IDisposable configSubscription = bus.Subscribe(OnStreamConfigChanged);
 
-        _runtimes[eventStreamId] = new StreamRuntime(
-            eventStreamId, runtime, archetype, subscription, configSubscription);
+        Action<Instance> instanceConfigSubscription = CreateInstanceConfigSubscription(eventStreamId, instance.Id);
+        _entityService.OnInstanceUpdated += instanceConfigSubscription;
 
-        BindTriggerNodes(_runtimes[eventStreamId], valuesResult);
+        StreamRuntime streamRuntime = new(
+            eventStreamId, runtime, archetype, runStatusSubscription, configSubscription, instanceConfigSubscription);
+        _runtimes[eventStreamId] = streamRuntime;
+
+        try
+        {
+            BindTriggerNodes(streamRuntime, valuesResult);
+        }
+        catch
+        {
+            TeardownRuntime(eventStreamId, streamRuntime);
+            throw;
+        }
 
         _logger.LogInformation("Runtime started for stream {EventStreamId}", eventStreamId);
         RuntimeStateChanged?.Invoke(eventStreamId, true);
 
         return RuntimeProvisionReport.Exists;
+    }
+
+    private Action<Instance> CreateInstanceConfigSubscription(string eventStreamId, string instanceId)
+    {
+        return changed =>
+        {
+            if (changed.Id != instanceId) return;
+
+            _ = RunGuardedAsync(
+                eventStreamId,
+                "Re-resolving config for stream {EventStreamId} after instance update failed",
+                () => ReResolveConfigValuesAsync(eventStreamId));
+        };
     }
 }

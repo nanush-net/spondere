@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Infrastructure;
 using Spondere.Core;
 using Spondere.Core.Persistence;
@@ -19,17 +20,19 @@ internal sealed class FileEntityStore<T> : IEntityStore<T> where T : class
     private readonly string _archiveRoot;
     private readonly EntityTypeInfo<T> _typeInfo;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
+    private readonly ILogger<FileEntityStore<T>> _logger;
 
-    internal FileEntityStore(string root, string archiveRoot, EntityTypeInfo<T> typeInfo)
+    internal FileEntityStore(string root, string archiveRoot, EntityTypeInfo<T> typeInfo, ILogger<FileEntityStore<T>> logger)
     {
         _root = root;
         _archiveRoot = archiveRoot;
         _typeInfo = typeInfo;
+        _logger = logger;
     }
 
     /// <summary>Creates an entity.</summary>
     /// <param name="entity">The entity to create.</param>
-    /// <param name="cancellationToken">Cancels the create.</param>
+    /// <param name="cancellationToken">Cancels the creation call.</param>
     /// <returns>The persisted entity. Never null.</returns>
     /// <exception cref="InvalidOperationException">The entity's id is empty, or an entity with that id already exists.</exception>
     public async ValueTask<T> CreateAsync(T entity, CancellationToken cancellationToken)
@@ -144,10 +147,23 @@ internal sealed class FileEntityStore<T> : IEntityStore<T> where T : class
 
         foreach (string filePath in Directory.EnumerateFiles(directory, "*.json", SearchOption.TopDirectoryOnly))
         {
+            if (filePath.EndsWith("-tool-policy.json", StringComparison.OrdinalIgnoreCase))
+                continue;
+
             cancellationToken.ThrowIfCancellationRequested();
 
             string json = await File.ReadAllTextAsync(filePath, cancellationToken);
-            T? entity = JsonSerializer.Deserialize<T>(json, SpondereJson.Options);
+
+            T? entity;
+            try
+            {
+                entity = JsonSerializer.Deserialize<T>(json, SpondereJson.Options);
+            }
+            catch (JsonException ex)
+            {
+                _logger.LogWarning(ex, "Skipping file {FilePath}: content does not deserialize as {EntityType}.", filePath, typeof(T).Name);
+                continue;
+            }
 
             if (entity is null)
                 continue;

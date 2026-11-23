@@ -80,11 +80,11 @@ internal sealed class PolicyProvider : IPolicyProvider
         PolicyZones zones = new(_dataLayout.SecretsRoot, _dataLayout.SafetyConfigRoot, _dataLayout.PolicyRoot);
         IReadOnlyList<HitlRule> hitlRules = await GatherHitlRulesAsync();
         IReadOnlyList<ApprovalRecord> approvals = await GatherApprovalsAsync();
-        IReadOnlyDictionary<string, PolicyRuleType> streamTools = await GatherStreamEffectiveToolsPolicyAsync(streamId, cancellationToken);
+        StreamEffectiveToolsPolicy streamToolsPolicy = await GatherStreamEffectiveToolsPolicyAsync(streamId, cancellationToken);
         IReadOnlyList<string> serverDenyPatterns = []; // the server holds no deny patterns in alpha
 
         return new PolicyBundle(
-            fsRules, budget, serverDenyPatterns, zones, hitlRules, approvals, streamTools);
+            fsRules, budget, serverDenyPatterns, zones, hitlRules, approvals, streamToolsPolicy.Effective);
     }
 
     /// <summary>Gathers the tool restrictions for the stream's instance, narrowed by the stream's tape.</summary>
@@ -97,8 +97,8 @@ internal sealed class PolicyProvider : IPolicyProvider
     /// </remarks>
     /// <param name="streamId">The stream whose instance holds the tool rules.</param>
     /// <param name="cancellationToken">Cancels the gather.</param>
-    /// <returns>One entry per restricted tool, keyed by tool name. Empty when no tool is restricted. Never null.</returns>
-    public async Task<IReadOnlyDictionary<string, PolicyRuleType>> GatherStreamEffectiveToolsPolicyAsync(
+    /// <returns>The stream's tool policy view.</returns>
+    public async Task<StreamEffectiveToolsPolicy> GatherStreamEffectiveToolsPolicyAsync(
         string streamId,
         CancellationToken cancellationToken)
     {
@@ -109,7 +109,7 @@ internal sealed class PolicyProvider : IPolicyProvider
 
         foreach ((string toolName, PolicyRuleType baseAccess) in instanceBase)
         {
-            // Tools denied at the instance level are not added to the stream effective tools list so the LLM cannot se them at all
+            // Tools denied at the instance level are not added to the stream effective tools list so the LLM cannot see them at all
             if (baseAccess == PolicyRuleType.Deny) continue;
 
             PolicyRuleType effective = baseAccess;
@@ -120,7 +120,9 @@ internal sealed class PolicyProvider : IPolicyProvider
             effectiveToolPolicies[toolName] = effective;
         }
 
-        return effectiveToolPolicies;
+        IReadOnlyList<ToolDescriptor> descriptors = _toolRegistry.GetAllDescriptors();
+
+        return new StreamEffectiveToolsPolicy(descriptors, instanceBase, streamOverrides, effectiveToolPolicies);
     }
 
     public async Task<(IReadOnlyList<ToolRule> Rules, IReadOnlyList<ToolDescriptor> Descriptors)> GatherInstanceToolsPolicyAsync(string instanceId, CancellationToken cancellationToken)

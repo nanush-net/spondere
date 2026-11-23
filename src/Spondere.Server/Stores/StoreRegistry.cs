@@ -3,6 +3,7 @@ using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Events;
 using Spondere.Core.Persistence;
+using Microsoft.Extensions.Logging;
 
 namespace Spondere.Server.Stores;
 
@@ -16,11 +17,13 @@ namespace Spondere.Server.Stores;
 internal sealed class StoreRegistry
 {
     private readonly ServerDataLayout _layout;
+    private readonly ILoggerFactory _loggerFactory;
     private readonly ConcurrentDictionary<(string user, Type entityType), object> _stores = new();
 
-    internal StoreRegistry(ServerDataLayout layout)
+    internal StoreRegistry(ServerDataLayout layout, ILoggerFactory loggerFactory)
     {
         _layout = layout;
+        _loggerFactory = loggerFactory;
     }
 
     /// <summary>Gets the archetype store for a user.</summary>
@@ -68,10 +71,10 @@ internal sealed class StoreRegistry
             CreateStore<Project>(_layout.ProjectsRoot(userId), _layout.ArchiveProjectsRoot(userId), new ProjectTypeInfo()));
     }
 
-    private static FileEntityStore<T> CreateStore<T>(string root, string archiveRoot, EntityTypeInfo<T> typeInfo)
+    private FileEntityStore<T> CreateStore<T>(string root, string archiveRoot, EntityTypeInfo<T> typeInfo)
         where T : class
     {
         Directory.CreateDirectory(root);
-        return new FileEntityStore<T>(root, archiveRoot, typeInfo);
+        return new FileEntityStore<T>(root, archiveRoot, typeInfo, _loggerFactory.CreateLogger<FileEntityStore<T>>());
     }
 }

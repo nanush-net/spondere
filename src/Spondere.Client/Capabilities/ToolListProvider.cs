@@ -2,7 +2,6 @@ using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Tools;
 using Spondere.Client.Policy;
 using Spondere.Client.Registries;
-using Spondere.Core.Content;
 
 namespace Spondere.Client.Capabilities;
 
@@ -25,7 +24,7 @@ internal sealed class ToolListProvider : IToolListProvider
 
     public async Task<IReadOnlyList<ToolDescriptor>?> GetToolListAsync(CancellationToken cancellationToken)
     {
-        IReadOnlyDictionary<string, PolicyRuleType> toolsNames = await _policyProvider.GatherStreamEffectiveToolsPolicyAsync(_streamId, cancellationToken);
-        return _toolRegistry.GetDescriptors(toolsNames.Keys.ToList());
+        StreamEffectiveToolsPolicy policy = await _policyProvider.GatherStreamEffectiveToolsPolicyAsync(_streamId, cancellationToken);
+        return _toolRegistry.GetDescriptors(policy.Effective.Keys.ToList());
     }
 }

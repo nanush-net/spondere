@@ -72,21 +72,23 @@ public sealed partial class RunService
         _entityService.OnEventStreamDeleted += OnEventStreamDeleted;
     }
 
-    /// <summary>A stream's runtime, the archetype it was built from, and its bus subscription.</summary>
+    /// <summary>A stream's runtime, the archetype it was built from, and its subscriptions.</summary>
     /// <remarks>
     /// The archetype travels with the runtime because its control trigger bindings resolve control ids to node
     /// ids for that runtime. Reading the archetype again on a later fire could pair a changed archetype's
     /// bindings with a runtime built from the old graph, so the archetype a runtime was built from is the one
     /// kept.
-    /// The subscription is held so releasing the runtime releases the subscription with it. A dropped
-    /// subscription would leave the dead runtime subscribed to the stream's bus.
+    /// The subscriptions are held so releasing the runtime releases them with it. The two bus subscriptions are
+    /// disposable handles; the instance-update handler is a delegate the entity service holds, released by
+    /// unsubscribing the same delegate instance. A dropped subscription would leave the dead runtime subscribed.
     /// </remarks>
     private sealed record StreamRuntime(
         string EventStreamId,
         GraphRuntime Runtime,
         Archetype Archetype,
-        IDisposable Subscription,
-        IDisposable ConfigSubscription);
+        IDisposable RunStatusSubscription,
+        IDisposable ConfigSubscription,
+        Action<Instance> InstanceConfigSubscription);
 
     /// <summary>Logs a failure and returns the error.</summary>
     /// <remarks>

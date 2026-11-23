@@ -41,7 +41,7 @@ public sealed class PolicyHub : Hub
     /// <summary>Reads an instance's tool policy: every registered tool with its current rule and descriptor.</summary>
     /// <param name="instanceId">Id of the instance.</param>
     /// <returns>One entry per registered tool. Tools with no saved rule carry Deny. Never null.</returns>
-    public async Task<IReadOnlyList<InstanceToolPolicyDto>> GetInstanceToolPolicy(string instanceId)
+    public async Task<IReadOnlyList<ToolPolicyDto>> GetInstanceToolPolicy(string instanceId)
     {
         (IReadOnlyList<ToolRule> rules, IReadOnlyList<ToolDescriptor> descriptors) =
             await _policyProvider.GatherInstanceToolsPolicyAsync(instanceId, Context.ConnectionAborted);
@@ -52,11 +52,36 @@ public sealed class PolicyHub : Hub
             .Select(r =>
             {
                 ToolDescriptor? d = byName.GetValueOrDefault(r.ToolName);
-                return new InstanceToolPolicyDto(
+                return new ToolPolicyDto(
                     r.ToolName,
                     d?.DisplayName ?? r.ToolName,
                     d?.Description ?? string.Empty,
                     r.PolicyRule);
+            })
+            .ToList();
+    }
+
+    /// <summary>Reads a stream's effective tool policy: every tool the instance allows, with its override and effective rule.</summary>
+    /// <param name="streamId">Id of the stream.</param>
+    /// <returns>One entry per tool the instance does not deny. Tools with no stream override carry null StreamOverride. Never null.</returns>
+    public async Task<IReadOnlyList<ToolPolicyDto>> GetStreamToolPolicy(string streamId)
+    {
+        StreamEffectiveToolsPolicy policy = await _policyProvider.GatherStreamEffectiveToolsPolicyAsync(streamId, Context.ConnectionAborted);
+        Dictionary<string, ToolDescriptor> byName = policy.Descriptors.ToDictionary(d => d.ToolName, StringComparer.Ordinal);
+
+        return policy.Effective
+            .Select(kvp =>
+            {
+                string toolName = kvp.Key;
+                ToolDescriptor? d = byName.GetValueOrDefault(toolName);
+                PolicyRuleType? streamOverride = policy.StreamOverrides.GetValueOrDefault(toolName);
+                return new ToolPolicyDto(
+                    toolName,
+                    d?.DisplayName ?? toolName,
+                    d?.Description ?? string.Empty,
+                    policy.InstanceBase.GetValueOrDefault(toolName, PolicyRuleType.Deny),
+                    streamOverride,
+                    kvp.Value);
             })
             .ToList();
     }

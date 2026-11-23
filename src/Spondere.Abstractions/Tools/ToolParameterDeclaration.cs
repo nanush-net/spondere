@@ -13,7 +13,7 @@ namespace Spondere.Abstractions.Tools;
 public sealed record ToolParameterDeclaration(
     string ParameterName,
     string Description,
-    Type ValueType,
+    string ValueType,
     bool Required = true,
     string? Resource = null,
     string? Action = null);

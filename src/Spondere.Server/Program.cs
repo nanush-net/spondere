@@ -50,7 +50,7 @@ long floor = Math.Max(
     FileEventStreamStore.RecoverMaxSeq(folderLayout.Root));
 
 EventSequencer sequencer = new(folderLayout, floor);
-StoreRegistry storeRegistry = new(folderLayout);
+builder.Services.AddSingleton(sp => new StoreRegistry(folderLayout, sp.GetRequiredService<ILoggerFactory>()));
 ContentStoreRegistry contentStoreRegistry = new(folderLayout);
 FilePoolStore poolStore = new(folderLayout.PoolsRoot);
 
@@ -78,7 +78,6 @@ builder.Services.AddSingleton(authTokenRegistry);
 builder.Services.AddSingleton(loginThrottle);
 builder.Services.AddSingleton(sequencer);
 builder.Services.AddSingleton(contentStoreRegistry);
-builder.Services.AddSingleton(storeRegistry);
 builder.Services.AddSingleton(poolStore);
 builder.Services.AddSingleton(folderLayout);
 builder.Services.AddSingleton(sp => new PolicyStoreRegistry(
@@ -135,7 +134,7 @@ app.MapAuthEndpoints(
 app.MapEventStreamEndpoints(app.Services.GetRequiredService<EventStreamService>());
 app.MapContentStoreEndpoints();
 app.MapInferenceEndpoints();
-app.MapStoreEndpoints(storeRegistry);
+app.MapStoreEndpoints(app.Services.GetRequiredService<StoreRegistry>());
 app.MapPolicyEndpoints(app.Services.GetRequiredService<PolicyStoreRegistry>());
 app.MapArchiveEndpoints(app.Services.GetRequiredService<ArchiveService>());
 app.MapPoolEndpoints(poolStore);

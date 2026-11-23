@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Ports;
 
@@ -13,7 +14,7 @@ namespace Spondere.Abstractions.Nodes;
 /// <param name="Description">The node's display description.</param>
 /// <param name="InputPorts">The node's input ports.</param>
 /// <param name="OutputPorts">The node's output ports.</param>
-/// <param name="Capabilities">The capabilities the node requires, or null when it requires none.</param>
+/// <param name="Capabilities">The capabilities the node requires, or null when it requires none. Not serialized: runtime metadata only.</param>
 /// <param name="IsTrigger">Whether the node is a trigger. Default false.</param>
 /// <param name="ValueFields">The node's value fields, or null when it declares none.</param>
 /// <param name="EmittedEvents">The events the node declares on its event surface, or null when it declares none.</param>
@@ -23,7 +24,7 @@ public sealed record NodeDescriptor(
     string Description,
     IReadOnlyList<PortDescriptor> InputPorts,
     IReadOnlyList<PortDescriptor> OutputPorts,
-    IReadOnlyList<Type>? Capabilities = null,
+    [property: JsonIgnore] IReadOnlyList<Type>? Capabilities = null,
     bool IsTrigger = false,
     IReadOnlyList<ValueFieldDescriptor>? ValueFields = null,
     IReadOnlyList<NodeEventDescriptor>? EmittedEvents = null);

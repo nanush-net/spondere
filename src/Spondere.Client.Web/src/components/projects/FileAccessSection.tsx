@@ -38,7 +38,7 @@ interface FileAccessSectionProps {
 // Every change goes back through the one write path. The browser never touches the
 // policy file - it is a protected zone.
 export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) {
-  const { policy: policyHub } = useHubs();
+  const { policy: policyHub, projects: projectsHub } = useHubs();
   const queryClient = useQueryClient();
   const picker = useFolderPicker();
 

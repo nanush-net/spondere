@@ -14,9 +14,9 @@ public class ReadFileTool : ITool
         Description: "Read a text file",
         Parameters:
         [
-            new ToolParameterDeclaration("path", "The path of the file", typeof(string),true, ResourceTypes.Path, "read"),
-            new ToolParameterDeclaration("start_line", "The line to start read from (inclusive)", typeof(int),false),
-            new ToolParameterDeclaration("end_line", "The line to end the read at (inclusive)", typeof(int),false)
+            new ToolParameterDeclaration("path", "The path of the file", typeof(string).FullName!,true, ResourceTypes.Path, "read"),
+            new ToolParameterDeclaration("start_line", "The line to start read from (inclusive)", typeof(int).FullName!,false),
+            new ToolParameterDeclaration("end_line", "The line to end the read at (inclusive)", typeof(int).FullName!,false)
         ],
         Capabilities: Capability.Use<IFileSystemAccess>()
         );
