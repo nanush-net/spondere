@@ -158,6 +158,8 @@ public sealed class LlmNode : INode
             new Dictionary<string, object?>
             {
                 ["model"] = model,
+                [EventDataFields.ToolCallId] = toolCall.Id,
+                [EventDataFields.ToolName] = toolCall.Name,
             },
             contentRef,
             contentBytes,

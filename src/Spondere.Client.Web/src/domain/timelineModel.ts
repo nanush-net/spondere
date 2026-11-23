@@ -20,8 +20,8 @@ export type AssistantStepKind = "thinking" | "content" | "tool_call";
 export interface AssistantStep {
   kind: AssistantStepKind;
   item: CollectionItem;
-  // Reserved: loop iteration id. Null until loop_context is mapped
-  // onto projection items.
+  // The loop iteration the step belongs to, from the item's loop_iteration
+  // field. Null outside a loop.
   loopId: string | null;
 }
 
@@ -62,35 +62,29 @@ export function timestampOf(item: CollectionItem): string | null {
   return typeof raw === "string" ? raw : null;
 }
 
-// Identity of one item within a slot: node_id + run_id + loop_id. Unique per
-// inference pass today (one pass per node per run); loop_id keeps passes
-// distinct once loop_context is mapped onto items. Null when the item lacks
-// node_id or run_id.
-export function itemIdentity(item: CollectionItem): string | null {
-  const nodeId = item.fields["node_id"];
-  const runId = runIdOf(item);
-  if (typeof nodeId !== "string" || runId === null) return null;
-  const loopId = item.fields["loop_id"];
-  return `${nodeId}|${runId}|${typeof loopId === "string" ? loopId : ""}`;
-}
-
 function loopIdOf(item: CollectionItem): string | null {
-  const raw = item.fields["loop_id"];
-  return typeof raw === "string" ? raw : null;
+  const raw = item.fields["loop_iteration"];
+  if (typeof raw === "number" && Number.isFinite(raw)) return String(raw);
+  if (typeof raw === "string" && raw !== "") return raw;
+  return null;
 }
 
-// Level 1 - weave thinking with assistant content into one composed message per
-// run. Thinking traces attach to their pass (node_id + run_id + loop_id); the
-// merged steps are ordered by seq.
+// Level 1 - weave thinking with assistant content and tool calls into one
+// composed message per run. Each assistant message anchors a pass; steps attach
+// to the latest pass whose anchor is at or before their seq.
 export function composeAssistantMessages(
   assistantMessages: CollectionItem[],
   thinkingTraces: CollectionItem[],
+  toolCalls: CollectionItem[] = [],
 ): ComposedAssistantMessage[] {
-  const runs = new Map<string, { contents: CollectionItem[]; traces: CollectionItem[] }>();
+  const runs = new Map<
+    string,
+    { contents: CollectionItem[]; traces: CollectionItem[]; tools: CollectionItem[] }
+  >();
   const entryFor = (runId: string) => {
     let entry = runs.get(runId);
     if (!entry) {
-      entry = { contents: [], traces: [] };
+      entry = { contents: [], traces: [], tools: [] };
       runs.set(runId, entry);
     }
     return entry;
@@ -104,53 +98,75 @@ export function composeAssistantMessages(
     const runId = runIdOf(trace);
     if (runId !== null) entryFor(runId).traces.push(trace);
   }
+  for (const call of toolCalls) {
+    const runId = runIdOf(call);
+    if (runId !== null) entryFor(runId).tools.push(call);
+  }
 
   const composed: ComposedAssistantMessage[] = [];
-  for (const [runId, { contents, traces }] of runs) {
-    const contentsByPass = groupBy(contents, itemIdentity);
-    const tracesByPass = groupBy(traces, itemIdentity);
-    const passKeys = new Set<string>([
-      ...contentsByPass.keys(),
-      ...tracesByPass.keys(),
-    ]);
+  for (const [runId, { contents, traces, tools }] of runs) {
+    // One pass per assistant message. A pass is identified by the loop
+    // iteration of the assistant message that opened it, when the run is inside
+    // a loop; otherwise by seq anchoring. A step belongs to the pass with the
+    // matching iteration, or, failing that, to the latest pass whose anchor is
+    // at or before the step's seq. Steps that precede every anchor collect in
+    // a leading bucket.
+    const anchors = [...contents]
+      .map((content) => ({ anchor: seqOf(content), iteration: loopIdOf(content), content }))
+      .sort((a, b) => a.anchor - b.anchor);
 
-    // One entry per inference pass. Within a pass the order is thinking then
-    // content - NOT seq order: InferenceStarted (which creates the content
-    // item) is emitted before the thinking trace's row is created (by the
-    // thinking channel's stream binding, on its first token), so a seq sort
-    // would put content above thinking. Passes are ordered by when they
-    // started (min seq of their items), so a loop reads
-    // thinking -> content -> (tool call) -> thinking -> content.
-    const passes: { seq: number; steps: AssistantStep[] }[] = [];
-    for (const key of passKeys) {
-      const passTraces = [...(tracesByPass.get(key) ?? [])].sort(
-        (a, b) => seqOf(a) - seqOf(b),
-      );
-      const passContents = [...(contentsByPass.get(key) ?? [])].sort(
-        (a, b) => seqOf(a) - seqOf(b),
-      );
+    const buckets: { anchor: number; iteration: string | null; contents: CollectionItem[]; traces: CollectionItem[]; tools: CollectionItem[] }[] =
+      anchors.map(({ anchor, iteration, content }) => ({ anchor, iteration, contents: [content], traces: [], tools: [] }));
 
-      const steps: AssistantStep[] = [
+    const attach = (item: CollectionItem): number => {
+      const iteration = loopIdOf(item);
+      if (iteration !== null) {
+        const match = buckets.findIndex((bucket) => bucket.iteration === iteration);
+        if (match !== -1) return match;
+      }
+      const seq = seqOf(item);
+      let index = -1;
+      for (let i = 0; i < buckets.length; i++) {
+        if (buckets[i].anchor <= seq) index = i;
+        else break;
+      }
+      return index;
+    };
+
+    // A step that precedes every anchor (no content yet this run) collects in a
+    // synthetic leading bucket so it still renders, before the first content.
+    let leading: { anchor: number; iteration: string | null; contents: CollectionItem[]; traces: CollectionItem[]; tools: CollectionItem[] } | null = null;
+    const bucketFor = (item: CollectionItem) => {
+      const index = attach(item);
+      if (index === -1) {
+        leading ??= { anchor: seqOf(item), iteration: null, contents: [], traces: [], tools: [] };
+        return leading;
+      }
+      return buckets[index];
+    };
+
+    for (const trace of traces) bucketFor(trace).traces.push(trace);
+    for (const tool of tools) bucketFor(tool).tools.push(tool);
+    if (leading) buckets.unshift(leading);
+
+    const steps: AssistantStep[] = [];
+    for (const bucket of buckets) {
+      const passTraces = [...bucket.traces].sort((a, b) => seqOf(a) - seqOf(b));
+      const passContents = [...bucket.contents].sort((a, b) => seqOf(a) - seqOf(b));
+      const passTools = [...bucket.tools].sort((a, b) => seqOf(a) - seqOf(b));
+
+      steps.push(
         ...passTraces.map(
-          (trace): AssistantStep => ({
-            kind: "thinking",
-            item: trace,
-            loopId: loopIdOf(trace),
-          }),
+          (trace): AssistantStep => ({ kind: "thinking", item: trace, loopId: loopIdOf(trace) }),
         ),
         ...passContents.map(
-          (content): AssistantStep => ({
-            kind: "content",
-            item: content,
-            loopId: loopIdOf(content),
-          }),
+          (content): AssistantStep => ({ kind: "content", item: content, loopId: loopIdOf(content) }),
         ),
-      ];
-
-      passes.push({ seq: minSeq([...passTraces, ...passContents]), steps });
+        ...passTools.map(
+          (tool): AssistantStep => ({ kind: "tool_call", item: tool, loopId: loopIdOf(tool) }),
+        ),
+      );
     }
-    passes.sort((a, b) => a.seq - b.seq);
-    const steps = passes.flatMap((pass) => pass.steps);
 
     // Anchor at the first content step's seq (stable); fall back to the min of
     // all steps when a pass has thinking but no content yet.

@@ -3,7 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { ProjectionChange, ProjectionState } from "../types/projections";
 import { queryKeys } from "../queries/keys";
 import { buildTimeline, patchTimeline } from "../queries/chatTimeline";
-import { itemIdentity, type RunTimeline } from "../domain/timelineModel";
+import { seqOf, type RunTimeline } from "../domain/timelineModel";
 import { createHub } from "./createHub";
 
 // Creates the StreamHub connection. Sets up push event handlers
@@ -61,8 +61,7 @@ export function createStreamConnection(
 // Apply a ProjectionChange delta to cached state. Value slots carry only
 // slot names in the change - the new values come from `state`. Collection
 // changes carry the full added/updated items. Updated items are matched on
-// itemIdentity (node_id + run_id + loop_id), which uniquely identifies a
-// message within a slot.
+// their slot + seq, which uniquely identifies an item within a slot.
 function applyProjectionChange(
   prev: ProjectionState,
   state: ProjectionState,
@@ -90,10 +89,10 @@ function applyProjectionChange(
       items.push(added);
     }
 
-    // Update matched items (match on itemIdentity: node_id + run_id + loop_id)
+    // Update matched items (match on slot + seq)
     for (const updated of collChange.updatedItems) {
-      const updatedKey = itemIdentity(updated);
-      const idx = items.findIndex((item) => itemIdentity(item) === updatedKey);
+      const updatedKey = seqOf(updated);
+      const idx = items.findIndex((item) => seqOf(item) === updatedKey);
       if (idx >= 0) {
         items[idx] = updated;
       }

@@ -58,6 +58,7 @@ public sealed class PolicyBundle
     /// <value>Empty when no approval is valid. Never null.</value>
     internal IReadOnlyList<ApprovalRecord> Approvals { get; }
 
-    /// <summary>The stream's effective tool list.</summary>
+    /// <summary>The stream's effective tool policy, keyed by tool name.</summary>
+    /// <remarks>An absent entry means the tool is denied. Never null.</remarks>
     internal IReadOnlyDictionary<string, PolicyRuleType> Tools { get; }
 }

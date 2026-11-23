@@ -188,9 +188,10 @@ internal sealed class ProjectionEngine
 
     /// <summary>Binds a newly created content stream to the projection.</summary>
     /// <param name="contentStream">The stream that was created.</param>
-    internal void OnContentStreamCreated(IContentStream contentStream)
+    /// <param name="loopContext">The loop iterations the stream's node runs in, or null outside a loop.</param>
+    internal void OnContentStreamCreated(IContentStream contentStream, IReadOnlyList<LoopContextEntry>? loopContext)
     {
-        _streamBinder.BindStream(contentStream);
+        _streamBinder.BindStream(contentStream, loopContext);
     }
 
     /// <summary>Handles one event from the bus: buffers it during activation, reduces it otherwise.</summary>

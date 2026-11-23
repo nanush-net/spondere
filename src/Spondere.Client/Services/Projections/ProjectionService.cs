@@ -1,4 +1,5 @@
 using Spondere.Abstractions.Capabilities.Interfaces;
+using Spondere.Abstractions.Events;
 using Spondere.Client.Events;
 using Spondere.Client.Projections;
 using Spondere.Client.Services.Entities;
@@ -154,13 +155,14 @@ public sealed class ProjectionService
     /// </remarks>
     /// <param name="eventStreamId">Id of the stream the run belongs to.</param>
     /// <param name="contentStream">The stream that was created.</param>
-    public void OnContentStreamCreated(string eventStreamId, IContentStream contentStream)
+    /// <param name="loopContext">The loop iterations the stream's node runs in, or null outside a loop.</param>
+    public void OnContentStreamCreated(string eventStreamId, IContentStream contentStream, IReadOnlyList<LoopContextEntry>? loopContext)
     {
         if (!_enginesByStream.TryGetValue(eventStreamId, out Dictionary<string, ProjectionEngine>? engines))
             return;
 
         foreach (ProjectionEngine engine in engines.Values)
-            engine.OnContentStreamCreated(contentStream);
+            engine.OnContentStreamCreated(contentStream, loopContext);
     }
 
     /// <summary>Resolves a content reference to its text.</summary>

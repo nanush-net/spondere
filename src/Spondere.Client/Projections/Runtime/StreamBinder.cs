@@ -1,5 +1,6 @@
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Content;
+using Spondere.Abstractions.Events;
 
 namespace Spondere.Client.Projections;
 
@@ -25,15 +26,18 @@ internal sealed class StreamBinder
     /// <summary>Subscribes to the channels of a newly created content stream.</summary>
     /// <remarks>Every binding in the definition is checked, and the stream's node type must match a binding's node type filter when it sets one.</remarks>
     /// <param name="contentStream">The stream that was created.</param>
-    internal void BindStream(IContentStream contentStream)
+    /// <param name="loopContext">The loop iterations the stream's node runs in, or null outside a loop.</param>
+    internal void BindStream(IContentStream contentStream, IReadOnlyList<LoopContextEntry>? loopContext)
     {
+        int? loopIteration = loopContext.GetLoopIteration();
+
         foreach (StreamBinding binding in _definition.StreamBindings)
         {
             if (binding.NodeTypeFilter is not null && binding.NodeTypeFilter != contentStream.NodeType)
                 continue;
 
             IContentChannel channel = contentStream.GetChannel(binding.ChannelKind);
-            Action<string> tokenHandler = token => ApplyLiveToken(binding, contentStream.NodeId, contentStream.RunId, token);
+            Action<string> tokenHandler = token => ApplyLiveToken(binding, contentStream.NodeId, contentStream.RunId, token, loopIteration);
 
             channel.TokenWritten += tokenHandler;
             _channelBindings.Add((channel, tokenHandler));
@@ -59,7 +63,8 @@ internal sealed class StreamBinder
     /// <param name="nodeId">The stream's node id.</param>
     /// <param name="runId">The stream's run id.</param>
     /// <param name="token">The token to append.</param>
-    private void ApplyLiveToken(StreamBinding binding, string nodeId, Guid runId, string token)
+    /// <param name="loopIteration">The loop iteration the stream's node runs in, or null outside a loop.</param>
+    private void ApplyLiveToken(StreamBinding binding, string nodeId, Guid runId, string token, int? loopIteration)
     {
         if (!_state.CollectionSlots.TryGetValue(binding.TargetSlot, out List<CollectionItem>? collection))
             return;
@@ -71,7 +76,7 @@ internal sealed class StreamBinder
         CollectionItem? matchingItem = null;
         foreach (CollectionItem item in collection)
         {
-            if (FieldValueExtractor.MatchesItem(binding.MatchConditions, item, eventStreamId: null, envelope: null, streamNodeId: nodeId, streamRunId: runId, streamSeq))
+            if (FieldValueExtractor.MatchesItem(binding.MatchConditions, item, eventStreamId: null, envelope: null, streamNodeId: nodeId, streamRunId: runId, streamSeq, loopIteration))
             {
                 matchingItem = item;
                 break;
@@ -96,7 +101,7 @@ internal sealed class StreamBinder
         CollectionItem newItem = new();
         foreach (FieldMapping field in binding.CreateFields)
         {
-            object? value = FieldValueExtractor.ExtractValue(field, eventStreamId: null, envelope: null, streamNodeId: nodeId, streamRunId: runId, streamSeq);
+            object? value = FieldValueExtractor.ExtractValue(field, eventStreamId: null, envelope: null, streamNodeId: nodeId, streamRunId: runId, streamSeq, loopIteration);
             newItem.SetField(field.TargetItemFieldName, value);
         }
 

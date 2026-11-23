@@ -55,8 +55,16 @@ public static class EventDataFields
     public const string ConfigKey = "config_key";
     public const string Source = "source";
 
-    /// <summary>The tool name field on a tool policy changed event's payload.</summary>
+    /// <summary>The tool call id field on a tool call event's payload.</summary>
+    /// <remarks>Correlates a tool call request with its completion across the LlmNode and the ToolCallNode.</remarks>
+    public const string ToolCallId = "tool_call_id";
+
+    /// <summary>The tool name field on a tool call event's payload.</summary>
     public const string ToolName = "tool_name";
+
+    /// <summary>The outcome field on a tool call completed event's payload.</summary>
+    /// <remarks>Carries the ToolCallOutcome enum name as a string (Succeeded, Failed, EndRun).</remarks>
+    public const string Outcome = "outcome";
 
     /// <summary>The restriction field on a tool policy changed event's payload.</summary>
     /// <remarks>Carries the restriction to apply, or null to remove the stream's narrowing for the tool.</remarks>

@@ -92,7 +92,8 @@ internal sealed class GraphRuntime : IDisposable
     internal Task? RunCompletion => _run?.Completion.Task;
 
     /// <summary>Raised when a node's content stream is created.</summary>
-    internal event Action<IContentStream>? ContentStreamCreated;
+    /// <remarks>Carries the node's loop context so projections can key live rows by loop iteration. Null outside every loop.</remarks>
+    internal event Action<IContentStream, IReadOnlyList<LoopContextEntry>?>? ContentStreamCreated;
 
     internal GraphRuntime(
         IEventSink eventSink,
@@ -318,7 +319,7 @@ internal sealed class GraphRuntime : IDisposable
 
         IContentStream? contentStream = context.GetCapability<IContentStream>();
         if (contentStream is not null)
-            ContentStreamCreated?.Invoke(contentStream);
+            ContentStreamCreated?.Invoke(contentStream, context.LoopContext);
 
         _ = ExecuteNodeAsync(node, run, context);
     }

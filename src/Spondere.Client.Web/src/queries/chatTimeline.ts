@@ -1,8 +1,8 @@
 import type { CollectionItem, ProjectionChange, ProjectionState } from "../types/projections";
 import {
   composeAssistantMessages,
-  itemIdentity,
   runIdOf,
+  seqOf,
   weaveRunTimelines,
   type RunTimeline,
 } from "../domain/timelineModel";
@@ -27,6 +27,7 @@ export function buildTimeline(state: ProjectionState, projectionId: string): Run
     composeAssistantMessages(
       state.collectionSlots["assistant_messages"] ?? [],
       state.collectionSlots["thinking_traces"] ?? [],
+      state.collectionSlots["tool_calls"] ?? [],
     ),
   );
 }
@@ -48,11 +49,12 @@ export function patchTimeline(
 
   for (const [runId, delta] of changed) {
     const existing = byRun.get(runId);
-    const users = upsertAll(existing?.userMessages ?? [], delta.user);
-    const contents = upsertAll(contentItems(existing), delta.assistant);
-    const traces = upsertAll(thinkingItems(existing), delta.thinking);
+    const users = upsertAll(existing?.userMessages ?? [], delta.user, slotSeqIdentity("user_messages"));
+    const contents = upsertAll(contentItems(existing), delta.assistant, slotSeqIdentity("assistant_messages"));
+    const traces = upsertAll(thinkingItems(existing), delta.thinking, slotSeqIdentity("thinking_traces"));
+    const tools = upsertAll(toolItems(existing), delta.tools, slotSeqIdentity("tool_calls"));
 
-    const composed = composeAssistantMessages(contents, traces);
+    const composed = composeAssistantMessages(contents, traces, tools);
     const rebuilt = weaveRunTimelines(users, composed);
     byRun.set(runId, rebuilt[0] ?? emptyTimeline(runId, users));
   }
@@ -64,6 +66,7 @@ interface RunDelta {
   user: CollectionItem[];
   assistant: CollectionItem[];
   thinking: CollectionItem[];
+  tools: CollectionItem[];
 }
 
 // Collect the changed items from a delta, grouped by run and split by slot.
@@ -82,7 +85,7 @@ function collectChangedByRun(
 
       let delta = map.get(runId);
       if (!delta) {
-        delta = { user: [], assistant: [], thinking: [] };
+        delta = { user: [], assistant: [], thinking: [], tools: [] };
         map.set(runId, delta);
       }
 
@@ -91,6 +94,7 @@ function collectChangedByRun(
         delta.assistant.push(item);
       else if (collectionChange.slotName === "thinking_traces")
         delta.thinking.push(item);
+      else if (collectionChange.slotName === "tool_calls") delta.tools.push(item);
     }
   }
 
@@ -111,18 +115,33 @@ function thinkingItems(timeline: RunTimeline | undefined): CollectionItem[] {
     .map((step) => step.item);
 }
 
-// Upsert items by identity (node_id + run_id + loop_id): replace a matching
-// item, else append. Mirrors the state delta's own add/update semantics.
+function toolItems(timeline: RunTimeline | undefined): CollectionItem[] {
+  if (!timeline) return [];
+  return timeline.assistant.steps
+    .filter((step) => step.kind === "tool_call")
+    .map((step) => step.item);
+}
+
+// Identity of an item within one collection slot: the slot name plus the
+// envelope seq. Seq is unique per item within a slot, and scoping by slot
+// keeps cross-slot seq collisions from colliding.
+function slotSeqIdentity(slot: string): (item: CollectionItem) => string {
+  return (item) => `${slot}|${seqOf(item)}`;
+}
+
+// Upsert items by identity: replace a matching item, else append. Mirrors the
+// state delta's own add/update semantics. Items key on their slot + seq.
 function upsertAll(
   base: CollectionItem[],
   incoming: CollectionItem[],
+  identity: (item: CollectionItem) => string,
 ): CollectionItem[] {
   if (incoming.length === 0) return base;
 
   const next = [...base];
   for (const item of incoming) {
-    const id = itemIdentity(item);
-    const idx = id !== null ? next.findIndex((x) => itemIdentity(x) === id) : -1;
+    const id = identity(item);
+    const idx = next.findIndex((x) => identity(x) === id);
     if (idx >= 0) next[idx] = item;
     else next.push(item);
   }

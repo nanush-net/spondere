@@ -1,0 +1,115 @@
+/* Spondere UI - Tool Call Chips */
+/* Collapsed: a chip sized to its label. Expanded: a full-width panel with the
+   arguments and the result. Consecutive calls from one inference pass sit in a
+   wrapping row; an expanded chip breaks the row - the calls before it stay in
+   a row above, the calls after it wrap into a row below. */
+
+.tool-call-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.tool-call-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.tool-call-chip {
+  width: fit-content;
+  max-width: 100%;
+  background: var(--color-bg-2);
+}
+
+/* The expanded chip is a direct child of the stack; the collapsed rows are not. */
+.tool-call-stack > .tool-call-chip {
+  width: 100%;
+}
+
+.tool-call-chip .collapsible-chip-header-content {
+  flex: 0 1 auto;
+}
+
+.tool-call-chip-name {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  letter-spacing: var(--letter-spacing-s);
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.tool-call-icon {
+  flex: none;
+}
+
+.tool-call-icon--success {
+  color: var(--color-success);
+}
+
+.tool-call-icon--danger {
+  color: var(--color-danger);
+}
+
+.tool-call-icon--running {
+  color: var(--color-info);
+}
+
+/* Expanded body */
+
+.tool-call-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: var(--font-size-s);
+}
+
+.tool-call-args {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.tool-call-arg-key {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-subtle);
+}
+
+.tool-call-arg-value {
+  color: var(--color-text);
+  word-break: break-word;
+}
+
+.tool-call-arg-json {
+  margin: 0.15rem 0 0 1rem;
+  padding: 0.35rem 0.5rem;
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.tool-call-empty {
+  color: var(--color-text-subtle);
+  font-style: italic;
+}
+
+.tool-call-result {
+  border-top: 1px solid var(--color-hairline);
+  padding-top: 0.5rem;
+}
+
+.tool-call-result-plain {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}

@@ -8,9 +8,10 @@ namespace Spondere.Client.Projections;
 /// <remarks>
 /// Hand-written for the first release; later projections are authored in the UI. This is data, not code: the
 /// projection engine interprets it.
-/// The state holds a run status, the user messages, the assistant messages, and the thinking traces. Each message
-/// and trace carries its sequence, its timestamp, its content reference, its node and run, its status, and the
-/// live content accumulated from the stream.
+/// The state holds a run status, the user messages, the assistant messages, the thinking traces, and the tool
+/// calls. Each message, trace, and tool call carries its sequence, its timestamp, its content reference, its
+/// node and run, its status, the loop iteration it belongs to, and - for messages and traces - the live content
+/// accumulated from the stream.
 /// The rules set the run status from the run lifecycle events, append a message or trace when one starts, and
 /// settle it when it completes. The rules that settle a message also cover the paths where no completion arrives:
 /// a user stop aborts the run, and a failed inference returns without completing. Without them a message stays
@@ -73,6 +74,7 @@ internal static class ChatProjectionDefinition
                     new FieldDef("run_id", FieldType.String),
                     new FieldDef("status", FieldType.String),
                     new FieldDef("live_content", FieldType.String),
+                    new FieldDef("loop_iteration", FieldType.Integer),
                 ]),
                 new CollectionSlot("thinking_traces",
                 [
@@ -83,6 +85,21 @@ internal static class ChatProjectionDefinition
                     new FieldDef("run_id", FieldType.String),
                     new FieldDef("status", FieldType.String),
                     new FieldDef("live_content", FieldType.String),
+                    new FieldDef("loop_iteration", FieldType.Integer),
+                ]),
+                new CollectionSlot("tool_calls",
+                [
+                    new FieldDef("seq", FieldType.Integer),
+                    new FieldDef("timestamp", FieldType.String),
+                    new FieldDef("node_id", FieldType.String),
+                    new FieldDef("run_id", FieldType.String),
+                    new FieldDef("tool_call_id", FieldType.String),
+                    new FieldDef("tool_name", FieldType.String),
+                    new FieldDef("outcome", FieldType.String),
+                    new FieldDef("status", FieldType.String),
+                    new FieldDef("request_ref", FieldType.ContentRef),
+                    new FieldDef("result_ref", FieldType.ContentRef),
+                    new FieldDef("loop_iteration", FieldType.Integer),
                 ]),
             ]);
 
@@ -141,6 +158,7 @@ internal static class ChatProjectionDefinition
                         new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
                         new FieldMapping("status", literalValue: "Streaming"),
                         new FieldMapping("live_content", literalValue: ""),
+                        new FieldMapping("loop_iteration", ValueSource.EventEnvelopeField, sourceFieldName: "loop_iteration"),
                     ])),
 
             new ReducerRule(
@@ -156,6 +174,7 @@ internal static class ChatProjectionDefinition
                     [
                         new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
                         new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("loop_iteration", ValueSource.EventEnvelopeField, sourceFieldName: "loop_iteration"),
                     ],
                     setFields:
                     [
@@ -176,6 +195,7 @@ internal static class ChatProjectionDefinition
                     [
                         new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
                         new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("loop_iteration", ValueSource.EventEnvelopeField, sourceFieldName: "loop_iteration"),
                         new FieldMapping("status", literalValue: "Streaming"),
                     ],
                     setFields:
@@ -200,6 +220,64 @@ internal static class ChatProjectionDefinition
                     ])),
 
             new ReducerRule(
+                filters:
+                [
+                    new FilterCondition(FilterType.EventType, SemanticEventTypes.ToolCallRequested),
+                    new FilterCondition(FilterType.NodeType, "LlmNode"),
+                ],
+                action: new RuleAction(
+                    RuleActionType.Append,
+                    targetSlot: "tool_calls",
+                    setFields:
+                    [
+                        new FieldMapping("seq", ValueSource.EventEnvelopeField, sourceFieldName: "seq"),
+                        new FieldMapping("timestamp", ValueSource.EventEnvelopeField, sourceFieldName: "timestamp"),
+                        new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("tool_call_id", ValueSource.EventDataField, sourceFieldName: "tool_call_id"),
+                        new FieldMapping("tool_name", ValueSource.EventDataField, sourceFieldName: "tool_name"),
+                        new FieldMapping("status", literalValue: "Running"),
+                        new FieldMapping("request_ref", ValueSource.EventEnvelopeField, sourceFieldName: "content_ref"),
+                        new FieldMapping("loop_iteration", ValueSource.EventEnvelopeField, sourceFieldName: "loop_iteration"),
+                    ])),
+
+            new ReducerRule(
+                filters:
+                [
+                    new FilterCondition(FilterType.EventType, SemanticEventTypes.ToolCallCompleted),
+                    new FilterCondition(FilterType.NodeType, "ToolCallNode"),
+                ],
+                action: new RuleAction(
+                    RuleActionType.Update,
+                    targetSlot: "tool_calls",
+                    matchConditions:
+                    [
+                        new FieldMapping("tool_call_id", ValueSource.EventDataField, sourceFieldName: "tool_call_id"),
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                    ],
+                    setFields:
+                    [
+                        new FieldMapping("outcome", ValueSource.EventDataField, sourceFieldName: "outcome"),
+                        new FieldMapping("result_ref", ValueSource.EventEnvelopeField, sourceFieldName: "content_ref"),
+                        new FieldMapping("status", literalValue: "Completed"),
+                    ])),
+
+            new ReducerRule(
+                filters: [new FilterCondition(FilterType.EventType, StructuralEventTypes.RunAborted)],
+                action: new RuleAction(
+                    RuleActionType.Update,
+                    targetSlot: "tool_calls",
+                    matchConditions:
+                    [
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("status", literalValue: "Running"),
+                    ],
+                    setFields:
+                    [
+                        new FieldMapping("status", literalValue: "Aborted"),
+                    ])),
+
+            new ReducerRule(
                 filters: [new FilterCondition(FilterType.EventType, StructuralEventTypes.RunAborted)],
                 action: new RuleAction(
                     RuleActionType.Update,
@@ -228,6 +306,7 @@ internal static class ChatProjectionDefinition
                     [
                         new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
                         new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("loop_iteration", ValueSource.EventEnvelopeField, sourceFieldName: "loop_iteration"),
                         new FieldMapping("status", literalValue: "Streaming"),
                     ],
                     setFields:
@@ -249,6 +328,7 @@ internal static class ChatProjectionDefinition
                     [
                         new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
                         new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("loop_iteration", ValueSource.EventEnvelopeField, sourceFieldName: "loop_iteration"),
                         new FieldMapping("status", literalValue: "Streaming"),
                     ],
                     setFields:
@@ -269,10 +349,11 @@ internal static class ChatProjectionDefinition
                     [
                         new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
                         new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("loop_iteration", ValueSource.EventEnvelopeField, sourceFieldName: "loop_iteration"),
+                        new FieldMapping("status", literalValue: "Streaming"),
                     ],
                     setFields:
                     [
-                        new FieldMapping("seq", ValueSource.EventEnvelopeField, sourceFieldName: "seq"),
                         new FieldMapping("timestamp", ValueSource.EventEnvelopeField, sourceFieldName: "timestamp"),
                         new FieldMapping("status", literalValue: "Final"),
                         new FieldMapping("content_ref", ValueSource.EventEnvelopeField, sourceFieldName: "content_ref"),
@@ -291,6 +372,7 @@ internal static class ChatProjectionDefinition
                     [
                         new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
                         new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("loop_iteration", ValueSource.EventEnvelopeField, sourceFieldName: "loop_iteration"),
                         new FieldMapping("status", literalValue: "Streaming"),
                     ],
                     setFields:
@@ -311,6 +393,8 @@ internal static class ChatProjectionDefinition
                     [
                         new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
                         new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("loop_iteration", ValueSource.EventEnvelopeField, sourceFieldName: "loop_iteration"),
+                        new FieldMapping("status", literalValue: "Streaming"),
                     ],
                     setFields:
                     [
@@ -330,6 +414,7 @@ internal static class ChatProjectionDefinition
                 [
                     new FieldMapping("node_id", ValueSource.StreamField, sourceFieldName: "node_id"),
                     new FieldMapping("run_id", ValueSource.StreamField, sourceFieldName: "run_id"),
+                    new FieldMapping("loop_iteration", ValueSource.StreamField, sourceFieldName: "loop_iteration"),
                     new FieldMapping("status", literalValue: "Streaming"),
                 ],
                 createFields:
@@ -339,6 +424,7 @@ internal static class ChatProjectionDefinition
                     new FieldMapping("run_id", ValueSource.StreamField, sourceFieldName: "run_id"),
                     new FieldMapping("status", literalValue: "Streaming"),
                     new FieldMapping("live_content", literalValue: ""),
+                    new FieldMapping("loop_iteration", ValueSource.StreamField, sourceFieldName: "loop_iteration"),
                 ]),
 
             new StreamBinding(
@@ -350,6 +436,7 @@ internal static class ChatProjectionDefinition
                 [
                     new FieldMapping("node_id", ValueSource.StreamField, sourceFieldName: "node_id"),
                     new FieldMapping("run_id", ValueSource.StreamField, sourceFieldName: "run_id"),
+                    new FieldMapping("loop_iteration", ValueSource.StreamField, sourceFieldName: "loop_iteration"),
                     new FieldMapping("status", literalValue: "Streaming"),
                 ],
                 createFields:
@@ -359,13 +446,14 @@ internal static class ChatProjectionDefinition
                     new FieldMapping("run_id", ValueSource.StreamField, sourceFieldName: "run_id"),
                     new FieldMapping("status", literalValue: "Streaming"),
                     new FieldMapping("live_content", literalValue: ""),
+                    new FieldMapping("loop_iteration", ValueSource.StreamField, sourceFieldName: "loop_iteration"),
                 ]),
         ];
 
         return new ProjectionDefinition(
             id: ProjectionId,
             displayName: DisplayName,
-            configHash: "chat-projection-v1",
+            configHash: "chat-projection-v4",
             eventStreamIds: [eventStreamId],
             stateShape: shape,
             rules: rules,

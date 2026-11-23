@@ -57,22 +57,20 @@ public sealed class ToolCallNode : INode
 
             var (contentBytes, contentRef) = NodeUtils.GetContentBytesAndRef(callResult.ToolCallResult);
 
-            if (callResult.Outcome == ToolCallOutcome.EndRun)
-            {
-                runControl.Stop("User requested end of turn at a tool call gate approval.");
-                break;
-            }
-
             await context.EventEmitter.EmitAsync(
                 SemanticEventTypes.ToolCallCompleted,
                 new Dictionary<string, object?>
                 {
-                    ["outcome"] = callResult.Outcome
+                    [EventDataFields.Outcome] = callResult.Outcome,
+                    [EventDataFields.ToolCallId] = toolCallRequest.Id,
+                    [EventDataFields.ToolName] = toolCallRequest.Name
                 },
                 contentRef,
                 contentBytes,
                 cancellationToken);
 
+            if (callResult.Outcome == ToolCallOutcome.EndRun)
+                runControl.Stop("User requested end of turn at a tool call gate approval.");
         }
 
         bool hasCalls = toolCallRequests.Count > 0;

@@ -2,6 +2,7 @@ using Spondere.Client.Config;
 using Spondere.Client.Engine.Runtime;
 using Spondere.Client.Engine.Validation;
 using Spondere.Client.Registries;
+using Spondere.Abstractions.Events;
 using Spondere.Client.Services.Projections;
 using Spondere.Core.Content;
 using Spondere.Core.Events;
@@ -58,8 +59,8 @@ internal sealed class GraphRuntimeFactory
             bus, _loggerFactory, validatedGraph, _nodeRegistry, _nodeCapabilityRegistry, _contentStore,
             eventStreamId, resolvedConfigValues);
 
-        runtime.ContentStreamCreated += contentStream =>
-            _projectionService.OnContentStreamCreated(eventStreamId, contentStream);
+        runtime.ContentStreamCreated += (contentStream, loopContext) =>
+            _projectionService.OnContentStreamCreated(eventStreamId, contentStream, loopContext);
 
         runtime.Init();
 

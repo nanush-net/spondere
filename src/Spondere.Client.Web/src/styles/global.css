@@ -32,6 +32,7 @@
 @import './components/chat/markdown.css';
 @import './components/chat/thinking-traces.css';
 @import './components/chat/chat-input.css';
+@import './components/chat/tool-calls.css';
 @import './components/config.css';
 @import './components/config/instance-sections.css';
 @import './components/catalog.css';

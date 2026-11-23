@@ -45,11 +45,9 @@ public static class SemanticEventTypes
     public const string GateHeld =  "Spondere.GateHold";
 
     /// <summary>Emitted when a tool call is requested by the LLM.</summary>
-    /// <remarks>Dormant: no tool nodes exist yet. Declared so the extractor's item mapping has one source when tool extraction lands.</remarks>
     public const string ToolCallRequested = "Spondere.ToolCallRequested";
 
     /// <summary>Emitted when a tool call completes.</summary>
-    /// <remarks>Dormant: no tool nodes exist yet. Declared so the extractor's item mapping has one source when tool extraction lands.</remarks>
     public const string ToolCallCompleted = "Spondere.ToolCallCompleted";
 
     /// <summary>The built-in events' display descriptions, keyed by type name.</summary>

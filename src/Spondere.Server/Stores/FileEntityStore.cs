@@ -132,7 +132,11 @@ internal sealed class FileEntityStore<T> : IEntityStore<T> where T : class
     }
 
     /// <summary>Lists the entities that match a filter.</summary>
-    /// <remarks>Reads every JSON file in the entity directory and matches each against the filter.</remarks>
+    /// <remarks>
+    /// Reads the JSON files in the entity directory and matches each against the filter. Files ending in
+    /// <c>-tool-policy.json</c> are skipped: they belong to the tool policy store, not the entity store.
+    /// A file that fails to deserialize is logged as a warning and skipped rather than failing the list.
+    /// </remarks>
     /// <param name="filter">Filter to apply, or null to list every entity.</param>
     /// <param name="cancellationToken">Cancels the list.</param>
     /// <returns>The matching entities. Empty when the directory holds none or none match. Never null.</returns>

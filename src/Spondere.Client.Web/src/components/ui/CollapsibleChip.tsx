@@ -12,6 +12,8 @@ interface CollapsibleChipProps {
   children: ReactNode;
   defaultOpen?: boolean;
   className?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 // Generic collapsible chip - the shared primitive for any small togglable
@@ -28,11 +30,15 @@ export function CollapsibleChip({
   children,
   defaultOpen = false,
   className,
+  open,
+  onOpenChange,
 }: CollapsibleChipProps) {
   return (
     <Collapsible
       className={cx("collapsible-chip", className)}
       defaultOpen={defaultOpen}
+      open={open}
+      onOpenChange={onOpenChange}
     >
       <CollapsibleTrigger className="collapsible-chip-header">
         <ChevronRight className="collapsible-chip-caret" size={12} />

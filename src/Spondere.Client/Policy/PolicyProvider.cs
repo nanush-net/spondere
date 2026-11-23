@@ -28,6 +28,11 @@ namespace Spondere.Client.Policy;
 /// not assigned. The HITL and approval sections stay empty until the layers that hold their rows have a
 /// reader.
 /// </para>
+/// <para>
+/// The provider also gathers the two tool policy views the browser reads: the instance tool policy view
+/// (registry descriptors joined with the saved rules) and the stream effective tool policy view (instance
+/// base, stream overrides, effective).
+/// </para>
 /// </remarks>
 internal sealed class PolicyProvider : IPolicyProvider
 {
@@ -97,7 +102,7 @@ internal sealed class PolicyProvider : IPolicyProvider
     /// </remarks>
     /// <param name="streamId">The stream whose instance holds the tool rules.</param>
     /// <param name="cancellationToken">Cancels the gather.</param>
-    /// <returns>The stream's tool policy view.</returns>
+    /// <returns>The stream's tool policy view: the registry descriptors, the instance base rules, the stream overrides, and the effective policy. Never null.</returns>
     public async Task<StreamEffectiveToolsPolicy> GatherStreamEffectiveToolsPolicyAsync(
         string streamId,
         CancellationToken cancellationToken)
@@ -125,6 +130,14 @@ internal sealed class PolicyProvider : IPolicyProvider
         return new StreamEffectiveToolsPolicy(descriptors, instanceBase, streamOverrides, effectiveToolPolicies);
     }
 
+    /// <summary>Gathers the instance tool policy view: every registered tool with its saved rule.</summary>
+    /// <remarks>
+    /// The rules are the saved instance rules intersected with the registry, so a rule for an unregistered tool is dropped.
+    /// A tool with no saved rule carries Deny.
+    /// </remarks>
+    /// <param name="instanceId">The instance whose tool rules are read.</param>
+    /// <param name="cancellationToken">Cancels the gather.</param>
+    /// <returns>The merged rules, one per registered tool, and the registry descriptors. Never null.</returns>
     public async Task<(IReadOnlyList<ToolRule> Rules, IReadOnlyList<ToolDescriptor> Descriptors)> GatherInstanceToolsPolicyAsync(string instanceId, CancellationToken cancellationToken)
     {
         IReadOnlyList<ToolDescriptor> toolDescriptors = _toolRegistry.GetAllDescriptors();

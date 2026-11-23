@@ -9,9 +9,12 @@ namespace Spondere.Client.Hubs;
 
 /// <summary>The hub the browser holds for policy: path rules, instance tool rules, and stream tool overrides.</summary>
 /// <remarks>
-/// Path rules write to the local policy folder through the path policy store. Instance tool rules write to the
-/// server through the remote tool policy store. Stream tool overrides are recorded on the stream tape through
-/// the policy provider.
+/// Path rules read and write through the path policy store: <see cref="GetPathRules"/> reads a project's rules,
+/// <see cref="WritePathRules"/> replaces them.
+/// <see cref="GetInstanceToolPolicy"/> reads an instance's tool policy: every registered tool with its descriptor and current rule.
+/// <see cref="WriteInstanceToolRules"/> writes an instance's tool rules.
+/// <see cref="GetStreamToolPolicy"/> reads a stream's effective tool policy.
+/// <see cref="WriteStreamToolPolicyOverride"/> records a stream tool override on the stream tape.
 /// </remarks>
 [Authorize]
 public sealed class PolicyHub : Hub
