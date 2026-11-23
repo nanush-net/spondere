@@ -490,7 +490,7 @@ internal static class ClientServiceCollectionExtensions
         services.AddSingleton(_ =>
         {
             ToolRegistry toolRegistry = new();
-            toolRegistry.Register(new ReadFileTool());
+            toolRegistry.Register(new ReadTextFileTool());
             return toolRegistry;
         });
     }
