@@ -43,6 +43,8 @@ public sealed class ToolCallNode : INode
 
         var toolCallRequests = inferenceResult.Parts.Where(p => p.Kind == InferencePartKind.ToolCall).Cast<ToolCall>().ToList();
 
+        bool hasCalls = toolCallRequests.Count > 0;
+
         foreach (var toolCallRequest in toolCallRequests)
         {
             ToolCallGateRequest gateRequest = new ()
@@ -70,10 +72,12 @@ public sealed class ToolCallNode : INode
                 cancellationToken);
 
             if (callResult.Outcome == ToolCallOutcome.EndRun)
+            {
+                hasCalls = false;
                 runControl.Stop("User requested end of turn at a tool call gate approval.");
+            }
         }
 
-        bool hasCalls = toolCallRequests.Count > 0;
         return NodeResult.SetOutputPort(HasToolCalls, new BoolFlag { Value = hasCalls }).Complete();
     }
 }
