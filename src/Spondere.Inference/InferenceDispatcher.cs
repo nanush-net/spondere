@@ -23,6 +23,8 @@ public sealed class InferenceDispatcher : IInferenceDispatcher
     private readonly ISecretStore _secrets;
     private readonly ILogger<InferenceDispatcher> _logger;
 
+    private readonly bool _dumpRequestBodyJson = false;
+
     /// <summary>Creates a dispatcher.</summary>
     /// <param name="httpClient">Transport for the provider call. Shared across every endpoint on the host.</param>
     /// <param name="adapters">Registry resolving an adapter by the key an endpoint entry names.</param>
@@ -71,7 +73,12 @@ public sealed class InferenceDispatcher : IInferenceDispatcher
             "Dispatching inference to {Url} for model {Model} through adapter {Adapter}",
             url, request.Model.ProviderModelId, endpoint.AdapterKey);
 
-        using StringContent body = new(adapter.SerializeRequest(request), Encoding.UTF8, "application/json");
+        string requestBody = adapter.SerializeRequest(request);
+
+        if(_dumpRequestBodyJson)
+            DumpRequestBody(requestBody, request.Model.ProviderModelId);
+
+        using StringContent body = new(requestBody, Encoding.UTF8, "application/json");
         using HttpRequestMessage httpRequest = new(HttpMethod.Post, url) { Content = body };
 
         foreach (KeyValuePair<string, string> header in adapter.RequestHeaders(apiKey))
@@ -88,6 +95,33 @@ public sealed class InferenceDispatcher : IInferenceDispatcher
         using StreamReader reader = new(responseStream);
 
         return await adapter.ParseStreamingResponseAsync(reader, contentStream, cancellationToken);
+    }
+
+    /// <summary>Writes the serialized request body next to the server log for inspection.</summary>
+    /// <remarks>
+    /// Debug aid: one file per dispatch, timestamped and tagged with the provider model id, so a turn can be
+    /// matched to the body that produced it. A write failure is swallowed because a diagnostic must never
+    /// break the inference it is observing.
+    /// </remarks>
+    /// <param name="requestBody">The body exactly as it is sent to the provider.</param>
+    /// <param name="providerModelId">The provider model id, used in the file name.</param>
+    private void DumpRequestBody(string requestBody, string providerModelId)
+    {
+        try
+        {
+            string safeModel = string.Concat(providerModelId.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+            string path = Path.Combine(
+                "path/to/dump/",
+                $"request-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss-fff}-{safeModel}.json");
+
+            File.WriteAllText(path, requestBody);
+
+            _logger.LogInformation("Dumped inference request body to {Path}", path);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "Could not dump the inference request body");
+        }
     }
 
     /// <summary>Reads the unqualified entry id from a qualified endpoint reference.</summary>

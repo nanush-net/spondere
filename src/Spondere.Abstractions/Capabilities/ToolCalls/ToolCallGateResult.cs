@@ -26,10 +26,10 @@ public record ToolCallGateResult()
         ToolCallResult = reason
     };
 
-    public static ToolCallGateResult EndRun(string reason) => new()
+    public static ToolCallGateResult EndRun() => new()
     {
         Outcome = ToolCallOutcome.EndRun,
-        ToolCallResult = reason
+        ToolCallResult = ""
     };
 }
 

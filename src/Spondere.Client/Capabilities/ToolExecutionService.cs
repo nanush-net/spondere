@@ -34,13 +34,12 @@ internal sealed class ToolExecutionService : IToolExecution
         GateRequest gateRequest = new(request.ToolName, descriptor.DisplayName, validatedArgs, _streamId, descriptor.Parameters);
         GateResult gateResult = await _gateCore.EvaluateAsync(gateRequest, cancellationToken);
 
+        await EmitGateCompletedEventAsync(eventEmitter, gateResult, cancellationToken);
+
         if (gateResult.Outcome == GateOutcome.EndRun)
-            return ToolCallGateResult.EndRun(WithUserNote(gateResult.Reason, gateResult));
+            return ToolCallGateResult.EndRun();
         if (gateResult.Outcome == GateOutcome.Deny)
             return ToolCallGateResult.Denied(WithUserNote(gateResult.Reason, gateResult));
-
-
-        await EmitGateCompletedEventAsync(eventEmitter, gateResult, cancellationToken);
 
         if (!TryGetToolCapabilities(tool, gateResult, out var failed, out var capabilities))
             return failed! with { ToolCallResult = WithUserNote(failed.ToolCallResult, gateResult) };
@@ -167,7 +166,7 @@ internal sealed class ToolExecutionService : IToolExecution
             toolCallGateResult = ToolCallGateResult.Failed($"Missing Required Parameters: {string.Join(",", checkRequired)}");
             return false;
         }
-        
+
         return true;
     }
 
