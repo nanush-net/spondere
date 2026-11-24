@@ -16,12 +16,14 @@ internal sealed class GateRequest
     /// <param name="toolDisplayName">Humanized tool name for the UI, from the tool descriptor.</param>
     /// <param name="arguments">Argument values, verbatim.</param>
     /// <param name="streamId">The ID of the stream the call belongs to</param>
+    /// <param name="runId">The ID of the run the call belongs to</param>
     /// <param name="declarations">The tool's declared parameters, or null when the catalog does not know the tool.</param>
     internal GateRequest(
         string toolName,
         string toolDisplayName,
         IReadOnlyDictionary<string, object> arguments,
         string streamId,
+        string runId,
         IReadOnlyList<ToolParameterDeclaration>? declarations)
     {
         RequestId = Guid.CreateVersion7();
@@ -29,6 +31,7 @@ internal sealed class GateRequest
         ToolDisplayName = toolDisplayName;
         Arguments = arguments;
         StreamId = streamId;
+        RunId = runId;
         Declarations = declarations;
     }
 
@@ -46,6 +49,9 @@ internal sealed class GateRequest
 
     ///<summary>The ID of the stream the call belongs to</summary>
     internal string StreamId { get; }
+
+    ///<summary>The ID of the Run the call belongs to</summary>
+    internal string RunId { get; }
 
     /// <summary>The tool's declared parameters, or null when the catalog does not know the tool.</summary>
     internal IReadOnlyList<ToolParameterDeclaration>? Declarations { get; }

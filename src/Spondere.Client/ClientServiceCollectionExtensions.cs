@@ -32,6 +32,7 @@ using Spondere.Core.Events;
 using Spondere.Core.Persistence;
 using Spondere.Client.Engine.Runtime;
 using Spondere.Client.Registries;
+using Spondere.Core.Policy;
 using Spondere.Inference;
 using Spondere.Nodes;
 using Spondere.Nodes.VariableNodes;
@@ -57,7 +58,7 @@ internal static class ClientServiceCollectionExtensions
 
         AddAuth(services, settings);
         AddTransport(services, settings);
-        AddEntityStores(services, settings);
+        AddEntityStores(services);
         AddPoolServices(services);
         AddSecretServices(services);
         AddProjectLocationServices(services);
@@ -96,8 +97,7 @@ internal static class ClientServiceCollectionExtensions
 
     /// <summary>Registers the server-backed entity stores and the entity service.</summary>
     /// <param name="services">The service collection to add to.</param>
-    /// <param name="settings">The client's configuration.</param>
-    private static void AddEntityStores(IServiceCollection services, ClientSettings settings)
+    private static void AddEntityStores(IServiceCollection services)
     {
         services.AddSingleton(sp =>
         {
@@ -181,7 +181,7 @@ internal static class ClientServiceCollectionExtensions
         services.AddSingleton<IPolicyStore<ToolRule>>(sp => new RemoteToolPolicyStore(
             sp.GetRequiredService<ServerTransport>()));
 
-        services.AddSingleton(sp => new FileSystemBrowser());
+        services.AddSingleton(_ => new FileSystemBrowser());
 
         services.AddSingleton(sp => new KnowledgeBaseBindingService(
             sp.GetRequiredService<EntityService>(),
@@ -418,7 +418,7 @@ internal static class ClientServiceCollectionExtensions
     /// <param name="services">The service collection to add to.</param>
     private static void AddRuntimeRegistries(IServiceCollection services)
     {
-        services.AddSingleton(sp =>
+        services.AddSingleton(_ =>
         {
             NodeRegistry nodeRegistry = new();
             nodeRegistry.Register(new TriggerNode());
@@ -439,7 +439,7 @@ internal static class ClientServiceCollectionExtensions
             return nodeRegistry;
         });
 
-        services.AddSingleton(sp =>
+        services.AddSingleton(_ =>
         {
             GraphTypeRegistry graphTypeRegistry = new();
 
@@ -471,7 +471,7 @@ internal static class ClientServiceCollectionExtensions
             NodeCapabilityRegistry nodeCapabilityRegistry = new();
 
             IInferenceDispatcher dispatcher = sp.GetRequiredService<IInferenceDispatcher>();
-            nodeCapabilityRegistry.RegisterApplication<IInferenceDispatcher>(dispatcher);
+            nodeCapabilityRegistry.RegisterApplication(dispatcher);
 
             nodeCapabilityRegistry.RegisterNode<IContentStream>(
                 (run, node) => new ContentStream(node.NodeId, node.NodeType, run.RunId));
@@ -492,7 +492,8 @@ internal static class ClientServiceCollectionExtensions
             nodeCapabilityRegistry.RegisterRun<IToolExecution>(run => new ToolExecutionService(
                 sp.GetRequiredService<GateCore>(),
                 sp.GetRequiredService<ToolRegistry>(),
-                run.StreamId));
+                run.StreamId,
+                run.RunId.ToString()));
 
             return nodeCapabilityRegistry;
         });
@@ -559,6 +560,7 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<TriggerRouter>(),
             sp.GetRequiredService<ConfigService>(),
             sp.GetRequiredService<GraphRuntimeFactory>(),
+            sp.GetRequiredService<IGate>(),
             sp.GetRequiredService<ILogger<RunService>>()));
     }
 }

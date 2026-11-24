@@ -7,6 +7,7 @@ using Spondere.Client.Triggers;
 using Spondere.Client.Config;
 using Spondere.Core.Entities;
 using Spondere.Client.Engine.Runtime;
+using Spondere.Client.Gate;
 using Spondere.Client.Registries;
 
 namespace Spondere.Client.Services.Runs;
@@ -33,6 +34,7 @@ public sealed partial class RunService
     private readonly TriggerRouter _triggerRouter;
     private readonly ConfigService _configService;
     private readonly GraphRuntimeFactory _graphRuntimeFactory;
+    private readonly IGate _gate;
     private readonly ILogger<RunService> _logger;
 
     private readonly ConcurrentDictionary<string, StreamRuntime> _runtimes = [];
@@ -57,6 +59,7 @@ public sealed partial class RunService
         TriggerRouter triggerRouter,
         ConfigService configService,
         GraphRuntimeFactory graphRuntimeFactory,
+        IGate gate,
         ILogger<RunService> logger)
     {
         _entityService = entityService;
@@ -67,6 +70,7 @@ public sealed partial class RunService
         _triggerRouter = triggerRouter;
         _configService = configService;
         _graphRuntimeFactory = graphRuntimeFactory;
+        _gate = gate;
         _logger = logger;
 
         _entityService.OnEventStreamDeleted += OnEventStreamDeleted;

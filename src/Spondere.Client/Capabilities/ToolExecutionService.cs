@@ -14,12 +14,14 @@ internal sealed class ToolExecutionService : IToolExecution
     private readonly GateCore _gateCore;
     private readonly ToolRegistry _toolRegistry;
     private readonly string _streamId;
+    private readonly string _runId;
 
-    internal ToolExecutionService(GateCore gateCore, ToolRegistry toolRegistry, string streamId)
+    internal ToolExecutionService(GateCore gateCore, ToolRegistry toolRegistry, string streamId, string runId)
     {
         _gateCore = gateCore;
         _toolRegistry = toolRegistry;
         _streamId = streamId;
+        _runId = runId;
     }
 
     public async Task<ToolCallGateResult> RequestToolCallAsync(ToolCallGateRequest request, IEventEmitter eventEmitter, CancellationToken cancellationToken)
@@ -31,7 +33,7 @@ internal sealed class ToolExecutionService : IToolExecution
         IReadOnlyDictionary<string, object?> args = ParseArguments(request);
         if (!TryValidateArguments(args, descriptor, out var validatedArgs, out var toolCallGateResult)) return toolCallGateResult!;
 
-        GateRequest gateRequest = new(request.ToolName, descriptor.DisplayName, validatedArgs, _streamId, descriptor.Parameters);
+        GateRequest gateRequest = new(request.ToolName, descriptor.DisplayName, validatedArgs, _streamId, _runId, descriptor.Parameters);
         GateResult gateResult = await _gateCore.EvaluateAsync(gateRequest, cancellationToken);
 
         await EmitGateCompletedEventAsync(eventEmitter, gateResult, cancellationToken);

@@ -41,9 +41,15 @@ public sealed partial class RunService // State
         if (status is null)
             return;
 
+        if (envelope.RunId is { } runId && IsTerminal(envelope.Type))
+            _gate.CleanupRun(runId);
+
         _streamStatuses[eventStreamId] = status;
         RunStateChanged?.Invoke(eventStreamId, status);
     }
+
+    private static bool IsTerminal(string eventType) =>
+        eventType is StructuralEventTypes.RunCompleted or StructuralEventTypes.RunAborted;
 
     /// <summary>Maps an event type to the run status it reports.</summary>
     /// <param name="eventType">The event type name.</param>

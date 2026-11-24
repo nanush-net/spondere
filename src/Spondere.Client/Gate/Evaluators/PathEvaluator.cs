@@ -4,6 +4,7 @@ using Spondere.Abstractions.Tools;
 using Spondere.Client.Configuration;
 using Spondere.Client.Policy;
 using Spondere.Core.Content;
+using Spondere.Core.Policy;
 
 namespace Spondere.Client.Gate;
 
@@ -197,6 +198,12 @@ internal sealed class PathEvaluator : IGateEvaluator
         }
 
         return [.. ruleForStampingByPath.Values];
+    }
+
+    /// <inheritdoc/>
+    public void CleanupRun(string runId)
+    {
+        // No per-run state.
     }
 
     /// <summary>Formats the resolved paths for a message the user reads.</summary>

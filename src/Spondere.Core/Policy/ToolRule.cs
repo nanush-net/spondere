@@ -1,4 +1,4 @@
-namespace Spondere.Core.Content;
+namespace Spondere.Core.Policy;
 
 /// <summary>A policy rule for one tool.</summary>
 /// <remarks>

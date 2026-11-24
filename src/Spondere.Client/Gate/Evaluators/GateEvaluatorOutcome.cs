@@ -15,4 +15,6 @@ internal enum GateEvaluatorOutcome
 
     /// <summary>A stage requires a human resolution before the call proceeds.</summary>
     Hold,
+
+    EndRun
 }

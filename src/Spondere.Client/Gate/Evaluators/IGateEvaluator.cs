@@ -16,4 +16,9 @@ internal interface IGateEvaluator
     /// <param name="cancellationToken">Cancels the evaluation.</param>
     /// <returns>The pipeline's outcome. Never null.</returns>
     Task<GateEvaluatorResult> EvaluateAsync(GateEvaluatorInput input, CancellationToken cancellationToken);
+
+    /// <summary>Drops the per-run state this evaluator holds for a released run.</summary>
+    /// <remarks>Called by the gate at run release, after the terminal event is durable. Evaluators without per-run state do nothing.</remarks>
+    /// <param name="runId">Id of the released run, in the same form the request carries.</param>
+    void CleanupRun(string runId);
 }

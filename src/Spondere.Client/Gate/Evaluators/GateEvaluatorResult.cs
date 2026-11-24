@@ -16,18 +16,17 @@ internal sealed class GateEvaluatorResult
     /// <param name="reason">Human-readable reason for the outcome.</param>
     /// <param name="consumed">True when the consume stage stamped a budget unit at arrival.</param>
     /// <param name="pathEnvelope">The compiled path envelope on a Path-resource permit, or null.</param>
+    /// <param name="holdType">The type of hold: budget or supervision</param>
     internal GateEvaluatorResult(
         string resourceType,
         GateEvaluatorOutcome outcome,
         string reason,
-        bool consumed = false,
         GatePathEnvelope? pathEnvelope = null,
         GateHoldType? holdType = null)
     {
         ResourceType = resourceType;
         Outcome = outcome;
         Reason = reason;
-        Consumed = consumed;
         PathEnvelope = pathEnvelope;
         HoldType = holdType;
     }
@@ -41,32 +40,31 @@ internal sealed class GateEvaluatorResult
     /// <summary>Human-readable reason for the outcome.</summary>
     internal string Reason { get; }
 
-    /// <summary>True when the consume stage stamped a budget unit at arrival.</summary>
-    internal bool Consumed { get; }
-
     /// <summary>The compiled path envelope on a Path-resource permit, or null.</summary>
     internal GatePathEnvelope? PathEnvelope { get; }
 
     /// <summary>The kind of hold, when the outcome is Hold; null otherwise.</summary>
     internal GateHoldType? HoldType { get; }
 
-    public static GateEvaluatorResult Permit(string resourceType, string reason, bool consume = false, GatePathEnvelope? envelope = null) => new(
+    public static GateEvaluatorResult Permit(string resourceType, string reason, GatePathEnvelope? envelope = null) => new(
         resourceType,
         GateEvaluatorOutcome.Permit,
         reason,
-        consume,
         envelope);
 
-    public static GateEvaluatorResult Deny(string resourceType, string reason, bool consume = false) => new(
+    public static GateEvaluatorResult Deny(string resourceType, string reason) => new(
         resourceType,
         GateEvaluatorOutcome.Deny,
-        reason,
-        consume);
+        reason);
 
-    public static GateEvaluatorResult Hold(string resourceType, string reason, GateHoldType holdType, bool consume = false) => new(
+    public static GateEvaluatorResult EndRun(string resourceType, string reason) => new(
+        resourceType,
+        GateEvaluatorOutcome.EndRun,
+        reason);
+
+    public static GateEvaluatorResult Hold(string resourceType, string reason, GateHoldType holdType) => new(
         resourceType,
         GateEvaluatorOutcome.Hold,
         reason,
-        consume,
         holdType: holdType);
 }

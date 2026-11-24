@@ -150,7 +150,10 @@ internal sealed class GateCore : IGate, IGateHoldResolver
     /// <inheritdoc/>
     public void CleanupRun(Guid runId)
     {
-        // placeholder: per-run fan-out lands with the budget evaluator's per-run channels
+        string key = runId.ToString();
+
+        foreach (IGateEvaluator evaluator in _evaluators.Values)
+            evaluator.CleanupRun(key);
     }
 
     /// <inheritdoc cref="IGate.ResolveHoldAsync"/>
