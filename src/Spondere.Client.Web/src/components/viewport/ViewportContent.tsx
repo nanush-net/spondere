@@ -18,6 +18,7 @@ import { StreamConfigPage } from '../config/StreamConfigPage';
 import { ConfigUnsavedDot } from '../ui/UnsavedDot';
 import { LiveCanvasPane } from '../canvas/LiveCanvasPane';
 import { EventsPane } from '../events/EventsPane';
+import { GateHoldModal } from '../gate/GateHoldModal';
 
 interface ViewportContentProps {
   streamId: string;
@@ -118,6 +119,7 @@ function ViewportBody({ stream }: { stream: EventStream }) {
   return (
     <div className="viewport-content">
       <ViewportHeader stream={stream} runStatus={runStatus} />
+      <GateHoldModal streamId={stream.id} />
       <div className="viewport-flexlayout">
         <Layout
           model={model}

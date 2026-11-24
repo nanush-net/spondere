@@ -3,6 +3,7 @@ import { useInstance } from '../../queries/useInstance';
 import { useProjects } from '../../queries/useProjects';
 import { useStreamConfigIssues } from '../../queries/useStreamConfigIssues';
 import { useHubs } from '../../connection/HubContext';
+import { useStreamStatus, isHeldStatus } from '../../queries/useStreamStatus';
 import { EditableName } from '../ui/EditableName';
 import { Badge, type BadgeTone } from '../ui/Badge';
 import { ConfigIssueBadge } from '../ui/ConfigIssueBadge';
@@ -29,6 +30,9 @@ export function ViewportHeader({ stream, runStatus }: ViewportHeaderProps) {
   // Warns when an override left the config invalid, mirroring the catalog's
   // instance-row indicator.
   const { data: configIssues } = useStreamConfigIssues(stream.id);
+  // A pending gate hold outranks the run status in the pill: the run is
+  // blocked on the user, not progressing.
+  const held = isHeldStatus(useStreamStatus(stream.id));
 
   return (
     <div className="viewport-header">
@@ -55,8 +59,8 @@ export function ViewportHeader({ stream, runStatus }: ViewportHeaderProps) {
       <span className="viewport-header-divider" />
       <ConfigIssueBadge issues={configIssues ?? []} />
       <RuntimeToggleButton streamId={stream.id} />
-      <Badge tone={statusTone(runStatus)} shape="pill">
-        {runStatus ?? 'Idle'}
+      <Badge tone={held ? 'danger' : statusTone(runStatus)} shape="pill">
+        {held ? 'Held' : runStatus ?? 'Idle'}
       </Badge>
     </div>
   );

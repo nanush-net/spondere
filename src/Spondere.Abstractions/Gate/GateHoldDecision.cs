@@ -1,7 +1,7 @@
-namespace Spondere.Client.Gate;
+namespace Spondere.Abstractions.Gate;
 
 /// <summary>The decision a hold's resolution carries.</summary>
-internal enum GateHoldDecision
+public enum GateHoldDecision
 {
     /// <summary>The user approved this one call.</summary>
     Approve,

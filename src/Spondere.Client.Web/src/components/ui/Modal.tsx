@@ -21,6 +21,8 @@ interface ModalProps {
   buttons: ModalButton[];
   // Widen the modal when its action row needs more room (e.g. several buttons).
   wide?: boolean;
+  // Extra class for the title, so a caller can restyle its own header.
+  titleClassName?: string;
 }
 
 // Reusable modal template, built on the native <dialog> element: focus
@@ -31,7 +33,7 @@ interface ModalProps {
 //
 // The actions use the shared Button primitive: a modal's buttons are the same
 // buttons as everywhere else, only their tone differs.
-export function Modal({ open, onClose, title, message, children, buttons, wide = false }: ModalProps) {
+export function Modal({ open, onClose, title, message, children, buttons, wide = false, titleClassName }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -52,7 +54,7 @@ export function Modal({ open, onClose, title, message, children, buttons, wide =
         onClose();
       }}
     >
-      <h2 id={titleId} className="modal-title">
+      <h2 id={titleId} className={cx("modal-title", titleClassName)}>
         {title}
       </h2>
       {children ?? <p className="modal-message">{message}</p>}

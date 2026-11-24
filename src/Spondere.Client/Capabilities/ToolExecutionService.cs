@@ -31,27 +31,27 @@ internal sealed class ToolExecutionService : IToolExecution
         IReadOnlyDictionary<string, object?> args = ParseArguments(request);
         if (!TryValidateArguments(args, descriptor, out var validatedArgs, out var toolCallGateResult)) return toolCallGateResult!;
 
-        GateRequest gateRequest = new(request.ToolName, validatedArgs, _streamId, descriptor.Parameters);
+        GateRequest gateRequest = new(request.ToolName, descriptor.DisplayName, validatedArgs, _streamId, descriptor.Parameters);
         GateResult gateResult = await _gateCore.EvaluateAsync(gateRequest, cancellationToken);
 
         if (gateResult.Outcome == GateOutcome.EndRun)
-            return ToolCallGateResult.EndRun(gateResult.Reason);
+            return ToolCallGateResult.EndRun(WithUserNote(gateResult.Reason, gateResult));
         if (gateResult.Outcome == GateOutcome.Deny)
-            return ToolCallGateResult.Denied(gateResult.Reason);
+            return ToolCallGateResult.Denied(WithUserNote(gateResult.Reason, gateResult));
 
 
         await EmitGateCompletedEventAsync(eventEmitter, gateResult, cancellationToken);
 
         if (!TryGetToolCapabilities(tool, gateResult, out var failed, out var capabilities))
-            return failed!;
+            return failed! with { ToolCallResult = WithUserNote(failed.ToolCallResult, gateResult) };
 
         ToolContext toolContext = new ToolContext(validatedArgs, capabilities);
         ToolResult toolResult = await tool.ExecuteAsync(toolContext, cancellationToken);
 
         if (!toolResult.IsSuccess)
-            return ToolCallGateResult.Failed(toolResult.Content);
+            return ToolCallGateResult.Failed(WithUserNote(toolResult.Content, gateResult));
 
-        return ToolCallGateResult.Succeeded(toolResult.Content);
+        return ToolCallGateResult.Succeeded(WithUserNote(toolResult.Content, gateResult));
     }
 
     private bool TryGetToolCapabilities(ITool tool, GateResult gateResult, out ToolCallGateResult? failed, out Dictionary<Type, object> capabilities)
@@ -77,6 +77,21 @@ internal sealed class ToolExecutionService : IToolExecution
         }
 
         return true;
+    }
+
+    /// <summary>Prepends the user's note to the text the model will read as the tool result.</summary>
+    /// <remarks>
+    /// A note is only present when the gate held the call and the user typed one. It is prefixed with a marker the
+    /// model can read and a closing marker so the note's extent is unambiguous. Paths where the gate never held the
+    /// call pass the text through unchanged.
+    /// </remarks>
+    private static string WithUserNote(string text, GateResult gateResult)
+    {
+        string? note = gateResult.HoldResolution?.Message;
+        if (string.IsNullOrWhiteSpace(note))
+            return text;
+
+        return $"[User Note] {note.Trim()} [End User Note]\n{text}";
     }
 
     private ValueTask EmitGateCompletedEventAsync(IEventEmitter eventEmitter, GateResult gateResult, CancellationToken cancellationToken)

@@ -1,3 +1,5 @@
+using Spondere.Abstractions.Gate;
+
 namespace Spondere.Client.Gate;
 
 /// <summary>The single enforcement point between agent intent and agent effect.</summary>

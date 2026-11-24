@@ -1,4 +1,5 @@
 using Spondere.Abstractions.Capabilities.ToolCalls;
+using Spondere.Abstractions.Gate;
 using Spondere.Client.Gate.Results;
 
 namespace Spondere.Client.Gate;

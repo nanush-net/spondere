@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using Spondere.Abstractions.Capabilities;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Events;
@@ -14,8 +15,8 @@ namespace Spondere.Nodes;
 /// Maps the conversation's content-bearing events onto the conventional item types an adapter understands:
 /// user_input, assistant_response, and thinking. The node reads the Event Stream and ignores the content
 /// on the activation port, which carries activation only.
-/// Tool call and tool result extraction is dormant: no tool node exists yet, so no event supplies those
-/// item types.
+/// Tool call and tool result items carry their structured fields in the item's properties bag, so an
+/// adapter can rebuild the provider's tool-calling shape.
 /// </remarks>
 public sealed class ChatExtractorNode : EventStreamReaderNode
 {
@@ -157,6 +158,9 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
     /// <remarks>
     /// Every chat item type is text. A binary item type, from a future extractor, resolves to the content
     /// part's bytes and media type instead of text; no binary content producer exists yet.
+    /// Tool call and tool result items carry their structured fields (id, name, arguments) in the item's
+    /// <see cref="LlmContextItem.Properties"/> bag, read from the event's payload and content, so an adapter
+    /// can rebuild the provider's tool-call shape.
     /// </remarks>
     /// <param name="envelope">The event to map.</param>
     /// <param name="contentRef">The content reference the payload was resolved from.</param>
@@ -168,6 +172,8 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
         if (itemType is null)
             return null;
 
+        string text = Encoding.UTF8.GetString(content.Span);
+
         return new LlmContextItem
         {
             Type = itemType,
@@ -175,18 +181,78 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
             Content = [new ContentPart
             {
                 Type = ContentPartType.Text,
-                Text = Encoding.UTF8.GetString(content.Span),
+                Text = text,
                 ContentRef = contentRef
             }],
-            LoopIteration = envelope.LoopContext.GetLoopIteration()
+            LoopIteration = envelope.LoopContext.GetLoopIteration(),
+            Properties = ToolProperties(envelope, itemType, text)
         };
+    }
+
+    /// <summary>Reads the structured tool fields for a tool call or tool result item.</summary>
+    /// <remarks>
+    /// The tool call id and name ride the event's payload; the arguments ride the content, which is the
+    /// serialized ToolCall record. A field that is absent stays absent rather than being written as null, so
+    /// the adapter can tell a missing id from an empty one.
+    /// </remarks>
+    /// <param name="envelope">The event to read.</param>
+    /// <param name="itemType">The mapped item type.</param>
+    /// <param name="text">The event's content decoded as UTF-8 text.</param>
+    /// <returns>The properties bag for a tool item, or null for any other item type.</returns>
+    private static IReadOnlyDictionary<string, object?>? ToolProperties(EventEnvelope envelope, string itemType, string text)
+    {
+        if (itemType != LlmContextItemTypes.ToolCall && itemType != LlmContextItemTypes.ToolResult)
+            return null;
+
+        Dictionary<string, object?> properties = new(StringComparer.Ordinal);
+
+        string? id = ReadEnvelopeDataField(envelope, EventDataFields.ToolCallId);
+        if (id is not null)
+            properties["tool_call_id"] = id;
+
+        string? name = ReadEnvelopeDataField(envelope, EventDataFields.ToolName);
+        if (name is not null)
+            properties["tool_name"] = name;
+
+        if (itemType == LlmContextItemTypes.ToolCall)
+        {
+            string? arguments = ReadToolCallArguments(text);
+            if (arguments is not null)
+                properties["arguments"] = arguments;
+        }
+
+        return properties.Count > 0 ? properties : null;
+    }
+
+    /// <summary>Reads the arguments out of a serialized ToolCall record.</summary>
+    /// <remarks>
+    /// The content of a ToolCallRequested event is the serialized ToolCall, whose arguments member is a JSON
+    /// string. When the content is not a JSON object, or carries no arguments, the arguments are taken to be
+    /// the content itself only when it parses as a JSON object; otherwise null.
+    /// </remarks>
+    private static string? ReadToolCallArguments(string text)
+    {
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(text);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                return null;
+
+            if (document.RootElement.TryGetProperty("arguments", out JsonElement arguments))
+                return arguments.ValueKind == JsonValueKind.String ? arguments.GetString() : arguments.GetRawText();
+
+            return null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Resolves the conventional item type for a content-bearing event.</summary>
     /// <remarks>
     /// A trigger event contributes only when its trigger key names the chat projection's message input; a
-    /// trigger from any other control or source contributes nothing. Tool call and tool result mapping stays
-    /// dormant until a tool node exists.
+    /// trigger from any other control or source contributes nothing.
     /// </remarks>
     /// <param name="envelope">The event to resolve.</param>
     /// <returns>The conventional item type, or null when the event contributes nothing to the context window.</returns>

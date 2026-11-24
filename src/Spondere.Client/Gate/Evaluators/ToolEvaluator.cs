@@ -1,3 +1,4 @@
+using Spondere.Abstractions.Gate;
 using Spondere.Abstractions.Infrastructure;
 using Spondere.Client.Policy;
 using Spondere.Core.Content;
@@ -25,7 +26,7 @@ internal sealed class ToolEvaluator :IGateEvaluator
                return Task.FromResult(GateEvaluatorResult.Deny(ResourceType, $"Tool '{request.ToolName}' is not available"));
 
          if (rule == PolicyRuleType.Hitl)
-             return Task.FromResult(GateEvaluatorResult.Hold(ResourceType, "Tool requires supervision."));
+             return Task.FromResult(GateEvaluatorResult.Hold(ResourceType, "Tool requires supervision.", GateHoldType.Supervision));
 
         return Task.FromResult(GateEvaluatorResult.Permit(ResourceType, "The tool evaluator permitted the call."));
     }

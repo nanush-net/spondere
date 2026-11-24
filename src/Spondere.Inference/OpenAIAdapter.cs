@@ -119,10 +119,15 @@ public sealed class OpenAIAdapter : IInferenceAdapter
     /// order.
     /// Reasoning content is valid only on an assistant message, so reasoning not followed by one, from a run
     /// that ended early or an interleaving that broke the association, is dropped rather than mis-attached.
+    /// One model completion produces one assistant message: its content parts, its parallel tool calls, and
+    /// its reasoning ride the same message. The buffer flushes when a non-assistant item arrives or the run
+    /// ends; the tool results that follow become tool messages, each carrying the tool call id it answers.
     /// </remarks>
     private void AppendRunMessages(JsonArray messages, LlmContextRun run)
     {
         string? pendingReasoning = null;
+        List<ContentPart> pendingContent = [];
+        List<LlmContextItem> pendingToolCalls = [];
 
         foreach (LlmContextItem item in run.Items)
         {
@@ -132,6 +137,20 @@ public sealed class OpenAIAdapter : IInferenceAdapter
                 continue;
             }
 
+            if (item.Type == LlmContextItemTypes.AssistantResponse)
+            {
+                pendingContent.AddRange(item.Content);
+                continue;
+            }
+
+            if (item.Type == LlmContextItemTypes.ToolCall)
+            {
+                pendingToolCalls.Add(item);
+                continue;
+            }
+
+            FlushAssistant(messages, pendingContent, pendingToolCalls, ref pendingReasoning);
+
             string? role = RoleFor(item.Type);
             if (role is null)
             {
@@ -139,16 +158,108 @@ public sealed class OpenAIAdapter : IInferenceAdapter
                 continue;
             }
 
-            string? reasoning = role == "assistant" ? pendingReasoning : null;
-            if (pendingReasoning is not null && reasoning is null)
-                _logger.LogDebug("Dropping reasoning not followed by an assistant message in run {RunId}", run.RunId);
-
-            pendingReasoning = null;
-            messages.Add(SerializeItem(item, role, reasoning));
+            JsonNode? serialized = SerializeItem(item, role);
+            if (serialized is not null)
+                messages.Add(serialized);
         }
+
+        FlushAssistant(messages, pendingContent, pendingToolCalls, ref pendingReasoning);
 
         if (pendingReasoning is not null)
             _logger.LogDebug("Dropping trailing reasoning with no following assistant message in run {RunId}", run.RunId);
+    }
+
+    /// <summary>Emits the buffered assistant turn as one assistant message.</summary>
+    /// <remarks>
+    /// One model completion produces at most one assistant message, carrying whatever that completion produced:
+    /// the content parts, the parallel tool calls, and the reasoning, all on the same message. The buffer
+    /// flushes when a non-assistant item arrives or the run ends. Reasoning with no content and no tool call
+    /// to attach to is dropped rather than emitted as an empty message.
+    /// </remarks>
+    private void FlushAssistant(
+        JsonArray messages,
+        List<ContentPart> pendingContent,
+        List<LlmContextItem> pendingToolCalls,
+        ref string? pendingReasoning)
+    {
+        JsonArray toolCalls = new();
+        foreach (LlmContextItem item in pendingToolCalls)
+        {
+            if (SerializeToolCall(item) is { } call)
+                toolCalls.Add(call);
+        }
+
+        pendingToolCalls.Clear();
+
+        if (pendingContent.Count == 0 && toolCalls.Count == 0)
+        {
+            if (pendingReasoning is not null)
+                _logger.LogDebug("Dropping reasoning: no assistant content or tool call to attach it to");
+            pendingContent.Clear();
+            pendingReasoning = null;
+            return;
+        }
+
+        JsonObject message = new() { ["role"] = "assistant" };
+
+        if (pendingContent.Count > 0)
+        {
+            JsonArray parts = new();
+            foreach (ContentPart part in pendingContent)
+                parts.Add(SerializeContentPart(part));
+
+            message["content"] = parts;
+        }
+        else
+        {
+            message["content"] = null;
+        }
+
+        pendingContent.Clear();
+
+        if (toolCalls.Count > 0)
+            message["tool_calls"] = toolCalls;
+
+        if (pendingReasoning is not null)
+        {
+            message["reasoning_content"] = pendingReasoning;
+            pendingReasoning = null;
+        }
+
+        messages.Add(message);
+    }
+
+    /// <summary>Serializes one tool call item as a provider tool_calls entry.</summary>
+    /// <remarks>
+    /// The arguments ride the item's properties as a JSON string and are passed through verbatim; an absent
+    /// argument set becomes an empty object, which is the provider's representation of a call with no arguments.
+    /// </remarks>
+    /// <returns>The tool call entry, or null when the item carries no id or no name.</returns>
+    private JsonNode? SerializeToolCall(LlmContextItem item)
+    {
+        string? id = TryGetString(item.Properties, "tool_call_id");
+        string? name = TryGetString(item.Properties, "tool_name");
+
+        if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(name))
+        {
+            _logger.LogWarning(
+                "Dropping a tool call item with no tool_call_id or tool_name at sequence {Seq}",
+                item.Seq);
+            return null;
+        }
+
+        string arguments = TryGetString(item.Properties, "arguments") ?? "{}";
+
+        return new JsonObject
+        {
+            ["id"] = id,
+            ["type"] = "function",
+            ["function"] = new JsonObject
+            {
+                ["name"] = name,
+                ["arguments"] = arguments
+            }
+        };
     }
 
     /// <summary>Accumulates an item's text parts into the run's pending reasoning.</summary>
@@ -165,38 +276,79 @@ public sealed class OpenAIAdapter : IInferenceAdapter
 
     /// <summary>Maps an item type to a provider role.</summary>
     /// <remarks>
-    /// An unknown type maps to null and its item is dropped. The tool-call and tool-result roles are the
-    /// intended mapping, but the tool message construction is a placeholder: no tool node exists yet.
+    /// An unknown type maps to null and its item is dropped. Tool call items are handled separately, merged
+    /// into one assistant message carrying a tool_calls array.
     /// </remarks>
     /// <returns>The provider role, or null when the item type has no role.</returns>
     private static string? RoleFor(string itemType) => itemType switch
     {
         LlmContextItemTypes.UserInput => "user",
         LlmContextItemTypes.AssistantResponse => "assistant",
-        LlmContextItemTypes.ToolCall => "assistant",
         LlmContextItemTypes.ToolResult => "tool",
         _ => null
     };
 
     /// <summary>Serializes one item as one message.</summary>
     /// <remarks>
-    /// Reasoning content rides the message when the run carried a preceding thinking item. The field carries
-    /// prior reasoning on an assistant message.
+    /// Assistant items do not reach here: they are buffered and flushed as one message by
+    /// <see cref="FlushAssistant"/>. A tool message carries the tool call id it answers, which the provider
+    /// requires.
     /// </remarks>
-    private JsonNode SerializeItem(LlmContextItem item, string role, string? reasoning)
+    private JsonNode? SerializeItem(LlmContextItem item, string role)
     {
         JsonObject msg = new() { ["role"] = role };
 
-        JsonArray parts = new();
-        foreach (ContentPart part in item.Content)
-            parts.Add(SerializeContentPart(part));
+        if (role == "tool")
+        {
+            string? toolCallId = TryGetString(item.Properties, "tool_call_id");
+            if (string.IsNullOrEmpty(toolCallId))
+            {
+                _logger.LogWarning(
+                    "Dropping a tool result item with no tool_call_id at sequence {Seq}",
+                    item.Seq);
+                return null;
+            }
 
-        msg["content"] = parts;
+            msg["tool_call_id"] = toolCallId;
+            msg["content"] = PlainTextContent(item);
+        }
+        else
+        {
+            JsonArray parts = new();
+            foreach (ContentPart part in item.Content)
+                parts.Add(SerializeContentPart(part));
 
-        if (reasoning is not null)
-            msg["reasoning_content"] = reasoning;
+            msg["content"] = parts;
+        }
 
         return msg;
+    }
+
+    /// <summary>Reads the item's text parts as one plain string.</summary>
+    /// <remarks>Non-text parts are skipped; a tool result is text by construction.</remarks>
+    private static string PlainTextContent(LlmContextItem item)
+    {
+        StringBuilder text = new();
+        foreach (ContentPart part in item.Content)
+            if (part.Text is { } partText)
+                text.Append(partText);
+
+        return text.ToString();
+    }
+
+    /// <summary>Reads a string value from an item's properties bag.</summary>
+    /// <remarks>Values arriving from JSON deserialize as JsonElement; values set in memory may be strings. Both are accepted.</remarks>
+    private static string? TryGetString(IReadOnlyDictionary<string, object?>? properties, string key)
+    {
+        if (properties is null || !properties.TryGetValue(key, out object? value) || value is null)
+            return null;
+
+        return value switch
+        {
+            string text => text,
+            JsonElement element => element.ValueKind == JsonValueKind.String ? element.GetString() : element.GetRawText(),
+            _ => value.ToString()
+        };
     }
 
     /// <summary>Serializes one resolved content part into the provider's shape for its type.</summary>
@@ -379,9 +531,14 @@ public sealed class OpenAIAdapter : IInferenceAdapter
             }
         }
 
+        IReadOnlyList<ToolCall>? toolCalls = AssembleToolCalls(pendingToolCalls);
+
+        if (toolCalls is null && string.Equals(finishReason, "tool_calls", StringComparison.Ordinal))
+            _logger.LogWarning("The provider reported a finish reason of tool_calls, but the stream carried no tool call fragments");
+
         return new InferenceResult
         {
-            Parts = parts.Complete(AssembleToolCalls(pendingToolCalls)),
+            Parts = parts.Complete(toolCalls),
             FinishReason = finishReason
         };
     }
@@ -431,8 +588,8 @@ public sealed class OpenAIAdapter : IInferenceAdapter
 
     /// <summary>Assembles the accumulated fragments into the result tool calls.</summary>
     /// <remarks>
-    /// A fragment that never carried an id or a function name does not name a callable tool, so it is dropped
-    /// rather than reported as an incomplete call.
+    /// A call that never carried a function name does not name a callable tool and is dropped. A call with a
+    /// name but no id is kept: the id is synthesized, because some OpenAI-compatible servers omit it.
     /// </remarks>
     /// <param name="pendingToolCalls">The calls accumulated from the stream, keyed by index.</param>
     /// <returns>The tool calls in index order, or null when the stream carried no tool call.</returns>
@@ -448,12 +605,20 @@ public sealed class OpenAIAdapter : IInferenceAdapter
             PendingToolCall pending = entry.Value;
             string? id = pending.Id;
 
-            if (string.IsNullOrEmpty(id) || pending.Name.Length == 0)
+            if (pending.Name.Length == 0)
             {
-                _logger.LogDebug(
-                    "Dropping the tool call at index {ToolCallIndex}: the stream carried no id or no function name",
+                _logger.LogWarning(
+                    "Dropping the tool call at index {ToolCallIndex}: the stream carried no function name",
                     entry.Key);
                 continue;
+            }
+
+            if (string.IsNullOrEmpty(id))
+            {
+                id = $"call_{Guid.NewGuid():N}";
+                _logger.LogWarning(
+                    "The stream carried no id for the tool call at index {ToolCallIndex}; synthesized {ToolCallId}",
+                    entry.Key, id);
             }
 
             toolCalls.Add(new ToolCall

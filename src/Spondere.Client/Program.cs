@@ -109,6 +109,7 @@ app.MapHub<PoolHub>("/hubs/pool").RequireAuthorization();
 app.MapHub<ProjectsHub>("/hubs/projects").RequireAuthorization();
 app.MapHub<PolicyHub>("/hubs/policy").RequireAuthorization();
 app.MapHub<StreamHub>("/hubs/stream").RequireAuthorization();
+app.MapHub<GateHub>("/hubs/gate").RequireAuthorization();
 
 // SPA fallback for deep links.
 app.MapFallbackToFile("index.html");

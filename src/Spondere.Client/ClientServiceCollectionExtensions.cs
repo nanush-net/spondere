@@ -6,6 +6,7 @@ using Spondere.Client.Capabilities;
 using Spondere.Client.Configuration;
 using Spondere.Client.Events;
 using Spondere.Client.FileSystem;
+using Spondere.Abstractions.Gate;
 using Spondere.Client.Gate;
 using Spondere.Client.Hubs;
 using Spondere.Client.Policy;
@@ -232,6 +233,8 @@ internal static class ClientServiceCollectionExtensions
 
         services.AddSingleton<PathRuleMatcher>();
 
+        services.AddSingleton<IGateHoldNotifier, GateHoldNotifier>();
+
         services.AddSingleton(sp => new GateCore(
             [
                 new PathEvaluator(
@@ -245,7 +248,16 @@ internal static class ClientServiceCollectionExtensions
             () => sp.GetRequiredService<AuthService>().GetUserId(),
             async streamId => (await sp.GetRequiredService<EntityService>()
                 .GetEventStreamAsync(streamId, CancellationToken.None))?.ProjectRef, // the seam carries no token, so the read runs uncancelled
-            (request, cancellationToken) => throw new NotImplementedException())); // placeholder: the hold procedure will be implemented with the modal hook
+            sp.GetRequiredService<IGateHoldNotifier>()));
+        // The hub depends on the interface, not the concrete type.
+        services.AddSingleton<IGate>(sp => sp.GetRequiredService<GateCore>());
+        services.AddSingleton<IGateHoldResolver>(sp => sp.GetRequiredService<GateCore>());
+        services.AddSingleton<Func<GateHoldResolution, CancellationToken, Task<bool>>>(
+            sp => (resolution, ct) => sp.GetRequiredService<IGateHoldResolver>().ResolveHoldAsync(resolution, ct));
+        services.AddSingleton<Func<string?, IReadOnlyList<GateHoldPayload>>>(
+            sp => streamId => sp.GetRequiredService<IGateHoldNotifier>().GetPendingHolds(streamId));
+        services.AddSingleton<Action<Guid>>(
+            sp => requestId => sp.GetRequiredService<IGateHoldNotifier>().ClearHold(requestId));
     }
 
     /// <summary>Registers the path picker for this platform.</summary>

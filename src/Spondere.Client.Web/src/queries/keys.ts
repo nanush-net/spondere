@@ -3,6 +3,8 @@
 export const queryKeys = {
   roster: () => ["roster"] as const,
   streamStatuses: () => ["streamStatuses"] as const,
+  // Pending gate holds, keyed by stream id. Fed by the gate hub's push handlers.
+  gateHolds: () => ["gateHolds"] as const,
   runtimeStreams: () => ["runtimeStreams"] as const,
   connection: () => ["connection"] as const,
   stream: (streamId: string) => ["stream", streamId] as const,

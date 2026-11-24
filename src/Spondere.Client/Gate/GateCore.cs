@@ -1,7 +1,10 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using Spondere.Abstractions.Capabilities.ToolCalls;
+using Spondere.Abstractions.Gate;
 using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Tools;
+using Spondere.Abstractions.Types.Resources;
 using Spondere.Client.Gate.Results;
 using Spondere.Client.Policy;
 
@@ -14,13 +17,13 @@ namespace Spondere.Client.Gate;
 /// itself - it never receives them from the caller. Stateless across requests: the full request travels with a hold,
 /// and the only cross-request state is the completion map that delivers resolutions back to parked evaluations.
 /// </remarks>
-internal sealed class GateCore : IGate
+internal sealed class GateCore : IGate, IGateHoldResolver
 {
     private readonly IReadOnlyDictionary<string, IGateEvaluator> _evaluators;
     private readonly IPolicyProvider _policyProvider;
     private readonly Func<Guid?> _userId;
     private readonly Func<string, Task<string?>> _projectId;
-    private readonly Func<GateRequest, CancellationToken, Task> _startHoldProcedure;
+    private readonly IGateHoldNotifier _holdNotifier;
     private readonly Lock _gate = new();
     private readonly Dictionary<Guid, TaskCompletionSource<GateHoldResolution>> _completions = [];
 
@@ -29,19 +32,19 @@ internal sealed class GateCore : IGate
     /// <param name="policyProvider">Gathers the policy bundle the evaluators read.</param>
     /// <param name="userId">Resolved signed-in user's id, or null when no user is signed in.</param>
     /// <param name="projectId">Resolves a stream id to the project the stream acts within, or null when the stream has none.</param>
-    /// <param name="startHoldProcedure">Starts the hold procedure with the full request attached.</param>
+    /// <param name="holdNotifier">Surfaces a held request to the user and tracks it until it resolves.</param>
     internal GateCore(
         IEnumerable<IGateEvaluator> evaluators,
         IPolicyProvider policyProvider,
         Func<Guid?> userId,
         Func<string, Task<string?>> projectId,
-        Func<GateRequest, CancellationToken, Task> startHoldProcedure)
+        IGateHoldNotifier holdNotifier)
     {
         _evaluators = BuildEvaluatorByResource(evaluators);
         _policyProvider = policyProvider;
         _userId = userId;
         _projectId = projectId;
-        _startHoldProcedure = startHoldProcedure;
+        _holdNotifier = holdNotifier;
     }
 
     /// <inheritdoc/>
@@ -77,17 +80,17 @@ internal sealed class GateCore : IGate
 
         IReadOnlyList<GateEvaluatorResult> results =
             await RunEvaluatorsAsync(request, declarationsByResource, user, project, policy, resolution: null, cancellationToken);
-        (GateEvaluatorOutcome outcome, string reason) = PickStrictestOutcome(results);
+        (GateEvaluatorOutcome outcome, string reason, GateHoldType? holdType) = PickStrictestOutcome(results);
 
         while (outcome == GateEvaluatorOutcome.Hold)
         {
-            resolution = await HoldAsync(request, cancellationToken);
+            resolution = await HoldAsync(request, reason, holdType!.Value, cancellationToken);
 
             if (resolution.Decision == GateHoldDecision.EndRun)
                 return EndRunResult(results, resolution);
 
             results = await RunEvaluatorsAsync(request, declarationsByResource, user, project, policy, resolution, cancellationToken);
-            (outcome, reason) = PickStrictestOutcome(results);
+            (outcome, reason, holdType) = PickStrictestOutcome(results);
         }
 
         return new GateResult(
@@ -150,7 +153,8 @@ internal sealed class GateCore : IGate
         // placeholder: per-run fan-out lands with the budget evaluator's per-run channels
     }
 
-    /// <inheritdoc/>
+    /// <inheritdoc cref="IGate.ResolveHoldAsync"/>
+    /// <remarks>Implements both the internal <see cref="IGate"/> and the public <see cref="IGateHoldResolver"/>; both deliver to the same parked evaluation.</remarks>
     public Task<bool> ResolveHoldAsync(GateHoldResolution resolution, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -206,15 +210,17 @@ internal sealed class GateCore : IGate
 
     /// <summary>Parks the evaluation until its hold resolves.</summary>
     /// <remarks>
-    /// The hold procedure is started with the full request attached; the resolution arrives through
+    /// The hold procedure is started with the payload built from the request; the resolution arrives through
     /// <see cref="ResolveHoldAsync"/> and is delivered back by request id. Cancellation abandons the hold: a canceled
     /// evaluation is denied, never auto-approved.
     /// </remarks>
     /// <param name="request">The submitted tool call the hold carries.</param>
+    /// <param name="reason">Why the gate held the call, from the strictest evaluator.</param>
+    /// <param name="holdType">The kind of hold, from the strictest evaluator.</param>
     /// <param name="cancellationToken">Cancels the parked evaluation.</param>
     /// <returns>The user's resolution. Never null.</returns>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is signalled while parked.</exception>
-    private async Task<GateHoldResolution> HoldAsync(GateRequest request, CancellationToken cancellationToken)
+    private async Task<GateHoldResolution> HoldAsync(GateRequest request, string reason, GateHoldType holdType, CancellationToken cancellationToken)
     {
         TaskCompletionSource<GateHoldResolution> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -223,7 +229,8 @@ internal sealed class GateCore : IGate
 
         try
         {
-            await _startHoldProcedure(request, cancellationToken);
+            GateHoldPayload payload = BuildHoldPayload(request, reason, holdType);
+            await _holdNotifier.StartHoldAsync(payload, cancellationToken);
             return await completion.Task.WaitAsync(cancellationToken);
         }
         finally
@@ -235,7 +242,66 @@ internal sealed class GateCore : IGate
                     && ReferenceEquals(current, completion))
                     _completions.Remove(request.RequestId);
             }
+
+            _holdNotifier.ClearHold(request.RequestId);
         }
+    }
+
+    /// <summary>Builds the hold payload from the request, declarations, and hold reason.</summary>
+    /// <remarks>
+    /// Humanizes parameter names and the trigger action for the UI. The trigger parameter is the first declared
+    /// parameter that carries a resource and action.
+    /// </remarks>
+    /// <param name="request">The submitted tool call.</param>
+    /// <param name="reason">Why the gate held the call.</param>
+    /// <param name="holdType">The kind of hold, which determines which controls the UI shows.</param>
+    /// <returns>The payload, ready for the UI to render.</returns>
+    private static GateHoldPayload BuildHoldPayload(GateRequest request, string reason, GateHoldType holdType)
+    {
+        List<GateHoldArgument> arguments = [];
+        string? triggerAction = null;
+        string? triggerResource = null;
+
+        if (request.Declarations is not null)
+        {
+            foreach (ToolParameterDeclaration declaration in request.Declarations)
+            {
+                bool isTrigger = declaration.Resource is not null && declaration.Action is not null;
+
+                if (isTrigger && triggerAction is null)
+                {
+                    triggerAction = Humanize(declaration.Action!);
+                    triggerResource = declaration.Resource;
+                }
+
+                string label = Humanize(declaration.ParameterName);
+                string value = request.Arguments.TryGetValue(declaration.ParameterName, out object? argValue)
+                    ? argValue?.ToString() ?? ""
+                    : "";
+
+                arguments.Add(new GateHoldArgument(label, value, isTrigger));
+            }
+        }
+
+        return new GateHoldPayload(
+            request.RequestId,
+            request.StreamId,
+            holdType,
+            request.ToolDisplayName,
+            reason,
+            triggerAction,
+            triggerResource,
+            arguments);
+    }
+
+    /// <summary>Converts a snake_case or lowercase identifier to Title Case for the UI.</summary>
+    /// <param name="identifier">The identifier to humanize.</param>
+    /// <returns>Humanized text ("start_line" becomes "Start Line").</returns>
+    private static string Humanize(string identifier)
+    {
+        TextInfo textInfo = CultureInfo.InvariantCulture.TextInfo;
+        string spaced = identifier.Replace('_', ' ');
+        return textInfo.ToTitleCase(spaced.ToLowerInvariant());
     }
 
     private static Dictionary<string, IGateEvaluator> BuildEvaluatorByResource(IEnumerable<IGateEvaluator> evaluators)
@@ -258,22 +324,22 @@ internal sealed class GateCore : IGate
 
     /// <summary>Picks the strictest outcome and its reason: deny, then hold, then permit.</summary>
     /// <param name="results">One result per evaluator run.</param>
-    /// <returns>The strictest outcome and the reason of the evaluator that produced it. Never null.</returns>
-    private static (GateEvaluatorOutcome Outcome, string Reason) PickStrictestOutcome(IReadOnlyList<GateEvaluatorResult> results)
+    /// <returns>The strictest outcome, its reason, and its hold type (null when not a hold). Never null.</returns>
+    private static (GateEvaluatorOutcome Outcome, string Reason, GateHoldType? HoldType) PickStrictestOutcome(IReadOnlyList<GateEvaluatorResult> results)
     {
         foreach (GateEvaluatorResult result in results)
         {
             if (result.Outcome == GateEvaluatorOutcome.Deny)
-                return (GateEvaluatorOutcome.Deny, result.Reason);
+                return (GateEvaluatorOutcome.Deny, result.Reason, null);
         }
 
         foreach (GateEvaluatorResult result in results)
         {
             if (result.Outcome == GateEvaluatorOutcome.Hold)
-                return (GateEvaluatorOutcome.Hold, result.Reason);
+                return (GateEvaluatorOutcome.Hold, result.Reason, result.HoldType);
         }
 
-        return (GateEvaluatorOutcome.Permit, "All evaluators permitted the call.");
+        return (GateEvaluatorOutcome.Permit, "All evaluators permitted the call.", null);
     }
 
     private static GateResult DenyNoUser() =>

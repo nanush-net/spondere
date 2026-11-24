@@ -1,3 +1,5 @@
+using Spondere.Abstractions.Gate;
+
 namespace Spondere.Client.Gate;
 
 /// <summary>What one evaluator returns from its pipeline, and its line in the final result's observable trail.</summary>
@@ -19,13 +21,15 @@ internal sealed class GateEvaluatorResult
         GateEvaluatorOutcome outcome,
         string reason,
         bool consumed = false,
-        GatePathEnvelope? pathEnvelope = null)
+        GatePathEnvelope? pathEnvelope = null,
+        GateHoldType? holdType = null)
     {
         ResourceType = resourceType;
         Outcome = outcome;
         Reason = reason;
         Consumed = consumed;
         PathEnvelope = pathEnvelope;
+        HoldType = holdType;
     }
 
     /// <summary>Resource type the evaluator owns.</summary>
@@ -43,6 +47,9 @@ internal sealed class GateEvaluatorResult
     /// <summary>The compiled path envelope on a Path-resource permit, or null.</summary>
     internal GatePathEnvelope? PathEnvelope { get; }
 
+    /// <summary>The kind of hold, when the outcome is Hold; null otherwise.</summary>
+    internal GateHoldType? HoldType { get; }
+
     public static GateEvaluatorResult Permit(string resourceType, string reason, bool consume = false, GatePathEnvelope? envelope = null) => new(
         resourceType,
         GateEvaluatorOutcome.Permit,
@@ -56,9 +63,10 @@ internal sealed class GateEvaluatorResult
         reason,
         consume);
 
-    public static GateEvaluatorResult Hold(string resourceType, string reason, bool consume = false) => new(
+    public static GateEvaluatorResult Hold(string resourceType, string reason, GateHoldType holdType, bool consume = false) => new(
         resourceType,
         GateEvaluatorOutcome.Hold,
         reason,
-        consume);
+        consume,
+        holdType: holdType);
 }

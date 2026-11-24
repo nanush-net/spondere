@@ -5,7 +5,7 @@ import { Modal } from '../ui/Modal';
 import { RuntimeToggleButton } from '../ui/RuntimeToggleButton';
 import type { EventStream } from '../../types/entities';
 import { useHubs } from '../../connection/HubContext';
-import { useStreamStatus, isActiveStatus } from '../../queries/useStreamStatus';
+import { useStreamStatus, isActiveStatus, isHeldStatus } from '../../queries/useStreamStatus';
 import { EditableName } from '../ui/EditableName';
 import { useState } from 'react';
 
@@ -35,8 +35,8 @@ export function StreamRow({ stream, onOpen }: StreamRowProps) {
           className="stream-row-name"
           onActivate={onOpen}
         />
-        <Badge tone={isActiveStatus(status) ? 'info' : 'neutral'} shape="pill">
-          {isActiveStatus(status) ? 'Running' : 'Idle'}
+        <Badge tone={isHeldStatus(status) ? 'danger' : isActiveStatus(status) ? 'info' : 'neutral'} shape="pill">
+          {isHeldStatus(status) ? 'Held' : isActiveStatus(status) ? 'Running' : 'Idle'}
         </Badge>
       </div>
       <div className="stream-row-actions">

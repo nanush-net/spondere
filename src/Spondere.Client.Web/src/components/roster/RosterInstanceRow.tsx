@@ -5,7 +5,7 @@ import { useState, type MouseEvent } from 'react';
 import { NewStreamModal } from './NewStreamModal';
 import { StreamRow } from './StreamRow';
 import { useInstance } from '../../queries/useInstance';
-import { useStreamStatuses, isActiveStatus } from '../../queries/useStreamStatus';
+import { useStreamStatuses, isActiveStatus, isHeldStatus } from '../../queries/useStreamStatus';
 import type { Promoted, EventStream } from '../../types/entities';
 
 interface RosterInstanceRowProps {
@@ -35,6 +35,7 @@ export function RosterInstanceRow({ promoted, streams, onOpenStream, onOpenConfi
 
   const displayName = instance?.name ?? 'Unnamed instance';
   const isRunning = streams.some((stream) => isActiveStatus(statuses[stream.id] ?? null));
+  const isHeld = streams.some((stream) => isHeldStatus(statuses[stream.id] ?? null));
 
   const handleOpenConfig = () => {
     if (instance) onOpenConfig(instance.id, instance.archetypeRef, displayName);
@@ -70,8 +71,8 @@ export function RosterInstanceRow({ promoted, streams, onOpenStream, onOpenConfi
             {expanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
           </span>
           <span className="instance-row-name">{displayName}</span>
-          <Badge tone={isRunning ? 'info' : 'neutral'} shape="pill" className="instance-row-badge">
-            {isRunning ? 'Running' : 'Idle'}
+          <Badge tone={isHeld ? 'danger' : isRunning ? 'info' : 'neutral'} shape="pill" className="instance-row-badge">
+            {isHeld ? 'Held' : isRunning ? 'Running' : 'Idle'}
           </Badge>
         </div>
         <div className="instance-row-actions" onClick={stopToggle}>

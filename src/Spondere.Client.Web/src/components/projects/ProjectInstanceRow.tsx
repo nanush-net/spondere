@@ -4,7 +4,7 @@ import { Badge } from '../ui/Badge';
 import { IconButton } from '../ui/IconButton';
 import { NewStreamModal } from '../roster/NewStreamModal';
 import { StreamRow } from '../roster/StreamRow';
-import { useStreamStatuses, isActiveStatus } from '../../queries/useStreamStatus';
+import { useStreamStatuses, isActiveStatus, isHeldStatus } from '../../queries/useStreamStatus';
 import type { EventStream, Instance } from '../../types/entities';
 
 interface ProjectInstanceRowProps {
@@ -36,6 +36,7 @@ export function ProjectInstanceRow({
 
   const displayName = instance?.name ?? 'Unnamed instance';
   const isRunning = streams.some((stream) => isActiveStatus(statuses[stream.id] ?? null));
+  const isHeld = streams.some((stream) => isHeldStatus(statuses[stream.id] ?? null));
 
   const handleOpenConfig = () => {
     if (instance) onOpenConfig(instance.id, instance.archetypeRef, displayName);
@@ -72,8 +73,8 @@ export function ProjectInstanceRow({
             {expanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
           </span>
           <span className="instance-row-name">{displayName}</span>
-          <Badge tone={isRunning ? 'info' : 'neutral'} shape="pill" className="instance-row-badge">
-            {isRunning ? 'Running' : 'Idle'}
+          <Badge tone={isHeld ? 'danger' : isRunning ? 'info' : 'neutral'} shape="pill" className="instance-row-badge">
+            {isHeld ? 'Held' : isRunning ? 'Running' : 'Idle'}
           </Badge>
         </div>
         <div className="instance-row-actions" onClick={stopToggle}>

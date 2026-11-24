@@ -1,3 +1,4 @@
+using Spondere.Abstractions.Gate;
 using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Tools;
 using Spondere.Client.Configuration;
@@ -83,10 +84,10 @@ internal sealed class PathEvaluator : IGateEvaluator
             PolicyRuleType levelPolicyRule = PathRuleMapper.GetAccessLevelPolicyRule(rule, accessLevel);
 
             if (levelPolicyRule == PolicyRuleType.Deny)
-                return Task.FromResult(GateEvaluatorResult.Deny(ResourceType, $"The path rules deny the path: {resolved}"));
+                return Task.FromResult(GateEvaluatorResult.Deny(ResourceType, $"The path rules deny the path: {DescribePaths(resolved)}"));
 
             if (levelPolicyRule == PolicyRuleType.Hitl)
-                return Task.FromResult(GateEvaluatorResult.Hold(ResourceType, $"The path requires approval: {resolved}"));
+                return Task.FromResult(GateEvaluatorResult.Hold(ResourceType, $"The path requires approval: {DescribePaths(resolved)}", GateHoldType.Supervision));
         }
 
         GatePathEnvelope envelope = CompileEnvelope(resolved, governing, exclusions, denyPatternMatcher);
@@ -197,6 +198,11 @@ internal sealed class PathEvaluator : IGateEvaluator
 
         return [.. ruleForStampingByPath.Values];
     }
+
+    /// <summary>Formats the resolved paths for a message the user reads.</summary>
+    /// <remarks>One path, or a comma-separated list when the call declares more than one. Never the collection's type name.</remarks>
+    private static string DescribePaths(IReadOnlyList<(ToolParameterDeclaration Declaration, string CanonicalPath)> resolved)
+        => string.Join(", ", resolved.Select(item => item.CanonicalPath));
 
     private static bool IsHoldApproved(GateHoldResolution? resolution)
         => resolution?.Decision is GateHoldDecision.Approve or GateHoldDecision.ApproveStream;

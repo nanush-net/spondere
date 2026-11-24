@@ -1,0 +1,85 @@
+/* Spondere UI - Gate hold modal (the browser half of a gate hold) */
+
+.gate-hold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  min-width: 0;
+  margin-bottom: var(--space-4xl);
+}
+
+.gate-hold__tool {
+  margin-bottom: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-m);
+  font-weight: 600;
+}
+
+.gate-hold__title {
+  padding-bottom: var(--space-m);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.gate-hold__divider {
+  border: none;
+  border-top: 1px solid var(--color-hairline);
+  margin: 0;
+}
+
+.gate-hold__args {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  max-height: 12rem;
+  overflow: auto;
+}
+
+.gate-hold__arg {
+  display: flex;
+  gap: var(--space-s);
+  align-items: baseline;
+  font-size: var(--font-size-s);
+}
+
+.gate-hold__arg-label {
+  flex: none;
+  min-width: 8rem;
+  color: var(--color-text-subtle);
+}
+
+.gate-hold__arg-value {
+  color: var(--color-text);
+  word-break: break-word;
+}
+
+/* The argument that triggered the hold is the one the user is deciding on. */
+.gate-hold__arg--trigger .gate-hold__arg-label,
+.gate-hold__arg--trigger .gate-hold__arg-value {
+  color: var(--color-warning);
+}
+
+.gate-hold__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.gate-hold__field-label {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-subtle);
+}
+
+.gate-hold__grant {
+  width: 8rem;
+}
+
+.gate-hold__error {
+  font-size: var(--font-size-s);
+  color: var(--color-danger);
+}
+
+.gate-hold__pending {
+  font-size: var(--font-size-s);
+  color: var(--color-text-subtle);
+}
+
