@@ -324,7 +324,7 @@ function nameOf(path: string): string {
 }
 
 // Reports whether one path sits strictly under another.
-function isStrictlyUnder(path: string, ancestor: string): boolean {
+export function isStrictlyUnder(path: string, ancestor: string): boolean {
   const prefix = withTrailingSeparator(ancestor);
   return path.length > prefix.length && path.startsWith(prefix);
 }

@@ -1,5 +1,5 @@
-import type { ConfigDraft } from "../store/configStore";
-import type { ConfigEntry, Profile } from "../types/entities";
+import type { ConfigDraft, ToolDraft } from "../store/configStore";
+import type { ConfigEntry, Profile, ToolPolicyRuleType } from "../types/entities";
 import type { StreamConfigDto } from "../types/config";
 
 // Whether a level holds a value for a key, as opposed to inheriting one from the
@@ -54,6 +54,56 @@ export function isDirty(
   return false;
 }
 
+// Whether the tool-rule buffer holds unsaved picks against the stored policy.
+// A pick that equals the stored rule is not a change.
+export function isToolDraftDirty(draft: ToolDraft | undefined): boolean {
+  if (!draft) return false;
+  const keys = new Set([...Object.keys(draft.rules), ...Object.keys(draft.baseline)]);
+  for (const key of keys) {
+    if (draft.rules[key] !== draft.baseline[key]) return true;
+  }
+  return false;
+}
+
+// The tool names whose buffered pick differs from the stored rule.
+export function changedToolRules(
+  draft: ToolDraft | undefined,
+): { toolName: string; rule: ToolDraft["rules"][string] }[] {
+  if (!draft) return [];
+  return Object.keys(draft.rules)
+    .filter((tool) => draft.rules[tool] !== draft.baseline[tool])
+    .map((toolName) => ({ toolName, rule: draft.rules[toolName] }));
+}
+
+// The full rule set for an instance write: every known tool with the user's
+// pick applied. The instance write replaces the whole set, so every tool the
+// buffer holds is sent.
+export function fullToolRules(
+  draft: ToolDraft,
+): { toolName: string; policyRule: ToolDraft["rules"][string] }[] {
+  return Object.entries(draft.rules).map(([toolName, policyRule]) => ({ toolName, policyRule }));
+}
+
+// The per-tool overrides to write for a stream: one entry per changed tool.
+// Picking the instance base value clears the override (null), anything else
+// narrows to the picked rule. The instance base map comes from the tool policy
+// query, keyed by tool name.
+export function changedStreamOverrides(
+  draft: ToolDraft,
+  instanceBase: Record<string, ToolPolicyRuleType>,
+): { toolName: string; restriction: ToolPolicyRuleType | null }[] {
+  const changed: { toolName: string; restriction: ToolPolicyRuleType | null }[] = [];
+  for (const toolName of Object.keys(draft.rules)) {
+    if (draft.rules[toolName] === draft.baseline[toolName]) continue;
+    const base = instanceBase[toolName];
+    changed.push({
+      toolName,
+      restriction: base !== undefined && base === draft.rules[toolName] ? null : draft.rules[toolName],
+    });
+  }
+  return changed;
+}
+
 // Instance mode: the buffer becomes the new Instance Profile.
 export function buildProfile(draft: ConfigDraft): Profile {
   const values: Record<string, ConfigEntry> = {};
@@ -64,10 +114,13 @@ export function buildProfile(draft: ConfigDraft): Profile {
 }
 
 // Stream mode: one ConfigChanged override per changed field. Compare the buffer
-// against the base profile to find changed keys; the old value is the base
-// value, the new value is the buffer value. A key whose source changed without
-// its value changing still overrides, because the source decides the resolution
-// path. `apply` writes one override event.
+// against the effective profile to find changed keys; the old value is the
+// effective value, the new value is the buffer value. Comparing against the
+// effective profile - not the base - is what lets a draft that equals the base
+// but differs from the effective write the base value back, which is how an
+// override is reverted. A key whose source changed without its value changing
+// still overrides, because the source decides the resolution path. `apply`
+// writes one override event.
 export function saveStreamOverrides(
   draft: ConfigDraft,
   streamConfig: StreamConfigDto,
@@ -81,11 +134,11 @@ export function saveStreamOverrides(
   const applied: Promise<unknown>[] = [];
 
   for (const [key, value] of Object.entries(draft.values)) {
-    const baseEntry = streamConfig.baseProfile.values[key];
-    const oldValue = baseEntry?.value ?? null;
+    const effectiveEntry = streamConfig.effectiveProfile.values[key];
+    const oldValue = effectiveEntry?.value ?? null;
     const source = draft.source[key] ?? "Embedded";
 
-    if (valueEquals(oldValue, value) && baseEntry?.source === source) continue;
+    if (valueEquals(oldValue, value) && effectiveEntry?.source === source) continue;
     applied.push(apply({ key, oldValue, newValue: value, source }));
   }
 

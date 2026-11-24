@@ -80,18 +80,21 @@ internal sealed class GateCore : IGate, IGateHoldResolver
 
         IReadOnlyList<GateEvaluatorResult> results =
             await RunEvaluatorsAsync(request, declarationsByResource, user, project, policy, resolution: null, cancellationToken);
-        (GateEvaluatorOutcome outcome, string reason, GateHoldType? holdType) = PickStrictestOutcome(results);
+        (GateEvaluatorOutcome outcome, string reason, GateHoldType? holdType, GateBudgetHold? budget) = PickStrictestOutcome(results);
 
         while (outcome == GateEvaluatorOutcome.Hold)
         {
-            resolution = await HoldAsync(request, reason, holdType!.Value, cancellationToken);
+            resolution = await HoldAsync(request, reason, holdType!.Value, budget, cancellationToken);
 
             if (resolution.Decision == GateHoldDecision.EndRun)
-                return EndRunResult(results, resolution);
+                return EndRunResult(results, resolution.Message ?? "The user ended the run at the gate supervision request.", resolution);
 
             results = await RunEvaluatorsAsync(request, declarationsByResource, user, project, policy, resolution, cancellationToken);
-            (outcome, reason, holdType) = PickStrictestOutcome(results);
+            (outcome, reason, holdType, budget) = PickStrictestOutcome(results);
         }
+
+        if (outcome == GateEvaluatorOutcome.EndRun)
+            return EndRunResult(results, reason, resolution);
 
         return new GateResult(
             outcome == GateEvaluatorOutcome.Deny ? GateOutcome.Deny : GateOutcome.Permit,
@@ -220,10 +223,11 @@ internal sealed class GateCore : IGate, IGateHoldResolver
     /// <param name="request">The submitted tool call the hold carries.</param>
     /// <param name="reason">Why the gate held the call, from the strictest evaluator.</param>
     /// <param name="holdType">The kind of hold, from the strictest evaluator.</param>
+    /// <param name="budget">The budget usage of the channel that tripped, for a budget-exhaustion hold; null otherwise.</param>
     /// <param name="cancellationToken">Cancels the parked evaluation.</param>
     /// <returns>The user's resolution. Never null.</returns>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is signalled while parked.</exception>
-    private async Task<GateHoldResolution> HoldAsync(GateRequest request, string reason, GateHoldType holdType, CancellationToken cancellationToken)
+    private async Task<GateHoldResolution> HoldAsync(GateRequest request, string reason, GateHoldType holdType, GateBudgetHold? budget, CancellationToken cancellationToken)
     {
         TaskCompletionSource<GateHoldResolution> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -232,7 +236,7 @@ internal sealed class GateCore : IGate, IGateHoldResolver
 
         try
         {
-            GateHoldPayload payload = BuildHoldPayload(request, reason, holdType);
+            GateHoldPayload payload = BuildHoldPayload(request, reason, holdType, budget);
             await _holdNotifier.StartHoldAsync(payload, cancellationToken);
             return await completion.Task.WaitAsync(cancellationToken);
         }
@@ -258,8 +262,9 @@ internal sealed class GateCore : IGate, IGateHoldResolver
     /// <param name="request">The submitted tool call.</param>
     /// <param name="reason">Why the gate held the call.</param>
     /// <param name="holdType">The kind of hold, which determines which controls the UI shows.</param>
+    /// <param name="budget">The budget usage of the channel that tripped, for a budget-exhaustion hold; null otherwise.</param>
     /// <returns>The payload, ready for the UI to render.</returns>
-    private static GateHoldPayload BuildHoldPayload(GateRequest request, string reason, GateHoldType holdType)
+    private static GateHoldPayload BuildHoldPayload(GateRequest request, string reason, GateHoldType holdType, GateBudgetHold? budget)
     {
         List<GateHoldArgument> arguments = [];
         string? triggerAction = null;
@@ -294,7 +299,8 @@ internal sealed class GateCore : IGate, IGateHoldResolver
             reason,
             triggerAction,
             triggerResource,
-            arguments);
+            arguments,
+            budget);
     }
 
     /// <summary>Converts a snake_case or lowercase identifier to Title Case for the UI.</summary>
@@ -327,22 +333,28 @@ internal sealed class GateCore : IGate, IGateHoldResolver
 
     /// <summary>Picks the strictest outcome and its reason: deny, then hold, then permit.</summary>
     /// <param name="results">One result per evaluator run.</param>
-    /// <returns>The strictest outcome, its reason, and its hold type (null when not a hold). Never null.</returns>
-    private static (GateEvaluatorOutcome Outcome, string Reason, GateHoldType? HoldType) PickStrictestOutcome(IReadOnlyList<GateEvaluatorResult> results)
+    /// <returns>The strictest outcome, its reason, its hold type and budget details (null when not a hold). Never null.</returns>
+    private static (GateEvaluatorOutcome Outcome, string Reason, GateHoldType? HoldType, GateBudgetHold? Budget) PickStrictestOutcome(IReadOnlyList<GateEvaluatorResult> results)
     {
         foreach (GateEvaluatorResult result in results)
         {
+            if (result.Outcome == GateEvaluatorOutcome.EndRun)
+                return (GateEvaluatorOutcome.EndRun, result.Reason, null, null);
+        }
+
+        foreach (GateEvaluatorResult result in results)
+        {
             if (result.Outcome == GateEvaluatorOutcome.Deny)
-                return (GateEvaluatorOutcome.Deny, result.Reason, null);
+                return (GateEvaluatorOutcome.Deny, result.Reason, null, null);
         }
 
         foreach (GateEvaluatorResult result in results)
         {
             if (result.Outcome == GateEvaluatorOutcome.Hold)
-                return (GateEvaluatorOutcome.Hold, result.Reason, result.HoldType);
+                return (GateEvaluatorOutcome.Hold, result.Reason, result.HoldType, result.Budget);
         }
 
-        return (GateEvaluatorOutcome.Permit, "All evaluators permitted the call.", null);
+        return (GateEvaluatorOutcome.Permit, "All evaluators permitted the call.", null, null);
     }
 
     private static GateResult DenyNoUser() =>
@@ -357,10 +369,10 @@ internal sealed class GateCore : IGate, IGateHoldResolver
     private static GateResult DenyUnregisteredResource(GateRequest request, string resource) =>
         new(GateOutcome.Deny, $"No evaluator is registered for resource type '{resource}', declared by tool '{request.ToolName}'.", []);
 
-    private static GateResult EndRunResult(IReadOnlyList<GateEvaluatorResult> results, GateHoldResolution resolution) =>
+    private static GateResult EndRunResult(IReadOnlyList<GateEvaluatorResult> results, string reason, GateHoldResolution? resolution = null) =>
         new(
             GateOutcome.EndRun,
-            resolution.Message ?? "The user ended the run at the gate supervision request.",
+            reason,
             results,
             holdResolution: resolution);
 }

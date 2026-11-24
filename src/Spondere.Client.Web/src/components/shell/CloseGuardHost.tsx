@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSaveArchetype } from "../../queries/useSaveArchetype";
 import { useUpdateProfile } from "../../queries/useUpdateProfile";
 import { useApplyConfigOverride } from "../../queries/useStreamConfig";
+import { useHubs } from "../../connection/HubContext";
 import { queryKeys } from "../../queries/keys";
 import {
   isTargetDirty,
@@ -15,6 +16,7 @@ import {
 } from "../../lib/closeGuard";
 import { UnsavedCloseModal } from "../canvas/UnsavedCloseModal";
 import type { StreamConfigDto } from "../../types/config";
+import type { ToolPolicyDto } from "../../types/entities";
 
 interface CloseGuardHostProps {
   getModel: () => Model;
@@ -38,6 +40,7 @@ export function CloseGuardHost({ getModel, closeRequestRef }: CloseGuardHostProp
   const saveArchetype = useSaveArchetype();
   const updateProfile = useUpdateProfile();
   const applyOverride = useApplyConfigOverride();
+  const { policy } = useHubs();
   const [pending, setPending] = useState<PendingClose | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -69,6 +72,17 @@ export function CloseGuardHost({ getModel, closeRequestRef }: CloseGuardHostProp
     applyOverride: (params) => applyOverride.mutateAsync(params),
     readStreamConfig: (streamId) =>
       queryClient.getQueryData<StreamConfigDto | null>(queryKeys.streamConfig(streamId)),
+    readStreamToolPolicy: (streamId) =>
+      queryClient.getQueryData<ToolPolicyDto[]>(queryKeys.streamToolPolicy(streamId)),
+    writeInstanceToolRules: (instanceId, rules) =>
+      policy.invoke("WriteInstanceToolRules", instanceId, rules),
+    writeStreamToolPolicyOverride: (streamId, toolName, restriction) =>
+      policy.invoke("WriteStreamToolPolicyOverride", streamId, toolName, restriction),
+    invalidateToolPolicy: (scope, id) => {
+      void queryClient.invalidateQueries({
+        queryKey: scope === "instance" ? queryKeys.instanceToolPolicy(id) : queryKeys.streamToolPolicy(id),
+      });
+    },
   };
 
   const handleSave = async () => {

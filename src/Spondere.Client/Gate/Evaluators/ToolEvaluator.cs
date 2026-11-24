@@ -31,9 +31,9 @@ internal sealed class ToolEvaluator :IGateEvaluator
             }
         }
 
-        BudgetRule budgetResult = TryConsumeBudget(request.RunId, request.ToolName, policy.Budget);
+        (BudgetRule budgetResult, GateBudgetHold? budgetHold) = TryConsumeBudget(request.RunId, request.ToolName, policy.Budget);
         if (budgetResult == BudgetRule.Hitl)
-            return Task.FromResult(GateEvaluatorResult.Hold(ResourceType, "Budget Exhausted - Waiting For Approval", GateHoldType.BudgetExhaustion));
+            return Task.FromResult(GateEvaluatorResult.Hold(ResourceType, "Budget Exhausted - Waiting For Approval", GateHoldType.BudgetExhaustion, budgetHold));
         if (budgetResult == BudgetRule.Deny)
             return Task.FromResult(GateEvaluatorResult.Deny(ResourceType, "Budget Exhausted - Call Denied"));
         if (budgetResult == BudgetRule.EndRun)
@@ -68,14 +68,19 @@ internal sealed class ToolEvaluator :IGateEvaluator
             runBudgets.Total.Grant(amount);
     }
 
-    private BudgetRule TryConsumeBudget(string runId, string toolName, BudgetPolicy budgetPolicy)
+    private (BudgetRule Rule, GateBudgetHold? Hold) TryConsumeBudget(string runId, string toolName, BudgetPolicy budgetPolicy)
     {
         TryInitBudgets(runId, toolName, budgetPolicy);
         var runBudgets = _runBudgetCounters[runId];
 
-        return budgetPolicy.Tools.TryGetValue(toolName, out var tool) && tool.Rule != BudgetRule.Allow
-            ? runBudgets.Tools[toolName].TryConsume(tool.Limit) ? BudgetRule.Allow : tool.Rule
-            : runBudgets.Total.TryConsume(budgetPolicy.Total.Limit) ? BudgetRule.Allow : budgetPolicy.Total.Rule;
+        if (budgetPolicy.Tools.TryGetValue(toolName, out var tool) && tool.Rule != BudgetRule.Allow)
+            return runBudgets.Tools[toolName].TryConsume(tool.Limit)
+                ? (BudgetRule.Allow, null)
+                : (tool.Rule, new GateBudgetHold(false, runBudgets.Tools[toolName].Count, tool.Limit ?? 0));
+
+        return runBudgets.Total.TryConsume(budgetPolicy.Total.Limit)
+            ? (BudgetRule.Allow, null)
+            : (budgetPolicy.Total.Rule, new GateBudgetHold(true, runBudgets.Total.Count, budgetPolicy.Total.Limit ?? 0));
     }
 
     /// <inheritdoc/>
@@ -91,6 +96,9 @@ internal sealed class ToolEvaluator :IGateEvaluator
     {
         private int _count = 0;
         private int _granted = 0;
+
+        /// <summary>Units consumed so far, including granted units.</summary>
+        public int Count => _count;
 
         ///<summary>Consume a budget and return success or fail, fail means budget has reached it limit</summary>
         public bool TryConsume(int? limit)

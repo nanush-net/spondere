@@ -1,13 +1,18 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useConfigSurface } from "../../queries/useConfigSurface";
 import { useArchetype } from "../../queries/useArchetype";
 import { useStreamConfig, useApplyConfigOverride } from "../../queries/useStreamConfig";
+import { useStreamToolPolicy } from "../../queries/useStreamToolPolicy";
 import { useConfigStore } from "../../store/configStore";
+import { useHubs } from "../../connection/HubContext";
+import { queryKeys } from "../../queries/keys";
 import { ConfigHeader } from "./ConfigHeader";
 import { ConfigForm } from "./ConfigForm";
 import { StreamToolPolicySection } from "./StreamToolPolicySection";
 import { Modal } from "../ui/Modal";
-import { isDirty, saveStreamOverrides, valueEquals } from "../../lib/configUtils";
+import { isDirty, isToolDraftDirty, saveStreamOverrides, valueEquals } from "../../lib/configUtils";
+import { saveStreamToolOverrides } from "../../lib/toolPolicySave";
 import { scopeKey } from "../../lib/scopeKey";
 import type { ConfigPageLayout } from "../../types/entities";
 import type { ConfigSurface, StreamConfigDto } from "../../types/config";
@@ -30,9 +35,15 @@ export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigP
   const initStreamDraft = useConfigStore((s) => s.initStreamDraft);
   const updateValue = useConfigStore((s) => s.updateValue);
   const setUnsaved = useConfigStore((s) => s.setUnsaved);
+  const clearStreamToolDraft = useConfigStore((s) => s.clearStreamToolDraft);
   const draft = useConfigStore((s) => s.streamDrafts[streamId]);
+  const toolDraft = useConfigStore((s) => s.streamToolDrafts[streamId]);
 
   const applyOverride = useApplyConfigOverride();
+  const { policy } = useHubs();
+  const queryClient = useQueryClient();
+  const { data: toolPolicy } = useStreamToolPolicy(streamId);
+  const [toolSaving, setToolSaving] = useState(false);
 
   // The key awaiting a revert confirmation, or null when no confirmation is open.
   const [revertingKey, setRevertingKey] = useState<string | null>(null);
@@ -46,7 +57,9 @@ export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigP
 
   // Dirty is derived, never stored: the buffer differs from the effective
   // profile. After a save the stream config refetches, so this clears itself.
-  const dirty = isDirty(draft, streamConfig?.effectiveProfile);
+  const configDirty = isDirty(draft, streamConfig?.effectiveProfile);
+  const toolDirty = isToolDraftDirty(toolDraft);
+  const dirty = configDirty || toolDirty;
   const values = draft?.values ?? {};
   const sources = draft?.source ?? {};
 
@@ -103,12 +116,28 @@ export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigP
   // success bookkeeping: the mutation refetches the stream config, against which
   // the buffer then reads clean.
   const handleSave = () => {
-    if (!draft || !streamConfig) return;
-    void Promise.allSettled(
-      saveStreamOverrides(draft, streamConfig, (params) =>
-        applyOverride.mutateAsync({ streamId, ...params }),
-      ),
-    );
+    if (configDirty && draft && streamConfig) {
+      void Promise.allSettled(
+        saveStreamOverrides(draft, streamConfig, (params) =>
+          applyOverride.mutateAsync({ streamId, ...params }),
+        ),
+      );
+    }
+    if (toolDirty && toolDraft) {
+      const instanceBase = Object.fromEntries(
+        (toolPolicy ?? []).map((tool) => [tool.toolName, tool.instancePolicyRule]),
+      );
+      setToolSaving(true);
+      void (async () => {
+        try {
+          await saveStreamToolOverrides(policy, streamId, toolDraft, instanceBase);
+          await queryClient.invalidateQueries({ queryKey: queryKeys.streamToolPolicy(streamId) });
+          clearStreamToolDraft(streamId);
+        } finally {
+          setToolSaving(false);
+        }
+      })();
+    }
   };
 
   return (
@@ -116,21 +145,28 @@ export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigP
       <ConfigHeader
         title={title}
         onSave={handleSave}
-        saving={applyOverride.isPending}
+        saving={applyOverride.isPending || toolSaving}
         dirty={dirty}
       />
-      <ConfigForm
-        surface={surface}
-        layout={layout}
-        values={values}
-        sources={sources}
-        issues={[...surface.issues]}
-        overriddenKeys={overriddenKeys}
-        onRevert={handleRevert}
-        onChange={handleChange}
-      />
+      <div className="config-page__content">
+        <StreamToolPolicySection streamId={streamId} />
 
-      <StreamToolPolicySection streamId={streamId} />
+        <section className="instance-profile-section">
+          <header className="instance-profile-header">
+            <span className="instance-profile-title">Profile</span>
+          </header>
+          <ConfigForm
+            surface={surface}
+            layout={layout}
+            values={values}
+            sources={sources}
+            issues={[...surface.issues]}
+            overriddenKeys={overriddenKeys}
+            onRevert={handleRevert}
+            onChange={handleChange}
+          />
+        </section>
+      </div>
 
       <Modal
         open={revertingKey !== null}

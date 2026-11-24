@@ -7,8 +7,10 @@ interface CollapsibleSectionProps {
   // The section's heading, printed in its band.
   title: ReactNode;
   // How many items the section holds. Stays visible while folded, so a folded
-  // section still says what is in it.
+  // section still says what is in it. When countLabel is set, the caption and
+  // the number right-align as a group at the far edge of the band.
   count?: number;
+  countLabel?: string;
   // Whether the band folds. A layout may mark a section as always open; the band
   // is the same band, without a caret and with the body always shown.
   collapsible?: boolean;
@@ -41,6 +43,7 @@ interface CollapsibleSectionProps {
 export function CollapsibleSection({
   title,
   count,
+  countLabel,
   collapsible = true,
   defaultOpen = true,
   marked = false,
@@ -58,7 +61,15 @@ export function CollapsibleSection({
       {/* The count sits beside the name it counts, not at the far edge of the
           row: it is a property of this heading, and a figure stranded across the
           width reads as belonging to something else. */}
-      {count !== undefined && <span className="section__count">{count}</span>}
+      {count !== undefined &&
+        (countLabel ? (
+          <span className="section__count-group">
+            <span className="section__count-label">{countLabel}</span>
+            <span className="section__count">{count}</span>
+          </span>
+        ) : (
+          <span className="section__count">{count}</span>
+        ))}
     </>
   );
 

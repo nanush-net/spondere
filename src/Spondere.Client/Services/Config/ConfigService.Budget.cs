@@ -9,7 +9,12 @@ namespace Spondere.Client.Services.Config;
 
 public sealed partial class ConfigService // Budget
 {
-    private const string BudgetConfigKey = "budget";
+    /// <summary>The reserved profile key for the budgets in the saved profile.</summary>
+    /// <remarks>
+    /// The budget is authored through the config surfaces and resolved from the effective profile, it is not derived from the graph.
+    /// The profile validator exempts this "budget" key so a stored budget is not report as an unknown graph input.
+    /// </remarks>
+    internal const string BudgetConfigKey = "budget";
 
     /// <summary>A channel that holds no budget, so it never exhausts.</summary>
     private static readonly BudgetChannel NoBudget = new(null, BudgetRule.Allow);
@@ -135,7 +140,7 @@ public sealed partial class ConfigService // Budget
         "allow" => BudgetRule.Allow,
         "deny" => BudgetRule.Deny,
         "hitl" => BudgetRule.Hitl,
-        "end_run" => BudgetRule.EndRun,
+        "endrun" => BudgetRule.EndRun,
         _ => throw MalformedBudget($"channel '{channelName}' names an unknown rule '{ruleName}'."),
     };
 

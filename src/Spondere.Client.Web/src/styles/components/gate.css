@@ -73,6 +73,23 @@
   width: 8rem;
 }
 
+.gate-hold__budget {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.gate-hold__budget-question {
+  margin-bottom: 0;
+  color: var(--color-text);
+}
+
+.gate-hold__budget-usage {
+  margin: 0;
+  font-size: var(--font-size-s);
+  color: var(--color-text-subtle);
+}
+
 .gate-hold__error {
   font-size: var(--font-size-s);
   color: var(--color-danger);

@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import type { Profile } from "../types/entities";
+import type { Profile, ToolPolicyRuleType } from "../types/entities";
 import type { DraftScope } from "../lib/scopeKey";
 import { valueEquals } from "../lib/configUtils";
 
@@ -23,9 +23,19 @@ export interface ConfigDraft {
   baseline: Record<string, unknown>;
 }
 
+// A per-scope buffer of tool policy edits. Mirrors ConfigDraft: the map holds only
+// the user's unsaved picks, the baseline records what the stored policy said when
+// the buffer was seeded, and a pick that equals its baseline is not a change.
+export interface ToolDraft {
+  rules: Record<string, ToolPolicyRuleType>;
+  baseline: Record<string, ToolPolicyRuleType>;
+}
+
 interface ConfigStore {
   instanceDrafts: Record<string, ConfigDraft>;
   streamDrafts: Record<string, ConfigDraft>;
+  instanceToolDrafts: Record<string, ToolDraft>;
+  streamToolDrafts: Record<string, ToolDraft>;
   // Derived unsaved signal, published by the config pages for the viewport tab
   // indicator (keyed "instance:<id>" / "stream:<id>"). Not a source of truth -
   // dirty is recomputed from the buffer against the stored profile.
@@ -33,6 +43,16 @@ interface ConfigStore {
   setUnsaved: (key: string, dirty: boolean) => void;
   initInstanceDraft: (instanceId: string, profile: Profile) => void;
   initStreamDraft: (streamId: string, profile: Profile) => void;
+  initInstanceToolDraft: (instanceId: string, rules: Record<string, ToolPolicyRuleType>) => void;
+  initStreamToolDraft: (streamId: string, rules: Record<string, ToolPolicyRuleType>) => void;
+  setToolRule: (
+    scope: DraftScope,
+    scopeId: string,
+    toolName: string,
+    rule: ToolPolicyRuleType,
+  ) => void;
+  clearInstanceToolDraft: (instanceId: string) => void;
+  clearStreamToolDraft: (streamId: string) => void;
   updateValue: (
     scope: DraftScope,
     scopeId: string,
@@ -140,11 +160,56 @@ function withBaseline(drafts: Record<string, ConfigDraft> | undefined): Record<s
   return next;
 }
 
+// Merge an incoming tool policy into an existing buffer. A tool the user picked
+// (buffer value differs from the baseline) keeps the user's pick; a tool that
+// only moved because the stored policy changed upstream adopts the new value.
+// Tools the policy no longer lists are dropped. The baseline then advances.
+function reconcileToolDraft(
+  draft: ToolDraft,
+  rules: Record<string, ToolPolicyRuleType>,
+): ToolDraft {
+  const next: Record<string, ToolPolicyRuleType> = {};
+
+  for (const [tool, rule] of Object.entries(rules)) {
+    const userEdited = tool in draft.rules && draft.rules[tool] !== draft.baseline[tool];
+    next[tool] = userEdited ? draft.rules[tool] : rule;
+  }
+
+  return { rules: next, baseline: { ...rules } };
+}
+
+function toolDraftsEqual(a: ToolDraft, b: ToolDraft): boolean {
+  return stringMapsEqual(a.rules, b.rules) && stringMapsEqual(a.baseline, b.baseline);
+}
+
+function stringMapsEqual(
+  a: Record<string, ToolPolicyRuleType>,
+  b: Record<string, ToolPolicyRuleType>,
+): boolean {
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((key) => key in b && a[key] === b[key]);
+}
+
+// Backfill the baseline for tool buffers persisted before it existed.
+function withToolBaseline(
+  drafts: Record<string, ToolDraft> | undefined,
+): Record<string, ToolDraft> {
+  if (!drafts) return {};
+  const next: Record<string, ToolDraft> = {};
+  for (const [id, draft] of Object.entries(drafts)) {
+    next[id] = draft.baseline ? draft : { ...draft, baseline: { ...draft.rules } };
+  }
+  return next;
+}
+
 export const useConfigStore = create<ConfigStore>()(
   persist(
     (set, get) => ({
       instanceDrafts: {},
       streamDrafts: {},
+      instanceToolDrafts: {},
+      streamToolDrafts: {},
       unsaved: {},
 
       // Publish the derived unsaved flag. Guarded so an unchanged value does not
@@ -177,6 +242,52 @@ export const useConfigStore = create<ConfigStore>()(
         const next = reconcileDraft(existing, profile);
         if (draftsEqual(existing, next)) return;
         set((s) => ({ streamDrafts: { ...s.streamDrafts, [streamId]: next } }));
+      },
+
+      initInstanceToolDraft: (instanceId, rules) => {
+        const existing = get().instanceToolDrafts[instanceId];
+        if (!existing) {
+          set((s) => ({ instanceToolDrafts: { ...s.instanceToolDrafts, [instanceId]: { rules: { ...rules }, baseline: { ...rules } } } }));
+          return;
+        }
+        const next = reconcileToolDraft(existing, rules);
+        if (toolDraftsEqual(existing, next)) return;
+        set((s) => ({ instanceToolDrafts: { ...s.instanceToolDrafts, [instanceId]: next } }));
+      },
+
+      initStreamToolDraft: (streamId, rules) => {
+        const existing = get().streamToolDrafts[streamId];
+        if (!existing) {
+          set((s) => ({ streamToolDrafts: { ...s.streamToolDrafts, [streamId]: { rules: { ...rules }, baseline: { ...rules } } } }));
+          return;
+        }
+        const next = reconcileToolDraft(existing, rules);
+        if (toolDraftsEqual(existing, next)) return;
+        set((s) => ({ streamToolDrafts: { ...s.streamToolDrafts, [streamId]: next } }));
+      },
+
+      setToolRule: (scope, scopeId, toolName, rule) => {
+        set((s) => {
+          if (scope === "instance") {
+            const draft = s.instanceToolDrafts[scopeId];
+            if (!draft) return s;
+            return {
+              instanceToolDrafts: {
+                ...s.instanceToolDrafts,
+                [scopeId]: { ...draft, rules: { ...draft.rules, [toolName]: rule } },
+              },
+            };
+          }
+
+          const draft = s.streamToolDrafts[scopeId];
+          if (!draft) return s;
+          return {
+            streamToolDrafts: {
+              ...s.streamToolDrafts,
+              [scopeId]: { ...draft, rules: { ...draft.rules, [toolName]: rule } },
+            },
+          };
+        });
       },
 
       updateValue: (scope, scopeId, key, value, source) => {
@@ -240,6 +351,20 @@ export const useConfigStore = create<ConfigStore>()(
           delete next[streamId];
           return { streamDrafts: next };
         }),
+
+      clearInstanceToolDraft: (instanceId) =>
+        set((s) => {
+          const next = { ...s.instanceToolDrafts };
+          delete next[instanceId];
+          return { instanceToolDrafts: next };
+        }),
+
+      clearStreamToolDraft: (streamId) =>
+        set((s) => {
+          const next = { ...s.streamToolDrafts };
+          delete next[streamId];
+          return { streamToolDrafts: next };
+        }),
     }),
     {
       name: "spondere-config",
@@ -251,6 +376,8 @@ export const useConfigStore = create<ConfigStore>()(
           ...p,
           instanceDrafts: withBaseline(p.instanceDrafts),
           streamDrafts: withBaseline(p.streamDrafts),
+          instanceToolDrafts: withToolBaseline(p.instanceToolDrafts),
+          streamToolDrafts: withToolBaseline(p.streamToolDrafts),
         };
       },
     },

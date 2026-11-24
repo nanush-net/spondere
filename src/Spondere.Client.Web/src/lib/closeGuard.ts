@@ -2,9 +2,9 @@ import { Actions, type Model, TabNode } from "flexlayout-react";
 import { useEditorStore } from "../store/editorStore";
 import { useConfigStore } from "../store/configStore";
 import { scopeKey } from "./scopeKey";
-import { buildProfile, saveStreamOverrides } from "./configUtils";
+import { buildProfile, saveStreamOverrides, isToolDraftDirty, changedStreamOverrides } from "./configUtils";
 import { TabComponents } from "../layout/tabComponents";
-import type { Profile } from "../types/entities";
+import type { Profile, ToolPolicyRuleType } from "../types/entities";
 import type { StreamConfigDto } from "../types/config";
 
 // One close path for every viewport tab. The guard resolves a tab's
@@ -32,6 +32,19 @@ export interface TabSaveActions {
     source: string;
   }) => Promise<unknown>;
   readStreamConfig: (streamId: string) => StreamConfigDto | null | undefined;
+  readStreamToolPolicy: (
+    streamId: string,
+  ) => { toolName: string; instancePolicyRule: ToolPolicyRuleType }[] | undefined;
+  writeInstanceToolRules: (
+    instanceId: string,
+    rules: { toolName: string; policyRule: ToolPolicyRuleType }[],
+  ) => Promise<unknown>;
+  writeStreamToolPolicyOverride: (
+    streamId: string,
+    toolName: string,
+    restriction: ToolPolicyRuleType | null,
+  ) => Promise<unknown>;
+  invalidateToolPolicy: (scope: "instance" | "stream", id: string) => void;
 }
 
 // Resolve a tab to its close target from the tab's component and config. Null
@@ -62,9 +75,15 @@ export function isTargetDirty(target: TabCloseTarget): boolean {
     case "archetype":
       return useEditorStore.getState().editors[target.editorKey]?.isDirty ?? false;
     case "instance-config":
-      return useConfigStore.getState().unsaved[scopeKey("instance", target.instanceId)] ?? false;
+      return (
+        (useConfigStore.getState().unsaved[scopeKey("instance", target.instanceId)] ?? false) ||
+        isToolDraftDirty(useConfigStore.getState().instanceToolDrafts[target.instanceId])
+      );
     case "stream-config":
-      return useConfigStore.getState().unsaved[scopeKey("stream", target.streamId)] ?? false;
+      return (
+        (useConfigStore.getState().unsaved[scopeKey("stream", target.streamId)] ?? false) ||
+        isToolDraftDirty(useConfigStore.getState().streamToolDrafts[target.streamId])
+      );
   }
 }
 
@@ -87,17 +106,43 @@ export async function saveTarget(
           profile: buildProfile(draft),
         });
       }
+      const toolDraft = useConfigStore.getState().instanceToolDrafts[target.instanceId];
+      if (toolDraft && isToolDraftDirty(toolDraft)) {
+        await actions.writeInstanceToolRules(
+          target.instanceId,
+          Object.entries(toolDraft.rules).map(([toolName, policyRule]) => ({ toolName, policyRule })),
+        );
+        useConfigStore.getState().clearInstanceToolDraft(target.instanceId);
+        actions.invalidateToolPolicy("instance", target.instanceId);
+      }
       return;
     }
     case "stream-config": {
       const draft = useConfigStore.getState().streamDrafts[target.streamId];
       const streamConfig = actions.readStreamConfig(target.streamId);
-      if (!draft || !streamConfig) return;
-      await Promise.allSettled(
-        saveStreamOverrides(draft, streamConfig, (params) =>
-          actions.applyOverride({ streamId: target.streamId, ...params }),
-        ),
-      );
+      if (draft && streamConfig) {
+        await Promise.allSettled(
+          saveStreamOverrides(draft, streamConfig, (params) =>
+            actions.applyOverride({ streamId: target.streamId, ...params }),
+          ),
+        );
+      }
+      const toolDraft = useConfigStore.getState().streamToolDrafts[target.streamId];
+      if (toolDraft && isToolDraftDirty(toolDraft)) {
+        const base = Object.fromEntries(
+          (actions.readStreamToolPolicy(target.streamId) ?? []).map((tool) => [
+            tool.toolName,
+            tool.instancePolicyRule,
+          ]),
+        );
+        await Promise.allSettled(
+          changedStreamOverrides(toolDraft, base).map(({ toolName, restriction }) =>
+            actions.writeStreamToolPolicyOverride(target.streamId, toolName, restriction),
+          ),
+        );
+        useConfigStore.getState().clearStreamToolDraft(target.streamId);
+        actions.invalidateToolPolicy("stream", target.streamId);
+      }
       return;
     }
   }
@@ -115,9 +160,11 @@ export function performTabClose(model: Model, tabId: string, target: TabCloseTar
       return;
     case "instance-config":
       useConfigStore.getState().clearInstanceDraft(target.instanceId);
+      useConfigStore.getState().clearInstanceToolDraft(target.instanceId);
       return;
     case "stream-config":
       useConfigStore.getState().clearStreamDraft(target.streamId);
+      useConfigStore.getState().clearStreamToolDraft(target.streamId);
       return;
   }
 }

@@ -14,21 +14,23 @@ internal sealed class GateEvaluatorResult
     /// <param name="resourceType">Resource type the evaluator owns.</param>
     /// <param name="outcome">Outcome the pipeline reached; the strictest of its stages.</param>
     /// <param name="reason">Human-readable reason for the outcome.</param>
-    /// <param name="consumed">True when the consume stage stamped a budget unit at arrival.</param>
     /// <param name="pathEnvelope">The compiled path envelope on a Path-resource permit, or null.</param>
     /// <param name="holdType">The type of hold: budget or supervision</param>
+    /// <param name="budget">The budget usage for a budget-exhaustion hold, or null otherwise.</param>
     internal GateEvaluatorResult(
         string resourceType,
         GateEvaluatorOutcome outcome,
         string reason,
         GatePathEnvelope? pathEnvelope = null,
-        GateHoldType? holdType = null)
+        GateHoldType? holdType = null,
+        GateBudgetHold? budget = null)
     {
         ResourceType = resourceType;
         Outcome = outcome;
         Reason = reason;
         PathEnvelope = pathEnvelope;
         HoldType = holdType;
+        Budget = budget;
     }
 
     /// <summary>Resource type the evaluator owns.</summary>
@@ -46,6 +48,9 @@ internal sealed class GateEvaluatorResult
     /// <summary>The kind of hold, when the outcome is Hold; null otherwise.</summary>
     internal GateHoldType? HoldType { get; }
 
+    /// <summary>The budget usage for a budget-exhaustion hold, or null otherwise.</summary>
+    internal GateBudgetHold? Budget { get; }
+
     public static GateEvaluatorResult Permit(string resourceType, string reason, GatePathEnvelope? envelope = null) => new(
         resourceType,
         GateEvaluatorOutcome.Permit,
@@ -62,9 +67,10 @@ internal sealed class GateEvaluatorResult
         GateEvaluatorOutcome.EndRun,
         reason);
 
-    public static GateEvaluatorResult Hold(string resourceType, string reason, GateHoldType holdType) => new(
+    public static GateEvaluatorResult Hold(string resourceType, string reason, GateHoldType holdType, GateBudgetHold? budget = null) => new(
         resourceType,
         GateEvaluatorOutcome.Hold,
         reason,
-        holdType: holdType);
+        holdType: holdType,
+        budget: budget);
 }

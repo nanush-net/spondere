@@ -21,6 +21,7 @@ import {
   replaceRule,
   withSubfolders,
   ancestorPaths,
+  isStrictlyUnder,
   type AccessLevel,
   type Axis,
   type DeclinePrompt,
@@ -87,19 +88,22 @@ export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) 
     await fetchListing(path);
   };
 
-  // Expanding everything means every folder at every depth, including folders that
-  // are only discovered by listing their parent. Fetch listings depth-first and
-  // accumulate the full path set before committing the expanded state.
+  // Expanding to the rules means opening every folder that has a ruled path under
+  // it, and nothing else. Folders without a rule below them stay folded, so the
+  // reveal stays cheap no matter how large the browsed tree is.
   const setAllExpanded = (value: boolean) => {
     if (!value) {
       setExpanded({});
       return;
     }
 
+    const rulePaths = rules.map((rule) => rule.path);
+    const holdsRule = (path: string) => rulePaths.some((rulePath) => isStrictlyUnder(rulePath, path));
+
     const open: Record<string, boolean> = {};
     const walk = async (rows: TreeRow[]) => {
       for (const row of rows) {
-        if (!row.isDirectory) continue;
+        if (!row.isDirectory || !holdsRule(row.path)) continue;
         open[row.path] = true;
         const listing = await fetchListing(row.path);
         if (listing === null) continue;
@@ -200,7 +204,7 @@ export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) 
         <div className="fs-access-toolbar">
           <AddCard label="Add Root Path" onClick={() => void requestRootPath()} />
           <div className="fs-access-toolbar-actions">
-            <Tooltip content="Expand every folder in the tree">
+            <Tooltip content="Expand the folders that hold ruled paths">
               <button type="button" className="fs-access-tool" onClick={() => setAllExpanded(true)}>
                 <ChevronsUpDown size={13} />
                 <span>Expand all</span>

@@ -20,6 +20,15 @@ export interface GateHoldArgument {
   isTrigger: boolean;
 }
 
+// Usage of the budget channel that tripped a budget-exhaustion hold.
+// isTotal true means the total tool-call channel tripped; false means a
+// per-tool channel tripped.
+export interface GateBudgetHold {
+  isTotal: boolean;
+  count: number;
+  limit: number;
+}
+
 export interface GateHold {
   // Correlation id for the resolution; also the key GateHoldResolved carries.
   requestId: string;
@@ -30,4 +39,6 @@ export interface GateHold {
   triggerAction: string | null;
   triggerResource: string | null;
   arguments: GateHoldArgument[];
+  // Set only on budget-exhaustion holds.
+  budget: GateBudgetHold | null;
 }

@@ -92,6 +92,24 @@
   flex: none;
 }
 
+/* When a section passes a count label, the caption and the number right-align as
+   a pair at the far edge of the band instead of following the name. */
+.section__count-group {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+  margin-left: auto;
+  padding-right: var(--space-m);
+  flex: none;
+}
+
+.section__count-label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  letter-spacing: var(--letter-spacing-s);
+  color: var(--color-text-subtle);
+}
+
 /* The body sits one step in from its own band, so a section's contents read as
    belonging to the heading above them. A nested section indents again, so depth
    accumulates from the left edge - which is why a sub-section needs no rule of its

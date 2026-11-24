@@ -60,6 +60,10 @@ internal sealed class ProfileValidator
 
         foreach (string profileKey in profile.Values.Keys)
         {
+            // The budget key is reserved config, not a graph input.
+            if (profileKey == Services.Config.ConfigService.BudgetConfigKey)
+                continue;
+
             if (!inputsByKey.TryGetValue(profileKey, out ConfigInput? input))
             {
                 issues.Add(new ConfigIssue(

@@ -309,28 +309,8 @@
 .tool-policy {
   display: flex;
   flex-direction: column;
+  gap: var(--space-s);
   margin-top: var(--space-s);
-  border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-s);
-  overflow: hidden;
-}
-
-.tool-policy-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--space-m);
-  min-height: 1.9rem;
-  padding: var(--space-xs) var(--space-s) var(--space-xs) var(--space-m);
-  border-bottom: 1px solid var(--color-hairline);
-}
-
-.tool-policy-row:last-child {
-  border-bottom: 0;
-}
-
-.tool-policy-row:hover {
-  background: var(--color-bg-1);
 }
 
 .tool-policy-text {
@@ -359,5 +339,113 @@
   width: 5.4rem;
   flex: none;
 }
+
+/* Tool policy row: two lines. Line 1 carries the tool name, description, and
+   the Tool Access select; line 2 carries the budget controls in one line.
+   Rows are spaced apart so each tool reads as its own block. */
+.tool-policy-row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-xs);
+  padding: var(--space-s);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+}
+
+.tool-policy-line1 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+}
+
+.tool-policy-line2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  padding: var(--space-xs) 0 0 var(--space-m);
+  border-top: 1px solid var(--color-hairline);
+}
+
+/* The total-budget row sits above the tool rows with a gap below it. */
+.tool-budget-total {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  margin: var(--space-xs);
+  padding: var(--space-s);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  background: var(--color-bg-1);
+}
+
+.tool-access {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex: none;
+  margin-left: auto;
+}
+
+.tool-access-label,
+.tool-budget-label,
+.budget-label {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  cursor: help;
+}
+
+/* The three budget controls, inline: label then control. */
+.budget-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+}
+
+.budget-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  cursor: default;
+}
+
+.budget-checkbox {
+  width: 13px;
+  height: 13px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+  margin: 0;
+}
+
+.budget-number {
+  width: 4.5rem;
+  padding: 0 var(--space-xxs);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  background: var(--color-bg-2);
+  color: var(--color-text);
+}
+
+.budget-number:focus {
+  outline: none;
+  border-color: var(--color-info);
+}
+
+/* Unset controls read muted and inert, so an unchecked channel does not look
+   like a live one. */
+.budget-number:disabled,
+.budget-rule-select:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.budget-rule-select {
+  width: 5.4rem;
+}
+
 
 

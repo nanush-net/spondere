@@ -9,6 +9,7 @@ namespace Spondere.Abstractions.Gate;
 /// <param name="TriggerAction">Humanized action that triggered the hold ("Read", "Write"), or null.</param>
 /// <param name="TriggerResource">Resource type that triggered the hold ("Path"), or null.</param>
 /// <param name="Arguments">Every argument the agent sent, with humanized labels and the trigger marked.</param>
+/// <param name="Budget">Budget usage for a budget-exhaustion hold; null for other hold kinds.</param>
 public sealed record GateHoldPayload(
     Guid RequestId,
     string StreamId,
@@ -17,7 +18,8 @@ public sealed record GateHoldPayload(
     string? Reason,
     string? TriggerAction,
     string? TriggerResource,
-    IReadOnlyList<GateHoldArgument> Arguments);
+    IReadOnlyList<GateHoldArgument> Arguments,
+    GateBudgetHold? Budget = null);
 
 /// <summary>One argument in a hold payload, ready for the UI to render.</summary>
 /// <param name="Label">Humanized parameter name ("Start Line", "Path").</param>
@@ -27,3 +29,12 @@ public sealed record GateHoldArgument(
     string Label,
     string Value,
     bool IsTrigger);
+
+/// <summary>Usage of the budget channel that tripped a budget-exhaustion hold.</summary>
+/// <param name="IsTotal">True when the total tool-call channel tripped; false when a per-tool channel tripped.</param>
+/// <param name="Count">Units consumed so far, including granted units.</param>
+/// <param name="Limit">Configured limit of the channel.</param>
+public sealed record GateBudgetHold(
+    bool IsTotal,
+    int Count,
+    int Limit);

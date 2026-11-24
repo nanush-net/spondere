@@ -98,17 +98,35 @@ export function GateHoldModal({ streamId }: { streamId: string }) {
     <Modal
       open
       onClose={() => undefined}
-      title="Approval required"
+      title={isBudgetHold ? "Budget Exhausted" : "Approval required"}
       titleClassName="gate-hold__title"
       buttons={buttons}
       wide
     >
       <div className="gate-hold">
-        <p className="modal-message gate-hold__tool">
-          {hold.toolDisplayName}
-          {hold.triggerAction ? ` - ${hold.triggerAction}` : ""}
-          {hold.triggerResource ? ` (${hold.triggerResource})` : ""}
-        </p>
+        {isBudgetHold && hold.budget ? (
+          <div className="gate-hold__budget">
+            <p className="modal-message gate-hold__budget-question">
+              {hold.budget.isTotal ? (
+                "The total tool call budget has been exhausted. Would you like to grant additional budget?"
+              ) : (
+                <>
+                  The tool <strong>{hold.toolDisplayName}</strong> budget has been exhausted. Would you like to grant
+                  additional budget?
+                </>
+              )}
+            </p>
+            <p className="gate-hold__budget-usage">
+              {hold.budget.count} of {hold.budget.limit} calls used
+            </p>
+          </div>
+        ) : (
+          <p className="modal-message gate-hold__tool">
+            {hold.toolDisplayName}
+            {hold.triggerAction ? ` - ${hold.triggerAction}` : ""}
+            {hold.triggerResource ? ` (${hold.triggerResource})` : ""}
+          </p>
+        )}
 
         {hold.arguments.length > 0 && (
           <div className="gate-hold__args">
