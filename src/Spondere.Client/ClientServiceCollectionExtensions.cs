@@ -393,7 +393,8 @@ internal static class ClientServiceCollectionExtensions
             new HttpClient(),
             sp.GetRequiredService<IInferenceAdapterRegistry>(),
             sp.GetRequiredService<ProtectedSecretStore>(),
-            sp.GetRequiredService<ILogger<InferenceDispatcher>>()));
+            sp.GetRequiredService<ILogger<InferenceDispatcher>>(),
+            sp.GetRequiredService<ClientDataLayout>().DumpsRoot));
 
         // The server dispatcher reaches the server over the same connection the transport does, pin included: a
         // credential-bearing call is the last one that should trust a certificate on its own terms.

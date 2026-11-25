@@ -35,4 +35,8 @@ public enum Widget
     /// surface with no graph in reach, such as an instance profile, enters the name as text.
     /// </remarks>
     VariableName,
+
+    /// <summary>A picker over a fixed list of string values.</summary>
+    /// <remarks>The field's <see cref="EmbeddedField.SelectOptions"/> names the values. The stored value is one of them.</remarks>
+    Select,
 }

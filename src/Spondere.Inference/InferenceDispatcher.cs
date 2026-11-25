@@ -22,24 +22,28 @@ public sealed class InferenceDispatcher : IInferenceDispatcher
     private readonly IInferenceAdapterRegistry _adapters;
     private readonly ISecretStore _secrets;
     private readonly ILogger<InferenceDispatcher> _logger;
+    private readonly string _dumpsDirectory;
 
-    private readonly bool _dumpRequestBodyJson = false;
+    private readonly bool _dumpRequestBodyJson = true;
 
     /// <summary>Creates a dispatcher.</summary>
     /// <param name="httpClient">Transport for the provider call. Shared across every endpoint on the host.</param>
     /// <param name="adapters">Registry resolving an adapter by the key an endpoint entry names.</param>
     /// <param name="secrets">Credential store for the endpoint being dispatched to.</param>
     /// <param name="logger">Logger for dispatch diagnostics.</param>
+    /// <param name="dumpsDirectory">Directory the request-body dump is written to. Created on first use.</param>
     public InferenceDispatcher(
         HttpClient httpClient,
         IInferenceAdapterRegistry adapters,
         ISecretStore secrets,
-        ILogger<InferenceDispatcher> logger)
+        ILogger<InferenceDispatcher> logger,
+        string dumpsDirectory)
     {
         _httpClient = httpClient;
         _adapters = adapters;
         _secrets = secrets;
         _logger = logger;
+        _dumpsDirectory = dumpsDirectory;
     }
 
     /// <summary>Invokes inference and returns the structured result.</summary>
@@ -97,7 +101,7 @@ public sealed class InferenceDispatcher : IInferenceDispatcher
         return await adapter.ParseStreamingResponseAsync(reader, contentStream, cancellationToken);
     }
 
-    /// <summary>Writes the serialized request body next to the server log for inspection.</summary>
+    /// <summary>Writes the serialized request body into the configured dumps directory for inspection.</summary>
     /// <remarks>
     /// Debug aid: one file per dispatch, timestamped and tagged with the provider model id, so a turn can be
     /// matched to the body that produced it. A write failure is swallowed because a diagnostic must never
@@ -109,9 +113,11 @@ public sealed class InferenceDispatcher : IInferenceDispatcher
     {
         try
         {
+            Directory.CreateDirectory(_dumpsDirectory);
+
             string safeModel = string.Concat(providerModelId.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
             string path = Path.Combine(
-                "path/to/dump/",
+                _dumpsDirectory,
                 $"request-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss-fff}-{safeModel}.json");
 
             File.WriteAllText(path, requestBody);

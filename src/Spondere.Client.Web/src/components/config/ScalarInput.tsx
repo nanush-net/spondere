@@ -7,6 +7,8 @@ interface ScalarInputProps {
   widget: string;
   value: unknown;
   onChange: (value: unknown) => void;
+  options?: string[] | null;
+  disabled?: boolean;
 }
 
 // One member of a type's embedded value. The member declares its widget, so this
@@ -17,24 +19,27 @@ interface ScalarInputProps {
 // Clearing a field emits undefined rather than an empty value: a member the author
 // cleared is absent from the stored value, which is how the resolver reads it as
 // unset. An empty string or a zero would be a value the author never chose.
-export function ScalarInput({ widget, value, onChange }: ScalarInputProps) {
+export function ScalarInput({ widget, value, onChange, options, disabled }: ScalarInputProps) {
   switch (widget) {
     case "CheckBox":
-      return <CheckBoxMember value={value} onChange={onChange} />;
+      return <CheckBoxMember value={value} onChange={onChange} disabled={disabled} />;
     case "IntField":
-      return <NumberMember value={value} step="1" onChange={onChange} />;
+      return <NumberMember value={value} step="1" onChange={onChange} disabled={disabled} />;
     case "FloatField":
-      return <NumberMember value={value} step="0.1" onChange={onChange} />;
+      return <NumberMember value={value} step="0.1" onChange={onChange} disabled={disabled} />;
     case "MdBox":
-      return <MarkdownMember value={value} onChange={onChange} />;
+      return <MarkdownMember value={value} onChange={onChange} disabled={disabled} />;
     case "VariableName":
       return <VariableNameInput value={value} onChange={onChange} />;
+    case "Select":
+      return <SelectMember value={value} options={options ?? []} onChange={onChange} disabled={disabled} />;
     default:
       return (
         <textarea
           className="text-input"
           rows={3}
           value={readText(value)}
+          disabled={disabled}
           onChange={(event) => onChange(clearedOr(event.target.value))}
         />
       );
@@ -44,15 +49,21 @@ export function ScalarInput({ widget, value, onChange }: ScalarInputProps) {
 interface MemberProps {
   value: unknown;
   onChange: (value: unknown) => void;
+  disabled?: boolean;
 }
 
 // A checkbox member. Its value is the boolean itself, not a wrapper.
-function CheckBoxMember({ value, onChange }: MemberProps) {
+function CheckBoxMember({ value, onChange, disabled }: MemberProps) {
   const checked = typeof value === "boolean" ? value : false;
 
   return (
     <label className="checkbox-input">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
       <span className="checkbox-input-label">{checked ? "true" : "false"}</span>
     </label>
   );
@@ -65,18 +76,46 @@ interface NumberMemberProps extends MemberProps {
 // A single-number member. An empty input clears the member, so the value reads as
 // unset instead of as zero - a zero is a number the author never entered, and for
 // a bound like a loop's maximum it would be a bound of zero.
-function NumberMember({ value, step, onChange }: NumberMemberProps) {
+function NumberMember({ value, step, onChange, disabled }: NumberMemberProps) {
   return (
     <input
       type="number"
       step={step}
       className="number-field-input"
       value={typeof value === "number" ? String(value) : ""}
+      disabled={disabled}
       onChange={(event) => {
         const raw = event.target.value;
         onChange(raw.trim().length === 0 ? undefined : Number(raw));
       }}
     />
+  );
+}
+
+interface SelectMemberProps extends MemberProps {
+  options: string[];
+}
+
+// A fixed-choice member. The options come from the field declaration; the stored
+// value is one of them. With no value yet, a placeholder row stands in until the
+// author picks one.
+function SelectMember({ value, options, onChange, disabled }: SelectMemberProps) {
+  const current = typeof value === "string" ? value : "";
+
+  return (
+    <select
+      className="select-input"
+      value={current}
+      disabled={disabled}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      {current === "" && <option value="">Select…</option>}
+      {options.map((option) => (
+        <option key={option} value={option}>
+          {option}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -86,7 +125,7 @@ function NumberMember({ value, step, onChange }: NumberMemberProps) {
 // this is the only widget with two modes. Owning it here means a compound type can
 // carry a markdown member without the surface growing a field-level toggle that
 // would mean nothing for the type's other members.
-function MarkdownMember({ value, onChange }: MemberProps) {
+function MarkdownMember({ value, onChange, disabled }: MemberProps) {
   const [editing, setEditing] = useState(false);
   const text = readText(value);
 
@@ -96,6 +135,7 @@ function MarkdownMember({ value, onChange }: MemberProps) {
         <Button
           size="s"
           variant="ghost"
+          disabled={disabled}
           onClick={() => setEditing((current) => !current)}
         >
           {editing ? "Done" : "Edit"}
@@ -108,6 +148,7 @@ function MarkdownMember({ value, onChange }: MemberProps) {
           rows={6}
           autoFocus
           value={text}
+          disabled={disabled}
           onChange={(event) => onChange(clearedOr(event.target.value))}
         />
       ) : (

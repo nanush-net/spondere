@@ -223,3 +223,62 @@
   outline: none;
   border-color: var(--color-hairline-strong);
 }
+
+.number-field-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* A fixed-choice member. */
+.select-input {
+  padding: var(--space-xs) var(--space-s);
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+}
+
+.select-input:focus {
+  outline: none;
+  border-color: var(--color-hairline-strong);
+}
+
+.select-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Enable toggle for an optional member, sitting at the far edge of its label row. */
+.optional-member__enable {
+  accent-color: var(--color-primary);
+}
+
+/* Tri-state control for an optional boolean member: unset / off / on. */
+.tri-state-toggle {
+  display: inline-flex;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+}
+
+.tri-state-toggle__option {
+  padding: var(--space-xs) var(--space-s);
+  background: var(--color-bg-2);
+  border: none;
+  border-right: 1px solid var(--color-hairline);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  color: var(--color-text-subtle);
+  cursor: pointer;
+}
+
+.tri-state-toggle__option:last-child {
+  border-right: none;
+}
+
+.tri-state-toggle__option--active {
+  background: var(--color-primary-wash);
+  color: var(--color-primary-bright);
+}

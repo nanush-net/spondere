@@ -76,6 +76,21 @@ public sealed class OpenAIAdapter : IInferenceAdapter
 
             if (parameters.MaxTokens is { } maxTokens)
                 root["max_tokens"] = maxTokens;
+
+            if (parameters.TopP is { } topP)
+                root["top_p"] = topP;
+
+            if (parameters.TopK is { } topK)
+                root["top_k"] = topK;
+
+            if (parameters.PresencePenalty is { } presencePenalty)
+                root["presence_penalty"] = presencePenalty;
+
+            if (parameters.FrequencyPenalty is { } frequencyPenalty)
+                root["frequency_penalty"] = frequencyPenalty;
+
+            if (parameters.Thinking is { } thinking)
+                root["reasoning_effort"] = ThinkingEffort(thinking);
         }
 
         if (request.Tools is { } tools && tools.Count > 0)
@@ -94,6 +109,17 @@ public sealed class OpenAIAdapter : IInferenceAdapter
 
         return root.ToJsonString(JsonOptions);
     }
+
+    /// <summary>Maps the canonical reasoning level onto the provider's effort values. Max is sent as high, the highest level the provider honors.</summary>
+    private static string ThinkingEffort(ThinkingLevel thinking) => thinking switch
+    {
+        ThinkingLevel.None => "none",
+        ThinkingLevel.Low => "low",
+        ThinkingLevel.Medium => "medium",
+        ThinkingLevel.High => "high",
+        ThinkingLevel.Max => "max",
+        _ => throw new ArgumentOutOfRangeException(nameof(thinking), thinking, "Unknown thinking level."),
+    };
 
     /// <summary>Builds the message sequence: the leading system message, then each run's items in sequence order.</summary>
     /// <remarks>Runs are the turn boundary; items stay flat within a run.</remarks>

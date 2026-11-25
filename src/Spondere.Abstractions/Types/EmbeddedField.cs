@@ -19,4 +19,15 @@ public sealed record EmbeddedField
 
     /// <summary>How the member's value is entered.</summary>
     public required Widget Widget { get; init; }
+
+    /// <summary>Whether the member may be left unset.</summary>
+    /// <remarks>
+    /// An unset member is absent from the stored value, and the resolver reads it as the provider's choice.
+    /// Declared next to the widget so a surface can render an enable affordance without knowing the type.
+    /// </remarks>
+    public bool Optional { get; init; }
+
+    /// <summary>The values a <see cref="Widget.Select"/> member offers, in display order.</summary>
+    /// <value>Null unless the widget is <see cref="Widget.Select"/>. The stored value is one of these strings.</value>
+    public IReadOnlyList<string>? SelectOptions { get; init; }
 }

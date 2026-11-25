@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Spondere.Abstractions.Types;
 using Spondere.Client.Services.Pools;
 using Spondere.Core.Config;
@@ -89,7 +90,8 @@ internal sealed class ConfigValuesResolver
 
     private static readonly JsonSerializerOptions s_wireOptions = new()
     {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        Converters = { new JsonStringEnumConverter() }
     };
 
     /// <summary>Deserializes a profile entry's stored value to the input's graph type.</summary>

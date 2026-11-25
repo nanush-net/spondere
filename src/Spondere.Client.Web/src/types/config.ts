@@ -22,8 +22,12 @@ export interface TypeDefinitionDto {
 // the browser never derives it.
 export interface EmbeddedFieldDto {
   key: string;
-  // "TextBox" | "MdBox" | "CheckBox" | "IntField" | "FloatField" | "VariableName"
+  // "TextBox" | "MdBox" | "CheckBox" | "IntField" | "FloatField" | "VariableName" | "Select"
   widget: string;
+  // A member the author may leave unset. Unset means the key is absent from the stored value.
+  optional: boolean;
+  // The values a "Select" member offers, in display order.
+  selectOptions?: string[] | null;
 }
 
 // --- Config surface (ConfigHub.GetConfigSurface) ---

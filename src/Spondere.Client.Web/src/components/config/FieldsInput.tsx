@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { ScalarInput } from "./ScalarInput";
 import { LabeledField } from "./LabeledField";
+import { TriStateToggle } from "./TriStateToggle";
 import { humanizeName } from "../../lib/humanize";
 import type { EmbeddedFieldDto } from "../../types/config";
 
@@ -26,6 +28,11 @@ interface FieldsInputProps {
 // every member is empty the whole value is undefined - the value is absent, not an
 // empty record, because an empty record would deserialize to a record of defaults
 // and read as an author's choice.
+//
+// An optional member renders with an enable toggle at the far edge of its label
+// row, where the node inspector puts a field's badges. Unchecking it deletes the
+// key, so the provider decides. A boolean optional renders as a single tri-state
+// control (unset / off / on) instead of a toggle next to a checkbox.
 export function FieldsInput({ fields, value, onChange }: FieldsInputProps) {
   const record = readRecord(value);
   const labelled = fields.length > 1;
@@ -45,18 +52,100 @@ export function FieldsInput({ fields, value, onChange }: FieldsInputProps) {
         // edit toggle), and a button inside a label is both invalid markup and a
         // click that also activates the label. The checkbox member wraps its own
         // input in a label, so it stays clickable.
-        <LabeledField
+        <MemberField
           key={field.key}
+          field={field}
           label={labelled ? humanizeName(field.key) : undefined}
-        >
-          <ScalarInput
-            widget={field.widget}
-            value={record[field.key]}
-            onChange={(memberValue) => update(field.key, memberValue)}
-          />
-        </LabeledField>
+          value={record[field.key]}
+          present={field.key in record}
+          onChange={(memberValue) => update(field.key, memberValue)}
+        />
       ))}
     </div>
+  );
+}
+
+interface MemberFieldProps {
+  field: EmbeddedFieldDto;
+  label?: string;
+  value: unknown;
+  present: boolean;
+  onChange: (value: unknown) => void;
+}
+
+// One member: its label row and its control. An optional non-boolean member carries
+// its enable checkbox at the far edge of the label row; everything else renders the
+// control alone.
+//
+// Presence of the key is the source of truth for "enabled", but a member can be
+// enabled before it holds a value (there is no neutral value for a number), so the
+// toggle keeps a local enabled state that resyncs whenever the key appears or
+// disappears.
+function MemberField({ field, label, value, present, onChange }: MemberFieldProps) {
+  const [enabled, setEnabled] = useState(present);
+
+  useEffect(() => {
+    setEnabled(present);
+  }, [present]);
+
+  if (field.optional && field.widget === "CheckBox") {
+    return (
+      <LabeledField label={label}>
+        <TriStateToggle
+          value={typeof value === "boolean" ? value : undefined}
+          onChange={onChange}
+        />
+      </LabeledField>
+    );
+  }
+
+  if (!field.optional) {
+    return (
+      <LabeledField label={label}>
+        <ScalarInput
+          widget={field.widget}
+          value={value}
+          options={field.selectOptions}
+          onChange={onChange}
+        />
+      </LabeledField>
+    );
+  }
+
+  const shown = present || enabled;
+
+  const toggle = (checked: boolean) => {
+    setEnabled(checked);
+    if (!checked) {
+      onChange(undefined);
+      return;
+    }
+    if (field.widget === "Select" && field.selectOptions?.length) {
+      onChange(field.selectOptions[0]);
+    }
+  };
+
+  return (
+    <LabeledField
+      label={label}
+      accessory={
+        <input
+          type="checkbox"
+          className="optional-member__enable"
+          checked={shown}
+          aria-label="Enable member"
+          onChange={(event) => toggle(event.target.checked)}
+        />
+      }
+    >
+      <ScalarInput
+        widget={field.widget}
+        value={value}
+        options={field.selectOptions}
+        disabled={!shown}
+        onChange={onChange}
+      />
+    </LabeledField>
   );
 }
 

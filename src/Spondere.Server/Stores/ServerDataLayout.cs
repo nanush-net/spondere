@@ -30,6 +30,7 @@ internal sealed class ServerDataLayout
     private const string PairingTokensFileName = "pairing-tokens.json";
     private const string SequenceCursorFileName = "seq.cursor";
     private const string ArchiveFolderName = "archive";
+    private const string DumpsFolderName = "dumps";
 
     private readonly string _root;
 
@@ -101,6 +102,9 @@ internal sealed class ServerDataLayout
     /// <param name="userId">Id of the user.</param>
     /// <returns>The user's project directory. Never null.</returns>
     internal string ProjectsRoot(string userId) => Path.Combine(UserRoot(userId), ProjectsFolderName);
+
+    /// <summary>Directory holding diagnostic request-body dumps.</summary>
+    internal string DumpsRoot => Path.Combine(_root, DumpsFolderName);
 
     /// <summary>Gets the root of the archive.</summary>
     /// <remarks>

@@ -68,7 +68,7 @@ public sealed class ConfigHub : Hub
         definition.SupportsEmbedded,
         definition.IsGraphOnly,
         definition.Fields
-            .Select(field => new EmbeddedFieldDto(ToStorageKey(field.Name), field.Widget.ToString()))
+            .Select(field => new EmbeddedFieldDto(ToStorageKey(field.Name), field.Widget.ToString(), field.Optional, field.SelectOptions))
             .ToList());
 
     /// <summary>Converts a declared member name to the key its value is stored under.</summary>

@@ -112,7 +112,8 @@ builder.Services.AddSingleton(sp => new InferenceDispatcher(
     new HttpClient(),
     sp.GetRequiredService<IInferenceAdapterRegistry>(),
     sp.GetRequiredService<ISecretStore>(),
-    sp.GetRequiredService<ILogger<InferenceDispatcher>>()));
+    sp.GetRequiredService<ILogger<InferenceDispatcher>>(),
+    folderLayout.DumpsRoot));
 
 // The listener's certificate comes from the data root, so it is configured here rather than in
 // the settings file, which cannot name a path that varies per installation.

@@ -44,9 +44,13 @@ public sealed record TypeDefinitionDto(
 /// <summary>One member of a type's embedded value on the wire.</summary>
 /// <param name="Key">The member's storage key, already in the wire's naming form.</param>
 /// <param name="Widget">How the member's value is entered.</param>
+/// <param name="Optional">Whether the member may be left unset.</param>
+/// <param name="SelectOptions">The values a select member offers, in display order. Null unless the widget is Select.</param>
 public sealed record EmbeddedFieldDto(
     string Key,
-    string Widget);
+    string Widget,
+    bool Optional,
+    IReadOnlyList<string>? SelectOptions);
 
 /// <summary>A graph's config surface on the wire.</summary>
 public sealed record ConfigSurfaceDto(
