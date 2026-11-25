@@ -24,7 +24,7 @@ public sealed class InferenceDispatcher : IInferenceDispatcher
     private readonly ILogger<InferenceDispatcher> _logger;
     private readonly string _dumpsDirectory;
 
-    private readonly bool _dumpRequestBodyJson = true;
+    private readonly bool _dumpRequestBodyJson = false;
 
     /// <summary>Creates a dispatcher.</summary>
     /// <param name="httpClient">Transport for the provider call. Shared across every endpoint on the host.</param>
