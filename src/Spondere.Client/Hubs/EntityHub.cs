@@ -99,11 +99,11 @@ public sealed class EntityHub : Hub
     public Task<Project?> GetProject(string projectId)
         => _entityService.GetProjectAsync(projectId, Context.ConnectionAborted);
 
-    /// <summary>Creates a project with no directives, no blackboard, and no knowledge base slots.</summary>
+    /// <summary>Creates a project.</summary>
     public Task<Project> CreateProject(string name)
-        => _entityService.CreateProjectAsync(name, [], string.Empty, [], Context.ConnectionAborted);
+        => _entityService.CreateProjectAsync(name, Context.ConnectionAborted);
 
-    /// <summary>Renames a project, preserving every other field.</summary>
+    /// <summary>Renames a project.</summary>
     public async Task<Project?> RenameProject(string projectId, string name)
     {
         Project? existing = await _entityService.GetProjectAsync(projectId, Context.ConnectionAborted);
@@ -111,21 +111,10 @@ public sealed class EntityHub : Hub
         if (existing is null)
             return null;
 
-        Project renamed = new(
-            existing.Id, name, existing.Directives, existing.BlackboardPath, existing.KnowledgeBaseSlots);
+        Project renamed = new(existing.Id, name);
 
         return await _entityService.UpdateProjectAsync(renamed, Context.ConnectionAborted);
     }
-
-    /// <summary>Replaces a project's directives, preserving every other field.</summary>
-    public Task<Project?> UpdateProjectDirectives(string projectId, IReadOnlyList<Directive> directives)
-        => UpdateProjectAsync(projectId, project => new Project(
-            project.Id, project.Name, directives, project.BlackboardPath, project.KnowledgeBaseSlots));
-
-    /// <summary>Sets a project's blackboard path, preserving every other field.</summary>
-    public Task<Project?> UpdateProjectBlackboardPath(string projectId, string blackboardPath)
-        => UpdateProjectAsync(projectId, project => new Project(
-            project.Id, project.Name, project.Directives, blackboardPath, project.KnowledgeBaseSlots));
 
     /// <summary>Archives a project and everything that depends on it.</summary>
     /// <remarks>A project with a run in flight is refused with the streams named; the server route performs the cascade and does not check runs itself.</remarks>
@@ -144,17 +133,6 @@ public sealed class EntityHub : Hub
 
         bool archived = await _entityService.ArchiveProjectAsync(projectId, Context.ConnectionAborted);
         return archived ? ArchiveProjectResult.Archived() : ArchiveProjectResult.Missing();
-    }
-
-    /// <summary>Read-modify-writes a project through the one mutation path.</summary>
-    private async Task<Project?> UpdateProjectAsync(string projectId, Func<Project, Project> rebuild)
-    {
-        Project? existing = await _entityService.GetProjectAsync(projectId, Context.ConnectionAborted);
-
-        if (existing is null)
-            return null;
-
-        return await _entityService.UpdateProjectAsync(rebuild(existing), Context.ConnectionAborted);
     }
 
     /// <summary>Creates an instance from an archetype and a profile.</summary>

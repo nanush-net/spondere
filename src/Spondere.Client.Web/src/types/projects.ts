@@ -1,5 +1,5 @@
-// Wire types for a project's locations: the folder dialog, the directory
-// listing behind the in-browser picker, and the knowledge base bind outcome.
+// Wire types for a project's locations: the folder dialog and the directory
+// listing behind the in-browser picker.
 
 // How a request to the machine's own folder dialog ended. Mirrors the client's
 // PathPickStatus. "Unavailable" is an expected outcome - a machine with no desktop
@@ -29,11 +29,4 @@ export interface DirectoryListing {
   path: string;
   parentPath: string | null;
   entries: FileSystemEntry[];
-}
-
-// The outcome of a knowledge base bind or unbind. A refusal carries its reason
-// in words; nothing branches on a kind.
-export interface KnowledgeBaseBindResult {
-  succeeded: boolean;
-  message: string | null;
 }

@@ -1,28 +1,20 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
-using Spondere.Abstractions.Infrastructure;
 using Spondere.Client.FileSystem;
-using Spondere.Client.Services;
-using Spondere.Client.Services.KnowledgeBase;
-using Spondere.Core.Content;
-using Spondere.Core.Entities;
 
 namespace Spondere.Client.Hubs;
 
-/// <summary>The hub the browser holds for a project's locations: knowledge base bindings and the folder picker.</summary>
+/// <summary>The hub the browser holds for a project's machine-facing surfaces: the folder picker and the directory listing.</summary>
 [Authorize]
 public sealed class ProjectsHub : Hub
 {
-    private readonly KnowledgeBaseBindingService _knowledgeBaseBindingService;
     private readonly FileSystemBrowser _fileSystemBrowser;
     private readonly IPathPicker _pathPicker;
 
     public ProjectsHub(
-        KnowledgeBaseBindingService knowledgeBaseBindingService,
         FileSystemBrowser fileSystemBrowser,
         IPathPicker pathPicker)
     {
-        _knowledgeBaseBindingService = knowledgeBaseBindingService;
         _fileSystemBrowser = fileSystemBrowser;
         _pathPicker = pathPicker;
     }
@@ -60,51 +52,4 @@ public sealed class ProjectsHub : Hub
         return System.Net.IPAddress.TryParse(address, out System.Net.IPAddress? parsed)
             && System.Net.IPAddress.IsLoopback(parsed);
     }
-
-    /// <summary>Adds one location to a knowledge base slot.</summary>
-    public Task<KnowledgeBaseBindResult> AddKnowledgeBaseBinding(
-        string projectId,
-        string slotName,
-        ComponentScope scope,
-        string path,
-        KnowledgeBaseBindingMode mode,
-        bool includeSubfolders)
-        => _knowledgeBaseBindingService.AddKnowledgeBaseBindingAsync(
-            projectId, slotName, scope, path, mode, includeSubfolders, Context.ConnectionAborted);
-
-    /// <summary>Removes one binding from a knowledge base slot.</summary>
-    public Task<KnowledgeBaseBindResult> RemoveKnowledgeBaseBinding(
-        string projectId,
-        string slotName,
-        ComponentScope scope,
-        string path)
-        => _knowledgeBaseBindingService.RemoveKnowledgeBaseBindingAsync(
-            projectId, slotName, scope, path, Context.ConnectionAborted);
-
-    /// <summary>Replaces one knowledge base binding's location, mode, and coverage.</summary>
-    public Task<KnowledgeBaseBindResult> ReplaceKnowledgeBaseBinding(
-        string projectId,
-        string slotName,
-        ComponentScope scope,
-        string path,
-        string newPath,
-        KnowledgeBaseBindingMode mode,
-        bool includeSubfolders)
-        => _knowledgeBaseBindingService.ReplaceKnowledgeBaseBindingAsync(
-            projectId, slotName, scope, path, newPath, mode, includeSubfolders, Context.ConnectionAborted);
-
-    /// <summary>Adds an unbound knowledge base slot to a project.</summary>
-    public Task<KnowledgeBaseBindResult> AddKnowledgeBaseSlot(string projectId, string slotName)
-        => _knowledgeBaseBindingService.AddKnowledgeBaseSlotAsync(
-            projectId, slotName, Context.ConnectionAborted);
-
-    /// <summary>Renames a knowledge base slot, leaving its bindings in place.</summary>
-    public Task<KnowledgeBaseBindResult> RenameKnowledgeBaseSlot(string projectId, string slotName, string newName)
-        => _knowledgeBaseBindingService.RenameKnowledgeBaseSlotAsync(
-            projectId, slotName, newName, Context.ConnectionAborted);
-
-    /// <summary>Removes a knowledge base slot from a project, bindings and all.</summary>
-    public Task<KnowledgeBaseBindResult> RemoveKnowledgeBaseSlot(string projectId, string slotName)
-        => _knowledgeBaseBindingService.RemoveKnowledgeBaseSlotAsync(
-            projectId, slotName, Context.ConnectionAborted);
 }

@@ -19,7 +19,7 @@ using Spondere.Client.Services.Config;
 using Spondere.Client.Services.Editor;
 using Spondere.Client.Services.Entities;
 using Spondere.Client.Services.Inference;
-using Spondere.Client.Services.KnowledgeBase;
+
 using Spondere.Client.Services.Pools;
 using Spondere.Client.Services.Projections;
 using Spondere.Client.Services.Runs;
@@ -165,7 +165,7 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<RemoteSecretStore>()));
     }
 
-    /// <summary>Registers the project policy folder, the filesystem browser, and the knowledge base bind flow.</summary>
+    /// <summary>Registers the project policy folder, the filesystem browser, and the path picker.</summary>
     /// <remarks>
     /// The policy folder holds a project's filesystem rules. It is a protected zone: the gate reads it as
     /// infrastructure and the UI writes it as user authority, and no instance reaches it.
@@ -182,10 +182,6 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<ServerTransport>()));
 
         services.AddSingleton(_ => new FileSystemBrowser());
-
-        services.AddSingleton(sp => new KnowledgeBaseBindingService(
-            sp.GetRequiredService<EntityService>(),
-            sp.GetRequiredService<ClientDataLayout>()));
 
         services.AddSingleton<Func<Guid?>>(sp => () => sp.GetRequiredService<AuthService>().GetUserId());
     }

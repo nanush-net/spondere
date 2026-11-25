@@ -39,35 +39,6 @@ export interface EventStream {
 export interface Project {
   id: string;
   name: string;
-  directives: Directive[];
-  // Path of the blackboard file. Empty when none is designated.
-  blackboardPath: string;
-  knowledgeBaseSlots: KnowledgeBaseSlot[];
-}
-
-// One named set of standing instructions on a project.
-export interface Directive {
-  name: string;
-  text: string;
-}
-
-// A named knowledge base slot. An unbound slot stays visible and is not an
-// error until something reads it.
-export interface KnowledgeBaseSlot {
-  name: string;
-  bindings: KnowledgeBaseBinding[];
-}
-
-// Where a slot's content lives: one location and the component it resolves on.
-// Spondere stores locations, never content. The scope names arrive verbatim from
-// the C# ComponentScope enum.
-export interface KnowledgeBaseBinding {
-  scope: "Local" | "Server";
-  path: string;
-  // Whether the location is part of the slot's content or taken out of it.
-  mode: "Include" | "Exclude";
-  // Whether the binding reaches into what is under the path.
-  includeSubfolders: boolean;
 }
 
 // One filesystem access rule for a (user, project) pair. The path is the rule's

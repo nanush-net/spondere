@@ -7,10 +7,7 @@ import { useRoster } from '../../queries/useRoster';
 import { usePathRules } from '../../queries/usePathRules';
 import { useProjects } from '../../queries/useProjects';
 import { CollapsibleSection } from '../ui/CollapsibleSection';
-import { DirectivesSection } from './DirectivesSection';
 import { FileAccessSection } from './FileAccessSection';
-import { KnowledgeBasesSection } from './KnowledgeBasesSection';
-import { MemorySection } from './MemorySection';
 import { StreamsSection } from './StreamsSection';
 import { Button } from '../ui/Button';
 import { EditableName } from '../ui/EditableName';
@@ -104,16 +101,6 @@ export function ProjectDetail({ projectId }: ProjectDetailProps) {
 
       <div className="project-detail-body">
         <FileAccessSection projectId={project.id} rules={rules ?? []} />
-
-        <DirectivesSection project={project} />
-
-        <CollapsibleSection title="Memory" defaultOpen={false}>
-          <MemorySection project={project} />
-        </CollapsibleSection>
-
-        <CollapsibleSection title="Knowledge base" defaultOpen={false}>
-          <KnowledgeBasesSection project={project} />
-        </CollapsibleSection>
 
         <CollapsibleSection title="Streams" defaultOpen={false}>
           <StreamsSection projectId={project.id} streams={projectStreams} />

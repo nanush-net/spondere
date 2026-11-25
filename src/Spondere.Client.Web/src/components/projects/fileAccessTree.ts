@@ -263,6 +263,22 @@ export function ancestorPaths(path: string): string[] {
   return chain;
 }
 
+// The rows to open so a newly added path is on screen with its contents listed.
+//
+// A path with no rule above it is a root of its branch, so only the path itself
+// opens. A path under an existing rule opens the chain from that rule down, so
+// the new row is visible without unfolding anything above the rule.
+export function revealChain(rules: PathRule[], path: string): string[] {
+  const rulePaths = new Set(rules.map((rule) => rule.path));
+  const chain = ancestorPaths(path);
+
+  for (let index = chain.length - 2; index >= 0; index--) {
+    if (rulePaths.has(chain[index])) return chain.slice(index);
+  }
+
+  return [path];
+}
+
 // Replaces a row's rule, or removes it when the replacement is null.
 export function replaceRule(rules: PathRule[], path: string, rule: PathRule | null): PathRule[] {
   const without = rules.filter((candidate) => candidate.path !== path);
@@ -310,9 +326,10 @@ function parentOf(path: string): string | null {
   const trimmed = withoutTrailingSeparator(path);
   const separator = lastSeparatorIndex(trimmed);
   if (separator < 0) return null;
-  if (separator === 0) return trimmed.slice(0, 1);
+  // A filesystem root has no parent, including "/" and "C:\" themselves.
+  if (separator === 0) return trimmed.length === 1 ? null : trimmed.slice(0, 1);
   // A Windows drive root keeps its separator, so "C:\" is a root and not "C:".
-  if (separator === 2 && /^[A-Za-z]:[\\/]/.test(trimmed)) return trimmed.slice(0, 3);
+  if (separator === 2 && /^[A-Za-z]:[\\/]/.test(trimmed)) return trimmed.length === 3 ? null : trimmed.slice(0, 3);
   return trimmed.slice(0, separator);
 }
 

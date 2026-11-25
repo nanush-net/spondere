@@ -100,9 +100,6 @@ internal static class TemplateBootLoader
 
         await entityService.CreateProjectAsync(
             "Default Project",
-            directives: [],
-            blackboardPath: string.Empty,
-            knowledgeBaseSlots: [],
             cancellationToken);
 
         logger.LogInformation("Bootstrapped the default project");

@@ -227,35 +227,6 @@
 }
 
 /* -----------------------------------------------------------------------
-   Memory
-   ----------------------------------------------------------------------- */
-
-/* The label and its edit control sit together at the left, the gap between them
-   being the whole separation. Pushed to opposite edges they read as two unrelated
-   things, and the control is about the text beside it. */
-.project-memory-header {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 0.5rem;
-  margin-bottom: 0.3rem;
-}
-
-.project-memory-label {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xxs);
-  letter-spacing: 0.04em;
-  color: var(--color-text-subtle);
-}
-
-.project-memory-path {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-  color: var(--color-text);
-  word-break: break-all;
-}
-
-/* -----------------------------------------------------------------------
    File Access
 
    One rule is one framed row: the path it names, then what it grants, then
@@ -691,35 +662,6 @@
   flex: none;
   margin-left: auto;
   padding-bottom: var(--space-xxs);
-}
-
-/* -----------------------------------------------------------------------
-   Knowledge base
-   ----------------------------------------------------------------------- */
-
-/* The section's items sit in one wrapper here, because the refusal line and the
-   picker belong to the whole group rather than to any one slot. The wrapper spaces
-   its own items, so the add card sits the same distance from the first slot as every
-   other section's add card sits from its first item - the cards themselves carry no
-   margin, which would add to that spacing. */
-.project-knowledge-base {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-s);
-}
-
-.project-knowledge-base-refusal {
-  font-size: var(--font-size-s);
-  color: var(--color-danger);
-  padding: 0.3rem 0;
-}
-
-/* The note under a slot's rows: the scope the model carries but alpha does not
-   serve. Quiet, because it explains a control rather than reporting a problem. */
-.project-knowledge-base-note {
-  margin: var(--space-xs) 0 0;
-  font-size: var(--font-size-xxs);
-  color: var(--color-text-subtle);
 }
 
 /* -----------------------------------------------------------------------

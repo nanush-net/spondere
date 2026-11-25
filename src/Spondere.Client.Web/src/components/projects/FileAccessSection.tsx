@@ -20,7 +20,7 @@ import {
   removeRules,
   replaceRule,
   withSubfolders,
-  ancestorPaths,
+  revealChain,
   isStrictlyUnder,
   type AccessLevel,
   type Axis,
@@ -161,9 +161,9 @@ export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) 
     highlightTimer.current = window.setTimeout(() => setHighlight(null), 1600);
   };
 
-  // Adding a root path writes a rule at the picked folder, unfolds every row on the
-  // path to it, and flashes the row it created. A path that lands inside an existing
-  // branch is revealed in place; a path above one becomes its new branch root.
+  // Adding a root path writes a rule at the picked folder, unfolds the chain from
+  // the nearest rule down to it, and flashes the row it created. A path above an
+  // existing rule becomes the new branch root; a path inside one is revealed in place.
   const requestRootPath = async () => {
     const choice = await picker.pick({ title: 'Add a root path', startPath: rules[0]?.path ?? '', includeSubfolders: true });
     if (choice === null) return;
@@ -175,12 +175,15 @@ export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) 
       writeType: 'Allow',
     };
 
-    await writeRules(replaceRule(rules, choice.path, rule));
+    // The new rule is in the list from here on, so the reveal chain starts at the
+    // nearest rule above the path, or at the path itself when it opens a new branch.
+    const nextRules = replaceRule(rules, choice.path, rule);
+    await writeRules(nextRules);
 
-    // Unfold every ancestor of the new path so the row is on screen, then the row
-    // itself so its children are listed.
+    // Unfold from that rule down so the row is on screen, then the row itself so
+    // its children are listed. Nothing above the rule is opened.
     const opening: Record<string, boolean> = {};
-    for (const ancestor of ancestorPaths(choice.path)) opening[ancestor] = true;
+    for (const ancestor of revealChain(nextRules, choice.path)) opening[ancestor] = true;
     setExpanded((current) => ({ ...current, ...opening }));
     for (const ancestor of Object.keys(opening)) await fetchListing(ancestor);
 
