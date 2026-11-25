@@ -31,7 +31,7 @@ public sealed class WriteIntVariable : WriteVariableBase
     /// <returns>Null when the number is encoded, or a failed result when the value port carries no value.</returns>
     protected override NodeResult? TryEncodeValue(INodeContext context, out byte[] content)
     {
-        InputReader inputReader = this.ReadInputs(context).Get(Value, out IntValue value);
+        InputReader inputReader = this.ReadInputs(context).GetFirst(Value, out IntValue value);
         if (inputReader.Fail is { } fail)
         {
             content = [];

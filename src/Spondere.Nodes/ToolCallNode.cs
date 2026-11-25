@@ -30,7 +30,7 @@ public sealed class ToolCallNode : INode
     public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
         var reader = this.ReadInputs(context)
-            .Get(InferenceResult, out InferenceResult inferenceResult);
+            .GetFirst(InferenceResult, out InferenceResult inferenceResult);
 
         if (reader.Fail is { } fail)
             return fail;

@@ -64,10 +64,10 @@ public sealed class RequestBuilderNode : INode
         cancellationToken.ThrowIfCancellationRequested();
 
         InputReader inputReader = this.ReadInputs(context)
-            .Get(Context, out LlmContext llmContext)
-            .Get(Model, out ModelRef model)
-            .Get(SystemPrompt, out SystemPrompt systemPrompt)
-            .Get(Parameters, out InferenceParameters parameters);
+            .GetFirst(Context, out LlmContext llmContext)
+            .GetFirst(Model, out ModelRef model)
+            .GetFirst(SystemPrompt, out SystemPrompt systemPrompt)
+            .GetFirst(Parameters, out InferenceParameters parameters);
 
         if (inputReader.Fail is { } fail) return fail;
 

@@ -69,8 +69,8 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
     protected override NodeResult? TryBuildReadFilter(INodeContext context, out EventFilter filter)
     {
         var inputReader = this.ReadInputs(context)
-            .Get(IncludeThinking, out BoolFlag includeThinking)
-            .Get(IncludeToolCalls, out BoolFlag includeToolCalls);
+            .GetFirst(IncludeThinking, out BoolFlag includeThinking)
+            .GetFirst(IncludeToolCalls, out BoolFlag includeToolCalls);
 
         if (inputReader.Fail is { } fail)
         {

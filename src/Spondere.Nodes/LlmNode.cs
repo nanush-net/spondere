@@ -67,7 +67,7 @@ public sealed class LlmNode : INode
     public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
         var inputReader = this.ReadInputs(context)
-            .Get(InferenceRequest, out LlmInferenceRequest request);
+            .GetFirst(InferenceRequest, out LlmInferenceRequest request);
 
         if (inputReader.Fail is { } fail) return fail;
 

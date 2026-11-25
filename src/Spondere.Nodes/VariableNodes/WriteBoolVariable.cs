@@ -30,7 +30,7 @@ public sealed class WriteBoolVariable : WriteVariableBase
     /// <returns>Null when the flag is encoded, or a failed result when the value port carries no value.</returns>
     protected override NodeResult? TryEncodeValue(INodeContext context, out byte[] content)
     {
-        InputReader inputReader = this.ReadInputs(context).Get(Value, out BoolFlag value);
+        InputReader inputReader = this.ReadInputs(context).GetFirst(Value, out BoolFlag value);
         if (inputReader.Fail is { } fail)
         {
             content = [];

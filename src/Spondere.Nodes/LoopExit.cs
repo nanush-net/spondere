@@ -71,8 +71,8 @@ public sealed class LoopExit : INode
         cancellationToken.ThrowIfCancellationRequested();
 
         InputReader inputReader = this.ReadInputs(context)
-            .Get(Condition, out BoolFlag condition)
-            .Get(Max, out IntValue? max);
+            .GetFirst(Condition, out BoolFlag condition)
+            .GetFirst(Max, out IntValue? max);
 
         if (inputReader.Fail is { } fail)
             return Task.FromResult(fail);

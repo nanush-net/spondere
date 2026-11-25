@@ -30,7 +30,7 @@ public sealed class WriteStringVariable : WriteVariableBase
     /// <returns>Null when the string is encoded, or a failed result when the value port carries no value.</returns>
     protected override NodeResult? TryEncodeValue(INodeContext context, out byte[] content)
     {
-        InputReader inputReader = this.ReadInputs(context).Get(Value, out StringValue value);
+        InputReader inputReader = this.ReadInputs(context).GetFirst(Value, out StringValue value);
         if (inputReader.Fail is { } fail)
         {
             content = [];

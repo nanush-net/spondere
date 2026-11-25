@@ -5,7 +5,7 @@ namespace Spondere.Abstractions.Nodes;
 
 /// <summary>Reads a node's input ports and accumulates what is missing.</summary>
 /// <remarks>
-/// Chain one <see cref="Get{T}"/> call per input port, then read <see cref="Fail"/>. The reader accumulates
+/// Chain one <see cref="GetFirst{T}"/> or <see cref="GetAll{T}"/>call per input port, then read <see cref="Fail"/>. The reader accumulates
 /// every failure instead of stopping at the first, so one pass reports every missing input.
 /// </remarks>
 public sealed class InputReader
@@ -34,7 +34,7 @@ public sealed class InputReader
     /// <param name="value">The port's value, the node's default, or null when neither exists.</param>
     /// <param name="failMessage">Message to record instead of the derived one, or null to record the derived message.</param>
     /// <returns>The reader, for chaining. Never null.</returns>
-    public InputReader Get<T>(InputPort<T> port, out T value, string? failMessage = null)
+    public InputReader GetFirst<T>(InputPort<T> port, out T value, string? failMessage = null)
         where T : class, IGraphType
     {
         if (_inputs.TryGetValue(port.Name, out IReadOnlyList<object?>? values)
