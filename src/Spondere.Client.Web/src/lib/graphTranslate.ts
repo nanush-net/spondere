@@ -30,6 +30,7 @@ export interface EdgeView {
   editable: boolean;
   backEdgeKeys: ReadonlySet<string>;
   onRouteChange: ((edgeId: string, waypoints: EdgeWaypoint[]) => void) | null;
+  onOrderChange: ((edgeId: string, order: number | null) => void) | null;
 }
 
 // Spondere graph -> React Flow. Nodes carry position from the graph; edges map
@@ -58,6 +59,26 @@ export function toReactFlow(
     },
   }));
 
+  // An order badge is meaningful only where the buffer has a delivery order to
+  // state: an AND-convergent input port fed by more than one edge. Count edges
+  // per (targetNodeId, targetPort) and keep the ones whose target port is
+  // AND-convergent, so single-edge and OR inputs stay unbadged.
+  const nodesById = new Map(nodes.map((node) => [node.nodeId, node]));
+  const targetCounts = new Map<string, number>();
+  for (const edge of edges) {
+    const targetKey = `${edge.targetNodeId} ${edge.targetPort}`;
+    targetCounts.set(targetKey, (targetCounts.get(targetKey) ?? 0) + 1);
+  }
+  const badgeEdgeKeys = new Set<string>();
+  for (const edge of edges) {
+    const targetKey = `${edge.targetNodeId} ${edge.targetPort}`;
+    if ((targetCounts.get(targetKey) ?? 0) < 2) continue;
+    const targetNode = nodesById.get(edge.targetNodeId);
+    const descriptor = targetNode ? descriptors.get(targetNode.nodeType) : undefined;
+    const port = descriptor?.inputPorts.find((p) => p.name === edge.targetPort);
+    if (port?.convergence === "And") badgeEdgeKeys.add(edgeKey(edge));
+  }
+
   const rfEdges: Edge[] = edges.map((edge) => {
     const key = edgeKey(edge);
 
@@ -73,6 +94,9 @@ export function toReactFlow(
         editable: edgeView?.editable === true,
         isBackEdge: edgeView?.backEdgeKeys.has(key) === true,
         onRouteChange: edgeView?.onRouteChange ?? null,
+        order: edge.order ?? null,
+        showOrderBadge: badgeEdgeKeys.has(key),
+        onOrderChange: edgeView?.onOrderChange ?? null,
       },
     };
   });
@@ -143,7 +167,7 @@ export function newEdge(
   targetNodeId: string,
   targetPort: string,
 ): GraphEdge {
-  return { sourceNodeId, sourcePort, targetNodeId, targetPort, waypoints: [] };
+  return { sourceNodeId, sourcePort, targetNodeId, targetPort, order: null, waypoints: [] };
 }
 
 // The reserved accept-any type name. A port declaring it is a type

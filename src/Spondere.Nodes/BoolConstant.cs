@@ -14,7 +14,7 @@ namespace Spondere.Nodes;
 public sealed class BoolConstant : INode
 {
     /// <summary>The input port that activates the node.</summary>
-    public static readonly InputPort<ActivationSignal> Activation = new("activation",
+    public static readonly InputPort<ActivationSignal> Activation = new("activation", required: false,
         tooltip: "The activation that makes the node emit its constant");
 
     /// <summary>The value field carrying the constant.</summary>

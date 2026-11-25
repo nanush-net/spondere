@@ -104,6 +104,10 @@ interface EditorState {
   // change nothing the graph means, so the validated badge survives.
   setEdgeWaypoints: (editorKey: string, edgeKeyStr: string, waypoints: EdgeWaypoint[]) => void;
 
+  // Set the order an edge is delivered in at an AND-convergent input port. Part
+  // of what the graph means, so the validated badge does not survive.
+  setEdgeOrder: (editorKey: string, edgeKeyStr: string, order: number | null) => void;
+
   // Rename a node's display name. Null reverts to the type name.
   renameNode: (editorKey: string, nodeId: string, displayName: string | null) => void;
 
@@ -344,6 +348,19 @@ export const useEditorStore = create<EditorState>()((set) => ({
       },
       { preserveValidated: true },
     ),
+
+  // The order an edge is delivered in at an AND-convergent input port. Part of
+  // the graph hash, so the validated badge does not survive.
+  setEdgeOrder: (editorKey, edgeKeyStr, order) =>
+    updateDoc(set, editorKey, (doc) => {
+      const edge = doc.edges.find((e) => edgeKey(e) === edgeKeyStr);
+      if (!edge) return doc;
+
+      return {
+        ...doc,
+        edges: doc.edges.map((e) => (edgeKey(e) === edgeKeyStr ? { ...e, order } : e)),
+      };
+    }),
 
   // Display name only: marks dirty but keeps the validated badge. The name is
   // not part of the graph hash - renaming a node cannot change graph

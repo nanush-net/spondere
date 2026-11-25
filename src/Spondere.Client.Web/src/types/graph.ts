@@ -34,6 +34,9 @@ export interface GraphEdge {
   sourcePort: string;
   targetNodeId: string;
   targetPort: string;
+  // The order the input buffer delivers this edge in, for an AND-convergent
+  // input port. Null when unset.
+  order: number | null;
   // Points the edge is routed through on the canvas, in order. Presentation
   // only - empty means the edge is drawn straight from its ports.
   waypoints: EdgeWaypoint[];

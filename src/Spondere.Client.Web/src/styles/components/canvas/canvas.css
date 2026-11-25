@@ -128,3 +128,53 @@
 .spondere-edge__waypoint:active {
   cursor: grabbing;
 }
+
+/* An order badge: the delivery order of an edge into an AND-convergent input,
+   drawn over the line at its midpoint. Double-click to edit; not draggable. */
+.spondere-edge__order-badge {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: all;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text);
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-detail);
+}
+
+.spondere-edge__order-badge--unset {
+  opacity: 0.4;
+}
+
+.spondere-edge__order-badge:hover {
+  border-color: var(--color-text-muted);
+  background: var(--color-bg-2);
+}
+
+.spondere-edge__order-badge-input {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text);
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-detail);
+  outline: none;
+  pointer-events: all;
+  -moz-appearance: textfield;
+}
+
+.spondere-edge__order-badge-input::-webkit-outer-spin-button,
+.spondere-edge__order-badge-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}

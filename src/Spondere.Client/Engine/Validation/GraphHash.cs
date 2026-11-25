@@ -55,7 +55,7 @@ internal static class GraphHash
                 .ThenBy(e => e.SourcePort)
                 .ThenBy(e => e.TargetNodeId)
                 .ThenBy(e => e.TargetPort)
-                .Select(e => new { e.SourceNodeId, e.SourcePort, e.TargetNodeId, e.TargetPort }),
+                .Select(e => new { e.SourceNodeId, e.SourcePort, e.TargetNodeId, e.TargetPort, e.Order }),
             nodeDescriptors = nodeDescriptorsByNodeId
                 .Where(kvp => kvp.Value is not null)
                 .Select(kvp => new

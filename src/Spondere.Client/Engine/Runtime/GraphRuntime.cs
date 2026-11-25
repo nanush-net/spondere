@@ -508,7 +508,7 @@ internal sealed class GraphRuntime : IDisposable
                 continue;
 
             InputBuffer buffer = _buffers[$"{edge.TargetNodeId}.{edge.TargetPort}"];
-            buffer.Append(node.NodeId, value, sticky: sticky);
+            buffer.Append(node.NodeId, (value, edge.Order), sticky: sticky);
         }
     }
 

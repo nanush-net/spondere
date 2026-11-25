@@ -433,6 +433,9 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new ReadIntVariable());
             nodeRegistry.Register(new ReadBoolVariable());
             nodeRegistry.Register(new ToolCallNode());
+            nodeRegistry.Register(new StringConstant());
+            nodeRegistry.Register(new FileReader());
+            nodeRegistry.Register(new SystemPromptComposer());
             return nodeRegistry;
         });
 
@@ -451,6 +454,7 @@ internal static class ClientServiceCollectionExtensions
             graphTypeRegistry.Register<BoolFlag>();
             graphTypeRegistry.Register<TriggerRef>();
             graphTypeRegistry.Register<StringValue>();
+            graphTypeRegistry.Register<FilePathRef>();
             graphTypeRegistry.Register<IntValue>();
             graphTypeRegistry.Register<ActivationSignal>();
             graphTypeRegistry.Register<VariableName>();
@@ -460,6 +464,7 @@ internal static class ClientServiceCollectionExtensions
             graphTypeRegistry.RegisterValidator<TriggerRef>(new TriggerRefPoolTypeDefinition());
             graphTypeRegistry.RegisterValidator<StringValue>(new StringValuePoolTypeDefinition());
             graphTypeRegistry.RegisterValidator<SystemPrompt>(new SystemPromptPoolTypeDefinition());
+            graphTypeRegistry.RegisterValidator<FilePathRef>(new FilePathRefPoolTypeDefinition());
             return graphTypeRegistry;
         });
 

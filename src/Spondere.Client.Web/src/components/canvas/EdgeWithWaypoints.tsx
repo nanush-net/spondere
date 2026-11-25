@@ -18,6 +18,9 @@ export interface SpondereEdgeData {
   editable: boolean;
   isBackEdge: boolean;
   onRouteChange: ((edgeId: string, waypoints: EdgeWaypoint[]) => void) | null;
+  order: number | null;
+  showOrderBadge: boolean;
+  onOrderChange: ((edgeId: string, order: number | null) => void) | null;
   [key: string]: unknown;
 }
 
@@ -58,9 +61,14 @@ export function EdgeWithWaypoints(props: EdgeProps) {
   const waypoints = edgeData?.waypoints ?? [];
   const editable = edgeData?.editable === true;
   const onRouteChange = edgeData?.onRouteChange ?? null;
+  const order = edgeData?.order ?? null;
+  const showOrderBadge = edgeData?.showOrderBadge === true;
+  const onOrderChange = edgeData?.onOrderChange ?? null;
 
   const { screenToFlowPosition } = useReactFlow();
   const [dragging, setDragging] = useState<{ index: number; point: EdgeWaypoint } | null>(null);
+  const [editingOrder, setEditingOrder] = useState(false);
+  const [orderDraft, setOrderDraft] = useState("");
 
   // The route as drawn: the dragged point replaces its stored position while the
   // gesture runs, so the line follows the cursor without a store write per frame.
@@ -110,6 +118,42 @@ export function EdgeWithWaypoints(props: EdgeProps) {
       index,
       point: screenToFlowPosition({ x: event.clientX, y: event.clientY }),
     });
+  };
+
+  // Where the badge sits: the middle of the bezier for a straight edge, the
+  // middle point of the drawn route for a routed one.
+  const routePointsForBadge =
+    drawnWaypoints.length === 0
+      ? null
+      : routePoints({ sourceX, sourceY, targetX, targetY, waypoints: drawnWaypoints });
+  const badgePoint = routePointsForBadge
+    ? routePointsForBadge[Math.floor(routePointsForBadge.length / 2)]
+    : { x: (sourceX + targetX) / 2, y: (sourceY + targetY) / 2 };
+
+  const beginOrderEdit = () => {
+    if (!onOrderChange) return;
+    setOrderDraft(order === null ? "" : String(order));
+    setEditingOrder(true);
+  };
+
+  // Enter and blur commit, Escape cancels. The draft parses to a non-negative
+  // integer; an empty draft clears the order; anything else closes the edit
+  // without writing, so an invalid value never reaches the graph.
+  const commitOrderEdit = () => {
+    const trimmed = orderDraft.trim();
+    setEditingOrder(false);
+    if (trimmed === "") {
+      onOrderChange?.(id, null);
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isInteger(parsed) || parsed < 0) return;
+    onOrderChange?.(id, parsed);
+  };
+
+  const cancelOrderEdit = () => {
+    setEditingOrder(false);
+    setOrderDraft("");
   };
 
   // The release is the one write per gesture: the store sees the final position
@@ -168,6 +212,46 @@ export function EdgeWithWaypoints(props: EdgeProps) {
                 onPointerUp={(event) => endDrag(event, index)}
               />
             ))}
+        </EdgeLabelRenderer>
+      )}
+
+      {showOrderBadge && (
+        <EdgeLabelRenderer>
+          {editingOrder ? (
+            <input
+              type="number"
+              min={0}
+              autoFocus
+              className="spondere-edge__order-badge-input nodrag"
+              style={{
+                transform: `translate(-50%, -50%) translate(${badgePoint.x}px, ${badgePoint.y}px)`,
+              }}
+              value={orderDraft}
+              onChange={(event) => setOrderDraft(event.target.value)}
+              onBlur={commitOrderEdit}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") commitOrderEdit();
+                else if (event.key === "Escape") cancelOrderEdit();
+              }}
+            />
+          ) : (
+            <div
+              className={
+                order === null
+                  ? "spondere-edge__order-badge spondere-edge__order-badge--unset nodrag nopan"
+                  : "spondere-edge__order-badge nodrag nopan"
+              }
+              style={{
+                transform: `translate(-50%, -50%) translate(${badgePoint.x}px, ${badgePoint.y}px)`,
+              }}
+              onDoubleClick={(event) => {
+                event.stopPropagation();
+                beginOrderEdit();
+              }}
+            >
+              {order === null ? "" : order}
+            </div>
+          )}
         </EdgeLabelRenderer>
       )}
     </>

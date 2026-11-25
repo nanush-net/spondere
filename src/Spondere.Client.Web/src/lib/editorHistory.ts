@@ -133,6 +133,21 @@ export const editorHistory = {
     });
   },
 
+  // An edge's delivery order at an AND-convergent input, tracked so an order
+  // edit can be taken back.
+  setEdgeOrder(editorKey: string, edgeKeyStr: string, order: number | null): void {
+    const edge = doc(editorKey)?.edges.find((e) => edgeKey(e) === edgeKeyStr);
+    if (!edge) return;
+
+    const previous = edge.order ?? null;
+    useEditorStore.getState().setEdgeOrder(editorKey, edgeKeyStr, order);
+
+    record(editorKey, {
+      undo: () => useEditorStore.getState().setEdgeOrder(editorKey, edgeKeyStr, previous),
+      redo: () => useEditorStore.getState().setEdgeOrder(editorKey, edgeKeyStr, order),
+    });
+  },
+
   renameNode(editorKey: string, nodeId: string, displayName: string | null): void {
     const old = doc(editorKey)?.nodes.find((n) => n.nodeId === nodeId)?.displayName ?? null;
     useEditorStore.getState().renameNode(editorKey, nodeId, displayName);

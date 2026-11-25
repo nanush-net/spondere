@@ -153,13 +153,24 @@ function GraphCanvasInner(props: GraphCanvasProps) {
     [editorKey],
   );
 
+  const writeEdgeOrder = useCallback(
+    (edgeId: string, order: number | null) => {
+      if (!editorKey) return;
+      editorHistory.beginTransaction(editorKey);
+      editorHistory.setEdgeOrder(editorKey, edgeId, order);
+      editorHistory.commitTransaction(editorKey);
+    },
+    [editorKey],
+  );
+
   const edgeView = useMemo<EdgeView>(
     () => ({
       editable: !readOnly,
       backEdgeKeys: backEdgeKeySet,
       onRouteChange: readOnly ? null : writeEdgeRoute,
+      onOrderChange: readOnly ? null : writeEdgeOrder,
     }),
-    [readOnly, backEdgeKeySet, writeEdgeRoute],
+    [readOnly, backEdgeKeySet, writeEdgeRoute, writeEdgeOrder],
   );
 
   // Visual layer. React Flow renders these; during a drag they lead so the node

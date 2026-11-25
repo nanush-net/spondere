@@ -64,6 +64,47 @@ public sealed class InputReader
         return this;
     }
 
+    /// <summary>Reads every value delivered to a multi-input port.</summary>
+    /// <remarks>
+    /// Resolution order: the port's delivered values, then the node's default for the port. When neither
+    /// exists, a required port records a failure and <paramref name="values"/> is set to an empty list, and a
+    /// non-required port sets <paramref name="values"/> to an empty list without recording a failure.
+    /// </remarks>
+    /// <typeparam name="T">The graph type carried on the port.</typeparam>
+    /// <param name="port">The port to read.</param>
+    /// <param name="values">The port's delivered values in delivery order, the node's default as a single-item list, or an empty list when neither exists.</param>
+    /// <param name="failMessage">Message to record instead of the derived one, or null to record the derived message.</param>
+    /// <returns>The reader, for chaining. Never null.</returns>
+    public InputReader GetAll<T>(InputPort<T> port, out IReadOnlyList<T> values, string? failMessage = null)
+        where T : class, IGraphType
+    {
+        if (_inputs.TryGetValue(port.Name, out IReadOnlyList<object?>? delivered)
+            && delivered.Count > 0
+            && delivered.All(item => item is T))
+        {
+            values = delivered.Cast<T>().ToList();
+            return this;
+        }
+
+        if (_defaults is not null
+            && _defaults.Values.TryGetValue(port.Name, out object? fallback)
+            && fallback is T defaulted)
+        {
+            values = [defaulted];
+            return this;
+        }
+
+        values = [];
+
+        if (port.Required)
+        {
+            string message = failMessage ?? $"Missing required input '{port.Name}'.";
+            _failures.Add(message);
+        }
+
+        return this;
+    }
+
     /// <summary>The accumulated read failures.</summary>
     /// <value>Null when no failure was recorded. Otherwise a failed result whose reason joins every recorded message.</value>
     public NodeResult? Fail =>

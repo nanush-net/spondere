@@ -15,7 +15,7 @@ internal sealed class InputBuffer
     private readonly ConvergenceSemantics _convergence;
     private readonly int _connectedSourceCount;
     private readonly bool _persistAcrossRuns;
-    private readonly List<object?> _payloads = [];
+    private readonly List<(object?, int?)> _payloads = [];
     private readonly HashSet<string> _doneSourceIds = [];
     private bool _satisfied;
     private bool _sticky;
@@ -42,7 +42,7 @@ internal sealed class InputBuffer
     /// <param name="payload">The delivered value.</param>
     /// <param name="sticky">Whether the delivering source is self-satisfied, marking the buffer sticky. Default false.</param>
     /// <exception cref="InvalidOperationException">The convergence semantics are not recognized.</exception>
-    internal void Append(string sourceNodeId, object? payload, bool sticky = false)
+    internal void Append(string sourceNodeId, (object?, int?) payload, bool sticky = false)
     {
         _payloads.Add(payload);
         _doneSourceIds.Add(sourceNodeId);
@@ -69,18 +69,26 @@ internal sealed class InputBuffer
 
     /// <summary>Takes the values collected on the port and clears the round.</summary>
     /// <remarks>A sticky buffer copies instead of clearing: its payloads, source ids, and satisfied state survive the consume, so a downstream node re-reads the value on its next round.</remarks>
-    /// <returns>The values collected, in delivery order. Empty when none arrived.</returns>
+    /// <returns>The values collected, ordered by edge order with unordered edges first in delivery order. Empty when none arrived.</returns>
     internal IReadOnlyList<object?> Consume()
     {
-        List<object?> payloads = _payloads.ToList();
+        List<(object?, int?)> payloads = _payloads.ToList();
 
         if (_sticky)
-            return payloads;
+            return SortPayloads(payloads);
 
         _payloads.Clear();
         _doneSourceIds.Clear();
         _satisfied = false;
-        return payloads;
+        return SortPayloads(payloads);
+    }
+
+    private IReadOnlyList<object?> SortPayloads(List<(object?, int?)> payloads)
+    {
+        return payloads
+            .OrderBy(payload => payload.Item2 ?? int.MaxValue)
+            .Select(payload => payload.Item1)
+            .ToList();
     }
 
     /// <summary>Clears the buffer at the end of a run.</summary>
