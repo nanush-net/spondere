@@ -9,6 +9,8 @@ import { IconButton } from "../ui/IconButton";
 import { Tooltip } from "../ui/Tooltip";
 import { PoolEntryPicker } from "../config/PoolEntryPicker";
 import { EndpointSecretField } from "./EndpointSecretField";
+import { useFolderPicker } from "../projects/useFolderPicker";
+import { FileSystemPickerModal } from "../projects/FileSystemPickerModal";
 import { useAddPoolEntry, useRenamePool, useUpdatePoolEntry } from "../../queries/usePoolMutations";
 import { useAdapterKeys } from "../../queries/usePools";
 import type { PoolEntryDto, PoolEntryFieldDto } from "../../types/pools";
@@ -355,6 +357,8 @@ function FieldInput({ field, value, onChange }: FieldInputProps) {
     );
   } else if (field.widget === "AdapterKey") {
     input = <AdapterKeyPicker value={value} onChange={onChange} />;
+  } else if (field.widget === "FilePath") {
+    input = <FilePathInput value={value} placeholder={field.placeholder ?? undefined} onChange={onChange} />;
   } else if (isLongForm) {
     input = (
       <textarea
@@ -408,6 +412,50 @@ function entryIdOf(value: unknown): string {
   if (!value || typeof value !== "object") return "";
   const id = (value as Record<string, unknown>).pool_entry_id;
   return typeof id === "string" ? id : "";
+}
+
+// A file path entry: a text box paired with a browse button. The button asks the
+// machine for a file - the system dialog when it can, the in-browser picker when
+// it cannot - and writes the chosen path into the field.
+function FilePathInput({
+  value,
+  placeholder,
+  onChange,
+}: {
+  value: string;
+  placeholder?: string;
+  onChange: (value: string) => void;
+}) {
+  const picker = useFolderPicker();
+
+  const handleBrowse = async () => {
+    const choice = await picker.pick({ kind: "file", title: "Choose a file", startPath: value || undefined });
+    if (choice !== null) onChange(choice.path);
+  };
+
+  return (
+    <>
+      <div className="pool-filepath-row">
+        <input
+          className="pool-input"
+          value={value}
+          placeholder={placeholder}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <Button size="s" variant="ghost" onClick={() => void handleBrowse()}>
+          Browse
+        </Button>
+      </div>
+      <FileSystemPickerModal
+        open={picker.fallbackOpen}
+        onClose={picker.closeFallback}
+        title="Choose a file"
+        mode="file"
+        initialPath={picker.fallbackStartPath}
+        onSelect={picker.resolveFallback}
+      />
+    </>
+  );
 }
 
 // The adapter selector: exactly the keys this host registered, so an endpoint

@@ -3,9 +3,9 @@ using System.Runtime.Versioning;
 
 namespace Spondere.Client.FileSystem;
 
-/// <summary>Presents the Windows common item dialog, in folder-pick mode.</summary>
+/// <summary>Presents the Windows common item dialog, in folder-pick or file-pick mode.</summary>
 /// <remarks>
-/// This is the dialog Windows itself shows for folder selection, rather than the older shell folder browser.
+/// This is the dialog Windows itself shows for location selection, rather than the older shell browser.
 /// <para>
 /// The dialog blocks the thread that shows it, and COM requires a single-threaded apartment, so it runs on a thread
 /// of its own. That thread lives only as long as the dialog. The dialog is owned by the foreground window, so it
@@ -32,7 +32,7 @@ public sealed class WindowsPathPicker : PathPickerBase
     /// </remarks>
     private static int _dialogThreadId;
 
-    /// <summary>Presents the Windows folder dialog.</summary>
+    /// <summary>Presents the Windows location dialog.</summary>
     /// <param name="request">What to select and how to present the dialog.</param>
     /// <param name="cancellationToken">Cancels the wait for the user's answer.</param>
     /// <returns>The outcome. Never null.</returns>
@@ -96,7 +96,7 @@ public sealed class WindowsPathPicker : PathPickerBase
         try
         {
             dialog = (IFileDialog)new FileOpenDialog();
-            dialog.SetOptions((uint)OptionsFor());
+            dialog.SetOptions((uint)OptionsFor(request.Mode));
             dialog.SetTitle(request.Title);
 
             if (!string.IsNullOrWhiteSpace(request.StartPath) && Directory.Exists(request.StartPath))
@@ -114,18 +114,18 @@ public sealed class WindowsPathPicker : PathPickerBase
             if (showResult < 0)
             {
                 return PathPickResult.Failed(
-                    $"The system folder dialog could not open (0x{showResult:X8}). "
+                    $"The system location dialog could not open (0x{showResult:X8}). "
                     + "Try again, or type the path by hand.");
             }
 
             return dialog.GetResult() is { } item
                 ? ReadPath(item)
-                : PathPickResult.Failed("The system folder dialog returned no location.");
+                : PathPickResult.Failed("The system location dialog returned no location.");
         }
         catch (COMException failure)
         {
             return PathPickResult.Failed(
-                $"The system folder dialog could not open (0x{failure.HResult:X8}). "
+                $"The system location dialog could not open (0x{failure.HResult:X8}). "
                 + "Try again, or type the path by hand.");
         }
         finally
@@ -137,14 +137,15 @@ public sealed class WindowsPathPicker : PathPickerBase
         }
     }
 
-    /// <summary>The dialog's options: folders only, filesystem only, and every path must exist.</summary>
+    /// <summary>The dialog's options: folders or files, filesystem only, and every path must exist.</summary>
     /// <remarks>
-    /// The same flags serve every request. The starting folder is applied separately through <c>SetFolder</c>, so no
-    /// option depends on what the caller asked for.
+    /// The starting folder is applied separately through <c>SetFolder</c>, so the mode only decides whether the
+    /// dialog selects folders.
     /// </remarks>
+    /// <param name="mode">What the dialog asks the user to choose.</param>
     /// <returns>The option flags.</returns>
-    private static FileOpenOptions OptionsFor() =>
-        FileOpenOptions.PickFolders
+    private static FileOpenOptions OptionsFor(PickMode mode) =>
+        (mode == PickMode.Folder ? FileOpenOptions.PickFolders : 0)
         | FileOpenOptions.PathMustExist
         | FileOpenOptions.ForceFileSystem;
 
@@ -182,7 +183,7 @@ public sealed class WindowsPathPicker : PathPickerBase
             string? path = Marshal.PtrToStringUni(buffer);
 
             return path is null
-                ? PathPickResult.Failed("The system folder dialog returned no location.")
+                ? PathPickResult.Failed("The system location dialog returned no location.")
                 : CanonicalPick(path);
         }
         finally

@@ -41,6 +41,24 @@ public sealed class ProjectsHub : Hub
         return _pathPicker.PickAsync(request, Context.ConnectionAborted);
     }
 
+    /// <summary>Asks this machine for a file, using the operating system's own dialog.</summary>
+    /// <remarks>The dialog belongs to this machine's desktop; a browser on another machine is answered with Unavailable.</remarks>
+    public Task<PathPickResult> PickClientFile(string title, string startPath)
+    {
+        if (!IsLocalBrowser())
+        {
+            return Task.FromResult(PathPickResult.Unavailable(
+                "The browser is not on this machine, so its file dialog is not where you are looking."));
+        }
+
+        PathPickRequest request = new(
+            title,
+            string.IsNullOrWhiteSpace(startPath) ? null : startPath,
+            PickMode.File);
+
+        return _pathPicker.PickAsync(request, Context.ConnectionAborted);
+    }
+
     /// <summary>Reports whether the calling browser is on the machine this process runs on.</summary>
     private bool IsLocalBrowser()
     {

@@ -39,4 +39,7 @@ public enum Widget
     /// <summary>A picker over a fixed list of string values.</summary>
     /// <remarks>The field's <see cref="EmbeddedField.SelectOptions"/> names the values. The stored value is one of them.</remarks>
     Select,
+
+    /// <summary>A file path with a browse button that opens the system file picker.</summary>
+    FilePath,
 }

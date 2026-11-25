@@ -1,3 +1,4 @@
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
 
@@ -15,7 +16,7 @@ public sealed class FilePathRefPoolTypeDefinition : PoolTypeDefinition<FilePathR
         Key = "path",
         Label = "File path",
         Tooltip = "The file path a reference resolves to.",
-        Widget = Widget.TextBox
+        Widget = Widget.FilePath
     };
 
     /// <summary>The entry properties a path entry declares.</summary>
@@ -25,6 +26,29 @@ public sealed class FilePathRefPoolTypeDefinition : PoolTypeDefinition<FilePathR
 
     /// <summary>The example id the entry editor shows.</summary>
     public override string EntryIdPlaceholder => "system-prompt-file";
+
+    /// <summary>Rejects a reference to a server-scoped entry before the base checks run.</summary>
+    /// <remarks>
+    /// A file path names a location on one machine, so a server-scoped entry is never a valid target.
+    /// </remarks>
+    /// <param name="reference">The reference to validate.</param>
+    /// <param name="context">The resolution context.</param>
+    /// <param name="cancellationToken">Cancels the validation.</param>
+    /// <returns>An invalid result when the reference names a server-scoped entry; otherwise the base validation.</returns>
+    protected override Task<PoolValidationResult> ValidateAsync(
+        FilePathRef reference,
+        PoolResolutionContext context,
+        CancellationToken cancellationToken)
+    {
+        if (PoolReferenceId.TrySplit(reference.PoolEntryId, out ComponentScope scope, out _)
+            && scope == ComponentScope.Server)
+        {
+            return Task.FromResult(PoolValidationResult.Invalid(
+                "File path references are local-scope only. Pick an entry from the local pool."));
+        }
+
+        return base.ValidateAsync(reference, context, cancellationToken);
+    }
 
     /// <summary>Attaches the pool entry's path to a matched path reference.</summary>
     /// <remarks>

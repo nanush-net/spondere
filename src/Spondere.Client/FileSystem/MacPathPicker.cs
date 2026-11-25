@@ -1,6 +1,6 @@
 namespace Spondere.Client.FileSystem;
 
-/// <summary>Presents the macOS folder dialog through the system's own scripting bridge.</summary>
+/// <summary>Presents the macOS location dialog through the system's own scripting bridge.</summary>
 /// <remarks>
 /// <c>osascript</c> drives the same dialog Finder presents, so the result matches the platform. It is present on
 /// every macOS install, and using it needs no package, no native interop, and nothing to sign.
@@ -19,7 +19,7 @@ public sealed class MacPathPicker : PathPickerBase
     /// <summary>The exit code AppleScript uses for a dialog the user dismissed.</summary>
     private const string CancelledMarker = "-128";
 
-    /// <summary>Presents the macOS folder dialog.</summary>
+    /// <summary>Presents the macOS location dialog.</summary>
     /// <param name="request">What to select and how to present the dialog.</param>
     /// <param name="cancellationToken">Cancels the wait for the user's answer.</param>
     /// <returns>The outcome. Never null.</returns>
@@ -33,7 +33,7 @@ public sealed class MacPathPicker : PathPickerBase
         if (result.Missing)
         {
             return PathPickResult.Unavailable(
-                "This machine has no macOS scripting bridge, so the system folder dialog cannot open.");
+                "This machine has no macOS scripting bridge, so the system location dialog cannot open.");
         }
 
         string output = result.StandardOutput.Trim();
@@ -49,8 +49,8 @@ public sealed class MacPathPicker : PathPickerBase
 
         return PathPickResult.Failed(
             diagnostic.Length > 0
-                ? $"The system folder dialog could not open: {diagnostic}"
-                : "The system folder dialog returned nothing. Try again, or type the path by hand.");
+                ? $"The system location dialog could not open: {diagnostic}"
+                : "The system location dialog returned nothing. Try again, or type the path by hand.");
     }
 
     /// <summary>Builds the AppleScript that presents the dialog and prints a POSIX path.</summary>
@@ -67,13 +67,14 @@ public sealed class MacPathPicker : PathPickerBase
     private static string BuildScript(PathPickRequest request)
     {
         string prompt = Escape(request.Title);
+        string verb = request.Mode == PickMode.File ? "choose file" : "choose folder";
 
         if (string.IsNullOrWhiteSpace(request.StartPath))
-            return $"POSIX path of (choose folder with prompt \"{prompt}\")";
+            return $"POSIX path of ({verb} with prompt \"{prompt}\")";
 
         string start = Escape(request.StartPath);
 
-        return $"POSIX path of (choose folder with prompt \"{prompt}\" default location (POSIX file \"{start}\" as alias))";
+        return $"POSIX path of ({verb} with prompt \"{prompt}\" default location (POSIX file \"{start}\" as alias))";
     }
 
     /// <summary>Escapes a path for use inside an AppleScript string literal.</summary>

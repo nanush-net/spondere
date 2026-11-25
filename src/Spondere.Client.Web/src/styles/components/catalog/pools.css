@@ -399,6 +399,18 @@
   color: var(--color-danger);
 }
 
+/* A file path field: the path box and its browse button sit side by side. */
+.pool-filepath-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.pool-filepath-row .pool-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* An input paired with its own actions: a credential field's box, Save, Clear. */
 .pool-secret-row {
   display: flex;

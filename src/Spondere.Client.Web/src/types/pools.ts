@@ -23,7 +23,7 @@ export interface PoolEntryFieldDto {
   tooltip: string | null;
   placeholder: string | null;
   required: boolean;
-  widget: string | null; // "TextBox" | "MdBox" | "CheckBox" | "PoolEntry" | "AdapterKey"
+  widget: string | null; // "TextBox" | "MdBox" | "CheckBox" | "PoolEntry" | "AdapterKey" | "FilePath"
   // Set only on a "PoolEntry" field: the pool type whose entries the picker
   // offers, so a cross-pool reference needs no per-field UI code.
   targetTypeName: string | null;

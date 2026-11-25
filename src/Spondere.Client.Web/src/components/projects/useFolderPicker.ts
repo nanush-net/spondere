@@ -9,17 +9,20 @@ export interface FolderChoice {
 }
 
 export interface FolderPickRequest {
+  // What kind of location to ask for. Defaults to 'folder'.
+  kind?: 'folder' | 'file';
   // The dialog's caption.
   title: string;
   // The folder to open at. Omit to let the platform choose.
   startPath?: string;
   // What the in-browser fallback should offer for subfolders. The native dialog
-  // asks only for a location, so a native answer keeps this value.
+  // asks only for a location, so a native answer keeps this value. File mode
+  // ignores this and always reports false.
   includeSubfolders?: boolean;
 }
 
 export interface FolderPicker {
-  // Resolves to the chosen folder, or null when nothing was chosen.
+  // Resolves to the chosen location, or null when nothing was chosen.
   pick: (request: FolderPickRequest) => Promise<FolderChoice | null>;
   // Whether the in-browser picker is currently answering on the caller's behalf.
   fallbackOpen: boolean;
@@ -27,13 +30,15 @@ export interface FolderPicker {
   fallbackStartPath: string | undefined;
   // The in-browser picker's starting answer for subfolders.
   fallbackIncludeSubfolders: boolean;
+  // What kind of location the in-browser picker is asking for.
+  fallbackKind: 'folder' | 'file';
   // Reports the in-browser picker's choice.
   resolveFallback: (path: string, includeSubfolders: boolean) => void;
   // Dismisses the in-browser picker without a choice.
   closeFallback: () => void;
 }
 
-// Asks for a folder: the machine's own dialog first, the in-browser picker when
+// Asks for a location: the machine's own dialog first, the in-browser picker when
 // that dialog cannot open.
 //
 // The native dialog is the only thing that produces an absolute path the gate can
@@ -53,6 +58,7 @@ export function useFolderPicker(): FolderPicker {
   const [fallbackOpen, setFallbackOpen] = useState(false);
   const [fallbackStartPath, setFallbackStartPath] = useState<string | undefined>(undefined);
   const [fallbackIncludeSubfolders, setFallbackIncludeSubfolders] = useState(true);
+  const [fallbackKind, setFallbackKind] = useState<'folder' | 'file'>('folder');
 
   // The waiting caller's resolver. A ref, not state: it must not trigger a render,
   // and it is written and read inside one call.
@@ -60,10 +66,11 @@ export function useFolderPicker(): FolderPicker {
 
   const pick = useCallback(
     async (request: FolderPickRequest): Promise<FolderChoice | null> => {
-      const includeSubfolders = request.includeSubfolders ?? true;
+      const kind = request.kind ?? 'folder';
+      const includeSubfolders = kind === 'file' ? false : (request.includeSubfolders ?? true);
 
       const result = await projects.invoke<PathPickResult>(
-        'PickClientFolder',
+        kind === 'file' ? 'PickClientFile' : 'PickClientFolder',
         request.title,
         request.startPath ?? '',
       );
@@ -82,6 +89,7 @@ export function useFolderPicker(): FolderPicker {
         pendingRef.current = resolve;
         setFallbackStartPath(request.startPath);
         setFallbackIncludeSubfolders(includeSubfolders);
+        setFallbackKind(kind);
         setFallbackOpen(true);
       });
     },
@@ -99,6 +107,7 @@ export function useFolderPicker(): FolderPicker {
     fallbackOpen,
     fallbackStartPath,
     fallbackIncludeSubfolders,
+    fallbackKind,
     resolveFallback: (path, includeSubfolders) => settle({ path, includeSubfolders }),
     closeFallback: () => settle(null),
   };

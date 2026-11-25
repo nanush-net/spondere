@@ -14,5 +14,5 @@ public sealed class NoPathPicker : IPathPicker
     /// <returns>Always <see cref="PathPickStatus.Unavailable"/>. Never null.</returns>
     public Task<PathPickResult> PickAsync(PathPickRequest request, CancellationToken cancellationToken)
         => Task.FromResult(PathPickResult.Unavailable(
-            "This platform has no system folder dialog wired up, so the in-browser picker is used instead."));
+            "This platform has no system location dialog wired up, so the in-browser picker is used instead."));
 }

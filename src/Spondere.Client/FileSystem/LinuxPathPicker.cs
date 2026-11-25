@@ -1,6 +1,6 @@
 namespace Spondere.Client.FileSystem;
 
-/// <summary>Presents the desktop environment's own folder dialog on Linux.</summary>
+/// <summary>Presents the desktop environment's own location dialog on Linux.</summary>
 /// <remarks>
 /// Linux has no single dialog API, so this looks for the tools a desktop actually ships, in order: Zenity, which
 /// GNOME and most GTK desktops provide, and then KDialog, which KDE provides. The first one found is the one that
@@ -17,7 +17,7 @@ namespace Spondere.Client.FileSystem;
 /// </remarks>
 public sealed class LinuxPathPicker : PathPickerBase
 {
-    /// <summary>Presents the desktop's folder dialog.</summary>
+    /// <summary>Presents the desktop's location dialog.</summary>
     /// <param name="request">What to select and how to present the dialog.</param>
     /// <param name="cancellationToken">Cancels the wait for the user's answer.</param>
     /// <returns>The outcome. Never null.</returns>
@@ -29,10 +29,10 @@ public sealed class LinuxPathPicker : PathPickerBase
         if (!HasDisplayServer())
         {
             return PathPickResult.Unavailable(
-                "This machine has no desktop session, so the system folder dialog cannot open.");
+                "This machine has no desktop session, so the system location dialog cannot open.");
         }
 
-        foreach (FolderDialog dialog in FolderDialogs)
+        foreach (PathDialog dialog in Dialogs)
         {
             if (!await dialog.IsAvailableAsync(cancellationToken))
                 continue;
@@ -41,7 +41,7 @@ public sealed class LinuxPathPicker : PathPickerBase
         }
 
         return PathPickResult.Unavailable(
-            "This machine has no folder dialog available (neither zenity nor kdialog is installed).");
+            "This machine has no location dialog available (neither zenity nor kdialog is installed).");
     }
 
     /// <summary>Reports whether a display server is present.</summary>
@@ -54,18 +54,20 @@ public sealed class LinuxPathPicker : PathPickerBase
         => !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("DISPLAY"))
             || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
 
-    /// <summary>The folder dialogs to try, in order of preference.</summary>
-    private static readonly FolderDialog[] FolderDialogs =
+    /// <summary>The location dialogs to try, in order of preference.</summary>
+    private static readonly PathDialog[] Dialogs =
     [
         new(
             executable: "zenity",
-            arguments: request =>
-                ["--file-selection", "--directory", "--title", request.Title, .. StartArgument(request)]),
+            arguments: request => request.Mode == PickMode.File
+                ? ["--file-selection", "--title", request.Title, .. StartArgument(request)]
+                : ["--file-selection", "--directory", "--title", request.Title, .. StartArgument(request)]),
 
         new(
             executable: "kdialog",
-            arguments: request =>
-                ["--getexistingdirectory", request.StartPath ?? ".", "--title", request.Title])
+            arguments: request => request.Mode == PickMode.File
+                ? ["--getopenfilename", request.StartPath ?? ".", "--title", request.Title]
+                : ["--getexistingdirectory", request.StartPath ?? ".", "--title", request.Title])
     ];
 
     /// <summary>The start-directory argument, when the caller named one.</summary>
@@ -74,8 +76,8 @@ public sealed class LinuxPathPicker : PathPickerBase
     private static string[] StartArgument(PathPickRequest request)
         => string.IsNullOrWhiteSpace(request.StartPath) ? [] : ["--filename", request.StartPath];
 
-    /// <summary>One tool that can present a folder dialog.</summary>
-    private sealed class FolderDialog
+    /// <summary>One tool that can present a location dialog.</summary>
+    private sealed class PathDialog
     {
         private readonly string _executable;
         private readonly Func<PathPickRequest, string[]> _arguments;
@@ -83,7 +85,7 @@ public sealed class LinuxPathPicker : PathPickerBase
         /// <summary>Describes a dialog tool.</summary>
         /// <param name="executable">The tool's executable name.</param>
         /// <param name="arguments">Builds the tool's arguments for one request.</param>
-        public FolderDialog(string executable, Func<PathPickRequest, string[]> arguments)
+        public PathDialog(string executable, Func<PathPickRequest, string[]> arguments)
         {
             _executable = executable;
             _arguments = arguments;
@@ -114,7 +116,7 @@ public sealed class LinuxPathPicker : PathPickerBase
             if (result.Missing)
             {
                 return PathPickResult.Unavailable(
-                    $"The system folder dialog could not be found ('{_executable}' is not installed).");
+                    $"The system location dialog could not be found ('{_executable}' is not installed).");
             }
 
             string output = result.StandardOutput.Trim();
@@ -129,7 +131,7 @@ public sealed class LinuxPathPicker : PathPickerBase
             if (result.ExitCode != 0 && result.StandardError.Trim().Length > 0)
             {
                 return PathPickResult.Failed(
-                    $"The system folder dialog could not open: {result.StandardError.Trim()}");
+                    $"The system location dialog could not open: {result.StandardError.Trim()}");
             }
 
             return PathPickResult.Cancelled();

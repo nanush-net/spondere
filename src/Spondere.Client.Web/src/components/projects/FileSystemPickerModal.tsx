@@ -7,6 +7,9 @@ interface FileSystemPickerModalProps {
   open: boolean;
   onClose: () => void;
   title: string;
+  // What the picker asks for. A folder is chosen with the Select button after
+  // navigating; a file is chosen by clicking its row.
+  mode?: 'folder' | 'file';
   // The subfolder checkbox's state on open. A new rule starts covering what is
   // under the path; picking a path for an existing rule starts from what that rule
   // already says, so browsing never changes a setting the user did not touch.
@@ -32,6 +35,7 @@ export function FileSystemPickerModal({
   open,
   onClose,
   title,
+  mode = 'folder',
   initialIncludeSubfolders = true,
   initialPath,
   onSelect,
@@ -68,22 +72,27 @@ export function FileSystemPickerModal({
 
   const currentPath = listing?.path ?? '';
 
+  const buttons =
+    mode === 'file'
+      ? [{ label: 'Cancel', onClick: onClose }]
+      : [
+          { label: 'Cancel', onClick: onClose },
+          {
+            label: 'Select',
+            tone: 'primary' as const,
+            onClick: () => {
+              if (currentPath.length > 0) onSelect(currentPath, includeSubfolders);
+            },
+          },
+        ];
+
   return (
     <Modal
       open={open}
       onClose={onClose}
       title={title}
       wide
-      buttons={[
-        { label: 'Cancel', onClick: onClose },
-        {
-          label: 'Select',
-          tone: 'primary',
-          onClick: () => {
-            if (currentPath.length > 0) onSelect(currentPath, includeSubfolders);
-          },
-        },
-      ]}
+      buttons={buttons}
     >
       <div className="fs-picker">
         <div className="fs-picker-path">{currentPath.length > 0 ? currentPath : 'Home'}</div>
@@ -101,7 +110,11 @@ export function FileSystemPickerModal({
               key={entry.fullPath}
               className="fs-picker-row"
               onClick={() => {
-                if (entry.isDirectory) void browse(entry.fullPath);
+                if (entry.isDirectory) {
+                  void browse(entry.fullPath);
+                  return;
+                }
+                if (mode === 'file') onSelect(entry.fullPath, false);
               }}
             >
               {entry.name}
@@ -110,14 +123,16 @@ export function FileSystemPickerModal({
           ))}
         </div>
 
-        <label className="fs-picker-subfolders">
-          <input
-            type="checkbox"
-            checked={includeSubfolders}
-            onChange={(event) => setIncludeSubfolders(event.target.checked)}
-          />
-          Include subfolders
-        </label>
+        {mode === 'folder' && (
+          <label className="fs-picker-subfolders">
+            <input
+              type="checkbox"
+              checked={includeSubfolders}
+              onChange={(event) => setIncludeSubfolders(event.target.checked)}
+            />
+            Include subfolders
+          </label>
+        )}
       </div>
     </Modal>
   );
