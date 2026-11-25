@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Spondere.Client.Services;
 using Spondere.Client.Services.Editor;
+using Spondere.Client.Services.Config;
 using Spondere.Client.Services.Entities;
 using Spondere.Client.Services.Runs;
 using Spondere.Core.Config;
@@ -17,17 +18,20 @@ public sealed class EntityHub : Hub
     private readonly EntityService _entityService;
     private readonly RunService _runService;
     private readonly CrashDraftService _crashDraftService;
+    private readonly ConfigService _configService;
     private readonly ILogger<EntityHub> _logger;
 
     public EntityHub(
         EntityService entityService,
         RunService runService,
         CrashDraftService crashDraftService,
+        ConfigService configService,
         ILogger<EntityHub> logger)
     {
         _entityService = entityService;
         _runService = runService;
         _crashDraftService = crashDraftService;
+        _configService = configService;
         _logger = logger;
     }
 
@@ -71,6 +75,7 @@ public sealed class EntityHub : Hub
     public async Task<Archetype> UpdateArchetype(Archetype archetype)
     {
         Archetype updated = await _entityService.UpdateArchetypeAsync(archetype, Context.ConnectionAborted);
+        await _configService.PruneStaleProfileKeysAsync(updated.Graph, updated.Id, Context.ConnectionAborted);
         _crashDraftService.RenameToBackup(archetype.Id);
         return updated;
     }

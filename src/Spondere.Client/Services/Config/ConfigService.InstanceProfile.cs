@@ -2,6 +2,7 @@ using Spondere.Client.Config;
 using Spondere.Client.Hubs;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
+using Spondere.Core.Graphs;
 
 namespace Spondere.Client.Services.Config;
 
@@ -63,6 +64,105 @@ public sealed partial class ConfigService // Instance Profile
         return issues.Count > 0
             ? UpdateProfileResult.Invalid(updated, issues)
             : UpdateProfileResult.Updated(updated);
+    }
+
+    /// <summary>Removes profile keys that no longer match the archetype's config surface.</summary>
+    /// <remarks>
+    /// Runs after an archetype save, best-effort: an instance that fails to update is logged and skipped, never thrown,
+    /// because the archetype is already saved and a stale key only surfaces as a validation issue on the next run.
+    /// The reserved budget key is not a graph input, so it is never pruned. When the surface cannot be extracted,
+    /// no instance is touched.
+    /// </remarks>
+    /// <param name="graph">The saved archetype's graph.</param>
+    /// <param name="archetypeId">Id of the archetype the instances reference.</param>
+    /// <param name="cancellationToken">Cancels the reads and the writes.</param>
+    internal async Task PruneStaleProfileKeysAsync(
+        ArchetypeGraph graph,
+        string archetypeId,
+        CancellationToken cancellationToken)
+    {
+        Archetype extractionArchetype = new(
+            archetypeId,
+            name: null,
+            graph,
+            new ConfigPageLayout([]),
+            validationHash: graph.GraphHash);
+
+        ConfigSurfaceExtractionResult extraction = ExtractSurface(extractionArchetype);
+        if (extraction.HasIssues)
+        {
+            _logger.LogWarning(
+                "Skipping profile key prune for archetype {ArchetypeId}: config surface extraction reported {IssueCount} issue(s)",
+                archetypeId,
+                extraction.Issues.Count);
+            return;
+        }
+
+        HashSet<string> surfaceKeys = extraction.Surface.Inputs.Select(input => input.Key).ToHashSet();
+
+        IReadOnlyList<Instance> instances;
+        try
+        {
+            instances = await _entityService.ListInstancesAsync(cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to list instances while pruning stale profile keys for archetype {ArchetypeId}", archetypeId);
+            return;
+        }
+
+        int cleaned = 0;
+
+        foreach (Instance instance in instances.Where(instance => instance.ArchetypeRef == archetypeId))
+        {
+            List<string> staleKeys = instance.Profile.Values.Keys
+                .Where(key => key != BudgetConfigKey && !surfaceKeys.Contains(key))
+                .ToList();
+
+            if (staleKeys.Count == 0)
+                continue;
+
+            Dictionary<string, ConfigEntry> keptValues = instance.Profile.Values
+                .Where(entry => !staleKeys.Contains(entry.Key))
+                .ToDictionary(entry => entry.Key, entry => entry.Value);
+
+            Instance updatedInstance = new(
+                instance.Id,
+                instance.Name,
+                instance.ArchetypeRef,
+                new Profile(keptValues),
+                instance.IsPublic,
+                instance.Description,
+                instance.Category,
+                instance.Tags);
+
+            try
+            {
+                await _entityService.UpdateInstanceAsync(updatedInstance, cancellationToken);
+                cleaned++;
+                _logger.LogInformation(
+                    "Pruned {StaleKeyCount} stale profile key(s) from instance {InstanceId}",
+                    staleKeys.Count,
+                    instance.Id);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to prune stale profile keys from instance {InstanceId}", instance.Id);
+            }
+        }
+
+        _logger.LogInformation(
+            "Pruned stale profile keys from {CleanedCount} instance(s) of archetype {ArchetypeId}",
+            cleaned,
+            archetypeId);
     }
 
     /// <summary>Validates an instance's stored profile.</summary>
