@@ -13,13 +13,6 @@ public sealed class ClientSettings
     /// <summary>The base URL of the Spondere server.</summary>
     public string ServerUrl { get; set; } = "https://localhost:9192";
 
-    /// <summary>The directory the projection cache is written to.</summary>
-    /// <remarks>
-    /// The cache is disposable, so it defaults to the operating system's temporary directory. An operator
-    /// relocates it here; the rest of the client's files live under the device root instead.
-    /// </remarks>
-    public string CacheDir { get; set; } = Path.Combine(Path.GetTempPath(), "spondere-projection-cache");
-
     /// <summary>Whether the user's path rules govern network filesystems rather than the gate refusing them.</summary>
     /// <remarks>
     /// False: the gate classifies every path, and a path on a network filesystem is refused. True: no classification
@@ -43,4 +36,14 @@ public sealed class ClientSettings
     /// </para>
     /// </remarks>
     public bool EnforceLoopback { get; set; } = true;
+
+    /// <summary>Whether delete operations move files to the trash directory instead of permanently deleting them.</summary>
+    public bool MoveToTrash { get; set; }
+
+    /// <summary>The directory delete operations move files and directories to when MoveToTrash is on.</summary>
+    /// <remarks>
+    /// The trash is a system location, not a user document store. Defaults to a directory under the operating
+    /// system's temporary path; an operator relocates it here.
+    /// </remarks>
+    public string TrashDir { get; set; } = Path.Combine(Path.GetTempPath(), "spondere-trash");
 }

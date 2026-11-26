@@ -4,7 +4,8 @@ using static Spondere.Client.Capabilities.FileSystemAccessHelpers;
 
 namespace Spondere.Client.Capabilities;
 
-// Deletion: the root is checked as a write, recursive deletes walk permitted children and count user-policy skips.
+// Deletion: the root is checked as a write; the whole tree is checked before anything is removed or moved.
+// When trash is enabled, the checked path is moved into the trash directory instead of being deleted.
 internal sealed partial class FileSystemAccess
 {
     /// <inheritdoc/>
@@ -20,6 +21,9 @@ internal sealed partial class FileSystemAccess
 
         if (File.Exists(path))
         {
+            if (_moveToTrash)
+                return Task.FromResult(MoveToTrash(path));
+
             File.Delete(path);
             return Task.FromResult(Transferred());
         }
@@ -29,50 +33,54 @@ internal sealed partial class FileSystemAccess
             if (!recursive && Directory.EnumerateFileSystemEntries(path).Any())
                 return Task.FromResult(TransferFailed($"Directory '{path}' is not empty; pass recursive to delete it."));
 
-            int skipped = 0;
+            string? denied = FindDeniedDescendant(path);
+            if (denied is not null)
+            {
+                string action = _moveToTrash ? "moved to trash" : "deleted";
+                return Task.FromResult(TransferFailed($"Path '{denied}' is denied by the user's policy; nothing was {action}."));
+            }
 
-            if (recursive)
-                skipped = DeleteChildren(path);
+            if (_moveToTrash)
+                return Task.FromResult(MoveToTrash(path));
 
-            Directory.Delete(path, recursive: false);
-            return Task.FromResult(Transferred(skipped: skipped));
+            Directory.Delete(path, recursive: true);
+            return Task.FromResult(Transferred());
         }
 
         return Task.FromResult(AbsentTransfer($"Path '{path}' does not exist."));
     }
 
-    /// <summary>Deletes a directory's permitted descendants, skipping denied subtrees.</summary>
-    /// <remarks>Hidden descendants collapse to absence and are skipped without a count; user-policy denials are counted.</remarks>
-    /// <param name="directoryPath">The delete-permitted directory whose children to remove.</param>
-    /// <returns>How many descendants the user's policy skipped.</returns>
-    private int DeleteChildren(string directoryPath)
+    // The trash directory is a system location, not a user path: the move into it deliberately bypasses the
+    // envelope, the same way a recycle bin sits outside the file-access policy. Confirmed by design.
+    // The source path and its whole tree are checked before anything moves; if any descendant is denied,
+    // the operation fails and nothing is moved.
+    private FileSystemTransferResult MoveToTrash(string path)
     {
-        int skipped = 0;
+        Directory.CreateDirectory(_trashDir);
 
-        foreach (string childPath in Directory.EnumerateFileSystemEntries(directoryPath))
+        string name = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        string destination = UniqueTrashPath(name);
+
+        if (File.Exists(path))
+            File.Move(path, destination);
+        else
+            Directory.Move(path, destination);
+
+        return Transferred();
+    }
+
+    private string UniqueTrashPath(string name)
+    {
+        string candidate = Path.Combine(_trashDir, name);
+        int counter = 1;
+
+        while (File.Exists(candidate) || Directory.Exists(candidate))
         {
-            GatePathCheckOutcome check = _envelope.Check(childPath, PathAccessLevel.Write);
-
-            if (check == GatePathCheckOutcome.Hidden)
-                continue;
-
-            if (check == GatePathCheckOutcome.DeniedByUserPolicy)
-            {
-                skipped++;
-                continue;
-            }
-
-            if (Directory.Exists(childPath))
-            {
-                skipped += DeleteChildren(childPath);
-                Directory.Delete(childPath, recursive: false);
-            }
-            else
-            {
-                File.Delete(childPath);
-            }
+            candidate = Path.Combine(_trashDir, $"{name}.{counter}");
+            counter++;
         }
 
-        return skipped;
+        return candidate;
     }
+
 }

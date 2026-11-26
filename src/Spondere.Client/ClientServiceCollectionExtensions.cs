@@ -54,7 +54,7 @@ internal static class ClientServiceCollectionExtensions
     internal static void AddSpondereClient(this IServiceCollection services, ClientSettings settings)
     {
         services.AddSingleton(settings);
-        services.AddSingleton(new ClientDataLayout(ClientDataLayout.DefaultDeviceRoot, settings.CacheDir));
+        services.AddSingleton(new ClientDataLayout(ClientDataLayout.DefaultDeviceRoot));
 
         AddAuth(services, settings);
         AddTransport(services, settings);
@@ -495,7 +495,8 @@ internal static class ClientServiceCollectionExtensions
                 sp.GetRequiredService<GateCore>(),
                 sp.GetRequiredService<ToolRegistry>(),
                 run.StreamId,
-                run.RunId.ToString()));
+                run.RunId.ToString(),
+                sp.GetRequiredService<ClientSettings>()));
 
             return nodeCapabilityRegistry;
         });
@@ -511,6 +512,7 @@ internal static class ClientServiceCollectionExtensions
             toolRegistry.Register(new MoveFileTool());
             toolRegistry.Register(new CreateDirectoryTool());
             toolRegistry.Register(new ListPathTool());
+            toolRegistry.Register(new DeleteFileTool());
             return toolRegistry;
         });
     }

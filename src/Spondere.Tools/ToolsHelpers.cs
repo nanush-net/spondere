@@ -3,8 +3,7 @@ using Spondere.Abstractions.Tools;
 
 namespace Spondere.Tools;
 
-// Shared mapping for the two transfer tools (copy_file, move_file): both produce a
-// FileSystemTransferResult and report it the same way.
+// Shared mapping for the tools that produce a FileSystemTransferResult (copy_file, move_file, delete_file).
 internal static class ToolsHelpers
 {
     public static ToolResult Map(FileSystemTransferResult transfer)

@@ -14,7 +14,8 @@ public class MoveFileTool : ITool
         Parameters:
         [
             new ToolParameterDeclaration("source", "The source(from) path", typeof(string).FullName!, true, ResourceTypes.Path, "write"),
-            new ToolParameterDeclaration("target", "The target(to) path", typeof(string).FullName!, true, ResourceTypes.Path, "write")
+            new ToolParameterDeclaration("target", "The target(to) path", typeof(string).FullName!, true, ResourceTypes.Path, "write"),
+            new ToolParameterDeclaration("overwrite", "Whether to replace an existing destination. Defaults to false", typeof(bool).FullName!, false)
         ],
         Capabilities: Capability.Use<IFileSystemAccess>()
         );
@@ -23,7 +24,8 @@ public class MoveFileTool : ITool
     {
         ToolParameterReader reader = new ToolParameterReader(toolContext.ParameterValues)
             .GetRequired("source", out string source)
-            .GetRequired("target", out string target);
+            .GetRequired("target", out string target)
+            .GetOptional("overwrite", out bool? overwrite);
 
         if (reader.HasFailures)
             return ToolResult.Fail(reader.FailureReasons);
@@ -31,7 +33,7 @@ public class MoveFileTool : ITool
         if (!toolContext.TryGetCapability(out IFileSystemAccess? fsAccess))
             return ToolResult.Fail("could not get the FileSystemAccess capability");
 
-        FileSystemTransferResult transfer = await fsAccess!.MoveAsync(source, target, cancellationToken);
+        FileSystemTransferResult transfer = await fsAccess!.MoveAsync(source, target, overwrite ?? false, cancellationToken);
         return ToolsHelpers.Map(transfer);
     }
 }

@@ -3,6 +3,7 @@ using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Capabilities.ToolCalls;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Tools;
+using Spondere.Client.Configuration;
 using Spondere.Client.Gate;
 using Spondere.Client.Gate.Results;
 using Spondere.Client.Registries;
@@ -15,13 +16,15 @@ internal sealed class ToolExecutionService : IToolExecution
     private readonly ToolRegistry _toolRegistry;
     private readonly string _streamId;
     private readonly string _runId;
+    private readonly ClientSettings _settings;
 
-    internal ToolExecutionService(GateCore gateCore, ToolRegistry toolRegistry, string streamId, string runId)
+    internal ToolExecutionService(GateCore gateCore, ToolRegistry toolRegistry, string streamId, string runId, ClientSettings settings)
     {
         _gateCore = gateCore;
         _toolRegistry = toolRegistry;
         _streamId = streamId;
         _runId = runId;
+        _settings = settings;
     }
 
     public async Task<ToolCallGateResult> RequestToolCallAsync(ToolCallGateRequest request, IEventEmitter eventEmitter, CancellationToken cancellationToken)
@@ -72,7 +75,7 @@ internal sealed class ToolExecutionService : IToolExecution
                         return false;
                     }
 
-                    capabilities[capabilityType] = new FileSystemAccess(gateResult.Envelope);
+                    capabilities[capabilityType] = new FileSystemAccess(gateResult.Envelope, _settings.MoveToTrash, _settings.TrashDir);
                 }
             }
         }

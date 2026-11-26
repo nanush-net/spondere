@@ -84,12 +84,13 @@ public interface IFileSystemAccess : IToolCapability
 
     /// <summary>Moves a file or directory. Renaming is a move.</summary>
     /// <param name="fromPath">Path to move.</param>
-    /// <param name="toPath">Destination path. An existing destination file is overwritten.</param>
+    /// <param name="toPath">Destination path. An existing destination is replaced only when overwrite is true.</param>
+    /// <param name="overwrite">True replaces an existing destination. Defaults to false.</param>
     /// <param name="cancellationToken">Cancels the move.</param>
     /// <returns>The move's outcome.</returns>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is signalled.</exception>
     Task<FileSystemTransferResult> MoveAsync(
-        string fromPath, string toPath, CancellationToken cancellationToken = default);
+        string fromPath, string toPath, bool overwrite = false, CancellationToken cancellationToken = default);
 
     /// <summary>Copies a file, or a directory flat or recursive.</summary>
     /// <remarks>Entries denied by the user's policy are skipped and counted; the permitted tree is copied.</remarks>

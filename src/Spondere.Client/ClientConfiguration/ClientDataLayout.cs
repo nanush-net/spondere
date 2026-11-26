@@ -26,13 +26,19 @@ internal sealed class ClientDataLayout
     private const string DumpsFolderName = "dumps";
 
     private readonly string _deviceRoot;
-    private readonly string _cacheRoot;
 
-    internal ClientDataLayout(string deviceRoot, string cacheRoot)
+    internal ClientDataLayout(string deviceRoot)
     {
         _deviceRoot = deviceRoot;
-        _cacheRoot = cacheRoot;
     }
+
+    /// <summary>The directory the projection cache is written to.</summary>
+    /// <remarks>
+    /// The cache is disposable, so it defaults to the operating system's temporary directory. An operator
+    /// relocates it by setting this property at composition time; the rest of the client's files live under
+    /// the device root instead.
+    /// </remarks>
+    public string CacheDir { get; set; } = Path.Combine(Path.GetTempPath(), "spondere-projection-cache");
 
     /// <summary>The default device root: a directory under the user's home.</summary>
     internal static string DefaultDeviceRoot => Path.Combine(
@@ -69,11 +75,11 @@ internal sealed class ClientDataLayout
     internal string SafetyConfigRoot => Path.Combine(_deviceRoot, SafetyConfigFolderName);
 
     /// <summary>Directory holding the projection state cache.</summary>
-    internal string CacheRoot => _cacheRoot;
+    internal string CacheRoot => CacheDir;
 
     /// <summary>Directory holding diagnostic request-body dumps.</summary>
     internal string DumpsRoot => Path.Combine(_deviceRoot, DumpsFolderName);
 
     /// <summary>Directory holding the cached content copies.</summary>
-    internal string ContentCacheRoot => Path.Combine(_cacheRoot, ContentFolderName);
+    internal string ContentCacheRoot => Path.Combine(CacheDir, ContentFolderName);
 }

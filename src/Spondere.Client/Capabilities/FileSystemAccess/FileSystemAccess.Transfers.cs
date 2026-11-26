@@ -8,7 +8,7 @@ namespace Spondere.Client.Capabilities;
 internal sealed partial class FileSystemAccess
 {
     /// <inheritdoc/>
-    public Task<FileSystemTransferResult> MoveAsync(string fromPath, string toPath, CancellationToken cancellationToken = default)
+    public Task<FileSystemTransferResult> MoveAsync(string fromPath, string toPath, bool overwrite = false, CancellationToken cancellationToken = default)
     {
         FileSystemTransferResult? refusal = TransferCheck(_envelope, fromPath, PathAccessLevel.Write, toPath, PathAccessLevel.Write);
         if (refusal is not null)
@@ -17,10 +17,39 @@ internal sealed partial class FileSystemAccess
         if (!File.Exists(fromPath) && !Directory.Exists(fromPath))
             return Task.FromResult(AbsentTransfer($"Source path '{fromPath}' does not exist."));
 
-        if (File.Exists(fromPath))
-            File.Move(fromPath, toPath, overwrite: true);
-        else
+        bool destinationExists = File.Exists(toPath) || Directory.Exists(toPath);
+        if (destinationExists && !overwrite)
+            return Task.FromResult(TransferFailed($"Target path '{toPath}' already exists; pass overwrite to replace it."));
+
+        if (Directory.Exists(fromPath))
+        {
+            string? denied = FindDeniedDescendant(fromPath);
+            if (denied is not null)
+                return Task.FromResult(TransferFailed($"Path '{denied}' is denied by the user's policy; nothing was moved."));
+        }
+
+        if (destinationExists)
+        {
+            if (Directory.Exists(toPath))
+            {
+                string? deniedDestination = FindDeniedDescendant(toPath);
+                if (deniedDestination is not null)
+                    return Task.FromResult(TransferFailed($"Path '{deniedDestination}' is denied by the user's policy; the destination was not replaced."));
+            }
+
+            // Overwriting the destination retires it: to trash when the setting is on, permanently otherwise.
+            if (_moveToTrash)
+                MoveToTrash(toPath);
+            else if (Directory.Exists(toPath))
+                Directory.Delete(toPath, recursive: true);
+            else
+                File.Delete(toPath);
+        }
+
+        if (Directory.Exists(fromPath))
             Directory.Move(fromPath, toPath);
+        else
+            File.Move(fromPath, toPath);
 
         return Task.FromResult(Transferred());
     }
