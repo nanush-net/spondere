@@ -48,7 +48,7 @@ public sealed record PoolEntryField
     /// <remarks>The entry editor reads it to populate the picker, so a cross-pool reference needs no per-field UI code.</remarks>
     public string? TargetTypeName { get; init; }
 
-    /// <summary>The friendly entry label.</summary>
+    /// <summary>Pre-defined display name field, for use by any pool type that needs a display name</summary>
     /// <remarks>
     /// A pooled type includes this in its own field list when it wants entries shown by a label rather than
     /// by id. It is display data only - no pool definition reads it, and resolution never depends on it.
@@ -59,6 +59,6 @@ public sealed record PoolEntryField
         Key = "display_name",
         Label = "Display name",
         Tooltip = "A friendly name shown in the UI wherever this entry appears. Falls back to the entry id.",
-        Placeholder = "Your Pool Display Name"
+        Placeholder = "The Entry Display Name"
     };
 }
