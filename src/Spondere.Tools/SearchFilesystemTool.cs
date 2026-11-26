@@ -7,20 +7,20 @@ using Spondere.Abstractions.Tools;
 namespace Spondere.Tools;
 
 /// <summary>Searches a directory tree for entries whose name contains a literal substring.</summary>
-public class SearchFilesTool : ITool
+public class SearchFilesystemTool : ITool
 {
     private readonly int _maxSearchResults;
 
     /// <summary>Creates the tool.</summary>
     /// <param name="maxSearchResults">The maximum number of matches to return.</param>
-    public SearchFilesTool(int maxSearchResults)
+    public SearchFilesystemTool(int maxSearchResults)
     {
         _maxSearchResults = maxSearchResults;
     }
 
     public ToolDescriptor Descriptor { get; } = new (
-        ToolName: "search_files",
-        DisplayName: "Search Files",
+        ToolName: "search_filesystem",
+        DisplayName: "Search Filesystem",
         Description: "Search a directory tree for files and directories",
         Parameters:
         [

@@ -512,7 +512,7 @@ internal static class ClientServiceCollectionExtensions
             toolRegistry.Register(new MoveFileTool());
             toolRegistry.Register(new CreateDirectoryTool());
             toolRegistry.Register(new ListPathTool());
-            toolRegistry.Register(new SearchFilesTool(sp.GetRequiredService<ClientSettings>().MaxSearchResults));
+            toolRegistry.Register(new SearchFilesystemTool(sp.GetRequiredService<ClientSettings>().MaxSearchResults));
             toolRegistry.Register(new DeleteFileTool());
             return toolRegistry;
         });
