@@ -40,6 +40,9 @@ public sealed class ClientSettings
     /// <summary>Whether delete operations move files to the trash directory instead of permanently deleting them.</summary>
     public bool MoveToTrash { get; set; }
 
+    /// <summary>The maximum number of matches the search_files tool returns.</summary>
+    public int MaxSearchResults { get; set; } = 50;
+
     /// <summary>The directory delete operations move files and directories to when MoveToTrash is on.</summary>
     /// <remarks>
     /// The trash is a system location, not a user document store. Defaults to a directory under the operating

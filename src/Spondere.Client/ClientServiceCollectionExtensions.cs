@@ -503,7 +503,7 @@ internal static class ClientServiceCollectionExtensions
 
         services.AddSingleton(_ => new TriggerRouter());
 
-        services.AddSingleton(_ =>
+        services.AddSingleton(sp =>
         {
             ToolRegistry toolRegistry = new();
             toolRegistry.Register(new ReadTextFileTool());
@@ -512,6 +512,7 @@ internal static class ClientServiceCollectionExtensions
             toolRegistry.Register(new MoveFileTool());
             toolRegistry.Register(new CreateDirectoryTool());
             toolRegistry.Register(new ListPathTool());
+            toolRegistry.Register(new SearchFilesTool(sp.GetRequiredService<ClientSettings>().MaxSearchResults));
             toolRegistry.Register(new DeleteFileTool());
             return toolRegistry;
         });
