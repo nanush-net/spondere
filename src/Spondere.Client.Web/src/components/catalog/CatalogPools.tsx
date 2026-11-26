@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { Badge } from "../ui/Badge";
-import { Button } from "../ui/Button";
 import { EditableName } from "../ui/EditableName";
 import { IconButton } from "../ui/IconButton";
 import { Modal } from "../ui/Modal";
@@ -83,7 +82,6 @@ export function CatalogPools() {
     <div className="pools-surface">
       <PoolInventory
         groups={groups}
-        types={types}
         selectedPoolId={selected?.pool.id ?? null}
         onSelect={setChosenPoolId}
         onRequestDelete={setPendingDelete}
@@ -139,7 +137,6 @@ function deleteMessage(pending: PendingDelete | null): string {
 
 interface PoolInventoryProps {
   groups: PoolTypeGroup[];
-  types: string[];
   selectedPoolId: string | null;
   onSelect: (poolId: string) => void;
   onRequestDelete: (pending: PendingDelete) => void;
@@ -150,12 +147,13 @@ interface PoolInventoryProps {
 // stable index of what exists.
 function PoolInventory({
   groups,
-  types,
   selectedPoolId,
   onSelect,
   onRequestDelete,
 }: PoolInventoryProps) {
-  const [creating, setCreating] = useState(false);
+  // Which type's create-pool modal is open, by type name. The + on a group
+  // header opens it with that type preselected.
+  const [creatingType, setCreatingType] = useState<string | null>(null);
   // Which type groups are collapsed. A type group is the unit that grows without
   // bound - a type can own any number of pools - so collapsing belongs there.
   // Pools themselves stay flat: a pool row is one line of information, and
@@ -175,20 +173,9 @@ function PoolInventory({
       <header className="pools-inventory-header">
         <span className="pools-inventory-title">Pools</span>
         <span className="pools-inventory-count">{totalPools}</span>
-        <Button
-          size="s"
-          variant="ghost"
-          icon={Plus}
-          onClick={() => setCreating((open) => !open)}
-          className="pools-inventory-action"
-        >
-          New pool
-        </Button>
       </header>
 
       <div className="pools-inventory-body">
-        {creating && <CreatePoolForm types={types} onClose={() => setCreating(false)} />}
-
         <div className="pools-inventory-list">
           {groups.map((group) => (
             <PoolTypeGroupSection
@@ -197,12 +184,19 @@ function PoolInventory({
               selectedPoolId={selectedPoolId}
               onSelect={onSelect}
               onRequestDelete={onRequestDelete}
+              onRequestCreate={setCreatingType}
               collapsed={collapsedTypeNames.includes(group.typeName)}
               onToggleCollapsed={() => toggleTypeCollapsed(group.typeName)}
             />
           ))}
         </div>
       </div>
+
+      <CreatePoolModal
+        typeName={creatingType}
+        displayName={groups.find((group) => group.typeName === creatingType)?.displayName ?? null}
+        onClose={() => setCreatingType(null)}
+      />
     </aside>
   );
 }
@@ -212,38 +206,50 @@ interface PoolTypeGroupSectionProps {
   selectedPoolId: string | null;
   onSelect: (poolId: string) => void;
   onRequestDelete: (pending: PendingDelete) => void;
+  onRequestCreate: (typeName: string) => void;
   collapsed: boolean;
   onToggleCollapsed: () => void;
 }
 
-// One type and its pools. The whole header is the collapse control: it names the
-// group, carries how many pools are under it, and folds the group away. The
-// count stays visible while collapsed, so a folded type still says what it holds.
+// One type and its pools. The header band holds the collapse control (which names
+// the group and carries how many pools are under it) and the button that creates
+// a pool of this type. The count stays visible while collapsed, so a folded type
+// still says what it holds.
 function PoolTypeGroupSection({
   group,
   selectedPoolId,
   onSelect,
   onRequestDelete,
+  onRequestCreate,
   collapsed,
   onToggleCollapsed,
 }: PoolTypeGroupSectionProps) {
   return (
     <div className={`pool-group${collapsed ? " pool-group--collapsed" : ""}`}>
-      <button
-        className="pool-group-header"
-        onClick={onToggleCollapsed}
-        aria-expanded={!collapsed}
-      >
-        <span className="pool-group-caret" aria-hidden="true">
-          {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
-        </span>
-        {/* The type's own label, so a type can read "Endpoints" rather than
-            "EndpointRef". The type name stays the key everything else uses. */}
-        <span className="pool-group-name">{group.displayName || humanizeTypeName(group.typeName)}</span>
+      <div className="pool-group-header">
+        <button
+          className="pool-group-header-toggle"
+          onClick={onToggleCollapsed}
+          aria-expanded={!collapsed}
+        >
+          <span className="pool-group-caret" aria-hidden="true">
+            {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+          </span>
+          {/* The type's own label, so a type can read "Endpoints" rather than
+              "EndpointRef". The type name stays the key everything else uses. */}
+          <span className="pool-group-name">{group.displayName || humanizeTypeName(group.typeName)}</span>
+        </button>
         <span className="pool-group-count">
           {group.pools.length} {group.pools.length === 1 ? "pool" : "pools"}
         </span>
-      </button>
+        <IconButton
+          icon={Plus}
+          tooltip="New pool"
+          size={20}
+          iconSize={12}
+          onClick={() => onRequestCreate(group.typeName)}
+        />
+      </div>
 
       {!collapsed && group.pools.length === 0 && (
         <span className="pool-group-empty">No pools</span>
@@ -348,97 +354,81 @@ function PoolInventoryRow({
 
 // --- Create pool ---
 
-interface CreatePoolFormProps {
-  types: string[];
+interface CreatePoolModalProps {
+  // The type whose + opened the modal; null keeps it closed.
+  typeName: string | null;
+  // The type's display label, when the caller knows it; falls back to a humanized type name.
+  displayName: string | null;
   onClose: () => void;
 }
 
-// Create a pool: pick a pooled type, a scope, and a name. The type list comes
-// from the type registry, so a type that gains pool support appears here with no
-// change. Stacked, because it lives in the inventory column and a modal for
-// three fields would be heavier than the job.
-//
-// Creating closes the form - the pool appears in the list below it, which is the
-// confirmation that the action landed. Clear empties the fields without
-// closing; Cancel closes.
-function CreatePoolForm({ types, onClose }: CreatePoolFormProps) {
-  const [typeName, setTypeName] = useState("");
+// Create a pool: pick a scope and a name for the type whose + was clicked. The
+// type comes from the group header, so it is shown, not chosen. Creating closes
+// the modal - the pool appears in that type's list, which is the confirmation
+// that the action landed.
+function CreatePoolModal({ typeName, displayName, onClose }: CreatePoolModalProps) {
   const [scope, setScope] = useState("Local");
   const [name, setName] = useState("");
   const createPool = useCreatePool();
 
-  const effectiveType = typeName || types[0] || "";
-  const canCreate = effectiveType.length > 0 && name.trim().length > 0;
+  const canCreate = typeName !== null && name.trim().length > 0;
 
   const handleCreate = () => {
-    if (!canCreate) return;
-    createPool.mutate({ typeName: effectiveType, scope, name: name.trim() });
+    if (!canCreate || typeName === null) return;
+    createPool.mutate({ typeName, scope, name: name.trim() });
     setName("");
+    setScope("Local");
     onClose();
   };
 
-  const handleClear = () => {
-    setTypeName("");
-    setScope("Local");
+  const handleClose = () => {
     setName("");
+    setScope("Local");
+    onClose();
   };
 
   return (
-    <div className="pool-create">
-      <label className="pool-field">
-        <span className="pool-field-label">Type</span>
-        <select
-          className="pool-input"
-          value={effectiveType}
-          onChange={(event) => setTypeName(event.target.value)}
-        >
-          {types.map((type) => (
-            <option key={type} value={type}>
-              {type}
-            </option>
-          ))}
-        </select>
-      </label>
+    <Modal
+      open={typeName !== null}
+      onClose={handleClose}
+      title="New pool"
+      buttons={[
+        { label: "Cancel", onClick: handleClose },
+        { label: "Create", tone: "primary", onClick: handleCreate, disabled: !canCreate },
+      ]}
+    >
+      <div className="pool-create">
+        <p className="pool-create-type">
+          Pool Type: {displayName?.trim() || (typeName ? humanizeTypeName(typeName) : "")}
+        </p>
 
-      <label className="pool-field">
-        <span className="pool-field-label">Scope</span>
-        <select
-          className="pool-input"
-          value={scope}
-          onChange={(event) => setScope(event.target.value)}
-        >
-          <option value="Local">Local</option>
-          <option value="Server">Server</option>
-        </select>
-      </label>
+        <label className="pool-field">
+          <span className="pool-field-label">Scope</span>
+          <select
+            className="pool-input"
+            value={scope}
+            onChange={(event) => setScope(event.target.value)}
+          >
+            <option value="Local">Local</option>
+            <option value="Server">Server</option>
+          </select>
+        </label>
 
-      <label className="pool-field">
-        <span className="pool-field-label">Name</span>
-        <input
-          className="pool-input"
-          value={name}
-          placeholder="Team models"
-          autoFocus
-          onChange={(event) => setName(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") handleCreate();
-            if (event.key === "Escape") onClose();
-          }}
-        />
-      </label>
-
-      <div className="pool-create-actions">
-        <Button size="s" variant="solid" tone="primary" onClick={handleCreate} disabled={!canCreate}>
-          Create
-        </Button>
-        <Button size="s" variant="ghost" onClick={handleClear}>
-          Clear
-        </Button>
-        <Button size="s" variant="ghost" onClick={onClose}>
-          Cancel
-        </Button>
+        <label className="pool-field">
+          <span className="pool-field-label">Name</span>
+          <input
+            className="pool-input"
+            value={name}
+            placeholder="Pool name"
+            autoFocus
+            onChange={(event) => setName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") handleCreate();
+            }}
+          />
+        </label>
       </div>
-    </div>
+    </Modal>
   );
 }
 

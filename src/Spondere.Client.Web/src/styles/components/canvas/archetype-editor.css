@@ -74,9 +74,25 @@
   min-height: 0;
 }
 
-/* Validation report pane - docked at the bottom of the editor, below the body. */
+/* Validation report pane - docked at the bottom of the editor, below the body.
+   Height is set inline; the top edge is the drag handle. */
 .archetype-editor__validation {
+  position: relative;
   flex: none;
-  height: 180px;
   overflow: hidden;
+}
+
+/* Resize handle straddles the top border so the pane's inner height is exact. */
+.archetype-editor__validation-resize {
+  position: absolute;
+  top: -3px;
+  left: 0;
+  right: 0;
+  height: 6px;
+  cursor: row-resize;
+  z-index: 1;
+}
+
+.archetype-editor__validation-resize:hover {
+  background: var(--color-info-wash);
 }

@@ -77,26 +77,6 @@
   color: var(--color-text-subtle);
 }
 
-/* Create-pool form: framed, sitting where the add action was. */
-.pool-create {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-l);
-  padding: var(--space-m);
-  border: 1px solid var(--color-hairline-strong);
-  border-radius: var(--radius-s);
-}
-
-.pool-create-row {
-  display: flex;
-  gap: var(--space-m);
-}
-
-.pool-create-row > .pool-field {
-  flex: 1;
-  min-width: 0;
-}
-
 .pool-field {
   display: flex;
   flex-direction: column;

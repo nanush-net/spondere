@@ -8,6 +8,7 @@ export interface ModalButton {
   // danger: the destructive one.
   tone?: "default" | "primary" | "danger";
   onClick: () => void;
+  disabled?: boolean;
 }
 
 interface ModalProps {
@@ -65,6 +66,7 @@ export function Modal({ open, onClose, title, message, children, buttons, wide =
             variant={button.tone === "default" ? "ghost" : "solid"}
             tone={button.tone === "danger" ? "danger" : button.tone === "primary" ? "primary" : "neutral"}
             onClick={button.onClick}
+            disabled={button.disabled}
           >
             {button.label}
           </Button>

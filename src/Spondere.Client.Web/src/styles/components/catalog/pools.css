@@ -86,10 +86,6 @@
   color: var(--color-text-subtle);
 }
 
-.pools-inventory-action {
-  margin-left: auto;
-}
-
 /* -----------------------------------------------------------------------
    Inventory list
    ----------------------------------------------------------------------- */
@@ -109,9 +105,9 @@
 }
 
 /* The type label sits on its own tinted band, so a group of pools is a visible
-   block rather than a heading followed by loose rows. The whole band is the
-   collapse control, so it is a button: full width, left-aligned, and it keeps
-   its shape when the group below it folds away. */
+   block rather than a heading followed by loose rows. The band holds the
+   collapse control (left-aligned) and the create button on its right edge; it
+   keeps its shape when the group below it folds away. */
 .pool-group-header {
   display: flex;
   align-items: center;
@@ -122,12 +118,26 @@
   border: 1px solid var(--color-hairline);
   border-radius: var(--radius-s) var(--radius-s) 0 0;
   border-bottom: none;
-  text-align: left;
   transition: background 0.12s;
 }
 
 .pool-group-header:hover {
   background: var(--color-bg-3);
+}
+
+.pool-group-header-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 /* A collapsed group closes its own bottom edge: with nothing beneath it, the
@@ -248,6 +258,13 @@
   font-size: var(--font-size-badge-compact);
 }
 
+/* The create modal's type line: plain body text, not a field. */
+.pool-create-type {
+  margin: 0;
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+}
+
 /* Entry counts are figures, so they sit in mono and stay tabular down the
    column. */
 .pool-row-count {
@@ -276,22 +293,19 @@
 }
 
 /* -----------------------------------------------------------------------
-   Create pool
+   Create pool (modal body)
    ----------------------------------------------------------------------- */
 
 .pool-create {
   display: flex;
   flex-direction: column;
   gap: var(--space-s);
-  padding: var(--space-m);
-  background: var(--color-bg-2);
-  border: 1px solid var(--color-hairline-strong);
-  border-radius: var(--radius-s);
+  margin-bottom: var(--space-4xl);
 }
 
-.pool-create-actions {
-  display: flex;
-  gap: var(--space-xs);
+/* The modal body sits on bg-2, so the fields step down a shade to stay legible. */
+.pool-create .pool-input {
+  background: var(--color-bg-1);
 }
 
 /* -----------------------------------------------------------------------

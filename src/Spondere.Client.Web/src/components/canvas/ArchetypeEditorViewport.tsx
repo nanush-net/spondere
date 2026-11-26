@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useArchetype } from "../../queries/useArchetype";
 import { useEditorChecks } from "../../queries/useRunCheck";
 import { useDraftAutosave } from "../../queries/useCrashDraft";
@@ -18,6 +18,11 @@ interface ArchetypeEditorViewportProps {
   archetypeId: string; // the editor key
 }
 
+// Validation pane height bounds, and the default it opens at.
+const DEFAULT_VALIDATION_HEIGHT = 180;
+const MIN_VALIDATION_HEIGHT = 80;
+const MAX_VALIDATION_HEIGHT = 480;
+
 // Archetype editor viewport (outer tab). Fixed flex layout: a header bar, a
 // docked palette (left), the canvas filling the rest, and a docked inspector
 // (right). Seeds the edit store from the fetched archetype and renders
@@ -26,6 +31,8 @@ export function ArchetypeEditorViewport({ archetypeId }: ArchetypeEditorViewport
   const { openArchetypeEditor } = useNavigation();
   const [paletteVisible, setPaletteVisible] = useState(true);
   const [inspectorVisible, setInspectorVisible] = useState(true); // open by default
+  const [validationHeight, setValidationHeight] = useState(DEFAULT_VALIDATION_HEIGHT);
+  const validationResizeCleanupRef = useRef<(() => void) | null>(null);
   const [draggedType, setDraggedType] = useState<string | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [renameFocusToken, setRenameFocusToken] = useState(0);
@@ -94,6 +101,29 @@ export function ArchetypeEditorViewport({ archetypeId }: ArchetypeEditorViewport
     setSelectedNodeId(null);
   };
 
+  // Remove any in-flight resize listeners on unmount (tab switch mid-drag).
+  useEffect(() => () => validationResizeCleanupRef.current?.(), []);
+
+  // Drag the top edge to resize. Height grows as the pointer moves up, so the
+  // delta is the negated vertical travel; clamped to the pane's bounds.
+  const startValidationResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const startY = event.clientY;
+    const startHeight = validationHeight;
+    const onMove = (move: PointerEvent) => {
+      const next = startHeight + (startY - move.clientY);
+      setValidationHeight(Math.min(MAX_VALIDATION_HEIGHT, Math.max(MIN_VALIDATION_HEIGHT, next)));
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      validationResizeCleanupRef.current = null;
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    validationResizeCleanupRef.current = onUp;
+  };
+
   return (
     <div className="archetype-editor">
       <ArchetypeEditorHeader
@@ -121,7 +151,17 @@ export function ArchetypeEditorViewport({ archetypeId }: ArchetypeEditorViewport
           />
         )}
       </div>
-      <div className="archetype-editor__validation">
+      <div
+        className="archetype-editor__validation"
+        style={{ height: validationHeight }}
+      >
+        <div
+          className="archetype-editor__validation-resize"
+          onPointerDown={startValidationResize}
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize validation panel"
+        />
         <ValidationReportPanel
           editorKey={archetypeId}
           onSelectNode={(nodeId) => {
