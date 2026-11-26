@@ -506,6 +506,11 @@ internal static class ClientServiceCollectionExtensions
         {
             ToolRegistry toolRegistry = new();
             toolRegistry.Register(new ReadTextFileTool());
+            toolRegistry.Register(new WriteTextFileTool());
+            toolRegistry.Register(new CopyFileTool());
+            toolRegistry.Register(new MoveFileTool());
+            toolRegistry.Register(new CreateDirectoryTool());
+            toolRegistry.Register(new ListPathTool());
             return toolRegistry;
         });
     }

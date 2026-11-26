@@ -17,12 +17,12 @@ internal sealed partial class FileSystemAccess
 
         string? directory = Path.GetDirectoryName(path);
         if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
-            return new FSAccessResult { Outcome = FSAccessOutcome.Absent, SkippedByPolicy = 0 };
+            return Absent();
 
         await using FileStream file = new(
             path, append ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None);
         await file.WriteAsync(content, cancellationToken);
-        return new FSAccessResult { Outcome = FSAccessOutcome.Succeeded, SkippedByPolicy = 0 };
+        return Succeeded();
     }
 
     /// <inheritdoc/>
@@ -33,7 +33,7 @@ internal sealed partial class FileSystemAccess
             return MapCheckOutcomeToResult(check);
 
         if (Directory.Exists(path))
-            return new FSAccessResult { Outcome = FSAccessOutcome.Succeeded, SkippedByPolicy = 0 };
+            return Succeeded();
 
         List<string> missing = [];
         string? level = Path.GetDirectoryName(path);
@@ -51,6 +51,6 @@ internal sealed partial class FileSystemAccess
         }
 
         Directory.CreateDirectory(path);
-        return new FSAccessResult { Outcome = FSAccessOutcome.Succeeded, SkippedByPolicy = 0 };
+        return Succeeded();
     }
 }

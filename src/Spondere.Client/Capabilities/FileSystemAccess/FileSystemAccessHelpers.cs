@@ -61,16 +61,8 @@ internal static class FileSystemAccessHelpers
     /// <returns>The matching result. Never null.</returns>
     internal static FSAccessResult MapCheckOutcomeToResult(GatePathCheckOutcome check) => check switch
     {
-        GatePathCheckOutcome.DeniedByUserPolicy => new FSAccessResult
-        {
-            Outcome = FSAccessOutcome.DeniedByPolicy,
-            SkippedByPolicy = 0,
-        },
-        GatePathCheckOutcome.Hidden => new FSAccessResult
-        {
-            Outcome = FSAccessOutcome.Absent,
-            SkippedByPolicy = 0,
-        },
+        GatePathCheckOutcome.DeniedByUserPolicy => Denied(),
+        GatePathCheckOutcome.Hidden => Absent(),
         _ => throw new InvalidOperationException(
             $"A permitted check reached the denial mapper; every caller must test for GatePathCheckOutcome.Permitted before mapping."),
     };
@@ -99,6 +91,33 @@ internal static class FileSystemAccessHelpers
             $"A permitted check reached the denial mapper; every caller must test for GatePathCheckOutcome.Permitted before mapping."),
     };
 
+    /// <summary>Builds the result of a completed operation with no payload.</summary>
+    /// <returns>The success result. Never null.</returns>
+    internal static FSAccessResult Succeeded() => new()
+    {
+        Outcome = FSAccessOutcome.Succeeded,
+        SkippedByPolicy = 0,
+        Message = "succeeded"
+    };
+
+    /// <summary>Builds the result of an absent path with no payload.</summary>
+    /// <returns>The result. Never null.</returns>
+    internal static FSAccessResult Absent() => new()
+    {
+        Outcome = FSAccessOutcome.Absent,
+        SkippedByPolicy = 0,
+        Message = "path not found"
+    };
+
+    /// <summary>Builds the result of a policy-denied touch with no payload.</summary>
+    /// <returns>The result. Never null.</returns>
+    internal static FSAccessResult Denied() => new()
+    {
+        Outcome = FSAccessOutcome.DeniedByPolicy,
+        SkippedByPolicy = 0,
+        Message = "denied by policy"
+    };
+
     /// <summary>Builds the result of a successful operation.</summary>
     /// <typeparam name="T">The payload's type.</typeparam>
     /// <param name="value">The operation's payload.</param>
@@ -108,7 +127,7 @@ internal static class FileSystemAccessHelpers
         Outcome = FSAccessOutcome.Succeeded,
         SkippedByPolicy = 0,
         Value = value,
-        Message = string.Empty
+        Message = "succeeded"
     };
 
     /// <summary>Builds the result of an absent path.</summary>
@@ -119,15 +138,18 @@ internal static class FileSystemAccessHelpers
         Outcome = FSAccessOutcome.Absent,
         SkippedByPolicy = 0,
         Value = default,
-        Message = "Path does not exist"
+        Message = "path not found"
     };
 
+    /// <summary>Builds the result of a policy-denied touch.</summary>
+    /// <typeparam name="T">The payload's type.</typeparam>
+    /// <returns>The result. Never null.</returns>
     internal static FSAccessResult<T> Denied<T>() => new()
     {
         Outcome = FSAccessOutcome.DeniedByPolicy,
         SkippedByPolicy = 0,
         Value = default,
-        Message = "Path denied by policy"
+        Message = "denied by policy"
     };
 
     /// <summary>Builds the result of a completed transfer.</summary>

@@ -53,7 +53,7 @@ internal sealed partial class FileSystemAccess
             Outcome = FSAccessOutcome.Succeeded,
             SkippedByPolicy = skipped,
             Value = entries,
-            Message = string.Empty
+            Message = "succeeded"
         });
     }
 }

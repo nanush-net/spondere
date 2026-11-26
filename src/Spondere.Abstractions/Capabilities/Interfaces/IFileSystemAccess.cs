@@ -67,6 +67,11 @@ public interface IFileSystemAccess : IToolCapability
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is signalled.</exception>
     Task<FSAccessResult<bool>> ExistsAsync(string path, CancellationToken cancellationToken = default);
 
+    /// <summary>Lists the root paths the call's permission envelope grants access to.</summary>
+    /// <returns>The distinct root paths from the envelope's rules. Empty when no rule governs the call.</returns>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is signalled.</exception>
+    Task<FSAccessResult<IReadOnlyList<string>>> ListRootsAsync(CancellationToken cancellationToken = default);
+
     /// <summary>Deletes a file, or a directory flat or recursive.</summary>
     /// <remarks>Descendants denied by the user's policy are skipped and counted; the rest is deleted and the operation completes.</remarks>
     /// <param name="path">Path to delete.</param>
@@ -166,7 +171,7 @@ public enum FSAccessOutcome
 }
 
 /// <summary>The result of an access request that carries no payload.</summary>
-public sealed record FSAccessResult
+public record FSAccessResult
 {
     /// <summary>What the access request ended as.</summary>
     public required FSAccessOutcome Outcome { get; init; }
@@ -174,23 +179,17 @@ public sealed record FSAccessResult
     /// <summary>How many paths the user's policy skipped. Hidden paths are never counted.</summary>
     /// <value>Zero unless the operation is a multi-touch member that skipped permitted-tree paths.</value>
     public required int SkippedByPolicy { get; init; }
+
+    /// <summary>What happened, worded so the caller can surface it.</summary>
+    public required string Message { get; init; }
 }
 
 /// <summary>The result of an access request that carries a payload.</summary>
 /// <typeparam name="T">The payload's type.</typeparam>
-public sealed record FSAccessResult<T>
+public sealed record FSAccessResult<T> : FSAccessResult
 {
-    /// <summary>What the access request ended as.</summary>
-    public required FSAccessOutcome Outcome { get; init; }
-
-    /// <summary>How many paths the user's policy skipped. Hidden paths are never counted.</summary>
-    /// <value>Zero unless the operation is a multi-touch member that skipped permitted-tree paths.</value>
-    public required int SkippedByPolicy { get; init; }
-
     /// <summary>The operation's payload. Null unless the outcome is Succeeded.</summary>
     public required T? Value { get; init; }
-
-    public required string Message { get; init; }
 }
 
 /// <summary>The outcome of a move, copy, or delete.</summary>
