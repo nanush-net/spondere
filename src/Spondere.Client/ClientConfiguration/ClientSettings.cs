@@ -40,8 +40,31 @@ public sealed class ClientSettings
     /// <summary>Whether delete operations move files to the trash directory instead of permanently deleting them.</summary>
     public bool MoveToTrash { get; set; }
 
-    /// <summary>The maximum number of matches the search_files tool returns.</summary>
+    /// <summary>The maximum number of matches the search_filesystem and search_text tools return.</summary>
+    /// <remarks>
+    /// Caps the total matched entries across all files and directories. When the limit is reached, the tools
+    /// append a message advising a more specific query or narrower path.
+    /// </remarks>
     public int MaxSearchResults { get; set; } = 50;
+
+    /// <summary>The maximum number of matched lines the search_text tool returns from a single file.</summary>
+    /// <remarks>
+    /// Applies only when the search path is a directory. When the limit is reached for a file, the tool stops
+    /// collecting matches from that file, appends "(file truncated, N total matches)", and continues to the
+    /// next file. When the search path is a single file, this cap is not applied; MaxSearchResults bounds the
+    /// output instead, because the caller pointed at that file directly.
+    /// </remarks>
+    public int MaxMatchesPerFile { get; set; } = 10;
+
+    /// <summary>The number of characters the search_text tool shows on each side of the first match in a line.</summary>
+    /// <remarks>
+    /// Lines longer than the match plus this window on each side are truncated. An ellipsis is prepended when
+    /// the start of the line is cut and appended when the end is cut.
+    /// </remarks>
+    public int SearchMatchWindow { get; set; } = 30;
+
+    /// <summary>Whether the read_text_file tool prefixes each output line with its 1-based line number in the file.</summary>
+    public bool ReadTextFileIncludeLineNumbers { get; set; } = false;
 
     /// <summary>The directory delete operations move files and directories to when MoveToTrash is on.</summary>
     /// <remarks>

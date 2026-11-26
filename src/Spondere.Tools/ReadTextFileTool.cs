@@ -7,6 +7,15 @@ namespace Spondere.Tools;
 
 public class ReadTextFileTool : ITool
 {
+    private readonly bool _readTextFileIncludeLineNumbers;
+
+    /// <summary>Creates the tool.</summary>
+    /// <param name="readTextFileIncludeLineNumbers">Whether output lines are prefixed with their 1-based file line number.</param>
+    public ReadTextFileTool(bool readTextFileIncludeLineNumbers)
+    {
+        _readTextFileIncludeLineNumbers = readTextFileIncludeLineNumbers;
+    }
+
     public ToolDescriptor Descriptor { get; } = new (
         ToolName: "read_text_file",
         DisplayName: "Read Text File",
@@ -41,7 +50,7 @@ public class ReadTextFileTool : ITool
         if (!TextFileDecoder.TryDecodeTextFile(bytes, out string text, out string? decodeError))
             return ToolResult.Fail(decodeError!);
 
-        string[] lines = SplitLines(text);
+        string[] lines = ToolsHelpers.SplitLines(text);
 
         int start = (startLine ?? 1) - 1;
         int end = (endLine ?? lines.Length) - 1;
@@ -52,10 +61,9 @@ public class ReadTextFileTool : ITool
         if (start > end)
             return ToolResult.Fail("read range is invalid because start_line is after end_line");
 
-        string selected = string.Join('\n', lines[start..(end + 1)]);
+        string selected = _readTextFileIncludeLineNumbers
+            ? string.Join('\n', lines[start..(end + 1)].Select((line, index) => $"{start + index + 1}: {line}"))
+            : string.Join('\n', lines[start..(end + 1)]);
         return ToolResult.Success(selected);
     }
-
-    private static string[] SplitLines(string text)
-        => text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
 }

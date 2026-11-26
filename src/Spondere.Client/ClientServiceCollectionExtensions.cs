@@ -506,13 +506,17 @@ internal static class ClientServiceCollectionExtensions
         services.AddSingleton(sp =>
         {
             ToolRegistry toolRegistry = new();
-            toolRegistry.Register(new ReadTextFileTool());
+            toolRegistry.Register(new ReadTextFileTool(sp.GetRequiredService<ClientSettings>().ReadTextFileIncludeLineNumbers));
             toolRegistry.Register(new WriteTextFileTool());
             toolRegistry.Register(new CopyFileTool());
             toolRegistry.Register(new MoveFileTool());
             toolRegistry.Register(new CreateDirectoryTool());
             toolRegistry.Register(new ListPathTool());
             toolRegistry.Register(new SearchFilesystemTool(sp.GetRequiredService<ClientSettings>().MaxSearchResults));
+            toolRegistry.Register(new SearchTextTool(
+                sp.GetRequiredService<ClientSettings>().MaxSearchResults,
+                sp.GetRequiredService<ClientSettings>().MaxMatchesPerFile,
+                sp.GetRequiredService<ClientSettings>().SearchMatchWindow));
             toolRegistry.Register(new DeleteFileTool());
             return toolRegistry;
         });

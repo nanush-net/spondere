@@ -6,6 +6,9 @@ namespace Spondere.Tools;
 // Shared mapping for the tools that produce a FileSystemTransferResult (copy_file, move_file, delete_file).
 internal static class ToolsHelpers
 {
+    public static string[] SplitLines(string text)
+        => text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+
     public static ToolResult Map(FileSystemTransferResult transfer)
     {
         if (transfer.Outcome != FSAccessOutcome.Succeeded)
