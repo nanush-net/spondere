@@ -1,5 +1,6 @@
-using Spondere.Abstractions.Inference;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Mcp;
+using Spondere.Client.Services;
 using Spondere.Core.Entities;
 
 namespace Spondere.Client.Mcp;
@@ -9,26 +10,26 @@ internal sealed class HttpMcpTransport : IMcpTransport
 {
     private readonly string _serverUrl;
     private readonly McpHttpAuthConfig _authConfig;
-    private readonly ISecretStore _secretStore;
+    private readonly SecretService _secretService;
     private readonly IMcpCredentialParser _credentialParser;
     private readonly ILogger<HttpMcpTransport> _logger;
 
     /// <summary>Creates an HTTP transport.</summary>
     /// <param name="serverUrl">The server's base URL.</param>
     /// <param name="authConfig">The server's auth setup.</param>
-    /// <param name="secretStore">The secret store the raw credential JSON is read from.</param>
+    /// <param name="secretService">The credential service the raw credential JSON is read from.</param>
     /// <param name="credentialParser">The parser that turns the raw credential JSON into the standard credential shape.</param>
     /// <param name="logger">The logger for the transport.</param>
     public HttpMcpTransport(
         string serverUrl,
         McpHttpAuthConfig authConfig,
-        ISecretStore secretStore,
+        SecretService secretService,
         IMcpCredentialParser credentialParser,
         ILogger<HttpMcpTransport> logger)
     {
         _serverUrl = serverUrl;
         _authConfig = authConfig;
-        _secretStore = secretStore;
+        _secretService = secretService;
         _credentialParser = credentialParser;
         _logger = logger;
     }

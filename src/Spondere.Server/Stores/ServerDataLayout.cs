@@ -22,6 +22,8 @@ internal sealed class ServerDataLayout
     private const string EventStreamTapesFolderName = "event-stream-tapes";
     private const string ContentFolderName = "content";
     private const string ProjectsFolderName = "projects";
+    private const string McpServersFolderName = "mcp-servers";
+    private const string McpToolsFolderName = "mcp-tools";
     private const string CertsFolderName = "certs";
     private const string SecretsFolderName = "secrets";
     private const string PoolsFolderName = "pools";
@@ -103,6 +105,16 @@ internal sealed class ServerDataLayout
     /// <returns>The user's project directory. Never null.</returns>
     internal string ProjectsRoot(string userId) => Path.Combine(UserRoot(userId), ProjectsFolderName);
 
+    /// <summary>Gets the directory holding a user's MCP server definitions.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's MCP server definition directory. Never null.</returns>
+    internal string McpServersRoot(string userId) => Path.Combine(UserRoot(userId), McpServersFolderName);
+
+    /// <summary>Gets the directory holding a user's MCP tool definitions.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's MCP tool definition directory. Never null.</returns>
+    internal string McpToolsRoot(string userId) => Path.Combine(UserRoot(userId), McpToolsFolderName);
+
     /// <summary>Directory holding diagnostic request-body dumps.</summary>
     internal string DumpsRoot => Path.Combine(_root, DumpsFolderName);
 
@@ -138,6 +150,16 @@ internal sealed class ServerDataLayout
     /// <param name="userId">Id of the user.</param>
     /// <returns>The user's archived project directory. Never null.</returns>
     internal string ArchiveProjectsRoot(string userId) => Path.Combine(ArchiveUserRoot(userId), ProjectsFolderName);
+
+    /// <summary>Gets the archive mirror of a user's MCP server definition directory.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's archived MCP server definition directory. Never null.</returns>
+    internal string ArchiveMcpServersRoot(string userId) => Path.Combine(ArchiveUserRoot(userId), McpServersFolderName);
+
+    /// <summary>Gets the archive mirror of a user's MCP tool definition directory.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's archived MCP tool definition directory. Never null.</returns>
+    internal string ArchiveMcpToolsRoot(string userId) => Path.Combine(ArchiveUserRoot(userId), McpToolsFolderName);
 
     /// <summary>Gets the archive mirror of a user's event stream entity directory.</summary>
     /// <param name="userId">Id of the user.</param>

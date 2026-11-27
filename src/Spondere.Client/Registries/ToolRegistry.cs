@@ -2,7 +2,7 @@ using Spondere.Abstractions.Tools;
 
 namespace Spondere.Client.Registries;
 
-internal sealed class ToolRegistry
+public sealed class ToolRegistry
 {
     private readonly Dictionary<string, ITool> _tools = new(StringComparer.Ordinal);
 

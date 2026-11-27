@@ -71,6 +71,24 @@ internal sealed class StoreRegistry
             CreateStore<Project>(_layout.ProjectsRoot(userId), _layout.ArchiveProjectsRoot(userId), new ProjectTypeInfo()));
     }
 
+    /// <summary>Gets the MCP server definition store for a user.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's MCP server definition store. Never null.</returns>
+    internal IEntityStore<McpServerDefinition> GetMcpServerStore(string userId)
+    {
+        return (IEntityStore<McpServerDefinition>)_stores.GetOrAdd((userId, typeof(McpServerDefinition)), _ =>
+            CreateStore<McpServerDefinition>(_layout.McpServersRoot(userId), _layout.ArchiveMcpServersRoot(userId), new McpServerDefinitionTypeInfo()));
+    }
+
+    /// <summary>Gets the MCP tool definition store for a user.</summary>
+    /// <param name="userId">Id of the user.</param>
+    /// <returns>The user's MCP tool definition store. Never null.</returns>
+    internal IEntityStore<McpToolDefinition> GetMcpToolStore(string userId)
+    {
+        return (IEntityStore<McpToolDefinition>)_stores.GetOrAdd((userId, typeof(McpToolDefinition)), _ =>
+            CreateStore<McpToolDefinition>(_layout.McpToolsRoot(userId), _layout.ArchiveMcpToolsRoot(userId), new McpToolDefinitionTypeInfo()));
+    }
+
     private FileEntityStore<T> CreateStore<T>(string root, string archiveRoot, EntityTypeInfo<T> typeInfo)
         where T : class
     {

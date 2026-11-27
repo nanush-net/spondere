@@ -24,6 +24,8 @@ internal static class EntityStoreEndpoints
         MapEntityStore<Promoted>(app, "promoted", registry.GetPromotedStore, p => p.Id);
         // The project's delete route belongs to the archive surface, because archiving a project cascades.
         MapEntityStore<Project>(app, "projects", registry.GetProjectStore, p => p.Id, mapsDelete: false);
+        MapEntityStore<McpServerDefinition>(app, "mcp-servers", registry.GetMcpServerStore, s => s.Id);
+        MapEntityStore<McpToolDefinition>(app, "mcp-tools", registry.GetMcpToolStore, t => t.Id);
     }
 
     /// <summary>Maps the project archive and restore endpoints.</summary>

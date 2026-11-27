@@ -1,18 +1,19 @@
-using Spondere.Abstractions.Inference;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Mcp;
 using Spondere.Client.Registries;
+using Spondere.Client.Services;
 using Spondere.Core.Entities;
 using Spondere.Core.Persistence;
 
 namespace Spondere.Client.Mcp;
 
 /// <summary>Brings the configured MCP servers up and registers their tools with the tool registry.</summary>
-internal sealed class McpClientManager
+public sealed class McpClientManager
 {
     private readonly IEntityStore<McpServerDefinition> _serverStore;
     private readonly IEntityStore<McpToolDefinition> _toolStore;
     private readonly ToolRegistry _toolRegistry;
-    private readonly ISecretStore _secretStore;
+    private readonly SecretService _secretService;
     private readonly IEnumerable<IMcpCredentialParser> _credentialParsers;
     private readonly ILogger<McpClientManager> _logger;
 
@@ -20,21 +21,21 @@ internal sealed class McpClientManager
     /// <param name="serverStore">The store holding the configured MCP servers.</param>
     /// <param name="toolStore">The store holding the discovered MCP tool definitions.</param>
     /// <param name="toolRegistry">The registry the discovered tools are registered in.</param>
-    /// <param name="secretStore">The secret store the raw credential JSON is read from.</param>
+    /// <param name="secretService">The credential service the raw credential JSON is read from.</param>
     /// <param name="credentialParsers">The credential parsers available, keyed by parser id.</param>
     /// <param name="logger">The logger for the manager.</param>
     public McpClientManager(
         IEntityStore<McpServerDefinition> serverStore,
         IEntityStore<McpToolDefinition> toolStore,
         ToolRegistry toolRegistry,
-        ISecretStore secretStore,
+        SecretService secretService,
         IEnumerable<IMcpCredentialParser> credentialParsers,
         ILogger<McpClientManager> logger)
     {
         _serverStore = serverStore;
         _toolStore = toolStore;
         _toolRegistry = toolRegistry;
-        _secretStore = secretStore;
+        _secretService = secretService;
         _credentialParsers = credentialParsers;
         _logger = logger;
     }

@@ -30,13 +30,16 @@ using Spondere.Core.Crypto;
 using Spondere.Core.Entities;
 using Spondere.Core.Events;
 using Spondere.Core.Persistence;
+using Spondere.Abstractions.Mcp;
 using Spondere.Client.Engine.Runtime;
+using Spondere.Client.Mcp;
 using Spondere.Client.Registries;
 using Spondere.Core.Policy;
 using Spondere.Inference;
 using Spondere.Nodes;
 using Spondere.Nodes.VariableNodes;
 using Spondere.Tools;
+using Spondere.Tools.Mcp;
 
 namespace Spondere.Client;
 
@@ -71,6 +74,7 @@ internal static class ClientServiceCollectionExtensions
         AddInference(services);
         AddRuntimeRegistries(services);
         AddRunService(services);
+        AddMcp(services);
         AddNotifiers(services);
     }
 
@@ -542,6 +546,32 @@ internal static class ClientServiceCollectionExtensions
         services.AddSingleton(sp => new AuthService(
             sp.GetRequiredService<AuthClient>(),
             sp.GetRequiredService<SessionTokenProvider>()));
+    }
+
+    /// <summary>Registers the MCP server stores, credential parsers, and the client manager.</summary>
+    /// <param name="services">The service collection to add to.</param>
+    private static void AddMcp(IServiceCollection services)
+    {
+        // Entity stores for MCP definitions, backed by the server over HTTP.
+        services.AddSingleton(sp =>
+        {
+            ServerTransport transport = sp.GetRequiredService<ServerTransport>();
+            return new RemoteEntityStore<McpServerDefinition>(transport, "mcp-servers", s => s.Id);
+        });
+        services.AddSingleton<IEntityStore<McpServerDefinition>>(sp => sp.GetRequiredService<RemoteEntityStore<McpServerDefinition>>());
+
+        services.AddSingleton(sp =>
+        {
+            ServerTransport transport = sp.GetRequiredService<ServerTransport>();
+            return new RemoteEntityStore<McpToolDefinition>(transport, "mcp-tools", t => t.Id);
+        });
+        services.AddSingleton<IEntityStore<McpToolDefinition>>(sp => sp.GetRequiredService<RemoteEntityStore<McpToolDefinition>>());
+
+        // Credential parsers - one per supported provider format.
+        services.AddSingleton<IMcpCredentialParser, GoogleOAuthCredentialParser>();
+
+        // The MCP client manager - owns transport lifecycle and tool registration.
+        services.AddSingleton<McpClientManager>();
     }
 
     /// <summary>Registers the notifiers that bridge service events to hub push.</summary>
