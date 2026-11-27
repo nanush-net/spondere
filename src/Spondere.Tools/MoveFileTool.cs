@@ -17,6 +17,7 @@ public class MoveFileTool : ITool
             new ToolParameterDeclaration("target", "The target(to) path", typeof(string).FullName!, true, ResourceTypes.Path, "write"),
             new ToolParameterDeclaration("overwrite", "Whether to replace an existing destination. Defaults to false", typeof(bool).FullName!, false)
         ],
+        Category: "Filesystem",
         Capabilities: Capability.Use<IFileSystemAccess>()
         );
 

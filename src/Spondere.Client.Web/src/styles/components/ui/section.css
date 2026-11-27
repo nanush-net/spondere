@@ -25,7 +25,6 @@
   gap: var(--space-s);
   width: 100%;
   padding: var(--space-m) 0;
-  background-color: var(--color-bg-1);
 }
 
 .section__trigger {
@@ -118,7 +117,7 @@
 .section__body {
   display: flex;
   flex-direction: column;
-  padding: 0 var(--space-m) var(--space-m) var(--space-m);
+  padding: 0 0 var(--space-m) var(--space-xxl);
   margin-bottom: var(--space-xl);
 }
 

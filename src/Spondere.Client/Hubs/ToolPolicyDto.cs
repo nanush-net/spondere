@@ -12,6 +12,7 @@ public sealed record ToolPolicyDto(
     string ToolName,
     string DisplayName,
     string Description,
+    string Category,
     PolicyRuleType InstancePolicyRule,
     PolicyRuleType? StreamOverride = null,
     PolicyRuleType? StreamEffective = null);

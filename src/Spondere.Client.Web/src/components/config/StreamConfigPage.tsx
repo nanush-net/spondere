@@ -10,6 +10,7 @@ import { queryKeys } from "../../queries/keys";
 import { ConfigHeader } from "./ConfigHeader";
 import { ConfigForm } from "./ConfigForm";
 import { StreamToolPolicySection } from "./StreamToolPolicySection";
+import { CollapsibleSection } from "../ui/CollapsibleSection";
 import { Modal } from "../ui/Modal";
 import { isDirty, isToolDraftDirty, saveStreamOverrides, valueEquals } from "../../lib/configUtils";
 import { saveStreamToolOverrides } from "../../lib/toolPolicySave";
@@ -151,10 +152,7 @@ export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigP
       <div className="config-page__content">
         <StreamToolPolicySection streamId={streamId} />
 
-        <section className="instance-profile-section">
-          <header className="instance-profile-header">
-            <span className="instance-profile-title">Profile</span>
-          </header>
+        <CollapsibleSection title="Profile" defaultOpen={true}>
           <ConfigForm
             surface={surface}
             layout={layout}
@@ -165,7 +163,7 @@ export function StreamConfigPage({ streamId, archetypeId, title }: StreamConfigP
             onRevert={handleRevert}
             onChange={handleChange}
           />
-        </section>
+        </CollapsibleSection>
       </div>
 
       <Modal

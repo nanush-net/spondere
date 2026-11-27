@@ -21,8 +21,7 @@
   gap: var(--space-s);
 }
 
-.instance-description-title,
-.instance-profile-title {
+.instance-description-title {
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
   letter-spacing: var(--letter-spacing-s);
@@ -80,15 +79,3 @@
   border-color: var(--color-info);
 }
 
-/* The profile section: a header naming it, then the form. */
-.instance-profile-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-m);
-}
-
-.instance-profile-header {
-  display: flex;
-  align-items: center;
-  padding: 0 var(--space-xs);
-}

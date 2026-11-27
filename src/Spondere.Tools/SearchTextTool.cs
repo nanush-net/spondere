@@ -35,6 +35,7 @@ public class SearchTextTool : ITool
             new ToolParameterDeclaration("extensions", "Comma-separated file extensions to include, e.g. \"cs,ts,md\". Leading dots and asterisks are ignored. Omit to search all file types", typeof(string).FullName!, false),
             new ToolParameterDeclaration("case_sensitive", "Whether the match is case-sensitive. Defaults to false", typeof(bool).FullName!, false)
         ],
+        Category: "Filesystem",
         Capabilities: Capability.Use<IFileSystemAccess>()
         );
 

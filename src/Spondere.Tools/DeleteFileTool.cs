@@ -16,6 +16,7 @@ public class DeleteFileTool : ITool
             new ToolParameterDeclaration("path", "The path to delete (file or directory)", typeof(string).FullName!, true, ResourceTypes.Path, "write"),
             new ToolParameterDeclaration("recursive", "Must be true when deleting a directory. Defaults to false", typeof(bool).FullName!, true)
         ],
+        Category: "Filesystem",
         Capabilities: Capability.Use<IFileSystemAccess>()
         );
 

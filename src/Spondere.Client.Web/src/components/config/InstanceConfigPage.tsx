@@ -14,6 +14,7 @@ import { ConfigHeader } from "./ConfigHeader";
 import { ConfigForm } from "./ConfigForm";
 import { InstanceDescriptionSection } from "./InstanceDescriptionSection";
 import { InstanceToolPolicySection } from "./InstanceToolPolicySection";
+import { CollapsibleSection } from "../ui/CollapsibleSection";
 import { isDirty, isToolDraftDirty, buildProfile } from "../../lib/configUtils";
 import { saveInstanceToolRules } from "../../lib/toolPolicySave";
 import { scopeKey } from "../../lib/scopeKey";
@@ -134,10 +135,7 @@ export function InstanceConfigPage({
 
         <InstanceToolPolicySection instanceId={instanceId} />
 
-        <section className="instance-profile-section">
-          <header className="instance-profile-header">
-            <span className="instance-profile-title">Profile</span>
-          </header>
+        <CollapsibleSection title="Profile" defaultOpen={true}>
           <ConfigForm
             surface={surface}
             layout={layout}
@@ -147,7 +145,7 @@ export function InstanceConfigPage({
             onUnset={handleUnset}
             onChange={handleChange}
           />
-        </section>
+        </CollapsibleSection>
       </div>
     </div>
   );

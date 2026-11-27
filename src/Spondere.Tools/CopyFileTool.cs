@@ -17,6 +17,7 @@ public class CopyFileTool : ITool
             new ToolParameterDeclaration("target", "The target(to) path", typeof(string).FullName!, true, ResourceTypes.Path, "write"),
             new ToolParameterDeclaration("recursive", "Whether a directory copy includes its tree. Defaults to true", typeof(bool).FullName!, false)
         ],
+        Category: "Filesystem",
         Capabilities: Capability.Use<IFileSystemAccess>()
         );
 

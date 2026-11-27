@@ -15,6 +15,7 @@ public class CreateDirectoryTool : ITool
         [
             new ToolParameterDeclaration("path", "The path of the directory to create", typeof(string).FullName!, true, ResourceTypes.Path, "write")
         ],
+        Category: "Filesystem",
         Capabilities: Capability.Use<IFileSystemAccess>()
         );
 

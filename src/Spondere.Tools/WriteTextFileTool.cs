@@ -17,6 +17,7 @@ public class WriteTextFileTool : ITool
             new ToolParameterDeclaration("path", "The path of the text file", typeof(string).FullName!, true, ResourceTypes.Path, "write"),
             new ToolParameterDeclaration("content", "The text content to write", typeof(string).FullName!, true)
         ],
+        Category: "Filesystem",
         Capabilities: Capability.Use<IFileSystemAccess>()
         );
 

@@ -12,6 +12,7 @@ import { useConfigStore } from "../../store/configStore";
 import { valueEquals } from "../../lib/configUtils";
 import { BUDGET_KEY } from "../../lib/budget";
 import { LEVELS } from "../projects/fileAccessTree";
+import { groupBy } from "../../lib/groupBy";
 
 interface StreamToolPolicySectionProps {
   streamId: string;
@@ -80,6 +81,7 @@ export function StreamToolPolicySection({ streamId }: StreamToolPolicySectionPro
   };
 
   const visible = tools?.filter((tool) => tool.instancePolicyRule !== "Deny");
+  const groupedVisible = visible ? [...groupBy(visible, (tool) => tool.category).entries()] : [];
   const allowedCount = visible?.filter(
     (tool) => shownRule(tool.toolName, tool.streamEffective ?? tool.instancePolicyRule) !== "Deny",
   ).length;
@@ -124,55 +126,59 @@ export function StreamToolPolicySection({ streamId }: StreamToolPolicySectionPro
             )}
           </div>
 
-          {visible.map((tool) => {
-            const effective = tool.streamEffective ?? tool.instancePolicyRule;
-            const rule = shownRule(tool.toolName, effective);
-            const overridden = tool.streamOverride !== null;
-            const channel = budget.tools[tool.toolName];
-            return (
-              <div
-                key={tool.toolName}
-                className={`tool-policy-row${overridden ? " config-field--set" : ""}`}
-              >
-                <div className="tool-policy-line1">
-                  <span className="tool-policy-text">
-                    <span className="tool-policy-name">{tool.displayName}</span>
-                    <span className="tool-policy-description">{tool.description}</span>
-                  </span>
-                  <label className="tool-access">
-                    <Tooltip content="What this tool may do. Deny blocks it entirely; HITL holds each call for approval. Picking the instance value clears the override.">
-                      <span className="tool-access-label">Tool Access</span>
-                    </Tooltip>
-                    <select
-                      className={`fs-access-select fs-access-select--${rule.toLowerCase()} tool-policy-select`}
-                      value={rule}
-                      onChange={(event) =>
-                        setToolRule("stream", streamId, tool.toolName, event.target.value as ToolPolicyRuleType)
-                      }
-                    >
-                      {LEVELS.map((level) => (
-                        <option key={level.value} value={level.value}>
-                          {level.word}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
+          {groupedVisible.map(([category, categoryTools]) => (
+            <CollapsibleSection key={category} title={category} count={categoryTools.length} defaultOpen={false}>
+              {categoryTools.map((tool) => {
+                const effective = tool.streamEffective ?? tool.instancePolicyRule;
+                const rule = shownRule(tool.toolName, effective);
+                const overridden = tool.streamOverride !== null;
+                const channel = budget.tools[tool.toolName];
+                return (
+                  <div
+                    key={tool.toolName}
+                    className={`tool-policy-row${overridden ? " config-field--set" : ""}`}
+                  >
+                    <div className="tool-policy-line1">
+                      <span className="tool-policy-text">
+                        <span className="tool-policy-name">{tool.displayName}</span>
+                        <span className="tool-policy-description">{tool.description}</span>
+                      </span>
+                      <label className="tool-access">
+                        <Tooltip content="What this tool may do. Deny blocks it entirely; HITL holds each call for approval. Picking the instance value clears the override.">
+                          <span className="tool-access-label">Tool Access</span>
+                        </Tooltip>
+                        <select
+                          className={`fs-access-select fs-access-select--${rule.toLowerCase()} tool-policy-select`}
+                          value={rule}
+                          onChange={(event) =>
+                            setToolRule("stream", streamId, tool.toolName, event.target.value as ToolPolicyRuleType)
+                          }
+                        >
+                          {LEVELS.map((level) => (
+                            <option key={level.value} value={level.value}>
+                              {level.word}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
 
-                <div className="tool-policy-line2">
-                  <Tooltip content="Per-run call budget for this tool. Unchecked, the tool draws from the total budget.">
-                    <span className="tool-budget-label">Budget</span>
-                  </Tooltip>
-                  <BudgetControls
-                    idPrefix={`budget-tool-${tool.toolName}`}
-                    kind="tool"
-                    channel={channel}
-                    onChange={(next) => setTool(tool.toolName, next)}
-                  />
-                </div>
-              </div>
-            );
-          })}
+                    <div className="tool-policy-line2">
+                      <Tooltip content="Per-run call budget for this tool. Unchecked, the tool draws from the total budget.">
+                        <span className="tool-budget-label">Budget</span>
+                      </Tooltip>
+                      <BudgetControls
+                        idPrefix={`budget-tool-${tool.toolName}`}
+                        kind="tool"
+                        channel={channel}
+                        onChange={(next) => setTool(tool.toolName, next)}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </CollapsibleSection>
+          ))}
         </div>
       )}
     </CollapsibleSection>

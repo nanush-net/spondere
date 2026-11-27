@@ -20,6 +20,7 @@ public class ListPathTool : ITool
             new ToolParameterDeclaration("depth", "How many directory levels to descend. Defaults to 0. Clamped to 4. Ignored when path is a file", typeof(int).FullName!, false),
             new ToolParameterDeclaration("include_meta", "Whether to include size and timestamps per entry. Defaults to false. Ignored when path is a file (stat returned automatically)", typeof(bool).FullName!, false)
         ],
+        Category: "Filesystem",
         Capabilities: Capability.Use<IFileSystemAccess>()
         );
 

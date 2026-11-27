@@ -60,6 +60,7 @@ public sealed class PolicyHub : Hub
                     r.ToolName,
                     d?.DisplayName ?? r.ToolName,
                     d?.Description ?? string.Empty,
+                    d?.Category ?? "Uncategorized",
                     r.PolicyRule);
             })
             .ToList();
@@ -83,6 +84,7 @@ public sealed class PolicyHub : Hub
                     toolName,
                     d?.DisplayName ?? toolName,
                     d?.Description ?? string.Empty,
+                    d?.Category ?? "Uncategorized",
                     policy.InstanceBase.GetValueOrDefault(toolName, PolicyRuleType.Deny),
                     streamOverride,
                     kvp.Value);

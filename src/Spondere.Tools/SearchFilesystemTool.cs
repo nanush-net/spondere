@@ -28,6 +28,7 @@ public class SearchFilesystemTool : ITool
             new ToolParameterDeclaration("query", "The literal case-sensitive substring to match against", typeof(string).FullName!, true),
             new ToolParameterDeclaration("extensions", "Comma-separated file extensions to include, e.g. \"cs,ts,md\". Leading dots and asterisks are ignored. Omit to search all files types", typeof(string).FullName!, false)
         ],
+        Category: "Filesystem",
         Capabilities: Capability.Use<IFileSystemAccess>()
         );
 

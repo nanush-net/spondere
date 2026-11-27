@@ -63,6 +63,7 @@ export interface ToolPolicyDto {
   toolName: string;
   displayName: string;
   description: string;
+  category: string;
   instancePolicyRule: ToolPolicyRuleType;
   streamOverride: ToolPolicyRuleType | null;
   streamEffective: ToolPolicyRuleType | null;

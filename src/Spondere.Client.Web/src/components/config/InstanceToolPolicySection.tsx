@@ -7,6 +7,7 @@ import { BudgetControls } from "./BudgetControls";
 import { useBudgetDraft } from "./useBudgetDraft";
 import { useConfigStore } from "../../store/configStore";
 import { LEVELS } from "../projects/fileAccessTree";
+import { groupBy } from "../../lib/groupBy";
 
 interface InstanceToolPolicySectionProps {
   instanceId: string;
@@ -18,7 +19,6 @@ interface InstanceToolPolicySectionProps {
 // and rides the same Save.
 export function InstanceToolPolicySection({ instanceId }: InstanceToolPolicySectionProps) {
   const { data: tools, isLoading } = useInstanceToolPolicy(instanceId);
-
   const initToolDraft = useConfigStore((s) => s.initInstanceToolDraft);
   const setToolRule = useConfigStore((s) => s.setToolRule);
   const toolDraft = useConfigStore((s) => s.instanceToolDrafts[instanceId]);
@@ -32,6 +32,8 @@ export function InstanceToolPolicySection({ instanceId }: InstanceToolPolicySect
       Object.fromEntries(tools.map((tool) => [tool.toolName, tool.instancePolicyRule])),
     );
   }, [tools, instanceId, initToolDraft]);
+
+  const groupedTools = tools ? [...groupBy(tools, (tool) => tool.category).entries()] : [];
 
   const shownRule = (toolName: string, stored: ToolPolicyRuleType) =>
     toolDraft?.rules[toolName] ?? stored;
@@ -70,50 +72,54 @@ export function InstanceToolPolicySection({ instanceId }: InstanceToolPolicySect
             />
           </div>
 
-          {tools.map((tool) => {
-            const rule = shownRule(tool.toolName, tool.instancePolicyRule);
-            const channel = budget.tools[tool.toolName];
-            return (
-              <div key={tool.toolName} className="tool-policy-row">
-                <div className="tool-policy-line1">
-                  <span className="tool-policy-text">
-                    <span className="tool-policy-name">{tool.displayName}</span>
-                    <span className="tool-policy-description">{tool.description}</span>
-                  </span>
-                  <label className="tool-access">
-                    <Tooltip content="What this tool may do. Deny blocks it entirely; HITL holds each call for approval.">
-                      <span className="tool-access-label">Tool Access</span>
-                    </Tooltip>
-                    <select
-                      className={`fs-access-select fs-access-select--${rule.toLowerCase()} tool-policy-select`}
-                      value={rule}
-                      onChange={(event) =>
-                        setToolRule("instance", instanceId, tool.toolName, event.target.value as ToolPolicyRuleType)
-                      }
-                    >
-                      {LEVELS.map((level) => (
-                        <option key={level.value} value={level.value}>
-                          {level.word}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
+          {groupedTools.map(([category, categoryTools]) => (
+            <CollapsibleSection key={category} title={category} count={categoryTools.length} defaultOpen={false}>
+              {categoryTools.map((tool) => {
+                const rule = shownRule(tool.toolName, tool.instancePolicyRule);
+                const channel = budget.tools[tool.toolName];
+                return (
+                  <div key={tool.toolName} className="tool-policy-row">
+                    <div className="tool-policy-line1">
+                      <span className="tool-policy-text">
+                        <span className="tool-policy-name">{tool.displayName}</span>
+                        <span className="tool-policy-description">{tool.description}</span>
+                      </span>
+                      <label className="tool-access">
+                        <Tooltip content="What this tool may do. Deny blocks it entirely; HITL holds each call for approval.">
+                          <span className="tool-access-label">Tool Access</span>
+                        </Tooltip>
+                        <select
+                          className={`fs-access-select fs-access-select--${rule.toLowerCase()} tool-policy-select`}
+                          value={rule}
+                          onChange={(event) =>
+                            setToolRule("instance", instanceId, tool.toolName, event.target.value as ToolPolicyRuleType)
+                          }
+                        >
+                          {LEVELS.map((level) => (
+                            <option key={level.value} value={level.value}>
+                              {level.word}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
 
-                <div className="tool-policy-line2">
-                  <Tooltip content="Per-run call budget for this tool. Unchecked, the tool draws from the total budget.">
-                    <span className="tool-budget-label">Budget</span>
-                  </Tooltip>
-                  <BudgetControls
-                    idPrefix={`budget-tool-${tool.toolName}`}
-                    kind="tool"
-                    channel={channel}
-                    onChange={(next) => setTool(tool.toolName, next)}
-                  />
-                </div>
-              </div>
-            );
-          })}
+                    <div className="tool-policy-line2">
+                      <Tooltip content="Per-run call budget for this tool. Unchecked, the tool draws from the total budget.">
+                        <span className="tool-budget-label">Budget</span>
+                      </Tooltip>
+                      <BudgetControls
+                        idPrefix={`budget-tool-${tool.toolName}`}
+                        kind="tool"
+                        channel={channel}
+                        onChange={(next) => setTool(tool.toolName, next)}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </CollapsibleSection>
+          ))}
         </div>
       )}
     </CollapsibleSection>

@@ -26,6 +26,7 @@ public class ReadTextFileTool : ITool
             new ToolParameterDeclaration("start_line", "The 1-based line to start read from (inclusive). Defaults to 1", typeof(int).FullName!,false),
             new ToolParameterDeclaration("end_line", "The 1-based line to end the read at (inclusive). Defaults to the last line", typeof(int).FullName!,false)
         ],
+        Category: "Filesystem",
         Capabilities: Capability.Use<IFileSystemAccess>()
         );
 
