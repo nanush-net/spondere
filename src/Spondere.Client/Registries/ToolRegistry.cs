@@ -8,6 +8,11 @@ internal sealed class ToolRegistry
 
     public void Register(ITool tool) => _tools[tool.Descriptor.ToolName] = tool;
 
+    /// <summary>Removes a tool from the registry.</summary>
+    /// <param name="toolName">The registered name of the tool to remove.</param>
+    /// <returns>True when a tool was removed; false when no tool held the name.</returns>
+    public bool Unregister(string toolName) => _tools.Remove(toolName);
+
     public ToolDescriptor? GetDescriptor(string toolName) =>
         _tools.TryGetValue(toolName, out var tool) ? tool.Descriptor : null;
 
