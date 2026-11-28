@@ -35,28 +35,28 @@ internal sealed class HttpMcpTransport : IMcpTransport
     }
 
     /// <inheritdoc />
-    public Task InitializeAsync(CancellationToken cancellationToken)
+    public Task<McpTransportResult> InitializeAsync(CancellationToken cancellationToken)
     {
         // placeholder
         throw new NotImplementedException();
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<McpDiscoveredTool>> ListToolsAsync(CancellationToken cancellationToken)
+    public Task<McpTransportResult<IReadOnlyList<McpDiscoveredTool>>> ListToolsAsync(CancellationToken cancellationToken)
     {
         // placeholder
         throw new NotImplementedException();
     }
 
     /// <inheritdoc />
-    public Task<McpToolCallResult> CallToolAsync(string toolName, IReadOnlyDictionary<string, object?> arguments, CancellationToken cancellationToken)
+    public Task<McpTransportResult<McpToolCallResult>> CallToolAsync(string toolName, IReadOnlyDictionary<string, object?> arguments, CancellationToken cancellationToken)
     {
         // placeholder
         throw new NotImplementedException();
     }
 
     /// <inheritdoc />
-    public Task ShutdownAsync(CancellationToken cancellationToken)
+    public Task<McpTransportResult> ShutdownAsync(CancellationToken cancellationToken)
     {
         // placeholder
         throw new NotImplementedException();
