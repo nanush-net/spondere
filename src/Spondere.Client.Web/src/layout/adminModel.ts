@@ -1,9 +1,10 @@
 import { Model, type IJsonModel } from 'flexlayout-react';
+import { TabComponents } from './tabComponents';
 
 // =========================================================================
 // Admin FlexLayout model: one per admin viewport, mirroring the stream
-// viewport's inner model. The shell holds no admin surfaces yet - the tabset
-// starts empty and dockable, ready for the first admin pane.
+// viewport's inner model. Opens with the MCP servers pane; further admin
+// panes dock alongside it.
 // =========================================================================
 
 export function createAdminModel(): Model {
@@ -24,7 +25,14 @@ export function createAdminModel(): Model {
         {
           type: 'tabset',
           weight: 100,
-          children: [],
+          children: [
+            {
+              type: 'tab',
+              id: 'mcp',
+              name: 'MCP Servers',
+              component: TabComponents.mcp,
+            },
+          ],
         },
       ],
     },

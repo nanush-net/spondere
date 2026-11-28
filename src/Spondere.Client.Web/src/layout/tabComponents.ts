@@ -16,6 +16,7 @@ export const TabComponents = {
   catalogInstances: 'catalog-instances',
   catalogPools: 'catalog-pools',
   // Inner pane tabs.
+  mcp: 'mcp',
   chat: 'chat',
   events: 'events',
   liveGraph: 'live-graph',

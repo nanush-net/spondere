@@ -49,4 +49,6 @@ export const queryKeys = {
   crashDrafts: () => ["crashDrafts"] as const,
   nodeDescriptors: () => ["nodeDescriptors"] as const,
   registeredProjections: () => ["projections"] as const,
+  mcpServers: () => ["mcpServers"] as const,
+  mcpTools: (serverId: string) => ["mcp", serverId, "tools"] as const,
 };

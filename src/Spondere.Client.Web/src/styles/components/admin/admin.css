@@ -1,0 +1,228 @@
+/* Spondere UI - Admin surfaces (MCP servers)
+   The admin viewport's first surface: registered MCP servers, their transport
+   configuration, and the parameter mapping for each discovered tool. */
+
+.mcp-surface {
+  height: 100%;
+  overflow-y: auto;
+  padding: var(--space-4xl);
+  background: var(--color-bg-0);
+}
+
+/* The surface's own heading row: the name, the count, and the add action.
+   The cap matches the config surfaces so the controls do not stretch on a
+   wide screen. */
+.mcp-surface-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  max-width: 1120px;
+  padding-bottom: var(--space-m);
+  margin-bottom: var(--space-l);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.mcp-surface-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-s);
+  font-family: var(--font-body);
+  font-size: var(--font-size-l);
+  font-weight: 400;
+  color: var(--color-text);
+  flex: 1;
+  min-width: 0;
+}
+
+.mcp-surface-count {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-subtle);
+}
+
+.mcp-server-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  max-width: 1120px;
+}
+
+/* Form controls stay at a readable width instead of stretching to the card's
+   full width, matching the config surfaces. */
+.mcp-server-list .labeled-field,
+.mcp-server-list .checkbox-input {
+  max-width: 32rem;
+}
+
+.mcp-server-list .text-input,
+.mcp-server-list .select-input {
+  max-width: 32rem;
+}
+
+/* Name and Transport sit on one line, side by side from the left edge:
+   the name at the shared field width, the transport select right against it. */
+.mcp-name-transport {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-m);
+  margin-bottom: var(--space-m);
+}
+
+.mcp-name-transport .labeled-field:first-child {
+  flex: 0 1 auto;
+  width: 32rem;
+}
+
+.mcp-name-transport .labeled-field:last-child {
+  flex: 0 0 auto;
+  width: 10rem;
+}
+
+.mcp-name-transport .labeled-field:last-child .select-input {
+  width: 100%;
+  max-width: none;
+}
+
+/* The textarea carries the raw startup JSON; its field and the box itself fill
+   the card's width rather than the shared 32rem cap. */
+.mcp-server-list .labeled-field:has(textarea.text-input) {
+  max-width: none;
+}
+
+.mcp-server-list textarea.text-input {
+  max-width: none;
+}
+
+/* Auto Start sits below the last field with a clear gap, separated from the
+   fields above it. */
+.mcp-autostart {
+  margin-top: var(--space-m);
+  padding-top: var(--space-m);
+  border-top: 1px solid var(--color-hairline);
+}
+
+/* Mono text for raw config and identifiers. */
+.mcp-mono {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+}
+
+/* A save or lifecycle failure, shown inline where the action was taken. */
+.mcp-error {
+  font-size: var(--font-size-s);
+  color: var(--color-danger);
+}
+
+/* The card's footer row: save on the right, any error to its left. */
+.mcp-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-m);
+}
+
+/* --- Discovered tools --- */
+
+.mcp-tool {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  padding: var(--space-m);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  background: var(--color-bg-2);
+}
+
+.mcp-tool-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-m);
+  min-width: 0;
+}
+
+.mcp-tool-name {
+  font-family: var(--font-body);
+  font-size: var(--font-size-m);
+  color: var(--color-text);
+}
+
+.mcp-tool-registered {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mcp-tool-desc {
+  font-size: var(--font-size-s);
+  color: var(--color-text-muted);
+}
+
+/* --- Parameter table --- */
+
+.mcp-params {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-s);
+}
+
+.mcp-params th {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  letter-spacing: var(--letter-spacing-s);
+  color: var(--color-text-subtle);
+  padding: var(--space-xs) var(--space-s);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.mcp-params td {
+  padding: var(--space-xs) var(--space-s);
+  border-bottom: 1px solid var(--color-hairline);
+  vertical-align: middle;
+}
+
+.mcp-params tr:last-child td {
+  border-bottom: none;
+}
+
+.mcp-params__mono {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+}
+
+.mcp-params__desc {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.mcp-tool-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-m);
+}
+
+/* --- Discrepancy warnings --- */
+
+.mcp-warnings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.mcp-warning {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  padding: var(--space-xs) var(--space-s);
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-s);
+  background: var(--color-bg-2);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+}

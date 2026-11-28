@@ -18,6 +18,7 @@ import { createProjectsConnection } from "./projectsHub";
 import { createPolicyConnection } from "./policyHub";
 import { createGateConnection } from "./gateHub";
 import { createStreamConnection } from "./streamHub";
+import { createMcpConnection } from "./mcpHub";
 import { queryKeys } from "../queries/keys";
 
 export interface HubConnections {
@@ -30,12 +31,13 @@ export interface HubConnections {
   policy: HubConnection;
   gate: HubConnection;
   stream: HubConnection;
+  mcp: HubConnection;
 }
 
 export const HubContext = createContext<HubConnections | null>(null);
 
-// Takes QueryClient, creates all eight connections on mount, starts them,
-// provides via context. On unmount, stops all eight connections - this makes
+// Takes QueryClient, creates all ten connections on mount, starts them,
+// provides via context. On unmount, stops all ten connections - this makes
 // StrictMode's double-mount safe: first mount creates + starts, unmount
 // stops, second mount creates + starts again. No orphaned connections.
 export function HubProvider({
@@ -58,7 +60,8 @@ export function HubProvider({
     const policy = createPolicyConnection(queryClient);
     const gate = createGateConnection(queryClient);
     const stream = createStreamConnection(queryClient);
-    ref.current = { entity, run, editor, config, pool, projects, policy, gate, stream };
+    const mcp = createMcpConnection(queryClient);
+    ref.current = { entity, run, editor, config, pool, projects, policy, gate, stream, mcp };
 
     void Promise.all([
       entity.start(),
@@ -70,14 +73,15 @@ export function HubProvider({
       policy.start(),
       gate.start(),
       stream.start(),
+      mcp.start(),
     ]).then(() => {
       // Seed the initial connection state. onreconnected/onclose only fire on
       // a change, so the first successful start must set Connected explicitly.
       queryClient.setQueryData(queryKeys.connection(), "Connected");
-      setHubs({ entity, run, editor, config, pool, projects, policy, gate, stream });
+      setHubs({ entity, run, editor, config, pool, projects, policy, gate, stream, mcp });
     });
 
-    // Cleanup: stop all eight connections on unmount. StrictMode will unmount
+    // Cleanup: stop all ten connections on unmount. StrictMode will unmount
     // and remount once on initial render - this ensures the first set of
     // connections is properly stopped before the second set is created.
     return () => {
@@ -92,6 +96,7 @@ export function HubProvider({
       void policy.stop();
       void gate.stop();
       void stream.stop();
+      void mcp.stop();
     };
   }, [queryClient]);
 

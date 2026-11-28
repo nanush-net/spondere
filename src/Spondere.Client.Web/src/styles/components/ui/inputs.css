@@ -168,25 +168,6 @@
   flex: none;
 }
 
-/* Fields stacked directly in a card body - the node's own fields - separate with a
-   hairline. Each of those carries a label row with its own controls, so without a
-   rule between them a set of three reads as one block of nine controls and the eye
-   has no edge to follow when counting which name owns which control.
-   The rule sits on every field but the first, so the group opens flush at the card's
-   padding and is not closed by a trailing line.
-   A compound value's members are not stacked this way: they belong to one port, and a
-   line between them would cut the port's value into what looks like several inputs. */
-.card__body > .labeled-field + .labeled-field {
-  border-top: 1px solid var(--color-hairline);
-  padding-top: var(--space-m);
-}
-
-/* The body's own gap would add to that padding and leave each line sitting in a gap
-   twice the size of the space around it. */
-.card__body:has(> .labeled-field) {
-  gap: 0;
-}
-
 /* -----------------------------------------------------------------------
    Field group (a type that declares fields) - one control per member
    ----------------------------------------------------------------------- */

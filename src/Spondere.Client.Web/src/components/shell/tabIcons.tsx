@@ -10,6 +10,7 @@ import {
   ListTree,
   Workflow,
   FolderKanban,
+  Plug,
 } from "lucide-react";
 import type { ComponentType } from "react";
 import type { ITabRenderValues, TabNode } from "flexlayout-react";
@@ -32,6 +33,7 @@ export const TAB_ICONS: Partial<Record<TabComponent, ComponentType<{ size?: numb
   [TabComponents.catalogInstances]: Layers,
   [TabComponents.catalogPools]: Boxes,
   // Inner pane tabs.
+  [TabComponents.mcp]: Plug,
   [TabComponents.chat]: MessageSquare,
   [TabComponents.events]: ListTree,
   [TabComponents.liveGraph]: LayoutGrid,
