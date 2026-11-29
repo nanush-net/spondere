@@ -14,7 +14,7 @@ public sealed class StringConstant : INode
 {
     /// <summary>The input port that activates the node.</summary>
     public static readonly InputPort<ActivationSignal> Activation = new("activation",
-        required: false, tooltip: "The activation that makes the node emit its constant");
+        tooltip: "The activation that makes the node emit its constant");
 
     /// <summary>The value field carrying the constant.</summary>
     /// <value>Defaults to an empty string. A profile value overrides the default.</value>

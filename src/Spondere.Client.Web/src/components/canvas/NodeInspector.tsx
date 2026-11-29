@@ -148,37 +148,6 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
   const valueFields = descriptor?.valueFields ?? [];
   const defaults = descriptor?.defaults ?? {};
 
-  // How the node seeds at run start. Trigger nodes seed by being bound to a
-  // projection control, so they carry no badge here. A node with no incoming
-  // edges self-seeds when every required input is satisfiable without an edge
-  // (a declared default or a value in the config); otherwise it seeds from its
-  // connected ports.
-  const seedBadge = (() => {
-    if (!descriptor || descriptor.isTrigger) return null;
-    if (edges.some((e) => e.targetNodeId === node.nodeId)) {
-      return {
-        label: "port seed",
-        tone: "primary" as const,
-        tooltip: "Port seed: this node starts when its connected input ports deliver.",
-      };
-    }
-    const configValues = config?.values ?? {};
-    const selfSeedable = inputPorts
-      .filter((port) => port.required)
-      .every(
-        (port) =>
-          Object.prototype.hasOwnProperty.call(defaults, port.name) ||
-          Object.prototype.hasOwnProperty.call(configValues, port.name),
-      );
-    if (!selfSeedable) return null;
-    return {
-      label: "self seed",
-      tone: "info" as const,
-      tooltip:
-        "Self seed: this node starts automatically at run start because no input port requires an edge.",
-    };
-  })();
-
   // What this node's variable reference offers, or null when the node is not a
   // variable node. Resolved from the editing graph, which is the only place the
   // declarations exist before a save.
@@ -205,11 +174,6 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
         <div className="node-inspector__meta">
           <span className="node-inspector__type">{node.nodeType}</span>
           {descriptor && <span className="node-inspector__category">{descriptor.category}</span>}
-          {seedBadge && (
-            <Badge tone={seedBadge.tone} tooltip={seedBadge.tooltip}>
-              {seedBadge.label}
-            </Badge>
-          )}
         </div>
       </div>
 

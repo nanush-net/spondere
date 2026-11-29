@@ -1,6 +1,5 @@
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
-using Spondere.Client.Registries;
 using Spondere.Core.Graphs;
 
 namespace Spondere.Client.Engine.Validation;
@@ -179,9 +178,9 @@ internal static class LoopChecks
     /// A node inside a loop runs once per pass, so every value it reads must be delivered again on each pass. A
     /// port fed by a source that delivers once is delivered once, consumed on the first pass, and never receives
     /// again: the node stops firing, or keeps firing on inputs that are no longer current.
-    /// A source re-fires when it is the block's loop entry - the back-edge drives it every pass - or when the
-    /// runtime seeds it, or when every source feeding it in turn re-fires. That last clause is what makes this a
-    /// walk rather than a test of one node: a node fed by another node that cannot re-fire cannot re-fire either.
+    /// A source re-fires when it is the block's loop entry - the back-edge drives it every pass - or when every
+    /// source feeding it in turn re-fires. That last clause is what makes this a walk rather than a test of one node:
+    /// a node fed by another node that cannot re-fire cannot re-fire either.
     /// Membership of the block is deliberately not evidence of re-firing. A node can sit inside the block and still
     /// be fed only from outside it, and treating membership as proof is what hid this defect.
     /// The exit's condition port is the worst case, and its issue text says so: the loop stalls rather than running
@@ -192,14 +191,12 @@ internal static class LoopChecks
     /// <param name="edges">The graph's edges.</param>
     /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
     /// <param name="topologies">The graph's loop blocks and back-edges.</param>
-    /// <param name="nodeLookup">The lookup the node types' declared defaults resolve against.</param>
     /// <returns>One issue per starving port, or an empty list when every in-loop port re-fires.</returns>
     internal static IReadOnlyList<ValidationIssue> CheckLoopInputStarvation(
         IReadOnlyList<GraphNode> nodes,
         IReadOnlyList<GraphEdge> edges,
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
-        LoopBlockStructure.GraphLoopTopologies topologies,
-        NodeRegistry nodeLookup)
+        LoopBlockStructure.GraphLoopTopologies topologies)
     {
         IReadOnlyList<LoopBlockStructure.LoopBlock> blocks = topologies.Blocks;
 
@@ -208,10 +205,9 @@ internal static class LoopChecks
 
         Dictionary<string, string> labelsByNodeId = BuildLabels(nodes);
         Dictionary<string, GraphNode> nodesById = nodes.ToDictionary(node => node.NodeId);
-        Dictionary<string, List<GraphEdge>> edgesByTarget = SeedSourceChecks.IndexEdgesByTarget(edges);
+        Dictionary<string, List<GraphEdge>> edgesByTarget = IndexEdgesByTarget(edges);
 
-        HashSet<string> refiringNodeIds = ComputeRefiringNodeIds(
-            nodes, nodeDescriptorsByNodeId, nodeLookup, edgesByTarget, blocks);
+        HashSet<string> refiringNodeIds = ComputeRefiringNodeIds(nodes, edgesByTarget, blocks);
 
         List<ValidationIssue> issues = [];
 
@@ -235,7 +231,7 @@ internal static class LoopChecks
                 foreach (PortDescriptor port in descriptor.InputPorts)
                 {
                     ValidationIssue? issue = CheckPortStarvation(
-                        node, port, edgesByTarget, refiringNodeIds, nodesById, nodeDescriptorsByNodeId, nodeLookup, labelsByNodeId);
+                        node, port, edgesByTarget, refiringNodeIds, nodesById, nodeDescriptorsByNodeId, labelsByNodeId);
 
                     if (issue is not null)
                         issues.Add(issue);
@@ -248,23 +244,18 @@ internal static class LoopChecks
 
     /// <summary>Computes the nodes that can deliver again on a later pass.</summary>
     /// <remarks>
-    /// The set starts from the roots: every block's loop entry, which the back-edge drives every pass, and every
-    /// node the runtime seeds, which starts at run start and whose delivery stays readable. It then grows to hold
-    /// any node whose every connected source is already in it, and repeats until nothing new joins.
+    /// The set starts from the roots: every block's loop entry, which the back-edge drives every pass. It then grows
+    /// to hold any node whose every connected source is already in it, and repeats until nothing new joins.
     /// The repetition is what makes the answer honest. A single pass over the graph would mark a node as re-firing
     /// because its source sits inside the block, without asking whether that source can re-fire itself, and would
     /// move the wrong assumption one hop downstream instead of removing it.
     /// </remarks>
     /// <param name="nodes">The graph's nodes.</param>
-    /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
-    /// <param name="nodeLookup">The lookup the node types' declared defaults resolve against.</param>
     /// <param name="edgesByTarget">The graph's edges indexed by target node id.</param>
     /// <param name="blocks">The graph's loop blocks.</param>
     /// <returns>The ids of every node that can deliver again on a later pass. Never null.</returns>
     private static HashSet<string> ComputeRefiringNodeIds(
         IReadOnlyList<GraphNode> nodes,
-        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
-        NodeRegistry nodeLookup,
         Dictionary<string, List<GraphEdge>> edgesByTarget,
         IReadOnlyList<LoopBlockStructure.LoopBlock> blocks)
     {
@@ -272,13 +263,6 @@ internal static class LoopChecks
 
         foreach (LoopBlockStructure.LoopBlock block in blocks)
             refiringNodeIds.Add(block.EntryNodeId);
-
-        foreach (GraphNode node in nodes)
-        {
-            NodeDescriptor? descriptor = nodeDescriptorsByNodeId.GetValueOrDefault(node.NodeId);
-            if (SeedEligibility.IsSeedEligible(node, edgesByTarget, descriptor, nodeLookup))
-                refiringNodeIds.Add(node.NodeId);
-        }
 
         bool grew = true;
         while (grew)
@@ -290,7 +274,7 @@ internal static class LoopChecks
                 if (refiringNodeIds.Contains(node.NodeId))
                     continue;
 
-                IReadOnlyList<GraphEdge> incoming = SeedSourceChecks.EdgesInto(edgesByTarget, node.NodeId);
+                IReadOnlyList<GraphEdge> incoming = EdgesInto(edgesByTarget, node.NodeId);
                 if (incoming.Count == 0)
                     continue;
 
@@ -318,7 +302,6 @@ internal static class LoopChecks
     /// <param name="refiringNodeIds">The ids of every node that can deliver again on a later pass.</param>
     /// <param name="nodesById">The graph's nodes indexed by node id.</param>
     /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
-    /// <param name="nodeLookup">The lookup the node types' declared defaults resolve against.</param>
     /// <param name="labelsByNodeId">The display label per node id.</param>
     /// <returns>The issue for the port, or null when every source on the port re-fires.</returns>
     private static ValidationIssue? CheckPortStarvation(
@@ -328,12 +311,11 @@ internal static class LoopChecks
         HashSet<string> refiringNodeIds,
         Dictionary<string, GraphNode> nodesById,
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
-        NodeRegistry nodeLookup,
         Dictionary<string, string> labelsByNodeId)
     {
         List<GraphEdge> starvingEdges = [];
 
-        foreach (GraphEdge edge in SeedSourceChecks.EdgesInto(edgesByTarget, node.NodeId))
+        foreach (GraphEdge edge in EdgesInto(edgesByTarget, node.NodeId))
         {
             if (edge.TargetPort != port.Name)
                 continue;
@@ -356,23 +338,23 @@ internal static class LoopChecks
             EdgeKey.Of(starvingEdges[0]),
             BuildStarvationProblem(
                 node, port, starvingEdges, isExitCondition,
-                nodesById, nodeDescriptorsByNodeId, nodeLookup, labelsByNodeId),
-            "Feed the port from a source that fires every pass: a node inside the loop, the loop entry, or a node the runtime seeds.");
+                edgesByTarget, nodesById, nodeDescriptorsByNodeId, labelsByNodeId),
+            "Feed the port from a source that fires every pass: a node inside the loop, or the loop entry.");
     }
 
     /// <summary>Writes the problem statement for a starving port.</summary>
     /// <remarks>
     /// A source can fail to re-fire for two reasons the author fixes differently: it sits outside the loop and
-    /// fires once, or it cannot start at all because a required input of its own carries no value. The statement
-    /// names the reason so the resolution matches it.
+    /// fires once, or it can never start at all because nothing activates it. The statement names the reason so
+    /// the resolution matches it.
     /// </remarks>
     /// <param name="node">The in-loop node the port belongs to.</param>
     /// <param name="port">The starving input port.</param>
     /// <param name="starvingEdges">The edges from sources that cannot deliver again.</param>
     /// <param name="isExitCondition">Whether the port is a loop exit's condition port.</param>
+    /// <param name="edgesByTarget">The graph's edges indexed by target node id.</param>
     /// <param name="nodesById">The graph's nodes indexed by node id.</param>
     /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
-    /// <param name="nodeLookup">The lookup the node types' declared defaults resolve against.</param>
     /// <param name="labelsByNodeId">The display label per node id.</param>
     /// <returns>The problem statement. Never null.</returns>
     private static string BuildStarvationProblem(
@@ -380,9 +362,9 @@ internal static class LoopChecks
         PortDescriptor port,
         IReadOnlyList<GraphEdge> starvingEdges,
         bool isExitCondition,
+        Dictionary<string, List<GraphEdge>> edgesByTarget,
         Dictionary<string, GraphNode> nodesById,
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
-        NodeRegistry nodeLookup,
         Dictionary<string, string> labelsByNodeId)
     {
         string sourceLabels = string.Join(
@@ -392,29 +374,29 @@ internal static class LoopChecks
         if (isExitCondition)
             return $"loop exit '{Label(node)}' has its condition fed by {sourceLabels}, which cannot deliver again on a later pass, so the loop stalls on its last pass - the run ends completed with nothing in the stream explaining why";
 
-        string unsatisfiable = DescribeUnsatisfiableSource(starvingEdges, nodesById, nodeDescriptorsByNodeId, nodeLookup);
+        string unsatisfiable = DescribeUnsatisfiableSource(starvingEdges, edgesByTarget, nodesById, nodeDescriptorsByNodeId);
         if (unsatisfiable.Length > 0)
             return $"node '{Label(node)}' has input port '{port.Name}' fed by {sourceLabels}, which cannot deliver again on a later pass because {unsatisfiable}";
 
         return $"node '{Label(node)}' has input port '{port.Name}' fed by {sourceLabels}, which cannot deliver again on a later pass, so the port is delivered once, consumed on the first pass, and never receives again";
     }
 
-    /// <summary>Describes a starving source that cannot start for want of an input value.</summary>
+    /// <summary>Describes a starving source that can never start because nothing activates it.</summary>
     /// <remarks>
-    /// A node the runtime never seeds is never started, so it delivers nothing at all. When the reason is a
-    /// required port with no value, that port is what the author has to fix, and naming it is the difference
-    /// between an actionable issue and one that only says "outside the loop".
+    /// A node with an activation port and no incoming edge on it never starts, so it delivers nothing at all.
+    /// Naming that port is the difference between an actionable issue and one that only says "outside the loop".
+    /// A source with no activation port (a trigger) is not covered by this diagnostic.
     /// </remarks>
     /// <param name="starvingEdges">The edges from sources that cannot deliver again.</param>
+    /// <param name="edgesByTarget">The graph's edges indexed by target node id.</param>
     /// <param name="nodesById">The graph's nodes indexed by node id.</param>
     /// <param name="nodeDescriptorsByNodeId">The resolved descriptor per node id.</param>
-    /// <param name="nodeLookup">The lookup the node types' declared defaults resolve against.</param>
-    /// <returns>The reason, or an empty string when no source is unsatisfiable.</returns>
+    /// <returns>The reason, or an empty string when no source is unactivatable.</returns>
     private static string DescribeUnsatisfiableSource(
         IReadOnlyList<GraphEdge> starvingEdges,
+        Dictionary<string, List<GraphEdge>> edgesByTarget,
         Dictionary<string, GraphNode> nodesById,
-        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
-        NodeRegistry nodeLookup)
+        Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId)
     {
         foreach (GraphEdge edge in starvingEdges)
         {
@@ -425,14 +407,49 @@ internal static class LoopChecks
             if (descriptor is null)
                 continue;
 
-            if (SeedEligibility.FindUnsatisfiedRequiredPort(sourceNode, descriptor, nodeLookup) is not { } missingPort)
+            PortDescriptor? activationPort = descriptor.InputPorts
+                .FirstOrDefault(port => port.TypeName == typeof(Abstractions.Types.Resources.ActivationSignal).Name);
+
+            if (activationPort is null)
                 continue;
 
-            return $"its input port '{missingPort.Name}' carries no value and no edge, so it is never started - give that port a default on the node";
+            bool hasActivationEdge = EdgesInto(edgesByTarget, sourceNode.NodeId)
+                .Any(e => e.TargetPort == activationPort.Name);
+
+            if (hasActivationEdge)
+                continue;
+
+            return $"its activation port '{activationPort.Name}' has no incoming edge, so it is never started - wire an activation edge into it";
         }
 
         return string.Empty;
     }
+
+    /// <summary>Indexes the graph's edges by target node id.</summary>
+    /// <param name="edges">The graph's edges.</param>
+    /// <returns>The edges per target node id. Empty when the graph has no edges.</returns>
+    private static Dictionary<string, List<GraphEdge>> IndexEdgesByTarget(IReadOnlyList<GraphEdge> edges)
+    {
+        Dictionary<string, List<GraphEdge>> edgesByTarget = [];
+
+        foreach (GraphEdge edge in edges)
+        {
+            if (!edgesByTarget.TryGetValue(edge.TargetNodeId, out List<GraphEdge>? targetEdges))
+                edgesByTarget[edge.TargetNodeId] = targetEdges = [];
+            targetEdges.Add(edge);
+        }
+
+        return edgesByTarget;
+    }
+
+    /// <summary>Reads the edges arriving at one node.</summary>
+    /// <param name="edgesByTarget">The graph's edges indexed by target node id.</param>
+    /// <param name="nodeId">Id of the node to read.</param>
+    /// <returns>The edges arriving at the node. Empty when none do.</returns>
+    private static IReadOnlyList<GraphEdge> EdgesInto(
+        Dictionary<string, List<GraphEdge>> edgesByTarget,
+        string nodeId) =>
+        edgesByTarget.TryGetValue(nodeId, out List<GraphEdge>? edges) ? edges : [];
 
     /// <summary>Builds the display label of every node in the graph.</summary>
     /// <param name="nodes">The graph's nodes.</param>

@@ -122,9 +122,6 @@ internal static class GraphValidator
         issues.AddRange(VariableChecks.CheckReferences(nodes, variables, nodeDescriptorsByNodeId));
         issues.AddRange(VariableChecks.CheckWriters(nodes, variables, nodeDescriptorsByNodeId));
 
-        issues.AddRange(SeedSourceChecks.CheckSeededSourcePortSharing(
-            nodes, edges, nodeDescriptorsByNodeId, nodeRegistry));
-
         LoopBlockStructure.GraphLoopTopologies loopTopologies =
             LoopBlockStructure.GraphLoopTopologies.ComputeLoopTopologies(nodes, edges);
         issues.AddRange(LoopChecks.CheckLoopCycle(nodes, edges, loopTopologies));
@@ -132,7 +129,7 @@ internal static class GraphValidator
         issues.AddRange(LoopChecks.CheckLoopExitCondition(nodes, edges));
         issues.AddRange(LoopChecks.CheckLoopExitPairing(nodes, loopTopologies));
         issues.AddRange(LoopChecks.CheckLoopInputStarvation(
-            nodes, edges, nodeDescriptorsByNodeId, loopTopologies, nodeRegistry));
+            nodes, edges, nodeDescriptorsByNodeId, loopTopologies));
 
         if (issues.Count > 0)
             return ValidationResult.Failed(new ValidationReport(issues));
@@ -257,8 +254,7 @@ internal static class GraphValidator
             CheckNames.LoopEntrySource               => LoopChecks.CheckLoopEntrySource(nodes, edges, LoopBlockStructure.GraphLoopTopologies.ComputeLoopTopologies(nodes, edges)),
             CheckNames.LoopExitCondition             => LoopChecks.CheckLoopExitCondition(nodes, edges),
             CheckNames.LoopExitPairing               => LoopChecks.CheckLoopExitPairing(nodes, LoopBlockStructure.GraphLoopTopologies.ComputeLoopTopologies(nodes, edges)),
-            CheckNames.LoopInputStarvation           => LoopChecks.CheckLoopInputStarvation(nodes, edges, nodeDescriptorsByNodeId, LoopBlockStructure.GraphLoopTopologies.ComputeLoopTopologies(nodes, edges), nodeRegistry),
-            CheckNames.SeededSourcePortSharing       => SeedSourceChecks.CheckSeededSourcePortSharing(nodes, edges, nodeDescriptorsByNodeId, nodeRegistry),
+            CheckNames.LoopInputStarvation           => LoopChecks.CheckLoopInputStarvation(nodes, edges, nodeDescriptorsByNodeId, LoopBlockStructure.GraphLoopTopologies.ComputeLoopTopologies(nodes, edges)),
             CheckNames.VariableIdUnique              => VariableChecks.CheckDeclarationIdsUnique(variables),
             CheckNames.VariableNameUnique            => VariableChecks.CheckDeclarationNamesUnique(variables),
             CheckNames.VariableReference             => VariableChecks.CheckReferences(nodes, variables, nodeDescriptorsByNodeId),

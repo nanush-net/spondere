@@ -18,7 +18,7 @@ public sealed class FileReader : INode
 {
     /// <summary>The input port that activates the node.</summary>
     public static readonly InputPort<ActivationSignal> Activation = new("activation",
-        required: false, tooltip: "The activation that makes the node read the file");
+        tooltip: "The activation that makes the node read the file");
 
     /// <summary>The value field carrying the file path reference.</summary>
     /// <value>Defaults to an empty reference. A profile value overrides the default.</value>

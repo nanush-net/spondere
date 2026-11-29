@@ -85,7 +85,6 @@ internal sealed class GraphRuntime : IDisposable
     /// <remarks>Concurrent for the same reason as <see cref="_triggerPayloads"/>.</remarks>
     private readonly ConcurrentDictionary<string, string?> _triggerKeys = [];
     private NodeCapabilityProviders? _capabilityProviders;
-    private readonly HashSet<string> _selfSatisfiedNodes = [];
 
     /// <summary>The task that completes when the current run finishes.</summary>
     /// <value>Null when no run has started.</value>
@@ -149,7 +148,7 @@ internal sealed class GraphRuntime : IDisposable
             _buffersByNode[buffer.NodeId].Add(buffer);
 
         foreach (InputBuffer buffer in _buffers.Values)
-            buffer.Satisfied = (nodeId, portName, sticky) => _nodeInputStates[nodeId].OnBufferSatisfied(portName, sticky);
+            buffer.Satisfied = (nodeId, portName) => _nodeInputStates[nodeId].OnBufferSatisfied(portName);
 
         _edgesBySource = _edges
             .GroupBy(e => e.SourceNodeId)
@@ -190,68 +189,7 @@ internal sealed class GraphRuntime : IDisposable
         GraphRunState run = new(Guid.NewGuid(), _eventStreamId);
         _capabilityProviders = new NodeCapabilityProviders(run, _nodeBinder);
         _run = run;
-        SeedSourceNodes();
         _ = RunUntilCompletedAsync(run);
-    }
-
-    /// <summary>Seeds every source-eligible node at run start.</summary>
-    /// <remarks>
-    /// A node is seed-eligible when it has no incoming edge, is not a trigger, and every required input port is
-    /// satisfiable without an edge. A seeded node is marked self-satisfied, so its output buffers stay available
-    /// for re-reads.
-    /// </remarks>
-    private void SeedSourceNodes()
-    {
-        foreach (GraphNode node in _nodes)
-        {
-            NodeDescriptor descriptor = _nodeBinder.DescriptorsByNode[node.NodeId];
-
-            if (descriptor.IsTrigger)
-                continue;
-
-            if (_edges.Any(e => e.TargetNodeId == node.NodeId))
-                continue;
-
-            if (!AllRequiredInputsSatisfiable(node.NodeId, descriptor))
-                continue;
-
-            SeedNode(node.NodeId);
-        }
-    }
-
-    /// <summary>Reports whether every required input port of a node is satisfiable without an edge.</summary>
-    /// <remarks>A required port is satisfiable when the node declares a default for it, or the resolved config values carry a value for it. An optional port never blocks seeding.</remarks>
-    /// <param name="nodeId">Id of the node to check.</param>
-    /// <param name="descriptor">The node's descriptor.</param>
-    /// <returns>True when every required input port is satisfiable; false otherwise.</returns>
-    private bool AllRequiredInputsSatisfiable(string nodeId, NodeDescriptor descriptor)
-    {
-        NodeDefaults? defaults = _nodeBinder.DefaultsByNode[nodeId];
-
-        foreach (PortDescriptor port in descriptor.InputPorts)
-        {
-            if (!port.Required)
-                continue;
-
-            bool hasDefault = defaults is not null && defaults.Values.ContainsKey(port.Name);
-
-            // This is a volatile field read.
-            bool isSurfaced = _resolvedConfig is not null && _resolvedConfig.Values.ContainsKey($"{nodeId}.{port.Name}");
-
-            if (!hasDefault && !isSurfaced)
-                return false;
-        }
-
-        return true;
-    }
-
-    /// <summary>Seeds one source-eligible node.</summary>
-    /// <remarks>The node is marked self-satisfied, so its output buffers stay available, then started without waiting for input on a port.</remarks>
-    /// <param name="nodeId">Id of the node to seed.</param>
-    private void SeedNode(string nodeId)
-    {
-        _selfSatisfiedNodes.Add(nodeId);
-        _nodeInputStates[nodeId].Seed();
     }
 
     /// <summary>Stops the current run.</summary>
@@ -290,7 +228,6 @@ internal sealed class GraphRuntime : IDisposable
         _triggerPayloads.Clear();
         _triggerKeys.Clear();
         _pendingTriggers.Clear();
-        _selfSatisfiedNodes.Clear();
         _loopIterations.Clear();
         _loopEntryNodeIds.Clear();
         _run = null;
@@ -478,10 +415,7 @@ internal sealed class GraphRuntime : IDisposable
             buffer.Reset(includePersistent: !resetPersistent);
 
         foreach (NodeInputState state in _nodeInputStates.Values)
-        {
             state.Reset();
-            state.ClearStickyPorts();
-        }
 
         _triggerPayloads.Clear();
         _triggerKeys.Clear();
@@ -500,15 +434,13 @@ internal sealed class GraphRuntime : IDisposable
         if (!_edgesBySource.TryGetValue(node.NodeId, out List<GraphEdge>? outEdges))
             return;
 
-        bool sticky = _selfSatisfiedNodes.Contains(node.NodeId);
-
         foreach (GraphEdge edge in outEdges)
         {
             if (!result.Outputs.TryGetValue(edge.SourcePort, out object? value))
                 continue;
 
             InputBuffer buffer = _buffers[$"{edge.TargetNodeId}.{edge.TargetPort}"];
-            buffer.Append(node.NodeId, (value, edge.Order), sticky: sticky);
+            buffer.Append(node.NodeId, (value, edge.Order));
         }
     }
 

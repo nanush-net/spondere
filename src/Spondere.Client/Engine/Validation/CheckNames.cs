@@ -53,9 +53,6 @@ internal static class CheckNames
     /// <summary>Checks that every input port of every node inside a loop block is fed only by sources that re-fire.</summary>
     public const string LoopInputStarvation = "loop-input-starvation";
 
-    /// <summary>Checks that no seeded source shares an input port with another source.</summary>
-    public const string SeededSourcePortSharing = "seeded-source-port-sharing";
-
     /// <summary>Checks that every variable id is declared once.</summary>
     public const string VariableIdUnique = "variable-id-unique";
 
