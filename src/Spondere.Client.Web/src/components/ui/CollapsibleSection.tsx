@@ -21,6 +21,10 @@ interface CollapsibleSectionProps {
   // "is anything set in here". A group whose fields all inherit keeps the
   // ordinary heading color.
   marked?: boolean;
+  // What sits at the far edge of the band: a small control that acts on the
+  // section's contents. Rendered after the fold trigger, outside it, so a
+  // click on the control does not fold the section.
+  headerTrailing?: ReactNode;
   className?: string;
   children: ReactNode;
 }
@@ -47,6 +51,7 @@ export function CollapsibleSection({
   collapsible = true,
   defaultOpen = true,
   marked = false,
+  headerTrailing,
   className,
   children,
 }: CollapsibleSectionProps) {
@@ -73,6 +78,8 @@ export function CollapsibleSection({
     </>
   );
 
+  const trailing = headerTrailing && <div className="section__trailing">{headerTrailing}</div>;
+
   if (!collapsible) {
     return (
       <section className={rootClass}>
@@ -81,6 +88,7 @@ export function CollapsibleSection({
               up with the headings above and below it. */}
           <ChevronRight className="section__caret section__caret--placeholder" size={12} />
           {heading}
+          {trailing}
         </div>
         <div className="section__body">{children}</div>
       </section>
@@ -96,6 +104,7 @@ export function CollapsibleSection({
             <ChevronRight className="section__caret" size={12} />
             {heading}
           </Collapsible.Trigger>
+          {trailing}
         </div>
         <Collapsible.Content className="section__body">{children}</Collapsible.Content>
       </section>

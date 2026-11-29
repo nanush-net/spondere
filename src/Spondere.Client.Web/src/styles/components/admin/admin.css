@@ -114,14 +114,6 @@
   color: var(--color-danger);
 }
 
-/* The card's footer row: save on the right, any error to its left. */
-.mcp-card-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-m);
-}
-
 /* --- Discovered tools --- */
 
 .mcp-tool {
@@ -145,15 +137,6 @@
   font-family: var(--font-body);
   font-size: var(--font-size-m);
   color: var(--color-text);
-}
-
-.mcp-tool-registered {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xxs);
-  color: var(--color-text-subtle);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .mcp-tool-desc {

@@ -72,4 +72,13 @@ public sealed class ClientSettings
     /// system's temporary path; an operator relocates it here.
     /// </remarks>
     public string TrashDir { get; set; } = Path.Combine(Path.GetTempPath(), "spondere-trash");
+
+    /// <summary>The number of seconds the client waits for an MCP server to respond to a tool call before giving up.</summary>
+    /// <remarks>
+    /// A tool call that receives no response within this window fails with a structured error rather than hanging
+    /// indefinitely. The timeout covers the full round-trip: writing the request, the server executing the tool,
+    /// and reading the response. A server that responds within the window succeeds regardless of how long the
+    /// underlying command takes.
+    /// </remarks>
+    public int McpToolCallTimeoutSeconds { get; set; } = 120;
 }

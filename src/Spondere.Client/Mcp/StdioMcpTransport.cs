@@ -1,6 +1,9 @@
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+using ModelContextProtocol;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+using Spondere.Client.Configuration;
 
 namespace Spondere.Client.Mcp;
 
@@ -8,101 +11,72 @@ namespace Spondere.Client.Mcp;
 internal sealed class StdioMcpTransport : IMcpTransport
 {
     private readonly string _startupConfig;
+    private readonly ClientSettings _settings;
     private readonly ILogger<StdioMcpTransport> _logger;
-    private readonly SemaphoreSlim _writeLock = new(1, 1);
-    private Process? _process;
-    private StreamWriter? _stdin;
-    private StreamReader? _stdout;
-    private int _nextRequestId;
+    private McpClient? _client;
 
     /// <summary>Creates a stdio transport.</summary>
     /// <param name="startupConfig">The raw JSON launch configuration in the MCP standard command-and-arguments format.</param>
+    /// <param name="settings">The client settings, used for the tool call timeout.</param>
     /// <param name="logger">The logger for the transport.</param>
-    public StdioMcpTransport(string startupConfig, ILogger<StdioMcpTransport> logger)
+    public StdioMcpTransport(string startupConfig, ClientSettings settings, ILogger<StdioMcpTransport> logger)
     {
         _startupConfig = startupConfig;
+        _settings = settings;
         _logger = logger;
     }
 
     /// <inheritdoc />
     public async Task<McpTransportResult> InitializeAsync(CancellationToken cancellationToken)
     {
-        if (_process is not null)
+        if (_client is not null)
         {
             throw new InvalidOperationException("The stdio transport is already initialized.");
         }
 
-        if (!TryParseLaunchConfig(_startupConfig, out StdioLaunchConfig? config, out McpTransportResult? configFailure))
+        if (!TryParseLaunchConfig(_startupConfig, out StdioClientTransportOptions? options, out McpTransportResult? configFailure))
         {
             return configFailure;
         }
 
-        Process process = new() { StartInfo = BuildStartInfo(config) };
+        StdioClientTransport transport = new(options);
+        McpClientOptions clientOptions = new()
+        {
+            ClientInfo = new Implementation { Name = "Spondere", Version = "0.1.0" },
+        };
+
         try
         {
-            if (!process.Start())
-            {
-                process.Dispose();
-                return McpTransportResult.Failed(
-                    $"The MCP server '{config.Command}' could not be started",
-                    $"The operating system reported that the process '{config.Command}' did not start.",
-                    "Check that the command exists on this machine and is executable, then try again.");
-            }
+            _client = await McpClient.CreateAsync(transport, clientOptions, loggerFactory: null, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or FileNotFoundException or InvalidOperationException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            process.Dispose();
-            _logger.LogWarning(ex, "Failed to start MCP server process for command {Command}", config.Command);
+            await DisposeClientQuietlyAsync().ConfigureAwait(false);
             return McpTransportResult.Failed(
-                $"The MCP server '{config.Command}' could not be started",
-                $"The operating system reported: {ex.Message}",
-                "Check that the command is installed and on the PATH (or an absolute path), and that any required arguments are correct.");
+                "The MCP server initialization was cancelled",
+                "Cancelled by user request.",
+                "");
         }
-
-        _process = process;
-        _ = DrainStandardErrorAsync(process, CancellationToken.None);
-        _stdin = process.StandardInput;
-        _stdout = process.StandardOutput;
-        _logger.LogInformation("MCP server process {ProcessId} spawned for command {Command}", process.Id, config.Command);
-
-        McpTransportResult<JsonDocument> initializeResult = await SendRequestAsync(
-            "initialize",
-            new Dictionary<string, object?>
-            {
-                ["protocolVersion"] = "2026-07-28",
-                ["capabilities"] = new Dictionary<string, object?>(),
-                ["clientInfo"] = new Dictionary<string, object?>
-                {
-                    ["name"] = "Spondere",
-                    ["version"] = "0.1.0",
-                },
-            },
-            cancellationToken).ConfigureAwait(false);
-
-        if (!initializeResult.Success)
+        catch (TimeoutException ex)
         {
-            McpTransportResult failure = ToFailure(initializeResult, "The MCP server did not complete the initialize handshake");
-            await TerminateProcessAsync(process, CancellationToken.None).ConfigureAwait(false);
-            _process = null;
-            _stdin = null;
-            _stdout = null;
-            return failure;
+            await DisposeClientQuietlyAsync().ConfigureAwait(false);
+            _logger.LogWarning(ex, "MCP server initialization timed out for command {Command}", options.Command);
+            return McpTransportResult.Failed(
+                "MCP server initialization timed out",
+                ex.Message,
+                "Verify the server starts and responds quickly.");
         }
-
-        using (initializeResult.Value)
+        catch (Exception ex) when (ex is McpException or IOException or InvalidOperationException)
         {
-            McpTransportResult notified = await SendNotificationAsync("notifications/initialized", cancellationToken).ConfigureAwait(false);
-            if (!notified.Success)
-            {
-                await TerminateProcessAsync(process, CancellationToken.None).ConfigureAwait(false);
-                _process = null;
-                _stdin = null;
-                _stdout = null;
-                return notified;
-            }
+            await DisposeClientQuietlyAsync().ConfigureAwait(false);
+            _logger.LogWarning(ex, "Failed to initialize MCP server for command {Command}", options.Command);
+            return McpTransportResult.Failed(
+                "MCP server connection failed",
+                ex.Message,
+                "Verify the server command and configuration.");
         }
 
-        _logger.LogInformation("MCP initialize handshake complete for process {ProcessId}", process.Id);
+        _logger.LogInformation("MCP initialize handshake complete for command {Command}", options.Command);
         return McpTransportResult.Ok();
     }
 
@@ -114,127 +88,126 @@ internal sealed class StdioMcpTransport : IMcpTransport
             return NotInitialized<IReadOnlyList<McpDiscoveredTool>>();
         }
 
-        McpTransportResult<JsonDocument> responseResult = await SendRequestAsync("tools/list", requestParams: null, cancellationToken).ConfigureAwait(false);
-        if (!responseResult.Success)
+        IList<McpClientTool> tools;
+        try
         {
-            return ToFailure<IReadOnlyList<McpDiscoveredTool>>(responseResult, "The MCP server did not list its tools");
+            tools = await _client!.ListToolsAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
         }
-
-        using JsonDocument response = responseResult.Value!;
-        if (!response.RootElement.TryGetProperty("result", out JsonElement result)
-            || !result.TryGetProperty("tools", out JsonElement toolsElement)
-            || toolsElement.ValueKind != JsonValueKind.Array)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             return McpTransportResult<IReadOnlyList<McpDiscoveredTool>>.Failed(
-                "The MCP server returned a malformed tools/list response",
-                "Expected a JSON-RPC result object with a 'tools' array. The response did not contain one.",
-                "Check that the server implements the MCP tools/list method and returns a 'tools' array. If it does, report this response to the server's author.");
+                "MCP tool discovery was cancelled",
+                "Cancelled by user request.",
+                "");
         }
-
-        List<McpDiscoveredTool> tools = new();
-        foreach (JsonElement tool in toolsElement.EnumerateArray())
+        catch (Exception ex) when (ex is McpException or IOException or InvalidOperationException)
         {
-            string name = tool.TryGetProperty("name", out JsonElement nameElement) ? nameElement.GetString() ?? string.Empty : string.Empty;
-            string description = tool.TryGetProperty("description", out JsonElement descriptionElement) ? descriptionElement.GetString() ?? string.Empty : string.Empty;
-            JsonElement inputSchema = tool.TryGetProperty("inputSchema", out JsonElement schemaElement)
-                ? schemaElement.Clone()
-                : EmptyObjectSchema();
-            tools.Add(new McpDiscoveredTool(name, description, inputSchema));
+            _logger.LogWarning(ex, "Failed to list tools from the MCP server");
+            return McpTransportResult<IReadOnlyList<McpDiscoveredTool>>.Failed(
+                "The MCP server did not list its tools",
+                ex.Message,
+                "Check the server configuration and try again.");
         }
 
-        _logger.LogInformation("MCP server reported {ToolCount} tools", tools.Count);
-        return McpTransportResult<IReadOnlyList<McpDiscoveredTool>>.Ok(tools);
+        List<McpDiscoveredTool> discovered = new(tools.Count);
+        foreach (McpClientTool tool in tools)
+        {
+            JsonElement schema = tool.JsonSchema.ValueKind == JsonValueKind.Undefined
+                ? EmptyObjectSchema()
+                : tool.JsonSchema.Clone();
+            discovered.Add(new McpDiscoveredTool(tool.Name, tool.Description ?? string.Empty, schema));
+        }
+
+        _logger.LogInformation("MCP server reported {ToolCount} tools", discovered.Count);
+        return McpTransportResult<IReadOnlyList<McpDiscoveredTool>>.Ok(discovered);
     }
 
     /// <inheritdoc />
-    public Task<McpTransportResult<McpToolCallResult>> CallToolAsync(string toolName, IReadOnlyDictionary<string, object?> arguments, CancellationToken cancellationToken)
+    public async Task<McpTransportResult<McpToolCallResult>> CallToolAsync(string toolName, IReadOnlyDictionary<string, object?> arguments, CancellationToken cancellationToken)
     {
-        // placeholder
-        throw new NotImplementedException();
+        if (!IsInitialized())
+        {
+            return NotInitialized<McpToolCallResult>();
+        }
+
+        int timeoutSeconds = _settings.McpToolCallTimeoutSeconds;
+        using CancellationTokenSource timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutSource.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
+
+        CallToolResult result;
+        try
+        {
+            result = await _client!.CallToolAsync(toolName, arguments, cancellationToken: timeoutSource.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return McpTransportResult<McpToolCallResult>.Failed(
+                "MCP tool call was cancelled",
+                "Cancelled by user request.",
+                "");
+        }
+        catch (OperationCanceledException)
+        {
+            return McpTransportResult<McpToolCallResult>.Failed(
+                "MCP tool call timed out",
+                $"The server did not respond within {timeoutSeconds}s.",
+                "Check server load or increase the timeout in settings.");
+        }
+        catch (Exception ex) when (ex is McpException)
+        {
+            return McpTransportResult<McpToolCallResult>.Failed(
+                "MCP server returned an error",
+                ex.Message,
+                "Check the server configuration and try again.");
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
+        {
+            return McpTransportResult<McpToolCallResult>.Failed(
+                "MCP server connection failed",
+                ex.Message,
+                "Verify the server is running and reachable.");
+        }
+
+        string content = ExtractTextContent(result, toolName);
+        bool isError = result.IsError ?? false;
+        return McpTransportResult<McpToolCallResult>.Ok(new McpToolCallResult(content, isError));
     }
 
     /// <inheritdoc />
     public async Task<McpTransportResult> ShutdownAsync(CancellationToken cancellationToken)
     {
-        Process? process = _process;
-        if (process is null)
+        if (cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(cancellationToken);
+        }
+
+        McpClient? client = _client;
+        if (client is null)
         {
             return McpTransportResult.Ok();
         }
 
-        McpTransportResult? handshakeFailure = null;
-        OperationCanceledException? cancelled = null;
+        _client = null;
         try
         {
-            McpTransportResult<JsonDocument> shutdownResult = await SendRequestAsync("shutdown", requestParams: null, cancellationToken).ConfigureAwait(false);
-            if (shutdownResult.Success)
-            {
-                shutdownResult.Value!.Dispose();
-                _logger.LogInformation("MCP shutdown handshake complete for process {ProcessId}", process.Id);
-            }
-            else
-            {
-                handshakeFailure = ToFailure(shutdownResult, "The MCP server did not acknowledge the shutdown request");
-                _logger.LogWarning("MCP shutdown handshake failed for process {ProcessId}; terminating the process", process.Id);
-            }
+            await client.DisposeAsync().ConfigureAwait(false);
         }
-        catch (OperationCanceledException ex)
+        catch (Exception ex) when (ex is McpException or IOException or InvalidOperationException or ObjectDisposedException)
         {
-            cancelled = ex;
-            _logger.LogWarning("MCP shutdown handshake was cancelled for process {ProcessId}; terminating the process", process.Id);
-        }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
-        {
-            handshakeFailure = McpTransportResult.Failed(
-                "The MCP server did not acknowledge the shutdown request",
-                $"The shutdown request failed: {ex.Message}",
-                "The server process was terminated anyway. Check the server logs if it did not shut down cleanly.");
-            _logger.LogWarning(ex, "MCP shutdown handshake failed for process {ProcessId}; terminating the process", process.Id);
+            _logger.LogWarning(ex, "MCP server shutdown did not complete cleanly");
+            return McpTransportResult.Failed(
+                "The MCP server did not shut down cleanly",
+                ex.Message,
+                "The server process may still be running. Check the server logs and stop it if needed.");
         }
 
-        await TerminateProcessAsync(process, CancellationToken.None).ConfigureAwait(false);
-        _process = null;
-        _stdin = null;
-        _stdout = null;
-        _logger.LogInformation("MCP server process {ProcessId} shut down", process.Id);
-
-        if (cancelled is not null)
-        {
-            throw cancelled;
-        }
-        return handshakeFailure ?? McpTransportResult.Ok();
+        _logger.LogInformation("MCP server shut down");
+        return McpTransportResult.Ok();
     }
 
-    private static ProcessStartInfo BuildStartInfo(StdioLaunchConfig config)
+    private bool TryParseLaunchConfig(string startupConfig, [NotNullWhen(true)] out StdioClientTransportOptions? options, [NotNullWhen(false)] out McpTransportResult? failure)
     {
-        ProcessStartInfo startInfo = new()
-        {
-            FileName = config.Command,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        foreach (string arg in config.Args)
-        {
-            startInfo.ArgumentList.Add(arg);
-        }
-        foreach (KeyValuePair<string, string> env in config.Env)
-        {
-            startInfo.Environment[env.Key] = env.Value;
-        }
-        return startInfo;
-    }
-
-    private static JsonElement EmptyObjectSchema()
-    {
-        using JsonDocument document = JsonDocument.Parse("{}");
-        return document.RootElement.Clone();
-    }
-
-    private static bool TryParseLaunchConfig(string startupConfig, [NotNullWhen(true)] out StdioLaunchConfig? config, [NotNullWhen(false)] out McpTransportResult? failure)
-    {
-        config = null;
+        options = null;
         failure = null;
 
         JsonDocument document;
@@ -307,7 +280,7 @@ internal sealed class StdioMcpTransport : IMcpTransport
                 }
             }
 
-            Dictionary<string, string> env = new();
+            Dictionary<string, string?> env = new();
             if (root.TryGetProperty("env", out JsonElement envElement))
             {
                 if (envElement.ValueKind != JsonValueKind.Object)
@@ -320,14 +293,51 @@ internal sealed class StdioMcpTransport : IMcpTransport
                 }
                 foreach (JsonProperty entry in envElement.EnumerateObject())
                 {
-                    env[entry.Name] = entry.Value.ValueKind == JsonValueKind.String ? entry.Value.GetString()! : entry.Value.GetRawText();
+                    env[entry.Name] = entry.Value.ValueKind == JsonValueKind.String ? entry.Value.GetString() : entry.Value.GetRawText();
                 }
             }
 
-            config = new StdioLaunchConfig(command, args, env);
+            options = new StdioClientTransportOptions
+            {
+                Command = command,
+                Arguments = args,
+                EnvironmentVariables = env,
+                InheritEnvironmentVariables = true,
+                Name = command,
+                StandardErrorLines = line => _logger.LogDebug("MCP server stderr: {Line}", line),
+            };
             return true;
         }
     }
+
+    private static JsonElement EmptyObjectSchema()
+    {
+        using JsonDocument document = JsonDocument.Parse("{}");
+        return document.RootElement.Clone();
+    }
+
+    private string ExtractTextContent(CallToolResult result, string toolName)
+    {
+        List<string> texts = new();
+        foreach (object block in result.Content)
+        {
+            if (block is TextContentBlock textBlock && !string.IsNullOrEmpty(textBlock.Text))
+            {
+                texts.Add(textBlock.Text);
+            }
+        }
+
+        return texts.Count > 0
+            ? string.Join("\n", texts)
+            : $"The MCP server returned no text content for the tool '{toolName}'.";
+    }
+
+    private bool IsInitialized() => _client is not null;
+
+    private static McpTransportResult<T> NotInitialized<T>() => McpTransportResult<T>.Failed(
+        "The MCP server is not connected",
+        "The transport has no running server process. InitializeAsync must complete before this operation.",
+        "Start the server first by completing the MCP initialize handshake, then try again.");
 
     private static string DescribeKind(JsonElement element) => element.ValueKind switch
     {
@@ -340,200 +350,22 @@ internal sealed class StdioMcpTransport : IMcpTransport
         _ => "an unknown value",
     };
 
-    private async Task<McpTransportResult<JsonDocument>> SendRequestAsync(string method, object? requestParams, CancellationToken cancellationToken)
+    private async Task DisposeClientQuietlyAsync()
     {
-        int id = Interlocked.Increment(ref _nextRequestId);
-        Dictionary<string, object?> message = new()
+        McpClient? client = _client;
+        _client = null;
+        if (client is null)
         {
-            ["jsonrpc"] = "2.0",
-            ["id"] = id,
-            ["method"] = method,
-        };
-        if (requestParams is not null)
-        {
-            message["params"] = requestParams;
+            return;
         }
 
-        McpTransportResult writeResult = await WriteMessageAsync(message, cancellationToken).ConfigureAwait(false);
-        if (!writeResult.Success)
-        {
-            return McpTransportResult<JsonDocument>.Failed(writeResult.Summary!, writeResult.Detail!, writeResult.ResolutionTip!);
-        }
-
-        while (true)
-        {
-            string? line;
-            try
-            {
-                line = await ReadLineAsync(cancellationToken).ConfigureAwait(false);
-            }
-            catch (IOException ex)
-            {
-                return McpTransportResult<JsonDocument>.Failed(
-                    $"The MCP server stopped responding during '{method}'",
-                    $"Reading from the server's output stream failed: {ex.Message}",
-                    "Check that the MCP server process is still running and did not crash. Its stderr output is logged at debug level.");
-            }
-
-            if (line is null)
-            {
-                return McpTransportResult<JsonDocument>.Failed(
-                    $"The MCP server closed its output during '{method}'",
-                    "Expected a JSON-RPC response line on the server's stdout. The server closed the stream instead, which usually means it exited or crashed.",
-                    "Check that the command in the startup config launches a working MCP stdio server and that it stays running. Its stderr output is logged at debug level.");
-            }
-            if (string.IsNullOrWhiteSpace(line))
-            {
-                continue;
-            }
-
-            JsonDocument response;
-            try
-            {
-                response = JsonDocument.Parse(line);
-            }
-            catch (JsonException)
-            {
-                return McpTransportResult<JsonDocument>.Failed(
-                    $"The MCP server sent a malformed response to '{method}'",
-                    "Expected a single line of JSON-RPC. The line received was not valid JSON.",
-                    "Check that the server speaks MCP over stdio (newline-delimited JSON-RPC) and does not print non-JSON output such as logs to stdout.");
-            }
-
-            if (!response.RootElement.TryGetProperty("id", out JsonElement idElement) || idElement.ValueKind != JsonValueKind.Number || idElement.GetInt32() != id)
-            {
-                response.Dispose();
-                continue;
-            }
-            if (response.RootElement.TryGetProperty("error", out JsonElement errorElement))
-            {
-                string errorMessage = errorElement.TryGetProperty("message", out JsonElement messageElement)
-                    ? messageElement.GetString() ?? "unknown error"
-                    : errorElement.GetRawText();
-                response.Dispose();
-                return McpTransportResult<JsonDocument>.Failed(
-                    $"The MCP server reported an error for '{method}'",
-                    $"The server returned a JSON-RPC error: {errorMessage}",
-                    "Check the server's documentation and logs for this method. The request may not be supported by this server version.");
-            }
-            return McpTransportResult<JsonDocument>.Ok(response);
-        }
-    }
-
-    private async Task<McpTransportResult> SendNotificationAsync(string method, CancellationToken cancellationToken)
-    {
-        Dictionary<string, object?> message = new()
-        {
-            ["jsonrpc"] = "2.0",
-            ["method"] = method,
-        };
-        return await WriteMessageAsync(message, cancellationToken).ConfigureAwait(false);
-    }
-
-    private async Task<McpTransportResult> WriteMessageAsync(Dictionary<string, object?> message, CancellationToken cancellationToken)
-    {
-        if (_stdin is null)
-        {
-            throw new InvalidOperationException("The MCP transport is not initialized.");
-        }
-
-        string payload = JsonSerializer.Serialize(message);
-        await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await _stdin.WriteLineAsync(payload.AsMemory(), cancellationToken).ConfigureAwait(false);
-            await _stdin.FlushAsync(cancellationToken).ConfigureAwait(false);
-            return McpTransportResult.Ok();
+            await client.DisposeAsync().ConfigureAwait(false);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is McpException or IOException or InvalidOperationException or ObjectDisposedException)
         {
-            return McpTransportResult.Failed(
-                "The MCP server could not be reached",
-                $"Writing to the server's input stream failed: {ex.Message}",
-                "Check that the MCP server process is still running. If it exited, restart it and try again.");
-        }
-        finally
-        {
-            _writeLock.Release();
-        }
-    }
-
-    private async Task<string?> ReadLineAsync(CancellationToken cancellationToken)
-    {
-        StreamReader stdout = _stdout ?? throw new InvalidOperationException("The MCP transport is not initialized.");
-        return await stdout.ReadLineAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    private bool IsInitialized() => _process is not null && _stdin is not null && _stdout is not null;
-
-    private static McpTransportResult<T> NotInitialized<T>() => McpTransportResult<T>.Failed(
-        "The MCP server is not connected",
-        "The transport has no running server process. InitializeAsync must complete before this operation.",
-        "Start the server first by completing the MCP initialize handshake, then try again.");
-
-    private static McpTransportResult ToFailure(McpTransportResult source, string summary) =>
-        McpTransportResult.Failed(summary, source.Detail ?? source.Summary ?? "Unknown error.", source.ResolutionTip ?? "Check the MCP server logs and try again.");
-
-    private static McpTransportResult<T> ToFailure<T>(McpTransportResult source, string summary) =>
-        McpTransportResult<T>.Failed(summary, source.Detail ?? source.Summary ?? "Unknown error.", source.ResolutionTip ?? "Check the MCP server logs and try again.");
-
-    private async Task TerminateProcessAsync(Process process, CancellationToken cancellationToken)
-    {
-        try
-        {
-            if (!process.HasExited)
-            {
-                try { _stdin?.Close(); } catch (IOException) { }
-                using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                timeout.CancelAfter(TimeSpan.FromSeconds(2));
-                try
-                {
-                    await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException)
-                {
-                    if (!process.HasExited)
-                    {
-                        process.Kill(entireProcessTree: true);
-                        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-                    }
-                }
-            }
-        }
-        finally
-        {
-            process.Dispose();
-        }
-    }
-
-    private async Task DrainStandardErrorAsync(Process process, CancellationToken cancellationToken)
-    {
-        try
-        {
-            string? line = await process.StandardError.ReadLineAsync(cancellationToken).ConfigureAwait(false);
-            while (line is not null)
-            {
-                _logger.LogDebug("MCP server stderr: {Line}", line);
-                line = await process.StandardError.ReadLineAsync(cancellationToken).ConfigureAwait(false);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException or OperationCanceledException)
-        {
-            _logger.LogDebug(ex, "MCP server stderr drain stopped for process {ProcessId}", process.Id);
-        }
-    }
-
-    private sealed record StdioLaunchConfig
-    {
-        public string Command { get; }
-        public IReadOnlyList<string> Args { get; }
-        public IReadOnlyDictionary<string, string> Env { get; }
-
-        public StdioLaunchConfig(string command, IReadOnlyList<string> args, IReadOnlyDictionary<string, string> env)
-        {
-            Command = command;
-            Args = args;
-            Env = env;
+            _logger.LogDebug(ex, "MCP client dispose after a failed initialize did not complete cleanly");
         }
     }
 }

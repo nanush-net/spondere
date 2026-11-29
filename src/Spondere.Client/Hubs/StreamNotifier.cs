@@ -51,8 +51,8 @@ internal sealed class StreamNotifier
             .Group($"stream-{streamId}")
             .SendAsync("ProjectionStateChanged", streamId, projectionId, state, change, CancellationToken.None);
 
-        _logger.LogDebug(
-            "Pushed projection state change for stream {StreamId} projection {ProjectionId}",
-            streamId, projectionId);
+        //_logger.LogDebug(
+        //    "Pushed projection state change for stream {StreamId} projection {ProjectionId}",
+        //    streamId, projectionId);
     }
 }

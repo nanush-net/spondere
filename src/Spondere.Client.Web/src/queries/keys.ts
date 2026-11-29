@@ -51,4 +51,5 @@ export const queryKeys = {
   registeredProjections: () => ["projections"] as const,
   mcpServers: () => ["mcpServers"] as const,
   mcpTools: (serverId: string) => ["mcp", serverId, "tools"] as const,
+  mcpRunningServers: () => ["mcp", "running"] as const,
 };

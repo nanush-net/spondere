@@ -37,9 +37,20 @@ internal sealed class McpToolAdapter : ITool
     public ToolDescriptor Descriptor => _descriptor;
 
     /// <inheritdoc />
-    public Task<ToolResult> ExecuteAsync(IToolContext toolContext, CancellationToken cancellationToken)
+    public async Task<ToolResult> ExecuteAsync(IToolContext toolContext, CancellationToken cancellationToken)
     {
-        // placeholder
-        throw new NotImplementedException();
+        var arguments = (IReadOnlyDictionary<string, object?>)toolContext.ParameterValues;
+        var result = await _transport.CallToolAsync(_definition.McpToolName, arguments, cancellationToken);
+
+        if (!result.Success)
+            return ToolResult.Fail($"{result.Summary}: {result.Detail}, {result.ResolutionTip}");
+
+        if (result.Value is null)
+            return ToolResult.Fail("The MCP server returned no result.");
+
+        if (result.Value.IsError)
+            return ToolResult.Fail(result.Value.Content);
+
+        return ToolResult.Success(result.Value.Content);
     }
 }

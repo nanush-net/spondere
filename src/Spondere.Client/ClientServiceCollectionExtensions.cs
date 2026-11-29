@@ -571,7 +571,17 @@ internal static class ClientServiceCollectionExtensions
         services.AddSingleton<IMcpCredentialParser, GoogleOAuthCredentialParser>();
 
         // The MCP client manager - owns transport lifecycle and tool registration.
-        services.AddSingleton<McpClientManager>();
+        services.AddSingleton<McpClientManager>(sp => new McpClientManager(
+            sp.GetRequiredService<AuthService>(),
+            sp.GetRequiredService<IEntityStore<McpServerDefinition>>(),
+            sp.GetRequiredService<IEntityStore<McpToolDefinition>>(),
+            sp.GetRequiredService<ToolRegistry>(),
+            sp.GetRequiredService<SecretService>(),
+            sp.GetRequiredService<ClientSettings>(),
+            sp.GetRequiredService<IEnumerable<IMcpCredentialParser>>(),
+            sp.GetRequiredService<ILoggerFactory>(),
+            sp.GetRequiredService<ILogger<McpClientManager>>()));
+        services.AddHostedService<McpClientManager>(sp => sp.GetRequiredService<McpClientManager>());
     }
 
     /// <summary>Registers the notifiers that bridge service events to hub push.</summary>

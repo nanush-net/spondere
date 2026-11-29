@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Spondere.Client.Mcp;
 
 /// <summary>A tool as reported by an MCP server during discovery.</summary>
-internal sealed record McpDiscoveredTool
+public sealed record McpDiscoveredTool
 {
     /// <summary>The name the server reports for the tool.</summary>
     public string Name { get; }

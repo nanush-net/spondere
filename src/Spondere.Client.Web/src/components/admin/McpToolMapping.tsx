@@ -1,21 +1,25 @@
 import { useEffect, useState } from "react";
 import { Button } from "../ui/Button";
 import { Badge } from "../ui/Badge";
-import { useUpdateMcpTool } from "../../queries/useMcp";
+import { useCreateMcpTool, useUpdateMcpTool } from "../../queries/useMcp";
 import { mcpErrorMessage } from "../../lib/mcpError";
 import type { McpToolDefinition, McpToolParameter } from "../../types/mcp";
 
 interface McpToolMappingProps {
   tool: McpToolDefinition;
+  // When true, the tool is not stored yet: saving creates it instead of updating it.
+  isDraft?: boolean;
 }
 
 // The parameter mapping editor for one discovered tool. The tool's identity
 // (name, description, value types, required flags) is read-only - the MCP
 // server owns those. The admin assigns a resource and an action per parameter;
 // anything left unmapped stays unmapped.
-export function McpToolMapping({ tool }: McpToolMappingProps) {
+export function McpToolMapping({ tool, isDraft = false }: McpToolMappingProps) {
   const [parameters, setParameters] = useState<McpToolParameter[]>(tool.parameters);
+  const createTool = useCreateMcpTool();
   const updateTool = useUpdateMcpTool();
+  const saveTool = isDraft ? createTool : updateTool;
 
   // The tool prop is the store's copy. Re-sync the draft when the store's copy
   // changes (after a save, or after a refetch) so the editor never shows a
@@ -41,14 +45,13 @@ export function McpToolMapping({ tool }: McpToolMappingProps) {
   };
 
   const save = () => {
-    updateTool.mutate({ ...tool, parameters });
+    saveTool.mutate({ ...tool, parameters });
   };
 
   return (
     <div className="mcp-tool">
       <div className="mcp-tool-head">
-        <span className="mcp-tool-name">{tool.displayName || tool.toolName}</span>
-        <span className="mcp-tool-registered">{tool.mcpToolName}</span>
+        <span className="mcp-tool-name">{tool.mcpToolName}</span>
       </div>
       {tool.description && <p className="mcp-tool-desc">{tool.description}</p>}
 
@@ -112,13 +115,13 @@ export function McpToolMapping({ tool }: McpToolMappingProps) {
       </table>
 
       <div className="mcp-tool-actions">
-        {updateTool.isError && (
+        {saveTool.isError && (
           <span className="mcp-error">
-            Could not save mappings. {mcpErrorMessage(updateTool.error)}
+            Could not save mappings. {mcpErrorMessage(saveTool.error)}
           </span>
         )}
-        <Button variant="solid" tone="primary" size="s" onClick={save} disabled={updateTool.isPending}>
-          {updateTool.isPending ? "Saving…" : "Save Mappings"}
+        <Button variant="solid" tone="primary" size="s" onClick={save} disabled={saveTool.isPending}>
+          {saveTool.isPending ? "Saving…" : isDraft ? "Save Tool" : "Save Mappings"}
         </Button>
       </div>
     </div>

@@ -1,10 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useHubs } from "../connection/HubContext";
 import { queryKeys } from "./keys";
-import type { McpServerDefinition, McpToolDefinition } from "../types/mcp";
+import type { McpServerDefinition, McpToolDefinition, McpDiscoveredTool, McpTransportResult, McpTransportResultOf, UpdateMcpToolResult } from "../types/mcp";
 
 // Every MCP read and write goes through the MCP hub. The server process owns
 // the stores; the browser holds no copy it can drift.
+
+// The ids of the servers whose transports are currently running.
+export function useMcpRunningServers() {
+  const { mcp } = useHubs();
+
+  return useQuery<string[]>({
+    queryKey: queryKeys.mcpRunningServers(),
+    queryFn: async () => await mcp.invoke("ListRunningMcpServers"),
+  });
+}
 
 // Every registered server.
 export function useMcpServers() {
@@ -73,9 +83,9 @@ export function useCreateMcpTool() {
 
   return useMutation({
     mutationFn: async (tool: McpToolDefinition) =>
-      await mcp.invoke<McpToolDefinition>("CreateMcpTool", tool),
-    onSuccess: (tool) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.mcpTools(tool.mcpServerId) });
+      await mcp.invoke<UpdateMcpToolResult>("CreateMcpTool", tool),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.mcpTools(result.tool.mcpServerId) });
     },
   });
 }
@@ -86,9 +96,9 @@ export function useUpdateMcpTool() {
 
   return useMutation({
     mutationFn: async (tool: McpToolDefinition) =>
-      await mcp.invoke<McpToolDefinition>("UpdateMcpTool", tool),
-    onSuccess: (tool) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.mcpTools(tool.mcpServerId) });
+      await mcp.invoke<UpdateMcpToolResult>("UpdateMcpTool", tool),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.mcpTools(result.tool.mcpServerId) });
     },
   });
 }
@@ -106,20 +116,21 @@ export function useDeleteMcpTool() {
   });
 }
 
-// Start and stop go through the same pair of hub methods. Both throw at
-// runtime while the transports are unimplemented; the caller surfaces the
-// error message on the server's status badge. On success the tools cache for
-// the server is invalidated so a freshly started server's tools appear.
+// Start and stop go through the same pair of hub methods. The hub returns a
+// transport result; the caller reads `success` and surfaces the failure text
+// on the server's status badge. On success the tools cache for the server is
+// invalidated so a freshly started server's tools appear.
 export function useStartMcpServer() {
   const { mcp } = useHubs();
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async (serverId: string) => {
-      await mcp.invoke("StartMcpServer", serverId);
+      return await mcp.invoke<McpTransportResult>("StartMcpServer", serverId);
     },
     onSuccess: (_result, serverId) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.mcpTools(serverId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.mcpRunningServers() });
     },
   });
 }
@@ -130,10 +141,30 @@ export function useStopMcpServer() {
 
   return useMutation({
     mutationFn: async (serverId: string) => {
-      await mcp.invoke("StopMcpServer", serverId);
+      return await mcp.invoke<McpTransportResult>("StopMcpServer", serverId);
     },
     onSuccess: (_result, serverId) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.mcpTools(serverId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.mcpRunningServers() });
+    },
+  });
+}
+
+// Discovers the tools an MCP server reports. Starts the server if it is
+// not running. Returns the discovered tools so the UI can show them and
+// compare against stored definitions.
+export function useDiscoverMcpTools() {
+  const { mcp } = useHubs();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (serverId: string) =>
+      await mcp.invoke<McpTransportResultOf<McpDiscoveredTool[]>>("DiscoverMcpTools", serverId),
+    onSuccess: (result) => {
+      // Discovery can start the server as a side effect, so the running set may have changed.
+      if (result.success) {
+        queryClient.invalidateQueries({ queryKey: queryKeys.mcpRunningServers() });
+      }
     },
   });
 }

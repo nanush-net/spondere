@@ -52,6 +52,9 @@ internal sealed class ToolExecutionService : IToolExecution
         ToolContext toolContext = new ToolContext(validatedArgs, capabilities);
         ToolResult toolResult = await tool.ExecuteAsync(toolContext, cancellationToken);
 
+        if (cancellationToken.IsCancellationRequested)
+            throw new OperationCanceledException(cancellationToken);
+
         if (!toolResult.IsSuccess)
             return ToolCallGateResult.Failed(WithUserNote(toolResult.Content, gateResult));
 

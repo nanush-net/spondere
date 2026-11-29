@@ -9,4 +9,7 @@
   <ItemGroup>
     <Folder Include="Engine\" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.Core" />
+  </ItemGroup>
 </Project>

@@ -38,3 +38,32 @@ export interface McpToolParameter {
   resource: string | null;
   action: string | null;
 }
+
+// A tool as reported by an MCP server during discovery, before the admin
+// maps its parameters and saves it as an McpToolDefinition.
+export interface McpDiscoveredTool {
+  name: string;
+  description: string;
+  inputSchema: unknown;
+}
+
+// The typed transport result the hub returns for MCP operations.
+export interface McpTransportResult {
+  success: boolean;
+  summary: string | null;
+  detail: string | null;
+  resolutionTip: string | null;
+}
+
+// The typed transport result carrying a value.
+export interface McpTransportResultOf<T> extends McpTransportResult {
+  value: T | null;
+}
+
+// The outcome of updating a tool definition: the stored tool plus the
+// adapter refresh result. If the server is not running, refreshResult
+// has success=true but no adapter was swapped.
+export interface UpdateMcpToolResult {
+  tool: McpToolDefinition;
+  refreshResult: McpTransportResult;
+}

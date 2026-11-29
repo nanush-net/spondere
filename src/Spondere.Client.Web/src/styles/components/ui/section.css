@@ -91,6 +91,16 @@
   flex: none;
 }
 
+/* What sits at the far edge of the band: a control that acts on the section's
+   contents. Sits outside the fold trigger, so clicking it does not fold. */
+.section__trailing {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  flex: none;
+  margin-left: auto;
+}
+
 /* When a section passes a count label, the caption and the number right-align as
    a pair at the far edge of the band instead of following the name. */
 .section__count-group {

@@ -32,7 +32,7 @@ public sealed record McpServerDefinition : ISpondereEntity
     /// <value>Null when the server needs no auth, or when the transport is not <see cref="McpTransportType.Http"/>.</value>
     public McpHttpAuthConfig? AuthConfig { get; }
 
-    /// <summary>Whether the server is enabled.</summary>
+    /// <summary>Whether the server is enabled and auto started at startup.</summary>
     /// <value>Disabled servers stay in the store and are skipped at startup.</value>
     public bool Enabled { get; }
 

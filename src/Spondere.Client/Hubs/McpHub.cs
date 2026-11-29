@@ -32,6 +32,10 @@ public sealed class McpHub : Hub
     public Task<IReadOnlyList<McpServerDefinition>> ListMcpServers()
         => _serverStore.ListAsync(null, Context.ConnectionAborted).AsTask();
 
+    /// <summary>Lists the ids of the MCP servers whose transports are currently running.</summary>
+    public Task<IReadOnlyList<string>> ListRunningMcpServers()
+        => _mcpClientManager.GetRunningServerIdsAsync(Context.ConnectionAborted);
+
     /// <summary>Gets an MCP server definition.</summary>
     public Task<McpServerDefinition?> GetMcpServer(string id)
         => _serverStore.ReadAsync(id, Context.ConnectionAborted).AsTask();
@@ -50,29 +54,40 @@ public sealed class McpHub : Hub
 
     /// <summary>Starts an MCP server and registers its tools.</summary>
     /// <param name="serverId">The id of the MCP server to start.</param>
-    public Task StartMcpServer(string serverId)
+    public Task<McpTransportResult> StartMcpServer(string serverId)
         => _mcpClientManager.StartServerAsync(serverId, Context.ConnectionAborted);
 
     /// <summary>Stops an MCP server and unregisters its tools.</summary>
     /// <param name="serverId">The id of the MCP server to stop.</param>
-    public Task StopMcpServer(string serverId)
+    public Task<McpTransportResult> StopMcpServer(string serverId)
         => _mcpClientManager.StopServerAsync(serverId, Context.ConnectionAborted);
+
+    /// <summary>Discovers the tools an MCP server reports.</summary>
+    /// <remarks>Starts the server if it is not running. Returns the discovered tools so the UI can show them and compare against stored definitions.</remarks>
+    /// <param name="serverId">The id of the MCP server to discover tools from.</param>
+    public Task<McpTransportResult<IReadOnlyList<McpDiscoveredTool>>> DiscoverMcpTools(string serverId)
+        => _mcpClientManager.DiscoverToolsAsync(serverId, Context.ConnectionAborted);
 
     /// <summary>Gets an MCP tool definition.</summary>
     public Task<McpToolDefinition?> GetMcpTool(string id)
         => _toolStore.ReadAsync(id, Context.ConnectionAborted).AsTask();
 
     /// <summary>Creates an MCP tool definition with parameter mappings.</summary>
-    public Task<McpToolDefinition> CreateMcpTool(McpToolDefinition tool)
-        => _toolStore.CreateAsync(tool, Context.ConnectionAborted).AsTask();
+    /// <remarks>If the owning MCP server is running, the tool's adapter is registered immediately so the gate sees it. If the server is not running, the definition is stored and the adapter is created on the next server start.</remarks>
+    public async Task<UpdateMcpToolResult> CreateMcpTool(McpToolDefinition tool)
+    {
+        McpToolDefinition created = await _toolStore.CreateAsync(tool, Context.ConnectionAborted);
+        McpTransportResult refreshResult = await _mcpClientManager.RefreshToolAsync(created.Id, Context.ConnectionAborted);
+        return new UpdateMcpToolResult(created, refreshResult);
+    }
 
     /// <summary>Updates an MCP tool definition's parameter mappings.</summary>
-    /// <remarks>If the owning MCP server is running, the tool's adapter is refreshed so the gate sees the updated mappings immediately.</remarks>
-    public async Task<McpToolDefinition> UpdateMcpTool(McpToolDefinition tool)
+    /// <remarks>If the owning MCP server is running, the tool's adapter is refreshed so the gate sees the updated mappings immediately. If the refresh fails, the store update still succeeded but the adapter is stale.</remarks>
+    public async Task<UpdateMcpToolResult> UpdateMcpTool(McpToolDefinition tool)
     {
         McpToolDefinition updated = await _toolStore.UpdateAsync(tool, Context.ConnectionAborted);
-        await _mcpClientManager.RefreshToolAsync(tool.Id, Context.ConnectionAborted);
-        return updated;
+        McpTransportResult refreshResult = await _mcpClientManager.RefreshToolAsync(tool.Id, Context.ConnectionAborted);
+        return new UpdateMcpToolResult(updated, refreshResult);
     }
 
     /// <summary>Deletes an MCP tool definition.</summary>
@@ -89,3 +104,8 @@ public sealed class McpHub : Hub
         return _toolStore.ListAsync(filter, Context.ConnectionAborted).AsTask();
     }
 }
+
+/// <summary>The outcome of updating an MCP tool definition.</summary>
+/// <param name="Tool">The updated tool definition.</param>
+/// <param name="RefreshResult">The adapter refresh result. Success means the running adapter was swapped; failure means the store saved but the adapter is stale or the server is not running.</param>
+public sealed record UpdateMcpToolResult(McpToolDefinition Tool, McpTransportResult RefreshResult);

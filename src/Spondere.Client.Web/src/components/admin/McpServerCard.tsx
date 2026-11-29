@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Play, Square, Trash2 } from "lucide-react";
 import { CollapsibleCard } from "../ui/CollapsibleCard";
 import { CollapsibleSection } from "../ui/CollapsibleSection";
@@ -17,8 +17,10 @@ import {
   useStartMcpServer,
   useStopMcpServer,
   useMcpTools,
+  useDiscoverMcpTools,
+  useMcpRunningServers,
 } from "../../queries/useMcp";
-import type { McpServerDefinition, McpToolDefinition, McpTransportType } from "../../types/mcp";
+import type { McpServerDefinition, McpToolDefinition, McpToolParameter, McpTransportType, McpDiscoveredTool } from "../../types/mcp";
 
 interface McpServerCardProps {
   server: McpServerDefinition;
@@ -43,7 +45,6 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
   const [parserId, setParserId] = useState(server.authConfig?.parserId ?? "google-oauth2");
   const [secretKey, setSecretKey] = useState(server.authConfig?.secretKey ?? "");
   const [enabled, setEnabled] = useState(server.enabled);
-  const [status, setStatus] = useState<ServerStatus>("Stopped");
   const [lifecycleError, setLifecycleError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -52,6 +53,9 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
   const deleteServer = useDeleteMcpServer();
   const startServer = useStartMcpServer();
   const stopServer = useStopMcpServer();
+  const { data: runningServers } = useMcpRunningServers();
+  const isRunning = runningServers?.includes(server.id) ?? false;
+  const status: ServerStatus = lifecycleError ? "Error" : isRunning ? "Running" : "Stopped";
 
   const isDraft = server.id === "";
 
@@ -120,9 +124,14 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
   const handleStart = () => {
     setLifecycleError(null);
     startServer.mutate(server.id, {
-      onSuccess: () => setStatus("Running"),
+      onSuccess: (result) => {
+        if (result.success) {
+          setLifecycleError(null);
+        } else {
+          setLifecycleError(`${result.summary}: ${result.detail}, ${result.resolutionTip}`);
+        }
+      },
       onError: (error) => {
-        setStatus("Error");
         setLifecycleError(mcpErrorMessage(error));
       },
     });
@@ -131,9 +140,14 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
   const handleStop = () => {
     setLifecycleError(null);
     stopServer.mutate(server.id, {
-      onSuccess: () => setStatus("Stopped"),
+      onSuccess: (result) => {
+        if (result.success) {
+          setLifecycleError(null);
+        } else {
+          setLifecycleError(`${result.summary}: ${result.detail}, ${result.resolutionTip}`);
+        }
+      },
       onError: (error) => {
-        setStatus("Error");
         setLifecycleError(mcpErrorMessage(error));
       },
     });
@@ -170,28 +184,47 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
     <CollapsibleCard
       title={headerName}
       headerTrailing={
-        !isDraft && (
-          <>
-            <Badge tone={status === "Running" ? "primary" : status === "Error" ? "danger" : "neutral"}>
-              {status}
-            </Badge>
-            <IconButton
-              icon={status === "Running" ? Square : Play}
-              tooltip={status === "Running" ? "Stop server" : "Start server"}
-              size={22}
-              iconSize={12}
-              onClick={status === "Running" ? handleStop : handleStart}
-              disabled={startServer.isPending || stopServer.isPending}
-            />
-            <IconButton
-              icon={Trash2}
-              tooltip="Delete server"
-              size={22}
-              iconSize={12}
-              onClick={() => setConfirmDelete(true)}
-            />
-          </>
-        )
+        <>
+          {isDraft ? (
+            <>
+              <Button variant="ghost" tone="neutral" size="s" onClick={() => draftKey !== undefined && onDraftDiscarded?.(draftKey)}>
+                Remove
+              </Button>
+              <Button variant="solid" tone="primary" size="s" onClick={handleSave} disabled={isSaving || name.trim() === ""}>
+                {isSaving ? "Saving…" : "Save"}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Badge tone={status === "Running" ? "primary" : status === "Error" ? "danger" : "neutral"}>
+                {status}
+              </Badge>
+              <IconButton
+                icon={status === "Running" ? Square : Play}
+                tooltip={status === "Running" ? "Stop server" : "Start server"}
+                size={22}
+                iconSize={12}
+                onClick={status === "Running" ? handleStop : handleStart}
+                disabled={startServer.isPending || stopServer.isPending}
+              />
+              {hasUnsavedEdits && (
+                <Button variant="ghost" tone="neutral" size="s" onClick={resetToStored}>
+                  Discard
+                </Button>
+              )}
+              <Button variant="solid" tone="primary" size="s" onClick={handleSave} disabled={isSaving || name.trim() === ""}>
+                {isSaving ? "Saving…" : "Save"}
+              </Button>
+              <IconButton
+                icon={Trash2}
+                tooltip="Delete server"
+                size={22}
+                iconSize={12}
+                onClick={() => setConfirmDelete(true)}
+              />
+            </>
+          )}
+        </>
       }
     >
       {lifecycleError && <p className="mcp-error">{lifecycleError}</p>}
@@ -272,25 +305,9 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
         </Tooltip>
       </div>
 
-      <div className="mcp-card-actions">
-        {saveError && <span className="mcp-error">Could not save. {mcpErrorMessage(saveError)}</span>}
-        {isDraft ? (
-          <Button variant="ghost" tone="neutral" onClick={() => draftKey !== undefined && onDraftDiscarded?.(draftKey)}>
-            Remove
-          </Button>
-        ) : (
-          hasUnsavedEdits && (
-            <Button variant="ghost" tone="neutral" onClick={resetToStored}>
-              Discard
-            </Button>
-          )
-        )}
-        <Button variant="solid" tone="primary" onClick={handleSave} disabled={isSaving || name.trim() === ""}>
-          {isSaving ? "Saving…" : "Save"}
-        </Button>
-      </div>
+      {saveError && <p className="mcp-error">Could not save. {mcpErrorMessage(saveError)}</p>}
 
-      {!isDraft && <McpToolsSection serverId={server.id} />}
+      {!isDraft && <McpToolsSection serverId={server.id} serverName={server.name} />}
 
       <Modal
         open={confirmDelete}
@@ -306,83 +323,173 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
   );
 }
 
-// The tools the server reported, with their parameter mappings. Discovery is
-// not wired yet (StartMcpServer throws), so the comparison against a discovered
-// set is structured but inert: `discovered` stays null until the discovery path
-// lands, and no warnings render.
-function McpToolsSection({ serverId }: { serverId: string }) {
+// Maps a JSON Schema type to the .NET type name the gate resolves. Anything
+// unrecognized falls back to string, which is the safest default for MCP args.
+function valueTypeFromSchema(schema: unknown): string {
+  const type = (schema as { type?: unknown } | null)?.type;
+  switch (type) {
+    case "string":
+      return "System.String";
+    case "integer":
+      return "System.Int64";
+    case "number":
+      return "System.Double";
+    case "boolean":
+      return "System.Boolean";
+    case "array":
+      return "System.Object";
+    case "object":
+      return "System.Object";
+    default:
+      return "System.String";
+  }
+}
+
+// Builds the draft definition for a discovered tool: the MCP tool name is the
+// tool name, the category is the server name, and parameters come from the
+// tool's JSON Schema. Nothing is persisted until the admin saves.
+function draftFromDiscovered(tool: McpDiscoveredTool, serverId: string, serverName: string, id: string): McpToolDefinition {
+  const schema = tool.inputSchema as { properties?: Record<string, unknown>; required?: unknown } | null;
+  const properties = schema?.properties ?? {};
+  const required = new Set(Array.isArray(schema?.required) ? (schema.required as string[]) : []);
+  const parameters: McpToolParameter[] = Object.entries(properties).map(([parameterName, paramSchema]) => ({
+    parameterName,
+    description: (paramSchema as { description?: string })?.description ?? "",
+    valueType: valueTypeFromSchema(paramSchema),
+    required: required.has(parameterName),
+    resource: null,
+    action: null,
+  }));
+
+  return {
+    id,
+    mcpServerId: serverId,
+    mcpToolName: tool.name,
+    toolName: tool.name,
+    displayName: tool.name,
+    description: tool.description,
+    category: serverName,
+    parameters,
+  };
+}
+
+// The tools the server reported, with their parameter mappings. The Discover
+// button starts the server if needed and pulls the tool list it reports.
+function McpToolsSection({ serverId, serverName }: { serverId: string; serverName: string }) {
   const { data: tools, isLoading } = useMcpTools(serverId);
-  const discovered: McpToolDefinition[] | null = null;
-  const warnings = tools ? diffDiscoveredTools(tools, discovered) : [];
+  const discoverTools = useDiscoverMcpTools();
+  const [discovered, setDiscovered] = useState<McpDiscoveredTool[] | null>(null);
+  const [discoverError, setDiscoverError] = useState<string | null>(null);
+
+  // Drafts for discovered tools that have no stored definition yet. Ids are
+  // minted once per discovered tool name and kept stable across re-renders, so
+  // an unsaved draft is not reset when the component re-renders.
+  const draftIds = useRef(new Map<string, string>());
+  const storedNamesKey = (tools ?? []).map((tool) => tool.mcpToolName).join("\n");
+  const drafts = useMemo(
+    () => {
+      const storedNames = new Set(storedNamesKey ? storedNamesKey.split("\n") : []);
+      return (discovered ?? [])
+        .filter((tool) => !storedNames.has(tool.name))
+        .map((tool) => {
+          let id = draftIds.current.get(tool.name);
+          if (!id) {
+            id = crypto.randomUUID().replace(/-/g, "");
+            draftIds.current.set(tool.name, id);
+          }
+          return draftFromDiscovered(tool, serverId, serverName, id);
+        });
+    },
+    // draftIds is a stable ref; storedNamesKey captures the stored-name set.
+    [discovered, storedNamesKey, serverId, serverName],
+  );
+
+  const warnings = tools && discovered ? diffDiscoveredTools(tools, discovered) : [];
+
+  const handleDiscover = () => {
+    setDiscoverError(null);
+    discoverTools.mutate(serverId, {
+      onSuccess: (result) => {
+        if (result.success && result.value) {
+          setDiscovered(result.value);
+        } else if (!result.success) {
+          setDiscoverError(`${result.summary}: ${result.detail}, ${result.resolutionTip}`);
+        }
+      },
+      onError: (error) => {
+        setDiscoverError(mcpErrorMessage(error));
+      },
+    });
+  };
 
   return (
-    <CollapsibleSection title="Discovered Tools" count={tools?.length ?? 0} countLabel="tools" defaultOpen={false}>
-      {isLoading && <p className="project-section-empty">Loading tools…</p>}
+    <CollapsibleSection
+      title={<>Discovered Tools <span className="section__count">{tools?.length ?? 0}</span></>}
+      defaultOpen={false}
+      headerTrailing={
+        <Button
+          variant="ghost"
+          tone="neutral"
+          size="s"
+          onClick={handleDiscover}
+          disabled={discoverTools.isPending}
+        >
+          {discoverTools.isPending ? "Discovering…" : "Discover"}
+        </Button>
+      }
+    >
+        {isLoading && <p className="project-section-empty">Loading tools…</p>}
 
-      {!isLoading && tools && tools.length === 0 && (
-        <p className="project-section-empty">
-          No tools stored yet. Start the server to discover its tools.
-        </p>
-      )}
+        {discoverError && <p className="mcp-error">{discoverError}</p>}
 
-      {warnings.length > 0 && (
-        <div className="mcp-warnings">
-          {warnings.map((warning) => (
-            <div key={warning} className="mcp-warning">
-              <Badge tone="warning">Warning</Badge>
-              <span>{warning}</span>
-            </div>
-          ))}
-        </div>
-      )}
+        {!isLoading && tools && tools.length === 0 && drafts.length === 0 && (
+          <p className="project-section-empty">
+            No tools stored yet. Click Discover to find the server's tools, then save the mappings you want.
+          </p>
+        )}
 
-      {tools?.map((tool) => (
-        <McpToolMapping key={tool.id} tool={tool} />
-      ))}
+        {warnings.length > 0 && (
+          <div className="mcp-warnings">
+            {warnings.map((warning) => (
+              <div key={warning} className="mcp-warning">
+                <Badge tone="warning">Warning</Badge>
+                <span>{warning}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {drafts.map((tool) => (
+          <McpToolMapping key={tool.id} tool={tool} isDraft />
+        ))}
+
+        {tools?.map((tool) => (
+          <McpToolMapping key={tool.id} tool={tool} />
+        ))}
     </CollapsibleSection>
   );
 }
 
-// Compares stored tools against a discovery result. Returns one message per
-// discrepancy. A null discovered set means discovery has not run, so nothing
-// is reported - flagging every stored tool as missing would be noise.
+// Compares stored tools against a discovery result by name. Parameter-level
+// comparison needs the discovered inputSchema parsed, which is left out for
+// now.
 function diffDiscoveredTools(
   stored: McpToolDefinition[],
-  discovered: McpToolDefinition[] | null,
+  discovered: McpDiscoveredTool[],
 ): string[] {
-  if (discovered === null) return [];
-
   const warnings: string[] = [];
-  const discoveredNames = new Set(discovered.map((tool) => tool.mcpToolName));
+  const discoveredNames = new Set(discovered.map((tool) => tool.name));
   const storedNames = new Set(stored.map((tool) => tool.mcpToolName));
 
   for (const tool of discovered) {
-    if (!storedNames.has(tool.mcpToolName)) {
-      warnings.push(`New tool discovered: ${tool.mcpToolName} - configure mapping`);
+    if (!storedNames.has(tool.name)) {
+      warnings.push(`New tool discovered: ${tool.name} - save a mapping to register it`);
     }
   }
 
   for (const tool of stored) {
     if (!discoveredNames.has(tool.mcpToolName)) {
       warnings.push(`Tool no longer reported by server: ${tool.mcpToolName}`);
-      continue;
-    }
-    const discoveredTool = discovered.find((candidate) => candidate.mcpToolName === tool.mcpToolName);
-    if (!discoveredTool) continue;
-    for (const param of discoveredTool.parameters) {
-      const storedParam = tool.parameters.find((candidate) => candidate.parameterName === param.parameterName);
-      if (!storedParam) {
-        warnings.push(`Parameter '${param.parameterName}' changed in latest discovery`);
-        continue;
-      }
-      if (storedParam.valueType !== param.valueType || storedParam.required !== param.required) {
-        warnings.push(`Parameter '${param.parameterName}' changed in latest discovery`);
-      }
-    }
-    for (const param of tool.parameters) {
-      if (!discoveredTool.parameters.some((candidate) => candidate.parameterName === param.parameterName)) {
-        warnings.push(`Parameter '${param.parameterName}' changed in latest discovery`);
-      }
     }
   }
 

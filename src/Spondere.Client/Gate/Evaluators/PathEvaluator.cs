@@ -51,57 +51,66 @@ internal sealed class PathEvaluator : IGateEvaluator
     /// denial that appeared while the hold was open wins over the approval.
     /// </para>
     /// </remarks>
-    /// <exception cref="ArgumentOutOfRangeException">A declaration names an action the Path vocabulary does not know.</exception>
-    public Task<GateEvaluatorResult> EvaluateAsync(GateEvaluatorInput input, CancellationToken cancellationToken)
+    /// <remarks>A declaration that names an action the Path vocabulary does not know produces a deny result, not an exception.</remarks>
+    public async Task<GateEvaluatorResult> EvaluateAsync(GateEvaluatorInput input, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (input.HoldResolution?.Decision == GateHoldDecision.Deny)
-            return Task.FromResult(GateEvaluatorResult.Deny(ResourceType, "The user denied the call."));
-
-        var resolved = ResolveCanonicalPaths(input);
-
-        IReadOnlyList<PathRule> rules = CanonicalizeProjectRulesPaths(input.Policy.FsRules);
-        IReadOnlyList<GateProtectedZone> exclusions = BuildProtectedZonesExclusions(input.Policy.ProtectedZones);
-        DenyPatternMatcher denyPatternMatcher = new(input.Policy.ServerDenyPatterns, _canonicalizer);
-
-        IReadOnlyList<PathRule> governing = StampApprovedHeldPaths(
-            rules, resolved, input.HoldResolution);
-
-        foreach ((ToolParameterDeclaration declaration, string canonicalPath) in resolved)
+        try
         {
-            if (!PathRuleMapper.TryParseAccessLevel(declaration.Action!, out PathAccessLevel accessLevel))
-                return Task.FromResult(GateEvaluatorResult.Deny(ResourceType, $"The declaration for parameter '{declaration.ParameterName}' names an action the is not Read or Write."));
+            if (input.HoldResolution?.Decision == GateHoldDecision.Deny)
+                return GateEvaluatorResult.Deny(ResourceType, "The user denied the call.");
 
-            if (ProtectedPathsChecker.IsProtectedPath(
-                    canonicalPath, exclusions, denyPatternMatcher, _networkClassifier, _settings.AllowNetworkPaths))
-                return Task.FromResult(GateEvaluatorResult.Deny(ResourceType, "The path is not available."));
+            var resolved = ResolveCanonicalPaths(input);
 
-            PathRule? rule = _ruleMatcher.FindMostSpecificRule(governing, canonicalPath);
+            IReadOnlyList<PathRule> rules = CanonicalizeProjectRulesPaths(input.Policy.FsRules);
+            IReadOnlyList<GateProtectedZone> exclusions = BuildProtectedZonesExclusions(input.Policy.ProtectedZones);
+            DenyPatternMatcher denyPatternMatcher = new(input.Policy.ServerDenyPatterns, _canonicalizer);
 
-            if (rule is null)
-                return Task.FromResult(GateEvaluatorResult.Deny(ResourceType, $"No rule permits the path '{canonicalPath}', access denied."));
+            IReadOnlyList<PathRule> governing = StampApprovedHeldPaths(
+                rules, resolved, input.HoldResolution);
 
-            PolicyRuleType levelPolicyRule = PathRuleMapper.GetAccessLevelPolicyRule(rule, accessLevel);
+            foreach ((ToolParameterDeclaration declaration, string canonicalPath) in resolved)
+            {
+                if (!PathRuleMapper.TryParseAccessLevel(declaration.Action!, out PathAccessLevel accessLevel))
+                    return GateEvaluatorResult.Deny(ResourceType, $"The declaration for parameter '{declaration.ParameterName}' names an action that is not Read or Write.");
 
-            if (levelPolicyRule == PolicyRuleType.Deny)
-                return Task.FromResult(GateEvaluatorResult.Deny(ResourceType, $"The path rules deny the path: {DescribePaths(resolved)}"));
+                if (ProtectedPathsChecker.IsProtectedPath(
+                        canonicalPath, exclusions, denyPatternMatcher, _networkClassifier, _settings.AllowNetworkPaths))
+                    return GateEvaluatorResult.Deny(ResourceType, "The path is not available.");
 
-            if (levelPolicyRule == PolicyRuleType.Hitl)
-                return Task.FromResult(GateEvaluatorResult.Hold(ResourceType, $"The path requires approval: {DescribePaths(resolved)}", GateHoldType.Supervision));
+                PathRule? rule = _ruleMatcher.FindMostSpecificRule(governing, canonicalPath);
+
+                if (rule is null)
+                    return GateEvaluatorResult.Deny(ResourceType, $"No rule permits the path '{canonicalPath}', access denied.");
+
+                PolicyRuleType levelPolicyRule = PathRuleMapper.GetAccessLevelPolicyRule(rule, accessLevel);
+
+                if (levelPolicyRule == PolicyRuleType.Deny)
+                    return GateEvaluatorResult.Deny(ResourceType, $"The path rules deny the path: {DescribePaths(resolved)}");
+
+                if (levelPolicyRule == PolicyRuleType.Hitl)
+                    return GateEvaluatorResult.Hold(ResourceType, $"The path requires approval: {DescribePaths(resolved)}", GateHoldType.Supervision);
+            }
+
+            GatePathEnvelope envelope = CompileEnvelope(resolved, governing, exclusions, denyPatternMatcher);
+
+            return GateEvaluatorResult.Permit(ResourceType, "The path evaluator permitted the call.", envelope: envelope);
         }
-
-        GatePathEnvelope envelope = CompileEnvelope(resolved, governing, exclusions, denyPatternMatcher);
-
-        return Task.FromResult(GateEvaluatorResult.Permit(ResourceType, "The path evaluator permitted the call.", envelope: envelope));
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            return GateEvaluatorResult.Deny(ResourceType, $"The path evaluator encountered an error: {exception.Message}");
+        }
     }
 
-    /// <summary>Resolves every declared path to its canonical form.</summary>
-    /// <remarks>Runs before any rule is read, so every later stage matches canonical paths only.</remarks>
+    /// <summary>Resolves every declared path that has a provided argument to its canonical form.</summary>
+    /// <remarks>Runs before any rule is read, so every later stage matches canonical paths only. Declarations whose argument was omitted are skipped.</remarks>
     /// <param name="input">The request context and the declarations for this resource type.</param>
-    /// <param name="resolved">One entry per declaration, in declaration order: the declaration and its canonical path.</param>
-    /// <param name="unresolvedParameter">The declared parameter whose argument is missing or is not a path, when resolution fails.</param>
-    /// <returns>True when every declared path resolved; false when one argument is missing or is not a string.</returns>
+    /// <returns>One entry per declaration with a provided argument, in declaration order. Empty when every path argument was omitted.</returns>
     private IReadOnlyList<(ToolParameterDeclaration Declaration, string CanonicalPath)> ResolveCanonicalPaths(
         GateEvaluatorInput input)
     {
@@ -109,7 +118,10 @@ internal sealed class PathEvaluator : IGateEvaluator
 
         foreach (ToolParameterDeclaration declaration in input.Declarations)
         {
-            string path = (string)input.Request.Arguments[declaration.ParameterName];
+            if (!input.Request.Arguments.TryGetValue(declaration.ParameterName, out object? argValue))
+                continue;
+
+            string path = (string)argValue;
             paths.Add((declaration, _canonicalizer.Canonicalize(path)));
         }
 
@@ -135,12 +147,21 @@ internal sealed class PathEvaluator : IGateEvaluator
     {
         Dictionary<string, PathRule> envelopeRules = new(StringComparer.Ordinal);
 
-        foreach ((ToolParameterDeclaration toolParamDeclaration, string canonicalPath) in resolved)
+        if (resolved.Count == 0)
         {
-            IReadOnlyList<PathRule> rulesFromDeclarations = _ruleMatcher.RulesInScope(governingRules, canonicalPath);
-
-            foreach (PathRule rule in rulesFromDeclarations)
+            // No path argument was provided; include every governing rule so ListRootsAsync can report the available roots.
+            foreach (PathRule rule in governingRules)
                 envelopeRules[rule.Path] = rule;
+        }
+        else
+        {
+            foreach ((ToolParameterDeclaration toolParamDeclaration, string canonicalPath) in resolved)
+            {
+                IReadOnlyList<PathRule> rulesFromDeclarations = _ruleMatcher.RulesInScope(governingRules, canonicalPath);
+
+                foreach (PathRule rule in rulesFromDeclarations)
+                    envelopeRules[rule.Path] = rule;
+            }
         }
 
         return new GatePathEnvelope(
