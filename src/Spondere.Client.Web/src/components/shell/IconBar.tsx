@@ -1,4 +1,4 @@
-import { Users, ShieldUser, FolderKanban } from 'lucide-react';
+import { Users, ShieldUser, Folder } from 'lucide-react';
 import { IconButton } from '../ui/IconButton';
 import { CATALOG_ENTITIES, type CatalogEntity } from './catalogEntities';
 
@@ -46,7 +46,7 @@ export function IconBar({
           onClick={onToggleRoster}
         />
         <IconButton
-          icon={FolderKanban}
+          icon={Folder}
           tooltip="Projects"
           tooltipSide="right"
           active={projectsVisible}

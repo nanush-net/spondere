@@ -9,7 +9,7 @@ import {
   Layers,
   ListTree,
   Workflow,
-  FolderKanban,
+  Folder,
   Plug,
 } from "lucide-react";
 import type { ComponentType } from "react";
@@ -26,8 +26,8 @@ export const TAB_ICONS: Partial<Record<TabComponent, ComponentType<{ size?: numb
   [TabComponents.config]: SlidersHorizontal,
   [TabComponents.admin]: ShieldUser,
   [TabComponents.roster]: Users,
-  [TabComponents.projects]: FolderKanban,
-  [TabComponents.projectDetail]: FolderKanban,
+  [TabComponents.projects]: Folder,
+  [TabComponents.projectDetail]: Folder,
   [TabComponents.archetypeEditor]: Workflow,
   [TabComponents.catalogArchetypes]: Workflow,
   [TabComponents.catalogInstances]: Layers,
@@ -44,5 +44,5 @@ export const TAB_ICONS: Partial<Record<TabComponent, ComponentType<{ size?: numb
 // in every Layout usage. No-op when the component has no icon.
 export function renderTabIcon(node: TabNode, renderValues: ITabRenderValues): void {
   const Icon = TAB_ICONS[node.getComponent() as TabComponent];
-  if (Icon) renderValues.leading = <Icon size={12} />;
+  if (Icon) renderValues.leading = <Icon size={13.8} />;
 }

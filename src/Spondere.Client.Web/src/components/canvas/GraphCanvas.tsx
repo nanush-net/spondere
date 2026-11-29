@@ -20,7 +20,6 @@ import type { NodeDescriptorDto, ValidationIssueDto } from "../../types/editor";
 import type { EdgeView, SpondereNodeData } from "../../lib/graphTranslate";
 import {
   canConnect,
-  edgeKey,
   groupIssuesByNode,
   initialSurfacingOf,
   newEdge,
@@ -234,8 +233,8 @@ function GraphCanvasInner(props: GraphCanvasProps) {
   );
 
   // Validate the connection at drag time (name-based), then commit.
-  // A second edge into a non-convergent input replaces the existing one (the
-  // store does the swap atomically).
+  // All input ports accept multiple edges; convergence (And/Or) determines how
+  // the runtime waits for them.
   const onConnect = useCallback(
     (connection: Connection) => {
       if (!editorKey) return;
@@ -254,20 +253,12 @@ function GraphCanvasInner(props: GraphCanvasProps) {
 
       if (!canConnect(sourceDescriptor, sourceHandle, targetDescriptor, targetHandle)) return;
 
-      const targetPort = targetDescriptor.inputPorts.find((p) => p.name === targetHandle);
-      const existing = sourceEdges.find(
-        (e) => e.targetNodeId === target && e.targetPort === targetHandle,
-      );
-      const replaceEdgeKey =
-        targetPort?.convergence === "And" && existing ? edgeKey(existing) : undefined;
-
       editorHistory.connectPorts(
         editorKey,
         newEdge(source, sourceHandle, target, targetHandle),
-        replaceEdgeKey,
       );
     },
-    [editorKey, sourceNodes, sourceEdges, descriptorMap],
+    [editorKey, sourceNodes, descriptorMap],
   );
 
   const onNodesDelete = useCallback(
