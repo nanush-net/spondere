@@ -53,6 +53,18 @@ internal sealed class McpOAuthHandler : OAuthHandler<McpOAuthOptions>
             parameters["access_type"] = accessType;
         }
 
+        string? prompt = properties.Items["prompt"];
+        if (!string.IsNullOrWhiteSpace(prompt))
+        {
+            parameters["prompt"] = prompt;
+        }
+
+        string? resourceUrl = properties.Items["resourceUrl"];
+        if (!string.IsNullOrWhiteSpace(resourceUrl))
+        {
+            parameters["resource"] = resourceUrl;
+        }
+
         if (Options.UsePkce)
         {
             string codeVerifier = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
@@ -95,6 +107,12 @@ internal sealed class McpOAuthHandler : OAuthHandler<McpOAuthOptions>
         {
             parameters["code_verifier"] = codeVerifier;
             context.Properties.Items.Remove(OAuthConstants.CodeVerifierKey);
+        }
+
+        if (context.Properties.Items.TryGetValue("resourceUrl", out string? resourceUrl)
+            && !string.IsNullOrWhiteSpace(resourceUrl))
+        {
+            parameters["resource"] = resourceUrl;
         }
 
         HttpRequestMessage request = new(HttpMethod.Post, tokenEndpoint)

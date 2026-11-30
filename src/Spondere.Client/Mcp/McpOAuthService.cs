@@ -165,21 +165,17 @@ internal sealed class McpOAuthService
 
         if (prmUrl is null)
         {
-            // RFC 9728: the well-known segment is inserted between the host and the resource path.
-            // "https://host/mcp/v1" -> "https://host/.well-known/oauth-protected-resource/mcp/v1"
-            // "https://host"        -> "https://host/.well-known/oauth-protected-resource"
-            Uri serverUri = new(serverUrl);
-            prmUrl = serverUri.AbsolutePath == "/" || string.IsNullOrEmpty(serverUri.AbsolutePath)
-                ? $"{serverUri.Scheme}://{serverUri.Authority}/.well-known/oauth-protected-resource"
-                : $"{serverUri.Scheme}://{serverUri.Authority}/.well-known/oauth-protected-resource{serverUri.AbsolutePath}";
+            prmUrl = BuildWellKnownUrl(serverUrl, ".well-known/oauth-protected-resource");
         }
+
+        EnsureSecureEndpoint(prmUrl, "protected resource metadata URL");
 
         JsonDocument prmDocument;
         try
         {
             prmDocument = await ReadJsonAsync(prmUrl, ct).ConfigureAwait(false);
         }
-        catch (HttpRequestException) when (prmUrl is not null)
+        catch (HttpRequestException)
         {
             // The path-inserted well-known URL failed. Try the root well-known.
             Uri serverUri = new(serverUrl);
@@ -191,12 +187,30 @@ internal sealed class McpOAuthService
                 throw;
             }
 
+            EnsureSecureEndpoint(rootPrmUrl, "protected resource metadata URL");
             prmUrl = rootPrmUrl;
             prmDocument = await ReadJsonAsync(prmUrl, ct).ConfigureAwait(false);
         }
 
         using (prmDocument)
         {
+        // RFC 9728 Section 3.3: the PRM document identifies the resource it protects.
+        // A tampered PRM could claim to protect a different resource; fail closed.
+        if (!prmDocument.RootElement.TryGetProperty("resource", out JsonElement resourceElement)
+            || resourceElement.ValueKind != JsonValueKind.String
+            || string.IsNullOrWhiteSpace(resourceElement.GetString()))
+        {
+            throw new InvalidOperationException("The protected resource metadata is missing the required 'resource' field.");
+        }
+
+        string prmResource = resourceElement.GetString()!.TrimEnd('/');
+        string expectedResource = serverUrl.TrimEnd('/');
+        if (!string.Equals(prmResource, expectedResource, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"The protected resource metadata resource '{prmResource}' does not match the MCP server URL '{serverUrl}'.");
+        }
+
         if (!prmDocument.RootElement.TryGetProperty("authorization_servers", out JsonElement authServers)
             || authServers.ValueKind != JsonValueKind.Array
             || authServers.GetArrayLength() == 0)
@@ -210,17 +224,45 @@ internal sealed class McpOAuthService
             ?? throw new InvalidOperationException("The MCP server's protected resource metadata listed an empty authorization server URI.");
         authServerUri = authServerUri.TrimEnd('/');
 
-        string asMetadataUrl = $"{authServerUri}/.well-known/oauth-authorization-server";
-        using JsonDocument asDocument = await ReadJsonAsync(asMetadataUrl, ct).ConfigureAwait(false);
+        EnsureSecureEndpoint(authServerUri, "authorization server URL");
+
+        string asMetadataUrl = BuildWellKnownUrl(authServerUri, ".well-known/oauth-authorization-server");
+        JsonDocument asDocument;
+        try
+        {
+            asDocument = await ReadJsonAsync(asMetadataUrl, ct).ConfigureAwait(false);
+        }
+        catch (HttpRequestException)
+        {
+            // Some providers publish metadata only at the OIDC discovery path.
+            string oidcUrl = BuildWellKnownUrl(authServerUri, ".well-known/openid-configuration");
+            try
+            {
+                asDocument = await ReadJsonAsync(oidcUrl, ct).ConfigureAwait(false);
+            }
+            catch (HttpRequestException)
+            {
+                throw new InvalidOperationException(
+                    $"The authorization server metadata could not be fetched from either '{asMetadataUrl}' or '{oidcUrl}'.");
+            }
+        }
+
+        using (asDocument)
+        {
         JsonElement asRoot = asDocument.RootElement;
 
         // RFC 8414 Section 3.1: the issuer in the metadata MUST match the URL it
         // was fetched from. This prevents metadata spoofing, where a tampered
         // response points the client at attacker-controlled endpoints.
-        if (asRoot.TryGetProperty("issuer", out JsonElement issuerElement)
-            && issuerElement.ValueKind == JsonValueKind.String
-            && issuerElement.GetString() is { } issuerValue
-            && !string.Equals(issuerValue, authServerUri, StringComparison.OrdinalIgnoreCase))
+        if (!asRoot.TryGetProperty("issuer", out JsonElement issuerElement)
+            || issuerElement.ValueKind != JsonValueKind.String
+            || string.IsNullOrWhiteSpace(issuerElement.GetString()))
+        {
+            throw new InvalidOperationException("The authorization server metadata is missing the required issuer field.");
+        }
+
+        string issuerValue = issuerElement.GetString()!;
+        if (!string.Equals(issuerValue, authServerUri, StringComparison.Ordinal))
         {
             throw new InvalidOperationException(
                 $"The authorization server metadata issuer '{issuerValue}' does not match the expected issuer '{authServerUri}'.");
@@ -243,15 +285,15 @@ internal sealed class McpOAuthService
         EnsureSecureEndpoint(authorizationEndpoint, "authorization endpoint");
         EnsureSecureEndpoint(tokenEndpoint, "token endpoint");
 
-        List<string> asScopes = ReadScopesSupported(asRoot);
+        // MCP spec scope selection: WWW-Authenticate scope, else PRM scopes_supported, else omit.
+        // The AS scopes_supported list is not a valid source for MCP resource scopes.
         List<string> scopes = !string.IsNullOrWhiteSpace(wwwAuthenticateScope)
             ? SplitScopes(wwwAuthenticateScope)
-            : prmScopes.Count > 0
-                ? prmScopes
-                : asScopes;
+            : prmScopes;
 
         entry["tokenEndpoint"] = tokenEndpoint;
         entry["authorizationEndpoint"] = authorizationEndpoint;
+        entry["resourceUrl"] = serverUrl;
         entry["scopes"] = new JsonArray(scopes.Select(s => (JsonNode)JsonValue.Create(s)!).ToArray());
 
         await _secretService.SetAsync(ComponentScope.Local, key, entry.ToJsonString(), ct).ConfigureAwait(false);
@@ -267,8 +309,11 @@ internal sealed class McpOAuthService
         properties.Items["tokenEndpoint"] = tokenEndpoint;
         properties.Items["scopes"] = string.Join(" ", scopes);
         properties.Items["accessType"] = "offline";
+        properties.Items["prompt"] = "consent";
+        properties.Items["resourceUrl"] = serverUrl;
 
         await httpContext.ChallengeAsync("McpOAuth", properties).ConfigureAwait(false);
+        }
         }
     }
 
@@ -282,6 +327,15 @@ internal sealed class McpOAuthService
         string? raw = await _secretService.GetAsync(ComponentScope.Local, key, ct).ConfigureAwait(false);
         JsonObject entry = ReadEntry(raw, key);
 
+        // Google issues a refresh token only on the first consent. On re-authorization
+        // the response carries no refresh_token, so keep the stored one rather than
+        // dropping the refresh path.
+        string? existingRefreshToken = null;
+        if (entry["tokens"] is JsonObject existingTokens)
+        {
+            existingRefreshToken = existingTokens["refreshToken"]?.GetValue<string>();
+        }
+
         DateTimeOffset expiresAt = tokenResponse.ExpiresIn is not null
             && int.TryParse(tokenResponse.ExpiresIn, out int expiresInSeconds)
                 ? DateTimeOffset.UtcNow.AddSeconds(expiresInSeconds)
@@ -290,7 +344,7 @@ internal sealed class McpOAuthService
         entry["tokens"] = new JsonObject
         {
             ["accessToken"] = tokenResponse.AccessToken,
-            ["refreshToken"] = tokenResponse.RefreshToken,
+            ["refreshToken"] = string.IsNullOrEmpty(tokenResponse.RefreshToken) ? existingRefreshToken : tokenResponse.RefreshToken,
             ["expiresAt"] = expiresAt.ToString("O"),
         };
 
@@ -384,6 +438,15 @@ internal sealed class McpOAuthService
             && !string.IsNullOrEmpty(element.GetString())
             ? element.GetString()
             : null;
+
+    private static string BuildWellKnownUrl(string issuer, string wellKnownSuffix)
+    {
+        Uri uri = new(issuer);
+        string path = uri.AbsolutePath.TrimEnd('/');
+        return string.IsNullOrEmpty(path)
+            ? $"{uri.Scheme}://{uri.Authority}/{wellKnownSuffix}"
+            : $"{uri.Scheme}://{uri.Authority}/{wellKnownSuffix}{path}";
+    }
 
     private static string SecretKeyFor(string serverId) => $"mcp-{serverId}";
 

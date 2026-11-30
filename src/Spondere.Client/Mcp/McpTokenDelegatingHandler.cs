@@ -85,8 +85,9 @@ internal sealed class McpTokenDelegatingHandler : DelegatingHandler
                     if (refreshed is not null)
                     {
                         response.Dispose();
-                        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", refreshed.AccessToken);
-                        response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                        using HttpRequestMessage retry = await CloneRequestAsync(request, cancellationToken).ConfigureAwait(false);
+                        retry.Headers.Authorization = new AuthenticationHeaderValue("Bearer", refreshed.AccessToken);
+                        response = await base.SendAsync(retry, cancellationToken).ConfigureAwait(false);
                     }
                 }
             }
@@ -147,7 +148,9 @@ internal sealed class McpTokenDelegatingHandler : DelegatingHandler
                 return null;
             }
 
-            return new TokenSet(accessTokenElement.GetString()!, refreshToken, expiresAt, tokenEndpoint, clientId, clientSecret);
+            string? resourceUrl = ReadString(root, "resourceUrl");
+
+            return new TokenSet(accessTokenElement.GetString()!, refreshToken, expiresAt, tokenEndpoint, clientId, clientSecret, resourceUrl);
         }
         catch (JsonException ex)
         {
@@ -170,6 +173,11 @@ internal sealed class McpTokenDelegatingHandler : DelegatingHandler
             ["client_secret"] = current.ClientSecret,
         };
 
+        if (!string.IsNullOrWhiteSpace(current.ResourceUrl))
+        {
+            parameters["resource"] = current.ResourceUrl;
+        }
+
         using HttpResponseMessage response = await _refreshClient.PostAsync(
             current.TokenEndpoint,
             new FormUrlEncodedContent(parameters),
@@ -182,7 +190,19 @@ internal sealed class McpTokenDelegatingHandler : DelegatingHandler
         }
 
         string content = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-        using JsonDocument document = JsonDocument.Parse(content);
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(content);
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex, "The MCP token refresh for key {SecretKey} returned a non-JSON response", _secretKey);
+            return null;
+        }
+
+        using (document)
+        {
         JsonElement root = document.RootElement;
 
         if (!root.TryGetProperty("access_token", out JsonElement accessTokenElement)
@@ -230,7 +250,45 @@ internal sealed class McpTokenDelegatingHandler : DelegatingHandler
 
         await _secretService.SetAsync(ComponentScope.Local, _secretKey, entry.ToJsonString(), ct).ConfigureAwait(false);
 
-        return new TokenSet(newAccessToken, newRefreshToken, expiresAt, current.TokenEndpoint, current.ClientId, current.ClientSecret);
+        return new TokenSet(newAccessToken, newRefreshToken, expiresAt, current.TokenEndpoint, current.ClientId, current.ClientSecret, current.ResourceUrl);
+        }
+    }
+
+    private static async Task<HttpRequestMessage> CloneRequestAsync(HttpRequestMessage original, CancellationToken ct)
+    {
+        HttpRequestMessage clone = new(original.Method, original.RequestUri)
+        {
+            Version = original.Version,
+        };
+
+        foreach (KeyValuePair<string, IEnumerable<string>> header in original.Headers)
+        {
+            clone.Headers.TryAddWithoutValidation(header.Key, header.Value);
+        }
+
+        if (original.Content is not null)
+        {
+            byte[] body = await original.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+            ByteArrayContent content = new(body);
+            if (original.Content.Headers.ContentType is not null)
+            {
+                content.Headers.ContentType = original.Content.Headers.ContentType;
+            }
+
+            foreach (KeyValuePair<string, IEnumerable<string>> header in original.Content.Headers)
+            {
+                if (header.Key.Equals("Content-Type", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                content.Headers.TryAddWithoutValidation(header.Key, header.Value);
+            }
+
+            clone.Content = content;
+        }
+
+        return clone;
     }
 
     private static string? ReadString(JsonElement root, string propertyName)
@@ -245,5 +303,6 @@ internal sealed class McpTokenDelegatingHandler : DelegatingHandler
     /// <param name="TokenEndpoint">The provider's token endpoint used for refresh.</param>
     /// <param name="ClientId">The OAuth client id.</param>
     /// <param name="ClientSecret">The OAuth client secret.</param>
-    internal sealed record TokenSet(string AccessToken, string? RefreshToken, DateTimeOffset ExpiresAt, string TokenEndpoint, string ClientId, string ClientSecret);
+    /// <param name="ResourceUrl">The RFC 8707 resource indicator for the protected resource, sent on refresh when present.</param>
+    internal sealed record TokenSet(string AccessToken, string? RefreshToken, DateTimeOffset ExpiresAt, string TokenEndpoint, string ClientId, string ClientSecret, string? ResourceUrl = null);
 }
