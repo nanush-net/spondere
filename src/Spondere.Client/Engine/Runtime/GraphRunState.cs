@@ -39,6 +39,7 @@ internal sealed record GraphRunState
     public string? StopReason { get; private set; }
 
     private readonly CancellationTokenSource _cancellationSource;
+    private CancellationTokenSource? _abortTimeoutCts;
 
     /// <summary>Creates the state for a run.</summary>
     /// <param name="runId">The run's id.</param>
@@ -69,6 +70,9 @@ internal sealed record GraphRunState
         StopReason = reason;
         _cancellationSource.Cancel();
 
+        _abortTimeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+        _abortTimeoutCts.Token.Register(static state => ((TaskCompletionSource)state!).TrySetResult(), WorkCompleted);
+
         if (ActiveNodeCount == 0)
             MarkWorkCompleted();
     }
@@ -95,6 +99,13 @@ internal sealed record GraphRunState
 
     /// <summary>Signals that no node is running.</summary>
     internal void MarkWorkCompleted() => WorkCompleted.TrySetResult();
+
+    /// <summary>Releases the abort timeout timer, if any.</summary>
+    internal void Dispose()
+    {
+        _abortTimeoutCts?.Dispose();
+        _abortTimeoutCts = null;
+    }
 
     /// <summary>Moves the run into its completing phase.</summary>
     /// <remarks>No node is running, the terminal event is being emitted, and no further work is admitted.</remarks>

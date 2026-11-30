@@ -13,7 +13,7 @@ internal static class McpAuthEndpoints
         app.MapGet("/auth/mcp/login", async (string serverId, McpOAuthService authService, HttpContext httpContext, CancellationToken ct) =>
         {
             await authService.TriggerAuthAsync(serverId, httpContext, ct).ConfigureAwait(false);
-        });
+        }).RequireAuthorization();
 
         app.MapGet("/auth/mcp/status", async (string serverId, McpOAuthService authService, CancellationToken ct) =>
         {

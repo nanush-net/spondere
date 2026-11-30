@@ -28,8 +28,9 @@ internal sealed class NodeExecutionWrapper(IEventSink eventSink, Guid runId, ILo
     /// <param name="nodeImplementation">The bound node implementation.</param>
     /// <param name="context">The node's execution context.</param>
     /// <param name="cancellationToken">Cancels the run.</param>
+    /// <param name="runCompleted">Completes when the run is finished; post-execution events are dropped once it is.</param>
     /// <returns>The node's result, or null when the run was cancelled before the node returned one.</returns>
-    public async Task<NodeResult?> ExecuteAsync(GraphNode node, INode nodeImplementation, NodeContext context, CancellationToken cancellationToken)
+    public async Task<NodeResult?> ExecuteAsync(GraphNode node, INode nodeImplementation, NodeContext context, CancellationToken cancellationToken, Task runCompleted)
     {
         if (cancellationToken.IsCancellationRequested)
             return null;
@@ -50,12 +51,24 @@ internal sealed class NodeExecutionWrapper(IEventSink eventSink, Guid runId, ILo
                     node.NodeId, node.NodeType, runId, result.Reason);
             }
 
-            await EmitEventAsync(StructuralEventTypes.NodeCompleted, node, context.LoopContext, new NodeCompletedData(MapStatus(result.Status), result.Reason), CancellationToken.None);
+            if (!runCompleted.IsCompleted)
+                await EmitEventAsync(StructuralEventTypes.NodeCompleted, node, context.LoopContext, new NodeCompletedData(MapStatus(result.Status), result.Reason), CancellationToken.None);
             return result;
         }
         catch (OperationCanceledException)
         {
-            await EmitEventAsync(StructuralEventTypes.NodeAborted, node, context.LoopContext, data: null, CancellationToken.None);
+            if (runCompleted.IsCompleted)
+                return null;
+
+            try
+            {
+                await EmitEventAsync(StructuralEventTypes.NodeAborted, node, context.LoopContext, data: null, CancellationToken.None)
+                    .WaitAsync(TimeSpan.FromSeconds(1));
+            }
+            catch (TimeoutException)
+            {
+                // Event sink hung during abort; run terminates anyway
+            }
             return null;
         }
     }

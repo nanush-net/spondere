@@ -230,6 +230,7 @@ internal sealed class GraphRuntime : IDisposable
         _pendingTriggers.Clear();
         _loopIterations.Clear();
         _loopEntryNodeIds.Clear();
+        _run?.Dispose();
         _run = null;
 
         _disposed = true;
@@ -271,7 +272,15 @@ internal sealed class GraphRuntime : IDisposable
         if (run.Stopped)
         {
             ResetRunState(resetPersistent: true);
-            await EmitRunEventAsync(run.RunId, StructuralEventTypes.RunAborted, CancellationToken.None, new { reason = run.StopReason });
+            try
+            {
+                await EmitRunEventAsync(run.RunId, StructuralEventTypes.RunAborted, CancellationToken.None, new { reason = run.StopReason })
+                    .WaitAsync(TimeSpan.FromSeconds(1));
+            }
+            catch (TimeoutException)
+            {
+                // Event sink hung during abort; run terminates anyway
+            }
             ReleaseRun(run);
             return;
         }
@@ -285,6 +294,7 @@ internal sealed class GraphRuntime : IDisposable
     {
         _run = null;
         run.ResolveCompletion();
+        run.Dispose();
 
         int count = _pendingTriggers.Count;
         for (int i = 0; i < count; i++)
@@ -396,7 +406,8 @@ internal sealed class GraphRuntime : IDisposable
             node,
             _nodeBinder.GetNodeImplementation(node.NodeId),
             context,
-            run.CancellationToken);
+            run.CancellationToken,
+            run.WorkCompleted.Task);
 
         context.GetCapability<IContentStream>()?.Close();
 
