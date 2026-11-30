@@ -213,6 +213,19 @@ internal sealed class McpOAuthService
         string asMetadataUrl = $"{authServerUri}/.well-known/oauth-authorization-server";
         using JsonDocument asDocument = await ReadJsonAsync(asMetadataUrl, ct).ConfigureAwait(false);
         JsonElement asRoot = asDocument.RootElement;
+
+        // RFC 8414 Section 3.1: the issuer in the metadata MUST match the URL it
+        // was fetched from. This prevents metadata spoofing, where a tampered
+        // response points the client at attacker-controlled endpoints.
+        if (asRoot.TryGetProperty("issuer", out JsonElement issuerElement)
+            && issuerElement.ValueKind == JsonValueKind.String
+            && issuerElement.GetString() is { } issuerValue
+            && !string.Equals(issuerValue, authServerUri, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"The authorization server metadata issuer '{issuerValue}' does not match the expected issuer '{authServerUri}'.");
+        }
+
         string? authorizationEndpoint = asRoot.TryGetProperty("authorization_endpoint", out JsonElement authEndpointElement)
             && authEndpointElement.ValueKind == JsonValueKind.String
             ? authEndpointElement.GetString()
