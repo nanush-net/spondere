@@ -13,6 +13,9 @@ import { mcpErrorMessage } from "../../lib/mcpError";
 import {
   useCreateMcpServer,
   useUpdateMcpServer,
+  useSetMcpHttpCredentials,
+  useMcpAuthStatus,
+  useMcpRevokeAuth,
   useDeleteMcpServer,
   useStartMcpServer,
   useStopMcpServer,
@@ -42,22 +45,29 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
   const [transport, setTransport] = useState<McpTransportType>(server.transport);
   const [startupConfig, setStartupConfig] = useState(server.startupConfig ?? "");
   const [serverUrl, setServerUrl] = useState(server.serverUrl ?? "");
-  const [parserId, setParserId] = useState(server.authConfig?.parserId ?? "google-oauth2");
-  const [secretKey, setSecretKey] = useState(server.authConfig?.secretKey ?? "");
+  const [clientId, setClientId] = useState("");
+  const [clientSecret, setClientSecret] = useState("");
   const [enabled, setEnabled] = useState(server.enabled);
   const [lifecycleError, setLifecycleError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const createServer = useCreateMcpServer();
   const updateServer = useUpdateMcpServer();
+  const setCredentials = useSetMcpHttpCredentials();
   const deleteServer = useDeleteMcpServer();
+  const revokeAuth = useMcpRevokeAuth();
   const startServer = useStartMcpServer();
   const stopServer = useStopMcpServer();
   const { data: runningServers } = useMcpRunningServers();
   const isRunning = runningServers?.includes(server.id) ?? false;
-  const status: ServerStatus = lifecycleError ? "Error" : isRunning ? "Running" : "Stopped";
-
   const isDraft = server.id === "";
+  const {
+    data: authStatus,
+    isLoading: authStatusLoading,
+    isError: authStatusError,
+    refetch: refetchAuthStatus,
+  } = useMcpAuthStatus(server.id, transport === "Http" && !isDraft);
+  const status: ServerStatus = lifecycleError ? "Error" : isRunning ? "Running" : "Stopped";
 
   // Re-sync the form when the stored server changes underneath it (after a
   // save refetch, or a discard of the parent list). Drafts are owned by this
@@ -68,8 +78,6 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
     setTransport(server.transport);
     setStartupConfig(server.startupConfig ?? "");
     setServerUrl(server.serverUrl ?? "");
-    setParserId(server.authConfig?.parserId ?? "google-oauth2");
-    setSecretKey(server.authConfig?.secretKey ?? "");
     setEnabled(server.enabled);
   }, [server, isDraft]);
 
@@ -78,8 +86,8 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
     setTransport(next);
     if (next === "Stdio") {
       setServerUrl("");
-      setParserId("google-oauth2");
-      setSecretKey("");
+      setClientId("");
+      setClientSecret("");
     } else {
       setStartupConfig("");
     }
@@ -92,10 +100,7 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
       transport,
       startupConfig: transport === "Stdio" ? startupConfig : null,
       serverUrl: transport === "Http" ? serverUrl.trim() : null,
-      authConfig:
-        transport === "Http" && secretKey.trim() !== ""
-          ? { parserId: parserId.trim() || "google-oauth2", secretKey: secretKey.trim() }
-          : null,
+      authConfig: null,
       enabled,
     };
     return base;
@@ -103,17 +108,32 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
 
   const handleSave = () => {
     const payload = buildPayload();
+    const saveCredentials = (serverId: string) => {
+      if (transport === "Http" && clientId.trim() !== "") {
+        setCredentials.mutate(
+          { serverId, clientId: clientId.trim(), clientSecret: clientSecret.trim() },
+          { onSuccess: () => { setClientId(""); setClientSecret(""); } },
+        );
+      }
+    };
     if (isDraft) {
       // The store requires a caller-assigned id; mint one here so the draft
       // stays id-less until the user commits it.
       const id = crypto.randomUUID().replace(/-/g, "");
       createServer.mutate(
         { ...payload, id },
-        { onSuccess: () => draftKey !== undefined && onDraftSaved?.(draftKey) },
+        {
+          onSuccess: () => {
+            saveCredentials(id);
+            if (draftKey !== undefined) onDraftSaved?.(draftKey);
+          },
+        },
       );
       return;
     }
-    updateServer.mutate(payload);
+    updateServer.mutate(payload, {
+      onSuccess: () => saveCredentials(server.id),
+    });
   };
 
   const handleDelete = () => {
@@ -155,15 +175,14 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
 
   // Unsaved-edit detection for an existing server: any field differing from
   // the stored definition means the form holds edits the store does not.
-  const storedAuthConfig = server.authConfig;
   const hasUnsavedEdits =
     !isDraft &&
     (name !== server.name ||
       transport !== server.transport ||
       startupConfig !== (server.startupConfig ?? "") ||
       serverUrl !== (server.serverUrl ?? "") ||
-      parserId !== (storedAuthConfig?.parserId ?? "google-oauth2") ||
-      secretKey !== (storedAuthConfig?.secretKey ?? "") ||
+      clientId !== "" ||
+      clientSecret !== "" ||
       enabled !== server.enabled);
 
   const resetToStored = () => {
@@ -171,13 +190,13 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
     setTransport(server.transport);
     setStartupConfig(server.startupConfig ?? "");
     setServerUrl(server.serverUrl ?? "");
-    setParserId(server.authConfig?.parserId ?? "google-oauth2");
-    setSecretKey(server.authConfig?.secretKey ?? "");
+    setClientId("");
+    setClientSecret("");
     setEnabled(server.enabled);
   };
 
-  const saveError = createServer.error ?? updateServer.error;
-  const isSaving = createServer.isPending || updateServer.isPending;
+  const saveError = createServer.error ?? updateServer.error ?? setCredentials.error;
+  const isSaving = createServer.isPending || updateServer.isPending || setCredentials.isPending;
   const headerName = name.trim() || "New MCP Server";
 
   return (
@@ -272,23 +291,77 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
               onChange={(event) => setServerUrl(event.target.value)}
             />
           </LabeledField>
-          <LabeledField label="Auth Parser ID">
-            <select
-              className="select-input"
-              value={parserId}
-              onChange={(event) => setParserId(event.target.value)}
-            >
-              <option value="google-oauth2">google-oauth2</option>
-            </select>
-          </LabeledField>
-          <LabeledField label="Secret Key">
+          <LabeledField label="Client ID">
             <input
               className="text-input text-input--single"
-              value={secretKey}
-              placeholder="Name of the secret in the store"
-              onChange={(event) => setSecretKey(event.target.value)}
+              value={clientId}
+              placeholder={!isDraft && authStatus?.hasClientId ? "Credential Stored" : "OAuth client id"}
+              autoComplete="off"
+              onChange={(event) => setClientId(event.target.value)}
             />
+
           </LabeledField>
+          <LabeledField label="Client Secret">
+            <input
+              className="text-input text-input--single"
+              type="password"
+              value={clientSecret}
+              placeholder={!isDraft && authStatus?.hasClientSecret ? "Credential Stored" : "OAuth client secret"}
+              autoComplete="new-password"
+              onChange={(event) => setClientSecret(event.target.value)}
+            />
+
+          </LabeledField>
+          {!isDraft && (
+            <div className="mcp-credentials-status">
+              {authStatusLoading ? (
+                <Badge tone="neutral">Checking…</Badge>
+              ) : authStatus ? (
+                <>
+                  {authStatus.status === "Authorized" && (
+                    <Badge tone="primary">Authorized</Badge>
+                  )}
+                  {authStatus.status === "NotAuthorized" && (
+                    <Badge tone="neutral">Not authorized</Badge>
+                  )}
+                  {authStatus.status === "Expired" && (
+                    <Badge tone="warning">Expired</Badge>
+                  )}
+                  <Button variant="ghost" tone="neutral" size="s" onClick={() => refetchAuthStatus()}>
+                    Check status
+                  </Button>
+                  {authStatus.status === "Authorized" && (
+                    <Button
+                      variant="ghost"
+                      tone="danger"
+                      size="s"
+                      onClick={() => revokeAuth.mutate(server.id)}
+                      disabled={revokeAuth.isPending}
+                    >
+                      {revokeAuth.isPending ? "Revoking…" : "Revoke"}
+                    </Button>
+                  )}
+                  {authStatus.hasClientId && authStatus.hasClientSecret && (
+                    <Button
+                      variant={authStatus.status === "Authorized" ? "ghost" : "solid"}
+                      tone="primary"
+                      size="s"
+                      onClick={() => window.open(`/auth/mcp/login?serverId=${encodeURIComponent(server.id)}`, "_blank")}
+                    >
+                      {authStatus.status === "Authorized" ? "Re-authorize" : "Authorize"}
+                    </Button>
+                  )}
+                </>
+              ) : authStatusError ? (
+                <>
+                  <Badge tone="warning">Status unavailable</Badge>
+                  <Button variant="ghost" tone="neutral" size="s" onClick={() => refetchAuthStatus()}>
+                    Check status
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          )}
         </>
       )}
 

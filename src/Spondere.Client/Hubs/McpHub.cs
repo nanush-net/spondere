@@ -1,6 +1,9 @@
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Client.Mcp;
+using Spondere.Client.Services;
 using Spondere.Core.Entities;
 using Spondere.Core.Persistence;
 
@@ -13,19 +16,40 @@ public sealed class McpHub : Hub
     private readonly IEntityStore<McpServerDefinition> _serverStore;
     private readonly IEntityStore<McpToolDefinition> _toolStore;
     private readonly McpClientManager _mcpClientManager;
+    private readonly SecretService _secretService;
 
     /// <summary>Creates the hub.</summary>
     /// <param name="serverStore">The store holding the MCP server definitions.</param>
     /// <param name="toolStore">The store holding the MCP tool definitions.</param>
     /// <param name="mcpClientManager">The manager that owns MCP transport lifecycle and tool registration.</param>
+    /// <param name="secretService">The credential service the HTTP server credentials are written to.</param>
     public McpHub(
         IEntityStore<McpServerDefinition> serverStore,
         IEntityStore<McpToolDefinition> toolStore,
-        McpClientManager mcpClientManager)
+        McpClientManager mcpClientManager,
+        SecretService secretService)
     {
         _serverStore = serverStore;
         _toolStore = toolStore;
         _mcpClientManager = mcpClientManager;
+        _secretService = secretService;
+    }
+
+    private static McpServerDefinition WithHttpAuthConfig(McpServerDefinition server)
+    {
+        if (server.Transport != McpTransportType.Http || server.AuthConfig is not null)
+        {
+            return server;
+        }
+
+        return new McpServerDefinition(
+            server.Id,
+            server.Name,
+            server.Transport,
+            server.StartupConfig,
+            server.ServerUrl,
+            new McpHttpAuthConfig($"mcp-{server.Id}"),
+            server.Enabled);
     }
 
     /// <summary>Lists the configured MCP servers.</summary>
@@ -41,16 +65,90 @@ public sealed class McpHub : Hub
         => _serverStore.ReadAsync(id, Context.ConnectionAborted).AsTask();
 
     /// <summary>Creates an MCP server definition.</summary>
+    /// <remarks>An HTTP server without an auth configuration gets one with an auto-generated secret key, so the credentials written later have a place to land.</remarks>
     public Task<McpServerDefinition> CreateMcpServer(McpServerDefinition server)
-        => _serverStore.CreateAsync(server, Context.ConnectionAborted).AsTask();
+        => _serverStore.CreateAsync(WithHttpAuthConfig(server), Context.ConnectionAborted).AsTask();
 
     /// <summary>Updates an MCP server definition.</summary>
+    /// <remarks>An HTTP server without an auth configuration gets one with an auto-generated secret key, so the credentials written later have a place to land.</remarks>
     public Task<McpServerDefinition> UpdateMcpServer(McpServerDefinition server)
-        => _serverStore.UpdateAsync(server, Context.ConnectionAborted).AsTask();
+        => _serverStore.UpdateAsync(WithHttpAuthConfig(server), Context.ConnectionAborted).AsTask();
 
-    /// <summary>Deletes an MCP server definition.</summary>
-    public Task<bool> DeleteMcpServer(string id)
-        => _serverStore.DeleteAsync(id, Context.ConnectionAborted).AsTask();
+    /// <summary>Stores the OAuth client credentials for an HTTP MCP server.</summary>
+    /// <remarks>
+    /// Writes the client id and client secret into the server's secret-store entry and points the definition's auth
+    /// configuration at that entry. Existing tokens in the entry are kept when the client id is unchanged and dropped
+    /// when it changes, because tokens belong to the client that obtained them.
+    /// </remarks>
+    /// <param name="serverId">The id of the MCP server the credentials belong to.</param>
+    /// <param name="clientId">The OAuth client id.</param>
+    /// <param name="clientSecret">The OAuth client secret.</param>
+    public async Task<McpServerDefinition> SetMcpHttpCredentials(string serverId, string clientId, string clientSecret)
+    {
+        McpServerDefinition? definition = await _serverStore.ReadAsync(serverId, Context.ConnectionAborted);
+        if (definition is null)
+        {
+            throw new HubException($"No MCP server definition holds the id '{serverId}'.");
+        }
+
+        string secretKey = definition.AuthConfig?.SecretKey ?? $"mcp-{serverId}";
+
+        string? existing = await _secretService.GetAsync(ComponentScope.Local, secretKey, Context.ConnectionAborted);
+        JsonObject entry = new();
+        string? existingClientId = null;
+        string? existingClientSecret = null;
+        if (!string.IsNullOrWhiteSpace(existing))
+        {
+            try
+            {
+                if (JsonNode.Parse(existing) is JsonObject parsed)
+                {
+                    entry = parsed;
+                    existingClientId = entry["clientId"]?.GetValue<string>();
+                    existingClientSecret = entry["clientSecret"]?.GetValue<string>();
+                }
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                // Unparseable entry: overwrite it with the new credentials.
+                entry = new JsonObject();
+            }
+        }
+
+        entry["clientId"] = clientId;
+        entry["clientSecret"] = clientSecret;
+        if (!string.Equals(existingClientId, clientId, StringComparison.Ordinal)
+            || !string.Equals(existingClientSecret, clientSecret, StringComparison.Ordinal))
+        {
+            // Tokens belong to the credentials that obtained them; drop them when either changes.
+            entry.Remove("tokens");
+        }
+
+        await _secretService.SetAsync(ComponentScope.Local, secretKey, entry.ToJsonString(), Context.ConnectionAborted);
+
+        if (definition.AuthConfig?.SecretKey == secretKey)
+        {
+            return definition;
+        }
+
+        McpServerDefinition updated = new(
+            definition.Id,
+            definition.Name,
+            definition.Transport,
+            definition.StartupConfig,
+            definition.ServerUrl,
+            new McpHttpAuthConfig(secretKey),
+            definition.Enabled);
+        return await _serverStore.UpdateAsync(updated, Context.ConnectionAborted);
+    }
+
+    /// <summary>Deletes an MCP server definition and its stored credential entry.</summary>
+    public async Task<bool> DeleteMcpServer(string id)
+    {
+        bool deleted = await _serverStore.DeleteAsync(id, Context.ConnectionAborted).ConfigureAwait(false);
+        await _secretService.DeleteAsync(ComponentScope.Local, $"mcp-{id}", Context.ConnectionAborted).ConfigureAwait(false);
+        return deleted;
+    }
 
     /// <summary>Starts an MCP server and registers its tools.</summary>
     /// <param name="serverId">The id of the MCP server to start.</param>

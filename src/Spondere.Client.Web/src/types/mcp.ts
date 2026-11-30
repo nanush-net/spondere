@@ -5,7 +5,6 @@
 export type McpTransportType = "Stdio" | "Http";
 
 export interface McpHttpAuthConfig {
-  parserId: string;
   secretKey: string;
 }
 
@@ -37,6 +36,14 @@ export interface McpToolParameter {
   required: boolean;
   resource: string | null;
   action: string | null;
+}
+
+export type McpAuthStatus = "NotAuthorized" | "Authorized" | "Expired";
+
+export interface McpAuthStatusResponse {
+  status: McpAuthStatus;
+  hasClientId: boolean;
+  hasClientSecret: boolean;
 }
 
 // A tool as reported by an MCP server during discovery, before the admin

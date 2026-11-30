@@ -30,7 +30,7 @@ using Spondere.Core.Crypto;
 using Spondere.Core.Entities;
 using Spondere.Core.Events;
 using Spondere.Core.Persistence;
-using Spondere.Abstractions.Mcp;
+
 using Spondere.Client.Engine.Runtime;
 using Spondere.Client.Mcp;
 using Spondere.Client.Registries;
@@ -39,7 +39,6 @@ using Spondere.Inference;
 using Spondere.Nodes;
 using Spondere.Nodes.VariableNodes;
 using Spondere.Tools;
-using Spondere.Tools.Mcp;
 
 namespace Spondere.Client;
 
@@ -60,6 +59,7 @@ internal static class ClientServiceCollectionExtensions
         services.AddSingleton(new ClientDataLayout(ClientDataLayout.DefaultDeviceRoot));
 
         AddAuth(services, settings);
+        AddMcpOAuth(services);
         AddTransport(services, settings);
         AddEntityStores(services);
         AddPoolServices(services);
@@ -526,6 +526,13 @@ internal static class ClientServiceCollectionExtensions
         });
     }
 
+    /// <summary>Registers the MCP OAuth service. The scheme itself is registered where authentication is configured.</summary>
+    /// <param name="services">The service collection to add to.</param>
+    private static void AddMcpOAuth(IServiceCollection services)
+    {
+        services.AddHttpClient<McpOAuthService>();
+    }
+
     /// <summary>Registers the auth services: the session tokens, the server auth client, and the service that holds the key material.</summary>
     /// <remarks>
     /// The auth client reaches the server's auth routes, which are the only routes reachable before a server token
@@ -548,7 +555,7 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<SessionTokenProvider>()));
     }
 
-    /// <summary>Registers the MCP server stores, credential parsers, and the client manager.</summary>
+    /// <summary>Registers the MCP server stores and the client manager.</summary>
     /// <param name="services">The service collection to add to.</param>
     private static void AddMcp(IServiceCollection services)
     {
@@ -567,9 +574,6 @@ internal static class ClientServiceCollectionExtensions
         });
         services.AddSingleton<IEntityStore<McpToolDefinition>>(sp => sp.GetRequiredService<RemoteEntityStore<McpToolDefinition>>());
 
-        // Credential parsers - one per supported provider format.
-        services.AddSingleton<IMcpCredentialParser, GoogleOAuthCredentialParser>();
-
         // The MCP client manager - owns transport lifecycle and tool registration.
         services.AddSingleton<McpClientManager>(sp => new McpClientManager(
             sp.GetRequiredService<AuthService>(),
@@ -578,7 +582,6 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<ToolRegistry>(),
             sp.GetRequiredService<SecretService>(),
             sp.GetRequiredService<ClientSettings>(),
-            sp.GetRequiredService<IEnumerable<IMcpCredentialParser>>(),
             sp.GetRequiredService<ILoggerFactory>(),
             sp.GetRequiredService<ILogger<McpClientManager>>()));
         services.AddHostedService<McpClientManager>(sp => sp.GetRequiredService<McpClientManager>());

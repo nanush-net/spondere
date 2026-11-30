@@ -3,10 +3,12 @@
 // gate, tools, and projections.
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http;
 using Spondere.Client;
 using Spondere.Client.Auth;
 using Spondere.Client.Configuration;
 using Spondere.Client.Endpoints;
+using Spondere.Client.Mcp;
 using Spondere.Client.Hubs;
 using Spondere.Client.Projections;
 using Spondere.Client.Services;
@@ -39,7 +41,39 @@ builder.Services
     .AddAuthentication(SessionTokenAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, SessionTokenAuthenticationHandler>(
         SessionTokenAuthenticationHandler.SchemeName,
-        configureOptions: null);
+        configureOptions: null)
+    .AddCookie("McpOAuthCallback", options =>
+    {
+        // Ephemeral cookie for the OAuth callback only. The remote handler calls
+        // SignInAsync after the token exchange; the default scheme (SpondereSession)
+        // does not support it, so a dedicated cookie scheme absorbs the sign-in.
+        // The tab closes immediately after, so a short expiry is sufficient.
+        options.ExpireTimeSpan = TimeSpan.FromMinutes(1);
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    })
+    .AddOAuth<McpOAuthOptions, McpOAuthHandler>("McpOAuth", options =>
+    {
+        // Placeholders pass OAuthOptions validation at startup. The real per-server
+        // values flow through AuthenticationProperties.Items at challenge time.
+        // The browser listener is plain HTTP on loopback; a Secure correlation cookie
+        // would not come back on the callback, so the policy follows the request scheme.
+        // Lax lets the cookie ride the top-level GET redirect back from the provider;
+        // SameSite=None without Secure would be rejected by the browser over HTTP.
+        options.SignInScheme = "McpOAuthCallback";
+        options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.CorrelationCookie.SameSite = SameSiteMode.Lax;
+
+        options.Events.OnCreatingTicket = async context =>
+        {
+            McpOAuthService authService = context.HttpContext.RequestServices.GetRequiredService<McpOAuthService>();
+            if (context.Properties.Items.TryGetValue("serverId", out string? serverId)
+                && serverId is not null)
+            {
+                await authService.PersistTokensAsync(serverId, context.TokenResponse, context.HttpContext.RequestAborted).ConfigureAwait(false);
+            }
+        };
+    });
 builder.Services.AddAuthorization();
 
 // SignalR. The hub protocol keeps its own JsonSerializerOptions (camelCase for
@@ -95,6 +129,9 @@ app.UseAuthorization();
 // Auth bootstrap routes. Mapped before the fallback, otherwise an unmapped auth request is answered with the
 // app shell instead of a status.
 app.MapClientAuthEndpoints();
+
+// MCP OAuth routes. Mapped beside the client auth routes, before the SPA fallback.
+app.MapMcpAuthEndpoints();
 
 // Validation API. Read-only agent surface: runs the validation chains against sent or stored entities.
 // No auth and no store write - it validates, it never imports or runs. The loopback listener is the containment.

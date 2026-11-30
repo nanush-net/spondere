@@ -52,4 +52,5 @@ export const queryKeys = {
   mcpServers: () => ["mcpServers"] as const,
   mcpTools: (serverId: string) => ["mcp", serverId, "tools"] as const,
   mcpRunningServers: () => ["mcp", "running"] as const,
+  mcpAuthStatus: (serverId: string) => ["mcp", serverId, "authStatus"] as const,
 };

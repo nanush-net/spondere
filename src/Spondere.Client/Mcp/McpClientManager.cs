@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Hosting;
 using Spondere.Abstractions.Infrastructure;
-using Spondere.Abstractions.Mcp;
 using Spondere.Client.Auth;
 using Spondere.Client.Configuration;
 using Spondere.Client.Registries;
@@ -19,7 +18,6 @@ public sealed class McpClientManager : IHostedService
     private readonly ToolRegistry _toolRegistry;
     private readonly SecretService _secretService;
     private readonly ClientSettings _settings;
-    private readonly IEnumerable<IMcpCredentialParser> _credentialParsers;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<McpClientManager> _logger;
     private readonly Dictionary<string, IMcpTransport> _transports = new();
@@ -33,7 +31,6 @@ public sealed class McpClientManager : IHostedService
     /// <param name="toolRegistry">The registry the discovered tools are registered in.</param>
     /// <param name="secretService">The credential service the raw credential JSON is read from.</param>
     /// <param name="settings">The client settings, passed to the transports.</param>
-    /// <param name="credentialParsers">The credential parsers available, keyed by parser id.</param>
     /// <param name="loggerFactory">The factory used to create loggers for the transports.</param>
     /// <param name="logger">The logger for the manager.</param>
     internal McpClientManager(
@@ -43,7 +40,6 @@ public sealed class McpClientManager : IHostedService
         ToolRegistry toolRegistry,
         SecretService secretService,
         ClientSettings settings,
-        IEnumerable<IMcpCredentialParser> credentialParsers,
         ILoggerFactory loggerFactory,
         ILogger<McpClientManager> logger)
     {
@@ -53,7 +49,6 @@ public sealed class McpClientManager : IHostedService
         _toolRegistry = toolRegistry;
         _secretService = secretService;
         _settings = settings;
-        _credentialParsers = credentialParsers;
         _loggerFactory = loggerFactory;
         _logger = logger;
     }
@@ -290,10 +285,7 @@ public sealed class McpClientManager : IHostedService
     };
 
     private HttpMcpTransport CreateHttpTransport(McpServerDefinition definition)
-    {
-        IMcpCredentialParser? parser = _credentialParsers.FirstOrDefault(p => p.ParserId == definition.AuthConfig?.ParserId);
-        return new HttpMcpTransport(definition.ServerUrl!, definition.AuthConfig!, _secretService, parser!, _loggerFactory.CreateLogger<HttpMcpTransport>());
-    }
+        => new(definition.ServerUrl!, definition.AuthConfig!, _secretService, _settings, _loggerFactory, _loggerFactory.CreateLogger<HttpMcpTransport>());
 
     private async Task<McpTransportResult> StartAndRegisterAsync(string serverId, CancellationToken cancellationToken)
     {
