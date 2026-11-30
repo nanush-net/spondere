@@ -1,6 +1,7 @@
 // Spondere client process - ASP.NET Core host. Serves the web UI assets and
 // hosts the SignalR hubs that bridge the browser to the client-side engine,
 // gate, tools, and projections.
+using System.Diagnostics;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
@@ -14,13 +15,12 @@ using Spondere.Client.Projections;
 using Spondere.Client.Services;
 using Spondere.Client.Config;
 
-// The web root lives in the repo-level artifacts/ tree (git-ignored build
-// output), not in src/. The path is relative to the content root, which is
-// src/Spondere.Client when running via `dotnet run`.
+// The web root is the project's wwwroot folder, where Vite writes its build
+// output. The SDK default resolves this in both dev (src/Spondere.Client/wwwroot)
+// and published binaries (wwwroot next to the executable).
 WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
     Args = args,
-    WebRootPath = "../../artifacts/wwwroot",
 });
 
 // Read Client settings from configuration.
@@ -157,6 +157,14 @@ app.Services.GetRequiredService<StreamNotifier>().Start();
 app.Services.GetRequiredService<EntityNotifier>().Start();
 app.Services.GetRequiredService<RunNotifier>().Start();
 
+// Open the OS default browser to the UI when configured. The listener is up
+// at this point, so the page is ready to serve. Skipped in dev by default.
+if (settings.OpenBrowserOnStart)
+{
+    string browserUrl = app.Urls.FirstOrDefault() ?? "http://localhost:9191";
+    OpenBrowser(browserUrl);
+}
+
 app.Run();
 
 /// <summary>Applies the https scheme to a configured server address that lacks it.</summary>
@@ -246,5 +254,47 @@ static IEnumerable<string> BrowserListenerUrls(IConfiguration configuration)
         string? url = endpoint["Url"];
         if (!string.IsNullOrWhiteSpace(url))
             yield return url;
+    }
+}
+
+/// <summary>Opens the OS default browser to the given URL.</summary>
+/// <param name="url">The URL to open.</param>
+static void OpenBrowser(string url)
+{
+    try
+    {
+        ProcessStartInfo psi = new()
+        {
+            FileName = url,
+            UseShellExecute = true,
+        };
+
+        // On Linux, UseShellExecute with a URL does not always work through xdg-open.
+        // The platform-specific opener is used directly instead.
+        if (OperatingSystem.IsLinux())
+        {
+            psi = new ProcessStartInfo
+            {
+                FileName = "xdg-open",
+                Arguments = url,
+                UseShellExecute = false,
+            };
+        }
+        else if (OperatingSystem.IsMacOS())
+        {
+            psi = new ProcessStartInfo
+            {
+                FileName = "open",
+                Arguments = url,
+                UseShellExecute = false,
+            };
+        }
+
+        Process.Start(psi);
+    }
+    catch
+    {
+        // Browser launch is a convenience, not a requirement. If the opener is
+        // missing or fails, the user can navigate to the URL manually.
     }
 }

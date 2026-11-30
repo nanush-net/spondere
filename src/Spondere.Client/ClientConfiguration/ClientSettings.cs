@@ -81,4 +81,11 @@ public sealed class ClientSettings
     /// underlying command takes.
     /// </remarks>
     public int McpToolCallTimeoutSeconds { get; set; } = 120;
+
+    /// <summary>Whether the client opens the OS default browser to the UI on start.</summary>
+    /// <remarks>
+    /// On in published binaries so the user sees the UI without a manual step. Off in dev to avoid
+    /// opening a browser on every rebuild cycle.
+    /// </remarks>
+    public bool OpenBrowserOnStart { get; set; } = false;
 }

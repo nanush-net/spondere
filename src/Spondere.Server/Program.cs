@@ -34,6 +34,14 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 string dataRoot = builder.Configuration["DataRoot"]
     ?? throw new InvalidOperationException("DataRoot is not configured.");
 
+// Expand a leading ~ to the user's home directory so the same settings file
+// works in dev (relative path) and in a published binary (home-relative path).
+if (dataRoot.StartsWith("~/", StringComparison.Ordinal) || dataRoot == "~")
+{
+    string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    dataRoot = dataRoot == "~" ? home : Path.Combine(home, dataRoot[2..]);
+}
+
 string root = Path.GetFullPath(dataRoot, builder.Environment.ContentRootPath);
 Directory.CreateDirectory(root);
 
