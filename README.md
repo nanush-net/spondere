@@ -42,6 +42,36 @@ Spondere is open source because AI tools are becoming fundamental infrastructure
 
 ## Getting Started
 
+### Install the released version
+
+Linux and macOS:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nanush-net/spondere/main/install.sh | sh
+```
+
+Windows (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/nanush-net/spondere/main/install.ps1 | iex
+```
+
+The script installs the client and server into `~/.spondere/bin` and `~/.spondere-server/bin` (on Windows, the equivalent folders under your user profile). Both are added to your PATH. (Linux ARM64 is not supported yet)
+
+Then, in two terminals:
+
+```bash
+spondere-server
+```
+
+```bash
+spondere-client
+```
+
+Your browser opens to <http://localhost:9191>. See [First run](#first-run) below.
+
+### Build from source
+
 Prerequisites: .NET 10 SDK (`net10.0`), Node.js 20.19+ or 22.12+ (required by Vite 8).
 
 ```bash
@@ -66,11 +96,12 @@ dotnet run --project src/Spondere.Client
 1. Open Spondere at <http://localhost:9191>
 2. Pair the client & server - copy the code from the server terminal and past it in the UI
 3. Create the first user - register the first user (this becomes the admin user)
-4. Create a new endpoint pool & model pool
-5. Create a new endpoint & model entries
-6. Select the model in the Instance config
-7. Open the built-in chat template
-8. Chat
+4. Click the Pool icon in the left side bar
+5. Create a new endpoint pool & model pool
+6. Create a new endpoint & model entries
+7. Select the model in the Instance config
+8. Open the built-in agent template
+9. Chat
 
 See the Getting Started docs for more.
 
