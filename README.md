@@ -103,7 +103,9 @@ dotnet run --project src/Spondere.Client
 8. Open the built-in agent template
 9. Chat
 
-See the Getting Started docs for more.
+## Docs
+
+See the [Docs](https://nanush-net.github.io/spondere/) for detailed installation, setup and more.
 
 ---
 
