@@ -73,5 +73,6 @@
 # Vite build output in the client project's wwwroot folder. The SDK includes
 # it in publish output; git ignores it so build artifacts stay out of the repo.
 **/wwwroot/
+**/.vitepress/cache/
 *.local
 *.log

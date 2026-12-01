@@ -1,0 +1,136 @@
+/* =========================================================================
+   Spondere Manual - page-level styling
+   Palette and VitePress variable mapping live in tokens.css.
+   This file holds only the rules that apply to content, and every colour here
+   comes from a token so nothing needs editing when the palette changes.
+   ========================================================================= */
+
+/* Typefaces. These are the same font files the application serves, copied from
+   Spondere.Client.Web/public/fonts into Docs/public/fonts, so the manual renders
+   in the real typefaces rather than platform fallbacks. Self-hosted, so the
+   manual has no network dependency for type. */
+@font-face {
+  font-family: 'Marcellus';
+  font-weight: 400;
+  font-style: normal;
+  src: url('/fonts/Marcellus-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Open Sans';
+  font-weight: 300;
+  font-style: normal;
+  src: url('/fonts/OpenSans-Light.ttf') format('truetype');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Open Sans';
+  font-weight: 400;
+  font-style: normal;
+  src: url('/fonts/OpenSans-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Open Sans';
+  font-weight: 500;
+  font-style: normal;
+  src: url('/fonts/OpenSans-Medium.ttf') format('truetype');
+  font-display: swap;
+}
+
+/* Bold. Without these two, a request for weight 600 or 700 falls back to the
+   nearest declared face, which is 500, so bold text renders as Medium and reads
+   as plain prose. Both files are required: 600 is what VitePress asks for in
+   places, 700 is what strong and the application ask for. */
+@font-face {
+  font-family: 'Open Sans';
+  font-weight: 600;
+  font-style: normal;
+  src: url('/fonts/OpenSans-SemiBold.ttf') format('truetype');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Open Sans';
+  font-weight: 700;
+  font-style: normal;
+  src: url('/fonts/OpenSans-Bold.ttf') format('truetype');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 400;
+  font-style: normal;
+  src: url('/fonts/JetBrainsMono-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 700;
+  font-style: normal;
+  src: url('/fonts/JetBrainsMono-Bold.ttf') format('truetype');
+  font-display: swap;
+}
+
+/* Tables read as reference material in a manual, so give them the full width
+   rather than VitePress's content-width default. */
+.vp-doc table {
+  display: table;
+  width: 100%;
+}
+
+.vp-doc td,
+.vp-doc th {
+  font-size: 14px;
+}
+
+/* Screenshot placeholders use ::: info. Keep the title as a small caps label so
+   an unfilled placeholder reads as a to-do marker rather than as prose. */
+.vp-doc .custom-block.info .custom-block-title {
+  font-family: var(--sp-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Inline Lucide glyphs used in the manual's tables. Sized to the text and
+   aligned to the baseline so a row of icon plus name reads as one unit. */
+.vp-doc .icon {
+  height: 1.1em;
+  vertical-align: -0.15em;
+  margin-right: 0.35em;
+}
+
+/* The warning block marks a page that has not been walked on a running build. */
+.vp-doc .custom-block.warning .custom-block-title {
+  font-family: var(--sp-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* VitePress asks for 600 here, which Open Sans does not ship as a static face.
+   The nearest declared weight was 500, so bold text rendered as Medium and read
+   as plain prose. 700 is what the application's own styling asks for, and it is
+   the browser's default for strong, so this matches both. */
+.vp-doc strong {
+  font-weight: 700;
+}
+
+/* Inline code in a manual is usually a control name or a value the reader types,
+   so it needs to stand out from surrounding prose without shouting. */
+.vp-doc :not(pre) > code {
+  font-size: 0.86em;
+  border-radius: var(--sp-radius-s);
+  border: 1px solid var(--sp-hairline);
+  background: var(--sp-bg-2);
+}
+
+/* What happens after a step is written as an ordinary paragraph directly under
+   the step list, in the same voice as the rest of the page. No label, no rule,
+   no decoration - the position after the list is what marks it as the outcome. */
