@@ -62,7 +62,7 @@ internal sealed class TemplateBootstrapper : BackgroundService
 
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
-        string templatesRoot = Path.GetFullPath("../../templates", _environment.ContentRootPath);
+        string templatesRoot = Path.Combine(_environment.ContentRootPath, "templates");
 
         try
         {

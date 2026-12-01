@@ -1,84 +1,220 @@
 {
-  "name": "Chat Example Archetype",
+  "name": "Simple Agent",
   "graph": {
     "nodes": [
       {
-        "node_id": "8b05c194-10f6-4507-b133-3d736d81eb8b",
+        "node_id": "32365572-e986-4e7e-99dc-057213946d36",
         "node_type": "StringTriggerNode",
-        "display_name": null,
-        "x": 134.86198532285906,
-        "y": 444.6342394642597,
+        "display_name": "Entry Trigger",
+        "x": 26.8,
+        "y": 287.6,
         "config": null
       },
       {
-        "node_id": "0ee589e7-41bb-4ad0-ae5c-dc5eac9b5d64",
-        "node_type": "ChatExtractorNode",
+        "node_id": "d40567cf-a459-4979-a255-e47d33230b2c",
+        "node_type": "LoopEntry",
         "display_name": null,
-        "x": 328.5950366928523,
-        "y": 444.5437431335449,
+        "x": 284.6,
+        "y": 287.4,
+        "config": null
+      },
+      {
+        "node_id": "875400cd-821f-4a4b-b3ba-bd332ad49568",
+        "node_type": "LoopExit",
+        "display_name": "Loop Exit",
+        "x": 2037.3,
+        "y": 283.1,
+        "config": {
+          "surfaced_inputs": ["condition", "max iterations"],
+          "values": {
+            "max iterations": {
+              "value": 3
+            }
+          }
+        }
+      },
+      {
+        "node_id": "c55efb26-2f71-4b43-b51c-6d2e3bf27324",
+        "node_type": "ChatExtractorNode",
+        "display_name": "Build Context Window",
+        "x": 560.5,
+        "y": 173.7,
         "config": {
           "surfaced_inputs": ["include_thinking", "include_tool_calls"],
           "values": {}
         }
       },
       {
-        "node_id": "db575f01-a38d-4d99-b1cf-7b51bcc7aa1e",
+        "node_id": "b43f216b-72af-47bb-b0fe-5cb811874c18",
         "node_type": "LlmNode",
         "display_name": null,
-        "x": 730.961562377849,
-        "y": 444.5437431335449,
+        "x": 1430.3,
+        "y": 171.3,
         "config": null
       },
       {
-        "node_id": "9c823a82-2281-4538-a29c-ef5c03f54aa7",
+        "node_id": "aadf4e5c-bc6b-4629-a4c1-b292c8a5210c",
         "node_type": "RequestBuilderNode",
-        "display_name": null,
-        "x": 535.435533023567,
-        "y": 444.6559835061561,
+        "display_name": "Build Inference Request",
+        "x": 1217.7,
+        "y": 171.0,
         "config": {
           "surfaced_inputs": ["parameters"],
-          "values": {
-            "system_prompt": {
-              "text": "## Identity\nYou are a helpful assistant."
-            },
-            "parameters": {
-              "temperature": 1,
-              "max_tokens": 5000
-            }
-          }
+          "values": {}
+        }
+      },
+      {
+        "node_id": "d2147100-4ba4-4532-a780-e44ab1a66b37",
+        "node_type": "ToolCallNode",
+        "display_name": null,
+        "x": 1748.0,
+        "y": 170.1,
+        "config": null
+      },
+      {
+        "node_id": "26cb11a9-8aff-45d5-bcbb-97755865822e",
+        "node_type": "SystemPromptComposer",
+        "display_name": null,
+        "x": 1035.6,
+        "y": 330.3,
+        "config": null
+      },
+      {
+        "node_id": "41f5e107-1e15-47ad-bcb9-6cdd4f375abd",
+        "node_type": "StringConstant",
+        "display_name": "How You Work",
+        "x": 765.9,
+        "y": 381.9,
+        "config": {
+          "surfaced_inputs": ["value"],
+          "values": {}
+        }
+      },
+      {
+        "node_id": "5a12e561-1df8-4417-9f1f-1cadb2c364d6",
+        "node_type": "StringConstant",
+        "display_name": "Identity",
+        "x": 765.0,
+        "y": 295.4,
+        "config": {
+          "surfaced_inputs": ["value"],
+          "values": {}
         }
       }
     ],
     "edges": [
       {
-        "source_node_id": "8b05c194-10f6-4507-b133-3d736d81eb8b",
+        "source_node_id": "32365572-e986-4e7e-99dc-057213946d36",
         "source_port": "string",
-        "target_node_id": "0ee589e7-41bb-4ad0-ae5c-dc5eac9b5d64",
-        "target_port": "activation"
+        "target_node_id": "d40567cf-a459-4979-a255-e47d33230b2c",
+        "target_port": "input",
+        "order": null,
+        "waypoints": []
       },
       {
-        "source_node_id": "0ee589e7-41bb-4ad0-ae5c-dc5eac9b5d64",
-        "source_port": "context",
-        "target_node_id": "9c823a82-2281-4538-a29c-ef5c03f54aa7",
-        "target_port": "context"
+        "source_node_id": "875400cd-821f-4a4b-b3ba-bd332ad49568",
+        "source_port": "loop",
+        "target_node_id": "d40567cf-a459-4979-a255-e47d33230b2c",
+        "target_port": "input",
+        "order": null,
+        "waypoints": [
+          { "x": 2219.7, "y": 445.1 },
+          { "x": 773.4, "y": 674.4 },
+          { "x": 255.5, "y": 406.3 }
+        ]
       },
       {
-        "source_node_id": "9c823a82-2281-4538-a29c-ef5c03f54aa7",
+        "source_node_id": "d40567cf-a459-4979-a255-e47d33230b2c",
+        "source_port": "loop body",
+        "target_node_id": "c55efb26-2f71-4b43-b51c-6d2e3bf27324",
+        "target_port": "activation",
+        "order": null,
+        "waypoints": []
+      },
+      {
+        "source_node_id": "aadf4e5c-bc6b-4629-a4c1-b292c8a5210c",
         "source_port": "request",
-        "target_node_id": "db575f01-a38d-4d99-b1cf-7b51bcc7aa1e",
-        "target_port": "llm_inference_request"
+        "target_node_id": "b43f216b-72af-47bb-b0fe-5cb811874c18",
+        "target_port": "llm_inference_request",
+        "order": null,
+        "waypoints": []
+      },
+      {
+        "source_node_id": "c55efb26-2f71-4b43-b51c-6d2e3bf27324",
+        "source_port": "context",
+        "target_node_id": "aadf4e5c-bc6b-4629-a4c1-b292c8a5210c",
+        "target_port": "context",
+        "order": null,
+        "waypoints": []
+      },
+      {
+        "source_node_id": "b43f216b-72af-47bb-b0fe-5cb811874c18",
+        "source_port": "inference_result",
+        "target_node_id": "d2147100-4ba4-4532-a780-e44ab1a66b37",
+        "target_port": "inference_result",
+        "order": null,
+        "waypoints": []
+      },
+      {
+        "source_node_id": "d2147100-4ba4-4532-a780-e44ab1a66b37",
+        "source_port": "has_tool_calls",
+        "target_node_id": "875400cd-821f-4a4b-b3ba-bd332ad49568",
+        "target_port": "condition",
+        "order": null,
+        "waypoints": []
+      },
+      {
+        "source_node_id": "26cb11a9-8aff-45d5-bcbb-97755865822e",
+        "source_port": "system_prompt",
+        "target_node_id": "aadf4e5c-bc6b-4629-a4c1-b292c8a5210c",
+        "target_port": "system_prompt",
+        "order": null,
+        "waypoints": []
+      },
+      {
+        "source_node_id": "41f5e107-1e15-47ad-bcb9-6cdd4f375abd",
+        "source_port": "text",
+        "target_node_id": "26cb11a9-8aff-45d5-bcbb-97755865822e",
+        "target_port": "text_parts",
+        "order": 2,
+        "waypoints": []
+      },
+      {
+        "source_node_id": "c55efb26-2f71-4b43-b51c-6d2e3bf27324",
+        "source_port": "context",
+        "target_node_id": "41f5e107-1e15-47ad-bcb9-6cdd4f375abd",
+        "target_port": "activation",
+        "order": null,
+        "waypoints": []
+      },
+      {
+        "source_node_id": "5a12e561-1df8-4417-9f1f-1cadb2c364d6",
+        "source_port": "text",
+        "target_node_id": "26cb11a9-8aff-45d5-bcbb-97755865822e",
+        "target_port": "text_parts",
+        "order": 1,
+        "waypoints": []
+      },
+      {
+        "source_node_id": "c55efb26-2f71-4b43-b51c-6d2e3bf27324",
+        "source_port": "context",
+        "target_node_id": "5a12e561-1df8-4417-9f1f-1cadb2c364d6",
+        "target_port": "activation",
+        "order": null,
+        "waypoints": []
       }
-    ]
+    ],
+    "variables": []
   },
   "layout": {
     "sections": []
   },
-  "projections": ["chat"],
+  "projections": ["chat", "events"],
   "control_trigger_bindings": {
     "bindings": [
       {
         "control_id": "message-input",
-        "trigger_node_id": "8b05c194-10f6-4507-b133-3d736d81eb8b"
+        "trigger_node_id": "32365572-e986-4e7e-99dc-057213946d36"
       }
     ]
   }

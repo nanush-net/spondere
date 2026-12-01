@@ -15,12 +15,13 @@ using Spondere.Client.Projections;
 using Spondere.Client.Services;
 using Spondere.Client.Config;
 
-// The web root is the project's wwwroot folder, where Vite writes its build
-// output. The SDK default resolves this in both dev (src/Spondere.Client/wwwroot)
-// and published binaries (wwwroot next to the executable).
+// Use the executable's directory as the content root so appsettings.json and
+// the wwwroot folder are found regardless of the caller's working directory.
+// The SDK default resolves wwwroot relative to the content root.
 WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
     Args = args,
+    ContentRootPath = AppContext.BaseDirectory,
 });
 
 // Read Client settings from configuration.

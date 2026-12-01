@@ -18,7 +18,13 @@ using Spondere.Server.Stores;
 // is resolved by the data layout: user-scope data sits under the user's own
 // directory, where the user is the one the request's auth token names, and
 // installation-scope data sits directly under the root.
-WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+// Use the executable's directory as the content root so appsettings.json is
+// found regardless of the caller's working directory.
+WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    ContentRootPath = AppContext.BaseDirectory,
+});
 
 builder.Logging.AddSimpleConsole(options => options.SingleLine = true);
 

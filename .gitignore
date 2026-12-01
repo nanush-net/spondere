@@ -10,6 +10,8 @@
 !/LICENSE
 !/ARCHITECTURE.md
 !/.github/
+!/install.sh
+!/install.ps1
 
 # Build + solution
 !/Spondere.sln
