@@ -192,7 +192,7 @@ your password exists in the browser; it is sent once and not kept there.
 
 ### Sign in on later runs
 
-1. Open <http://localhost:9191>.
+1. Open `http://localhost:9191`
 2. Enter your email and password.
 3. Select **Sign in**.
 
