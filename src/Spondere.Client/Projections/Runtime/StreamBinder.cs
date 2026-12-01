@@ -8,19 +8,23 @@ namespace Spondere.Client.Projections;
 /// <remarks>
 /// Owns the channel binding lifecycle: it subscribes when a stream is created and unsubscribes on deactivation.
 /// The engine owns the state and the binder writes to that same object, then notifies the engine of the change.
+/// State mutation runs under the engine's lock, passed in at construction; the lock is released before the
+/// state-changed callback fires, so subscriber code never runs under the engine lock.
 /// </remarks>
 internal sealed class StreamBinder
 {
     private readonly ProjectionDefinition _definition;
     private readonly ProjectionState _state;
     private readonly Action<ProjectionChange> _onStateChanged;
+    private readonly Lock _stateLock;
     private readonly List<(IContentChannel Channel, Action<string> TokenHandler)> _channelBindings = [];
 
-    internal StreamBinder(ProjectionDefinition definition, ProjectionState state, Action<ProjectionChange> onStateChanged)
+    internal StreamBinder(ProjectionDefinition definition, ProjectionState state, Action<ProjectionChange> onStateChanged, Lock stateLock)
     {
         _definition = definition;
         _state = state;
         _onStateChanged = onStateChanged;
+        _stateLock = stateLock;
     }
 
     /// <summary>Subscribes to the channels of a newly created content stream.</summary>
@@ -31,6 +35,7 @@ internal sealed class StreamBinder
     {
         int? loopIteration = loopContext.GetLoopIteration();
 
+        List<(IContentChannel Channel, Action<string> TokenHandler)> newBindings = [];
         foreach (StreamBinding binding in _definition.StreamBindings)
         {
             if (binding.NodeTypeFilter is not null && binding.NodeTypeFilter != contentStream.NodeType)
@@ -40,11 +45,14 @@ internal sealed class StreamBinder
             Action<string> tokenHandler = token => ApplyLiveToken(binding, contentStream.NodeId, contentStream.RunId, token, loopIteration);
 
             channel.TokenWritten += tokenHandler;
-            _channelBindings.Add((channel, tokenHandler));
+            newBindings.Add((channel, tokenHandler));
         }
+
+        lock (_stateLock)
+            _channelBindings.AddRange(newBindings);
     }
 
-    /// <summary>Unsubscribes from every bound channel.</summary>
+    /// <summary>Unsubscribes from every bound channel. Caller must hold the engine lock.</summary>
     internal void UnbindAll()
     {
         foreach ((IContentChannel channel, Action<string> handler) in _channelBindings)
@@ -58,6 +66,7 @@ internal sealed class StreamBinder
     /// Finds the item matching the binding's conditions and appends the token to its content field. When no item
     /// matches, creates one from the binding's create fields and appends the token to it. A matching item whose
     /// status is no longer Streaming is left alone, because the stream is late and its content is settled.
+    /// The state mutation runs under the engine's lock; the change notification fires after the lock is released.
     /// </remarks>
     /// <param name="binding">The binding that matched the channel.</param>
     /// <param name="nodeId">The stream's node id.</param>
@@ -66,50 +75,58 @@ internal sealed class StreamBinder
     /// <param name="loopIteration">The loop iteration the stream's node runs in, or null outside a loop.</param>
     private void ApplyLiveToken(StreamBinding binding, string nodeId, Guid runId, string token, int? loopIteration)
     {
-        if (!_state.CollectionSlots.TryGetValue(binding.TargetSlot, out List<CollectionItem>? collection))
-            return;
+        ProjectionChange? change = null;
 
-        // A row created here has no event of its own, so it takes the newest reduced sequence as its position.
-        // Reading it per token keeps the position current without the stream having to carry one.
-        long streamSeq = _state.LastSeq;
-
-        CollectionItem? matchingItem = null;
-        foreach (CollectionItem item in collection)
+        lock (_stateLock)
         {
-            if (FieldValueExtractor.MatchesItem(binding.MatchConditions, item, eventStreamId: null, envelope: null, streamNodeId: nodeId, streamRunId: runId, streamSeq, loopIteration))
+            if (!_state.CollectionSlots.TryGetValue(binding.TargetSlot, out List<CollectionItem>? collection))
+                return;
+
+            // A row created here has no event of its own, so it takes the newest reduced sequence as its position.
+            // Reading it per token keeps the position current without the stream having to carry one.
+            long streamSeq = _state.LastSeq;
+
+            CollectionItem? matchingItem = null;
+            foreach (CollectionItem item in collection)
             {
-                matchingItem = item;
-                break;
+                if (FieldValueExtractor.MatchesItem(binding.MatchConditions, item, eventStreamId: null, envelope: null, streamNodeId: nodeId, streamRunId: runId, streamSeq, loopIteration))
+                {
+                    matchingItem = item;
+                    break;
+                }
             }
-        }
 
-        if (matchingItem is not null)
-        {
-            object? status = matchingItem.GetField("status");
-            if (status is string s && s == "Streaming")
+            if (matchingItem is not null)
             {
-                string currentContent = matchingItem.GetField(binding.ContentItemField) as string ?? string.Empty;
-                matchingItem.SetField(binding.ContentItemField, currentContent + token);
-                _onStateChanged(new ProjectionChange(
+                object? status = matchingItem.GetField("status");
+                if (status is string s && s == "Streaming")
+                {
+                    string currentContent = matchingItem.GetField(binding.ContentItemField) as string ?? string.Empty;
+                    matchingItem.SetField(binding.ContentItemField, currentContent + token);
+                    change = new ProjectionChange(
+                        [],
+                        [new ProjectionChange.CollectionChange(binding.TargetSlot, [], [matchingItem])]);
+                }
+            }
+            else
+            {
+                CollectionItem newItem = new();
+                foreach (FieldMapping field in binding.CreateFields)
+                {
+                    object? value = FieldValueExtractor.ExtractValue(field, eventStreamId: null, envelope: null, streamNodeId: nodeId, streamRunId: runId, streamSeq, loopIteration);
+                    newItem.SetField(field.TargetItemFieldName, value);
+                }
+
+                string initialContent = newItem.GetField(binding.ContentItemField) as string ?? string.Empty;
+                newItem.SetField(binding.ContentItemField, initialContent + token);
+                collection.Add(newItem);
+                change = new ProjectionChange(
                     [],
-                    [new ProjectionChange.CollectionChange(binding.TargetSlot, [], [matchingItem])]));
+                    [new ProjectionChange.CollectionChange(binding.TargetSlot, [newItem], [])]);
             }
-
-            return;
         }
 
-        CollectionItem newItem = new();
-        foreach (FieldMapping field in binding.CreateFields)
-        {
-            object? value = FieldValueExtractor.ExtractValue(field, eventStreamId: null, envelope: null, streamNodeId: nodeId, streamRunId: runId, streamSeq, loopIteration);
-            newItem.SetField(field.TargetItemFieldName, value);
-        }
-
-        string initialContent = newItem.GetField(binding.ContentItemField) as string ?? string.Empty;
-        newItem.SetField(binding.ContentItemField, initialContent + token);
-        collection.Add(newItem);
-        _onStateChanged(new ProjectionChange(
-            [],
-            [new ProjectionChange.CollectionChange(binding.TargetSlot, [newItem], [])]));
+        if (change is not null)
+            _onStateChanged(change);
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Events;
 using Spondere.Core.Events;
@@ -7,15 +8,14 @@ namespace Spondere.Client.Events;
 /// <summary>Holds one event bus per stream.</summary>
 /// <remarks>
 /// A projection receives a bus as the append-only sink, and subscribes through the same object.
-/// Buses are created on first request and cached. Creation happens during activation and deactivation, not
-/// concurrently, so the cache is read without locking; that assumption breaks if concurrent multi-projection
-/// activation arrives.
+/// Buses are created on first request and cached. Concurrent first callers get the same instance:
+/// the lookup and creation are one atomic step, and a discarded factory product is never published.
 /// </remarks>
 internal sealed class EventBusRegistry
 {
     private readonly IEventStreamStore _store;
     private readonly ILoggerFactory _loggerFactory;
-    private readonly Dictionary<string, EventBus> _buses = [];
+    private readonly ConcurrentDictionary<string, EventBus> _buses = new();
 
     internal EventBusRegistry(IEventStreamStore store, ILoggerFactory loggerFactory)
     {
@@ -24,17 +24,12 @@ internal sealed class EventBusRegistry
     }
 
     /// <summary>Gets the bus for a stream, creating it when it does not exist.</summary>
+    /// <remarks>Concurrent first callers for the same stream receive the same bus. The creation factory must stay free of side effects beyond constructing the bus.</remarks>
     /// <param name="eventStreamId">Id of the stream.</param>
     /// <returns>The stream's bus. Never null.</returns>
     internal IEventBus GetOrCreate(string eventStreamId)
     {
-        if (!_buses.TryGetValue(eventStreamId, out EventBus? bus))
-        {
-            bus = new EventBus(_store, eventStreamId, _loggerFactory.CreateLogger<EventBus>());
-            _buses[eventStreamId] = bus;
-        }
-
-        return bus;
+        return _buses.GetOrAdd(eventStreamId, id => new EventBus(_store, id, _loggerFactory.CreateLogger<EventBus>()));
     }
 
     /// <summary>Subscribes one handler to several streams.</summary>

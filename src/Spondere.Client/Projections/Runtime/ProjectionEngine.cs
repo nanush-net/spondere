@@ -18,7 +18,8 @@ namespace Spondere.Client.Projections;
 /// unreadable, or was built from a different definition, then subscribes to the stream's bus and pins the
 /// content references the state holds. Deactivation unsubscribes, unbinds the streams, unpins the content, and
 /// writes the cache.
-/// A state change notification fires whenever the reducer or the stream binder mutates state.
+/// Every mutation of <see cref="_state"/> runs under the engine's lock; state leaves the engine only as a
+/// snapshot taken under that lock. The live state object is never handed out.
 /// </remarks>
 internal sealed class ProjectionEngine
 {
@@ -32,6 +33,8 @@ internal sealed class ProjectionEngine
     private readonly ProjectionReducer _reducer;
     private readonly StreamBinder _streamBinder;
     private readonly ContentRefScanner _refScanner;
+
+    private readonly Lock _engineLock = new();
 
     private ProjectionState _state;
     private readonly List<IDisposable> _busSubscriptions = [];
@@ -48,11 +51,8 @@ internal sealed class ProjectionEngine
     private readonly HashSet<string> _bufferingStreams = [];
     private readonly Lock _pendingLock = new();
 
-    /// <summary>Raised after state is mutated.</summary>
+    /// <summary>Raised after state is mutated. Invoked after the engine lock is released; the state argument is a snapshot.</summary>
     internal event Action<ProjectionState, ProjectionChange>? StateChanged;
-
-    /// <summary>The projection's current state.</summary>
-    internal ProjectionState CurrentState => _state;
 
     /// <summary>Creates an engine for one projection on one stream.</summary>
     /// <param name="definition">The projection definition to run.</param>
@@ -77,8 +77,16 @@ internal sealed class ProjectionEngine
         _contentCache = contentCache;
         _state = ProjectionState.FromShape(definition.StateShape);
         _reducer = new ProjectionReducer(definition);
-        _streamBinder = new StreamBinder(definition, _state, NotifyStateChanged);
+        _streamBinder = new StreamBinder(definition, _state, OnStreamBinderChanged, _engineLock);
         _refScanner = new ContentRefScanner(definition.StateShape);
+    }
+
+    /// <summary>Takes a consistent snapshot of the current state.</summary>
+    /// <returns>A deep copy of the state, safe to read and serialize without further synchronization.</returns>
+    internal ProjectionState GetSnapshot()
+    {
+        lock (_engineLock)
+            return SnapshotStateLocked();
     }
 
     /// <summary>Activates the projection: subscribes first, loads or rebuilds state, replays what arrived, and pins content.</summary>
@@ -98,8 +106,10 @@ internal sealed class ProjectionEngine
 
         ReplayPendingEvents();
 
-        PinStateContentRefs();
-        NotifyStateChanged(ProjectionChange.Full);
+        lock (_engineLock)
+            PinAllContentRefsLocked();
+
+        PublishSnapshot(ProjectionChange.Full);
     }
 
     /// <summary>Subscribes to every stream's bus and starts buffering what arrives.</summary>
@@ -115,11 +125,12 @@ internal sealed class ProjectionEngine
             }
         }
 
+        List<IDisposable> subscriptions = [];
         foreach (string eventStreamId in _definition.EventStreamIds)
-        {
-            IDisposable subscription = _busRegistry.GetOrCreate(eventStreamId).Subscribe(OnLiveEvent);
-            _busSubscriptions.Add(subscription);
-        }
+            subscriptions.Add(_busRegistry.GetOrCreate(eventStreamId).Subscribe(OnLiveEvent));
+
+        lock (_engineLock)
+            _busSubscriptions.AddRange(subscriptions);
     }
 
     /// <summary>Loads state from the cache and catches it up, or rebuilds it in full when the cache is missing or stale.</summary>
@@ -144,25 +155,44 @@ internal sealed class ProjectionEngine
     /// The load brought state up to its last sequence number, so an event at or below that number is already
     /// reduced and reducing it again would duplicate it. The comparison is the whole deduplication rule, and it
     /// is the same one the catch-up read uses.
+    /// The pending lock is released before each reduce; it is never held across the engine lock. Events that
+    /// arrive during the replay are buffered for the next pass, so none are lost or applied out of order.
     /// </remarks>
     private void ReplayPendingEvents()
     {
-        lock (_pendingLock)
+        while (true)
         {
-            foreach (KeyValuePair<string, List<EventEnvelope>> entry in _pendingEvents)
+            List<KeyValuePair<string, List<EventEnvelope>>> drained = [];
+
+            lock (_pendingLock)
+            {
+                foreach (KeyValuePair<string, List<EventEnvelope>> entry in _pendingEvents)
+                {
+                    if (entry.Value.Count > 0)
+                        drained.Add(new KeyValuePair<string, List<EventEnvelope>>(entry.Key, [.. entry.Value]));
+                    entry.Value.Clear();
+                }
+
+                if (drained.Count == 0)
+                {
+                    _bufferingStreams.Clear();
+                    return;
+                }
+            }
+
+            foreach (KeyValuePair<string, List<EventEnvelope>> entry in drained)
             {
                 foreach (EventEnvelope envelope in entry.Value)
                 {
-                    if (envelope.Seq is not null && envelope.Seq.Value <= _state.LastSeq)
-                        continue;
+                    lock (_engineLock)
+                    {
+                        if (envelope.Seq is not null && envelope.Seq.Value <= _state.LastSeq)
+                            continue;
 
-                    _reducer.ReduceEvent(_state, entry.Key, envelope);
+                        _reducer.ReduceEvent(_state, entry.Key, envelope);
+                    }
                 }
-
-                entry.Value.Clear();
             }
-
-            _bufferingStreams.Clear();
         }
     }
 
@@ -170,18 +200,25 @@ internal sealed class ProjectionEngine
     /// <param name="cancellationToken">Cancels the deactivation.</param>
     internal async Task DeactivateAsync(CancellationToken cancellationToken)
     {
-        foreach (IDisposable subscription in _busSubscriptions)
-            subscription.Dispose();
-        _busSubscriptions.Clear();
+        string serializedState;
+        long lastSeq;
 
-        _streamBinder.UnbindAll();
-        _contentCache.UnpinAll(_owner);
+        lock (_engineLock)
+        {
+            foreach (IDisposable subscription in _busSubscriptions)
+                subscription.Dispose();
+            _busSubscriptions.Clear();
 
-        string serializedState = StateSerializer.Serialize(_state);
+            _streamBinder.UnbindAll();
+            _contentCache.UnpinAll(_owner);
+
+            serializedState = StateSerializer.Serialize(_state);
+            lastSeq = _state.LastSeq;
+        }
 
         foreach (string eventStreamId in _definition.EventStreamIds)
         {
-            CacheData data = new(eventStreamId, _state.LastSeq, _definition.ConfigHash, serializedState);
+            CacheData data = new(eventStreamId, lastSeq, _definition.ConfigHash, serializedState);
             await _cache.SaveAsync(eventStreamId, _definition.Id, data, cancellationToken);
         }
     }
@@ -196,8 +233,9 @@ internal sealed class ProjectionEngine
 
     /// <summary>Handles one event from the bus: buffers it during activation, reduces it otherwise.</summary>
     /// <remarks>
-    /// Buffering is decided under the lock and the envelope is copied into the buffer there, so the switch from
+    /// Buffering is decided under the pending lock and the envelope is copied into the buffer there, so the switch from
     /// buffering to reducing happens exactly once and no event is both buffered and reduced or neither.
+    /// An event that arrives after the bus subscriptions are gone is dropped: the tape holds it, and the next rebuild replays it.
     /// </remarks>
     /// <param name="eventStreamId">Id of the stream the event was appended to.</param>
     /// <param name="envelope">The appended event.</param>
@@ -220,9 +258,20 @@ internal sealed class ProjectionEngine
     /// <param name="envelope">The event to reduce.</param>
     private void ReduceAndNotify(string eventStreamId, EventEnvelope envelope)
     {
-        ProjectionChange change = _reducer.ReduceEvent(_state, eventStreamId, envelope);
-        PinStateContentRefs();
-        NotifyStateChanged(change);
+        ProjectionState snapshot;
+        ProjectionChange publishedChange;
+
+        lock (_engineLock)
+        {
+            if (_busSubscriptions.Count == 0)
+                return;
+
+            ProjectionChange change = _reducer.ReduceEvent(_state, eventStreamId, envelope);
+            PinChangedContentRefsLocked(change);
+            (snapshot, publishedChange) = CaptureLocked(change);
+        }
+
+        StateChanged?.Invoke(snapshot, publishedChange);
     }
 
     /// <summary>Catches state up from the cached sequence number.</summary>
@@ -231,13 +280,17 @@ internal sealed class ProjectionEngine
     /// <param name="cancellationToken">Cancels the catch-up.</param>
     private async Task CatchUpAsync(string eventStreamId, CacheData cached, CancellationToken cancellationToken)
     {
-        StateSerializer.Deserialize(_state, cached.SerializedState);
+        lock (_engineLock)
+            StateSerializer.Deserialize(_state, cached.SerializedState);
 
         IReadOnlyList<string> lines = await _eventStreamStore.ReadAfterAsync(eventStreamId, cached.LastSeq, cancellationToken);
         List<EventEnvelope> events = DeserializeEvents(lines);
 
         foreach (EventEnvelope envelope in events)
-            _reducer.ReduceEvent(_state, eventStreamId, envelope);
+        {
+            lock (_engineLock)
+                _reducer.ReduceEvent(_state, eventStreamId, envelope);
+        }
     }
 
     /// <summary>Rebuilds state from the whole stream and writes the cache.</summary>
@@ -249,10 +302,20 @@ internal sealed class ProjectionEngine
         List<EventEnvelope> events = DeserializeEvents(lines);
 
         foreach (EventEnvelope envelope in events)
-            _reducer.ReduceEvent(_state, eventStreamId, envelope);
+        {
+            lock (_engineLock)
+                _reducer.ReduceEvent(_state, eventStreamId, envelope);
+        }
 
-        string serializedState = StateSerializer.Serialize(_state);
-        CacheData data = new(eventStreamId, _state.LastSeq, _definition.ConfigHash, serializedState);
+        string serializedState;
+        long lastSeq;
+        lock (_engineLock)
+        {
+            serializedState = StateSerializer.Serialize(_state);
+            lastSeq = _state.LastSeq;
+        }
+
+        CacheData data = new(eventStreamId, lastSeq, _definition.ConfigHash, serializedState);
         await _cache.SaveAsync(eventStreamId, _definition.Id, data, cancellationToken);
     }
 
@@ -272,8 +335,8 @@ internal sealed class ProjectionEngine
         return events;
     }
 
-    /// <summary>Pins every content reference the state holds, so it is not evicted while the projection is active.</summary>
-    private void PinStateContentRefs()
+    /// <summary>Pins every content reference the state holds, so it is not evicted while the projection is active. Caller holds the engine lock.</summary>
+    private void PinAllContentRefsLocked()
     {
         foreach (string contentRef in _refScanner.Scan(_state))
         {
@@ -282,15 +345,117 @@ internal sealed class ProjectionEngine
         }
     }
 
+    /// <summary>Pins the content references a change carries. Caller holds the engine lock.</summary>
+    /// <remarks>The change selects which slots and items to look at; the references themselves are re-read from state under the lock, never taken from the change.</remarks>
+    /// <param name="change">The change to pin refs for.</param>
+    private void PinChangedContentRefsLocked(ProjectionChange change)
+    {
+        foreach (string slotName in change.ChangedValueSlots)
+        {
+            foreach (string contentRef in _refScanner.ScanValueSlot(_state, slotName))
+            {
+                if (!string.IsNullOrEmpty(contentRef))
+                    _contentCache.Pin(contentRef, _owner);
+            }
+        }
+
+        foreach (ProjectionChange.CollectionChange collectionChange in change.ChangedCollectionSlots)
+        {
+            foreach (string contentRef in _refScanner.ScanChangedItems(_state, collectionChange.SlotName, collectionChange.AddedItems))
+            {
+                if (!string.IsNullOrEmpty(contentRef))
+                    _contentCache.Pin(contentRef, _owner);
+            }
+
+            foreach (string contentRef in _refScanner.ScanChangedItems(_state, collectionChange.SlotName, collectionChange.UpdatedItems))
+            {
+                if (!string.IsNullOrEmpty(contentRef))
+                    _contentCache.Pin(contentRef, _owner);
+            }
+        }
+    }
+
+    /// <summary>Publishes a state snapshot and its change to subscribers, outside the engine lock.</summary>
+    /// <param name="change">The change the mutation produced.</param>
+    private void PublishSnapshot(ProjectionChange change)
+    {
+        ProjectionState snapshot;
+        ProjectionChange publishedChange;
+
+        lock (_engineLock)
+            (snapshot, publishedChange) = CaptureLocked(change);
+
+        StateChanged?.Invoke(snapshot, publishedChange);
+    }
+
+    /// <summary>Called by the stream binder after a live token mutated state. The binder calls this after releasing the engine lock.</summary>
+    /// <param name="change">The change the token produced.</param>
+    private void OnStreamBinderChanged(ProjectionChange change) => PublishSnapshot(change);
+
+    /// <summary>Captures a snapshot of the state and a deep copy of the change. Caller holds the engine lock.</summary>
+    /// <param name="change">The change to copy.</param>
+    private (ProjectionState Snapshot, ProjectionChange Change) CaptureLocked(ProjectionChange change)
+    {
+        ProjectionState snapshot = SnapshotStateLocked();
+        ProjectionChange publishedChange = SnapshotChangeLocked(change);
+        return (snapshot, publishedChange);
+    }
+
+    /// <summary>Deep-copies the state. Caller holds the engine lock.</summary>
+    private ProjectionState SnapshotStateLocked()
+    {
+        ProjectionState snapshot = new() { LastSeq = _state.LastSeq };
+
+        foreach (KeyValuePair<string, object?> slot in _state.ValueSlots)
+            snapshot.ValueSlots[slot.Key] = CopyValue(slot.Value);
+
+        foreach (KeyValuePair<string, List<CollectionItem>> slot in _state.CollectionSlots)
+        {
+            List<CollectionItem> items = new(slot.Value.Count);
+            foreach (CollectionItem item in slot.Value)
+                items.Add(CopyItem(item));
+
+            snapshot.CollectionSlots[slot.Key] = items;
+        }
+
+        return snapshot;
+    }
+
+    /// <summary>Copies a field value. Scalars pass through; anything else falls back to its string form so no live reference escapes.</summary>
+    private static object? CopyValue(object? value) =>
+        value is null or string or bool or byte or sbyte or short or ushort or int or uint or long or ulong or float or double or decimal or DateTime or DateTimeOffset or Guid
+            ? value
+            : value.ToString();
+
+    /// <summary>Deep-copies one item's field dictionary.</summary>
+    private static CollectionItem CopyItem(CollectionItem item)
+    {
+        CollectionItem copy = new();
+        foreach (KeyValuePair<string, object?> field in item.Fields)
+            copy.SetField(field.Key, CopyValue(field.Value));
+
+        return copy;
+    }
+
+    /// <summary>Deep-copies the change, including the items its collections carry. Caller holds the engine lock.</summary>
+    /// <param name="change">The change to copy.</param>
+    private ProjectionChange SnapshotChangeLocked(ProjectionChange change)
+    {
+        List<ProjectionChange.CollectionChange> collectionChanges = new(change.ChangedCollectionSlots.Count);
+        foreach (ProjectionChange.CollectionChange collectionChange in change.ChangedCollectionSlots)
+        {
+            List<CollectionItem> added = [.. collectionChange.AddedItems.Select(CopyItem)];
+            List<CollectionItem> updated = [.. collectionChange.UpdatedItems.Select(CopyItem)];
+            collectionChanges.Add(new ProjectionChange.CollectionChange(collectionChange.SlotName, added, updated));
+        }
+
+        return new ProjectionChange([.. change.ChangedValueSlots], collectionChanges, change.IsFull);
+    }
+
     /// <summary>Builds the pin owner key for one projection on one stream.</summary>
     /// <param name="eventStreamId">Id of the stream the projection runs on.</param>
     /// <param name="projectionId">The projection's stable identifier.</param>
     /// <returns>The owner key. Never null.</returns>
     private static string OwnerOf(string eventStreamId, string projectionId) =>
         $"{eventStreamId}.{projectionId}";
-
-    private void NotifyStateChanged(ProjectionChange change)
-    {
-        StateChanged?.Invoke(_state, change);
-    }
 }

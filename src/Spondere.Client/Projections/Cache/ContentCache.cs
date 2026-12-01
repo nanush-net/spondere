@@ -10,12 +10,12 @@ namespace Spondere.Client.Projections;
 /// Two layers over the content store: an in-memory least-recently-used cache and a disk cache. Both are shared
 /// across projections. Content is cached when it arrives, whether from a live stream or a server fetch, and a
 /// miss refetches it from the server, which lets the client display content without the server.
-/// A content reference an active projection uses is pinned, so it is never evicted from either layer and
-/// displayed content does not disappear mid-view. Pins are held per owner, an owner being one active projection,
-/// so a reference two projections display stays pinned while either still uses it. A projection pins after
-/// activation and on a state change, and releases its own pins on deactivation without touching another
-/// projection's.
-/// The cache is not synchronized: it is driven from the engine's thread.
+/// A content reference an active projection uses is pinned, so it is evicted last and only under capacity pressure.
+/// Pins are held per owner, an owner being one active projection, so a reference two projections display stays pinned
+/// while either still uses it. A projection pins after activation and on a state change, and releases its own pins on
+/// deactivation without touching another projection's.
+/// The memory layer, the LRU order, and the pin sets are one compound structure guarded by a single lock; disk I/O
+/// never runs under it. The disk byte counter uses interlocked operations.
 /// </remarks>
 internal sealed class ContentCache
 {
@@ -25,9 +25,9 @@ internal sealed class ContentCache
     private readonly int _maxMemoryEntries;
     private readonly long _maxDiskBytes;
 
+    private readonly Lock _lock = new();
     private readonly LinkedList<string> _lruOrder = [];
     private readonly Dictionary<string, (LinkedListNode<string> Node, ReadOnlyMemory<byte> Content)> _memoryCache = [];
-
     private readonly Dictionary<string, HashSet<string>> _pinnedRefsByOwner = [];
 
     private long _diskBytes;
@@ -36,7 +36,7 @@ internal sealed class ContentCache
         IContentStore contentStore,
         string diskCacheDirectory,
         ILogger<ContentCache> logger,
-        int maxMemoryEntries = 100,
+        int maxMemoryEntries,
         long maxDiskBytes = 256 * 1024 * 1024)
     {
         _contentStore = contentStore;
@@ -54,11 +54,14 @@ internal sealed class ContentCache
     /// <exception cref="InvalidOperationException">The reference resolves to nothing, which means a projection holds a dangling content reference.</exception>
     internal async Task<ReadOnlyMemory<byte>> GetAsync(string contentRef, CancellationToken cancellationToken)
     {
-        if (_memoryCache.TryGetValue(contentRef, out (LinkedListNode<string> Node, ReadOnlyMemory<byte> Content) entry))
+        lock (_lock)
         {
-            _lruOrder.Remove(entry.Node);
-            _lruOrder.AddFirst(entry.Node);
-            return entry.Content;
+            if (_memoryCache.TryGetValue(contentRef, out (LinkedListNode<string> Node, ReadOnlyMemory<byte> Content) entry))
+            {
+                _lruOrder.Remove(entry.Node);
+                _lruOrder.AddFirst(entry.Node);
+                return entry.Content;
+            }
         }
 
         string diskPath = DiskFilePath(contentRef);
@@ -96,18 +99,21 @@ internal sealed class ContentCache
         await PutDiskAsync(contentRef, content, cancellationToken);
     }
 
-    /// <summary>Marks a content reference as never evicted on behalf of an owner.</summary>
+    /// <summary>Marks a content reference as eviction-ordered last on behalf of an owner.</summary>
     /// <param name="contentRef">Reference to pin.</param>
     /// <param name="owner">The projection that displays the reference.</param>
     internal void Pin(string contentRef, string owner)
     {
-        if (!_pinnedRefsByOwner.TryGetValue(owner, out HashSet<string>? pinnedRefs))
+        lock (_lock)
         {
-            pinnedRefs = [];
-            _pinnedRefsByOwner[owner] = pinnedRefs;
-        }
+            if (!_pinnedRefsByOwner.TryGetValue(owner, out HashSet<string>? pinnedRefs))
+            {
+                pinnedRefs = [];
+                _pinnedRefsByOwner[owner] = pinnedRefs;
+            }
 
-        pinnedRefs.Add(contentRef);
+            pinnedRefs.Add(contentRef);
+        }
     }
 
     /// <summary>Removes one owner's pin on a content reference, making it eligible for eviction when no other owner holds it.</summary>
@@ -115,8 +121,11 @@ internal sealed class ContentCache
     /// <param name="owner">The projection releasing the reference.</param>
     internal void Unpin(string contentRef, string owner)
     {
-        if (_pinnedRefsByOwner.TryGetValue(owner, out HashSet<string>? pinnedRefs))
-            pinnedRefs.Remove(contentRef);
+        lock (_lock)
+        {
+            if (_pinnedRefsByOwner.TryGetValue(owner, out HashSet<string>? pinnedRefs))
+                pinnedRefs.Remove(contentRef);
+        }
     }
 
     /// <summary>Removes every pin an owner holds.</summary>
@@ -124,13 +133,14 @@ internal sealed class ContentCache
     /// <param name="owner">The projection releasing its pins.</param>
     internal void UnpinAll(string owner)
     {
-        _pinnedRefsByOwner.Remove(owner);
+        lock (_lock)
+            _pinnedRefsByOwner.Remove(owner);
     }
 
-    /// <summary>Reports whether any owner holds a pin on a content reference.</summary>
+    /// <summary>Reports whether any owner holds a pin on a content reference. Caller holds the lock.</summary>
     /// <param name="contentRef">Reference to check.</param>
     /// <returns>True when at least one owner pins the reference; false otherwise.</returns>
-    private bool IsPinned(string contentRef)
+    private bool IsPinnedLocked(string contentRef)
     {
         foreach (HashSet<string> pinnedRefs in _pinnedRefsByOwner.Values)
         {
@@ -143,40 +153,48 @@ internal sealed class ContentCache
 
     private void PutMemory(string contentRef, ReadOnlyMemory<byte> content)
     {
-        if (_memoryCache.TryGetValue(contentRef, out (LinkedListNode<string> Node, ReadOnlyMemory<byte> Content) existing))
+        lock (_lock)
         {
-            _lruOrder.Remove(existing.Node);
-            _memoryCache[contentRef] = (existing.Node, content);
-            _lruOrder.AddFirst(existing.Node);
-            return;
+            if (_memoryCache.TryGetValue(contentRef, out (LinkedListNode<string> Node, ReadOnlyMemory<byte> Content) existing))
+            {
+                _lruOrder.Remove(existing.Node);
+                _memoryCache[contentRef] = (existing.Node, content);
+                _lruOrder.AddFirst(existing.Node);
+                return;
+            }
+
+            LinkedListNode<string> node = _lruOrder.AddFirst(contentRef);
+            _memoryCache[contentRef] = (node, content);
+
+            EvictMemoryLocked();
         }
-
-        LinkedListNode<string> node = _lruOrder.AddFirst(contentRef);
-        _memoryCache[contentRef] = (node, content);
-
-        EvictMemory();
     }
 
-    /// <summary>Evicts the least recently used entries until the memory layer is within its limit.</summary>
-    /// <remarks>A pinned entry moves to the front and is skipped rather than evicted.</remarks>
-    private void EvictMemory()
+    /// <summary>Evicts the least recently used entries until the memory layer is within its limit. Caller holds the lock.</summary>
+    /// <remarks>Pinned entries are evicted only after every unpinned entry is gone; the loop always terminates.</remarks>
+    private void EvictMemoryLocked()
     {
         while (_memoryCache.Count > _maxMemoryEntries)
         {
-            LinkedListNode<string>? oldest = _lruOrder.Last;
-            if (oldest is null)
+            LinkedListNode<string>? victim = FindEvictionCandidateLocked();
+            if (victim is null)
                 return;
 
-            if (IsPinned(oldest.Value))
-            {
-                _lruOrder.RemoveLast();
-                _lruOrder.AddFirst(oldest);
-                continue;
-            }
-
-            _lruOrder.RemoveLast();
-            _memoryCache.Remove(oldest.Value);
+            _lruOrder.Remove(victim);
+            _memoryCache.Remove(victim.Value);
         }
+    }
+
+    /// <summary>Finds the eviction candidate: the oldest unpinned entry, or the oldest entry when every entry is pinned. Caller holds the lock.</summary>
+    private LinkedListNode<string>? FindEvictionCandidateLocked()
+    {
+        for (LinkedListNode<string>? node = _lruOrder.Last; node is not null; node = node.Previous)
+        {
+            if (!IsPinnedLocked(node.Value))
+                return node;
+        }
+
+        return _lruOrder.Last;
     }
 
     private async Task PutDiskAsync(string contentRef, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
@@ -190,7 +208,7 @@ internal sealed class ContentCache
             try
             {
                 FileInfo existingInfo = new(path);
-                _diskBytes -= existingInfo.Length;
+                Interlocked.Add(ref _diskBytes, -existingInfo.Length);
             }
             catch (IOException)
             {
@@ -198,14 +216,14 @@ internal sealed class ContentCache
         }
 
         await AtomicWrite.WriteAllBytesAsync(path, content, cancellationToken);
-        _diskBytes += content.Length;
+        Interlocked.Add(ref _diskBytes, content.Length);
 
         await EvictDiskAsync(cancellationToken);
     }
 
     private Task EvictDiskAsync(CancellationToken cancellationToken)
     {
-        if (_diskBytes <= _maxDiskBytes)
+        if (Interlocked.Read(ref _diskBytes) <= _maxDiskBytes)
             return Task.CompletedTask;
 
         return EvictDiskCoreAsync(cancellationToken);
@@ -225,16 +243,20 @@ internal sealed class ContentCache
 
         foreach (FileInfo file in files)
         {
-            if (_diskBytes <= _maxDiskBytes)
+            if (Interlocked.Read(ref _diskBytes) <= _maxDiskBytes)
                 break;
 
             string refName = Path.GetFileNameWithoutExtension(file.Name);
-            if (IsPinned(refName))
-                continue;
+
+            lock (_lock)
+            {
+                if (IsPinnedLocked(refName))
+                    continue;
+            }
 
             try
             {
-                _diskBytes -= file.Length;
+                Interlocked.Add(ref _diskBytes, -file.Length);
                 file.Delete();
             }
             catch (IOException)

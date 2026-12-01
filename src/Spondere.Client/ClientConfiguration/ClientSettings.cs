@@ -88,4 +88,8 @@ public sealed class ClientSettings
     /// opening a browser on every rebuild cycle.
     /// </remarks>
     public bool OpenBrowserOnStart { get; set; } = false;
+
+    /// <summary>The maximum number of entries the in-memory content cache holds.</summary>
+    /// <remarks>Pinned entries evict last, but the cap always holds: under pressure, the oldest pinned entry is evicted rather than exceed the limit.</remarks>
+    public int MaxContentCacheMemoryEntries { get; set; } = 500;
 }

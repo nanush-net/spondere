@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Events;
 using Spondere.Client.Events;
@@ -19,6 +20,8 @@ namespace Spondere.Client.Services.Projections;
 /// callback carries each notification onward, so every consumer sees it on one thread.
 /// A stream runs one engine per projection it declares, so all state and lifecycle here is keyed by the stream
 /// and the projection together.
+/// Per-stream activation and deactivation are serialized by a per-stream semaphore; the engine map for a stream
+/// is created atomically. State reads do not take the semaphore.
 /// </remarks>
 public sealed class ProjectionService
 {
@@ -29,7 +32,7 @@ public sealed class ProjectionService
     private readonly StateCache _stateCache;
     private readonly ContentCache _contentCache;
     private readonly ILogger<ProjectionService> _logger;
-    private readonly Dictionary<string, Dictionary<string, ProjectionEngine>> _enginesByStream = [];
+    private readonly ConcurrentDictionary<string, StreamEntry> _streams = new();
 
     /// <summary>Raised when any projection's state changes.</summary>
     /// <remarks>Carries the stream id and the projection id, so a listener can route the change to one projection's view.</remarks>
@@ -62,88 +65,107 @@ public sealed class ProjectionService
     /// Activating a projection that is already active does not replace the running engine, because the first
     /// engine's bus subscription would leak. The current state is re-emitted as a full change instead, so a
     /// resubscriber gets a snapshot.
+    /// The whole activation runs under the stream's lifecycle guard, so it cannot interleave with a deactivation
+    /// of the same stream.
     /// </remarks>
     /// <param name="eventStreamId">Id of the stream to activate.</param>
     /// <param name="cancellationToken">Cancels the resolution and the activation.</param>
     public async Task ActivateAsync(string eventStreamId, CancellationToken cancellationToken)
     {
-        IReadOnlyList<string> projectionIds = await ResolveProjectionIdsAsync(eventStreamId, cancellationToken);
-
-        if (projectionIds.Count == 0)
+        StreamEntry entry = GetOrCreateEntry(eventStreamId);
+        await entry.Gate.WaitAsync(cancellationToken);
+        try
         {
-            _logger.LogInformation("Stream {EventStreamId} declares no projection", eventStreamId);
-            return;
-        }
+            IReadOnlyList<string> projectionIds = await ResolveProjectionIdsAsync(eventStreamId, cancellationToken);
 
-        Dictionary<string, ProjectionEngine> engines = GetOrCreateEngines(eventStreamId);
-
-        foreach (string projectionId in projectionIds)
-        {
-            if (engines.TryGetValue(projectionId, out ProjectionEngine? existing))
+            if (projectionIds.Count == 0)
             {
-                _logger.LogWarning(
-                    "Projection {ProjectionId} for stream {EventStreamId} is already active, re-emitting state",
+                _logger.LogInformation("Stream {EventStreamId} declares no projection", eventStreamId);
+                return;
+            }
+
+            foreach (string projectionId in projectionIds)
+            {
+                if (entry.Engines.TryGetValue(projectionId, out ProjectionEngine? existing))
+                {
+                    _logger.LogWarning(
+                        "Projection {ProjectionId} for stream {EventStreamId} is already active, re-emitting state",
+                        projectionId, eventStreamId);
+
+                    StateChanged?.Invoke(eventStreamId, projectionId, existing.GetSnapshot(), ProjectionChange.Full);
+
+                    continue;
+                }
+
+                if (!_definitionRegistry.IsRegistered(projectionId))
+                {
+                    _logger.LogWarning(
+                        "Stream {EventStreamId} declares unregistered projection {ProjectionId}",
+                        eventStreamId, projectionId);
+                    continue;
+                }
+
+                ProjectionDefinition definition = _definitionRegistry.Create(projectionId, eventStreamId);
+                ProjectionEngine engine = new(
+                    definition, eventStreamId, _eventStreamStore, _busRegistry, _stateCache, _contentCache);
+
+                engine.StateChanged += (state, change) =>
+                    StateChanged?.Invoke(eventStreamId, projectionId, state, change);
+
+                entry.Engines[projectionId] = engine;
+
+                _logger.LogInformation(
+                    "Activating projection {ProjectionId} for stream {EventStreamId}",
                     projectionId, eventStreamId);
-
-                StateChanged?.Invoke(eventStreamId, projectionId, existing.CurrentState, ProjectionChange.Full);
-
-                continue;
+                await engine.ActivateAsync(cancellationToken);
             }
-
-            if (!_definitionRegistry.IsRegistered(projectionId))
-            {
-                _logger.LogWarning(
-                    "Stream {EventStreamId} declares unregistered projection {ProjectionId}",
-                    eventStreamId, projectionId);
-                continue;
-            }
-
-            ProjectionDefinition definition = _definitionRegistry.Create(projectionId, eventStreamId);
-            ProjectionEngine engine = new(
-                definition, eventStreamId, _eventStreamStore, _busRegistry, _stateCache, _contentCache);
-
-            engine.StateChanged += (state, change) =>
-                StateChanged?.Invoke(eventStreamId, projectionId, state, change);
-
-            engines[projectionId] = engine;
-
-            _logger.LogInformation(
-                "Activating projection {ProjectionId} for stream {EventStreamId}",
-                projectionId, eventStreamId);
-            await engine.ActivateAsync(cancellationToken);
+        }
+        finally
+        {
+            entry.Gate.Release();
         }
     }
 
     /// <summary>Deactivates every projection of a stream.</summary>
-    /// <remarks>Does nothing when the stream has no active projection.</remarks>
+    /// <remarks>Does nothing when the stream has no active projection. Runs under the stream's lifecycle guard.</remarks>
     /// <param name="eventStreamId">Id of the stream to deactivate.</param>
     /// <param name="cancellationToken">Cancels the deactivation.</param>
     public async Task DeactivateAsync(string eventStreamId, CancellationToken cancellationToken)
     {
-        if (!_enginesByStream.Remove(eventStreamId, out Dictionary<string, ProjectionEngine>? engines))
-            return;
+        StreamEntry entry = GetOrCreateEntry(eventStreamId);
 
-        foreach (KeyValuePair<string, ProjectionEngine> entry in engines)
+        await entry.Gate.WaitAsync(cancellationToken);
+        try
         {
-            _logger.LogInformation(
-                "Deactivating projection {ProjectionId} for stream {EventStreamId}",
-                entry.Key, eventStreamId);
-            await entry.Value.DeactivateAsync(cancellationToken);
+            foreach (KeyValuePair<string, ProjectionEngine> engineEntry in entry.Engines)
+            {
+                _logger.LogInformation(
+                    "Deactivating projection {ProjectionId} for stream {EventStreamId}",
+                    engineEntry.Key, eventStreamId);
+                await engineEntry.Value.DeactivateAsync(cancellationToken);
+            }
+
+            entry.Engines.Clear();
+        }
+        finally
+        {
+            entry.Gate.Release();
         }
     }
 
     /// <summary>Gets the current state of every active projection on a stream.</summary>
+    /// <remarks>Reads the stream's engine map directly; an engine mid-activation reports its current state, and its completion publishes the full change.</remarks>
     /// <param name="eventStreamId">Id of the stream.</param>
     /// <returns>The state per projection id. Empty when the stream has no active projection. Never null.</returns>
     public IReadOnlyDictionary<string, ProjectionState> GetStates(string eventStreamId)
     {
         Dictionary<string, ProjectionState> statesByProjectionId = [];
 
-        if (!_enginesByStream.TryGetValue(eventStreamId, out Dictionary<string, ProjectionEngine>? engines))
+        if (!_streams.TryGetValue(eventStreamId, out StreamEntry? entry))
             return statesByProjectionId;
 
-        foreach (KeyValuePair<string, ProjectionEngine> entry in engines)
-            statesByProjectionId[entry.Key] = entry.Value.CurrentState;
+        foreach (KeyValuePair<string, ProjectionEngine> engineEntry in entry.Engines)
+            statesByProjectionId[engineEntry.Key] = engineEntry.Value.GetSnapshot();
 
         return statesByProjectionId;
     }
@@ -158,10 +180,10 @@ public sealed class ProjectionService
     /// <param name="loopContext">The loop iterations the stream's node runs in, or null outside a loop.</param>
     public void OnContentStreamCreated(string eventStreamId, IContentStream contentStream, IReadOnlyList<LoopContextEntry>? loopContext)
     {
-        if (!_enginesByStream.TryGetValue(eventStreamId, out Dictionary<string, ProjectionEngine>? engines))
+        if (!_streams.TryGetValue(eventStreamId, out StreamEntry? entry))
             return;
 
-        foreach (ProjectionEngine engine in engines.Values)
+        foreach (ProjectionEngine engine in entry.Engines.Values)
             engine.OnContentStreamCreated(contentStream, loopContext);
     }
 
@@ -205,16 +227,20 @@ public sealed class ProjectionService
         return archetype?.Projections ?? [];
     }
 
-    /// <summary>Gets a stream's engine table, creating it when the stream has none.</summary>
+    /// <summary>Gets the stream's lifecycle entry, creating it when the stream has none.</summary>
+    /// <remarks>Concurrent first callers receive the same entry; the factory has no side effects beyond construction.</remarks>
     /// <param name="eventStreamId">Id of the stream.</param>
-    /// <returns>The stream's engines keyed by projection id. Never null.</returns>
-    private Dictionary<string, ProjectionEngine> GetOrCreateEngines(string eventStreamId)
-    {
-        if (_enginesByStream.TryGetValue(eventStreamId, out Dictionary<string, ProjectionEngine>? engines))
-            return engines;
+    /// <returns>The stream's entry. Never null.</returns>
+    private StreamEntry GetOrCreateEntry(string eventStreamId) =>
+        _streams.GetOrAdd(eventStreamId, _ => new StreamEntry());
 
-        engines = [];
-        _enginesByStream[eventStreamId] = engines;
-        return engines;
+    /// <summary>Per-stream lifecycle state: the engine map and the guard that serializes activate against deactivate.</summary>
+    private sealed class StreamEntry
+    {
+        /// <summary>The stream's engines, keyed by projection id. Mutated only under <see cref="Gate"/>.</summary>
+        internal Dictionary<string, ProjectionEngine> Engines { get; } = [];
+
+        /// <summary>Serializes activate and deactivate for the stream.</summary>
+        internal SemaphoreSlim Gate { get; } = new(1, 1);
     }
 }

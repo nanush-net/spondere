@@ -57,4 +57,55 @@ internal sealed class ContentRefScanner
             }
         }
     }
+
+    /// <summary>Reads the content references held by the named value slot.</summary>
+    /// <param name="state">The state to read.</param>
+    /// <param name="slotName">The value slot to read.</param>
+    /// <returns>The content references in the slot, or nothing when the slot is not a content-ref slot.</returns>
+    internal IEnumerable<string> ScanValueSlot(ProjectionState state, string slotName)
+    {
+        if (!_contentRefValueSlots.Contains(slotName))
+            yield break;
+
+        if (state.ValueSlots.TryGetValue(slotName, out object? value) && value is string s)
+            yield return s;
+    }
+
+    /// <summary>Reads the content references held by state items matching the given changed items.</summary>
+    /// <remarks>Matches state items to the changed items by reference identity, so the refs come from state, never from the change's own references.</remarks>
+    /// <param name="state">The state to read.</param>
+    /// <param name="slotName">The collection slot to read.</param>
+    /// <param name="changedItems">The items the change reports as added or updated; used only as identity markers.</param>
+    /// <returns>The content references the matching state items carry. Empty when the slot declares no content-ref fields.</returns>
+    internal IEnumerable<string> ScanChangedItems(ProjectionState state, string slotName, IReadOnlyList<CollectionItem> changedItems)
+    {
+        if (!_contentRefCollectionFields.TryGetValue(slotName, out HashSet<string>? refFields))
+            yield break;
+
+        if (!state.CollectionSlots.TryGetValue(slotName, out List<CollectionItem>? collection))
+            yield break;
+
+        foreach (CollectionItem item in collection)
+        {
+            bool changed = false;
+            foreach (CollectionItem candidate in changedItems)
+            {
+                if (ReferenceEquals(item, candidate))
+                {
+                    changed = true;
+                    break;
+                }
+            }
+
+            if (!changed)
+                continue;
+
+            foreach (string fieldName in refFields)
+            {
+                object? value = item.GetField(fieldName);
+                if (value is string s)
+                    yield return s;
+            }
+        }
+    }
 }
