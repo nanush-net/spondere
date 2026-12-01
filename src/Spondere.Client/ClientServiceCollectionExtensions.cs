@@ -53,10 +53,10 @@ internal static class ClientServiceCollectionExtensions
     /// <param name="services">The service collection to add to.</param>
     /// <param name="settings">The client's configuration.</param>
     /// <returns>The service collection, for chaining. Never null.</returns>
-    internal static void AddSpondereClient(this IServiceCollection services, ClientSettings settings)
+    internal static void AddSpondereClient(this IServiceCollection services, ClientSettings settings, string dataRoot)
     {
         services.AddSingleton(settings);
-        services.AddSingleton(new ClientDataLayout(ClientDataLayout.DefaultDeviceRoot));
+        services.AddSingleton(new ClientDataLayout(dataRoot));
 
         AddAuth(services, settings);
         AddMcpOAuth(services);

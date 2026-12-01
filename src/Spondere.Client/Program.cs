@@ -35,6 +35,19 @@ ClientSettings settings = builder.Configuration
     .GetSection("Client")
     .Get<ClientSettings>()!;
 
+// The client's device root holds durable data: the credential and pool stores, crash drafts, and the pinned
+// server certificate. In dev, a relative path resolves against the content root (the project source folder).
+// In a published binary, a home-relative path (~/.spondere) resolves against the user's home directory, so the
+// data survives a binary update. When the key is absent, the default device root applies.
+string dataRoot = builder.Configuration["DataRoot"] ?? ClientDataLayout.DefaultDeviceRoot;
+if (dataRoot.StartsWith("~/", StringComparison.Ordinal) || dataRoot == "~")
+{
+    string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    dataRoot = dataRoot == "~" ? home : Path.Combine(home, dataRoot[2..]);
+}
+dataRoot = Path.GetFullPath(dataRoot, builder.Environment.ContentRootPath);
+Directory.CreateDirectory(dataRoot);
+
 // The client-to-server hop is TLS with a pinned certificate, and the server never serves plaintext, so the
 // configured address must carry the https scheme. A settings file omitting it (or naming http://) would
 // otherwise send the auth token, and any server-scope credential, unencrypted and unvalidated. The scheme
@@ -98,7 +111,7 @@ builder.Services.AddSignalR(options =>
 
 
 // Client services (existing composition).
-builder.Services.AddSpondereClient(settings);
+builder.Services.AddSpondereClient(settings, dataRoot);
 
 WebApplication app = builder.Build();
 
