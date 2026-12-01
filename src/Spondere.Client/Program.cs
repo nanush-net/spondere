@@ -15,13 +15,19 @@ using Spondere.Client.Projections;
 using Spondere.Client.Services;
 using Spondere.Client.Config;
 
-// Use the executable's directory as the content root so appsettings.json and
-// the wwwroot folder are found regardless of the caller's working directory.
-// The SDK default resolves wwwroot relative to the content root.
+// In dev, the working directory is the project source folder, where appsettings.json
+// and wwwroot live. In a published binary, the user runs from anywhere, so those files
+// sit next to the executable instead. When appsettings.json is in the working directory,
+// the content root stays there (dev). When it is not, the content root moves to the
+// executable's directory (publish).
+string contentRoot = File.Exists(Path.Combine(Directory.GetCurrentDirectory(), "appsettings.json"))
+    ? Directory.GetCurrentDirectory()
+    : AppContext.BaseDirectory;
+
 WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
     Args = args,
-    ContentRootPath = AppContext.BaseDirectory,
+    ContentRootPath = contentRoot,
 });
 
 // Read Client settings from configuration.

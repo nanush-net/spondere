@@ -87,10 +87,9 @@ public sealed class StreamHub : Hub
     /// <summary>Stops a stream's run.</summary>
     /// <param name="streamId">Id of the stream to stop.</param>
     /// <returns>A task that completes when the stop was requested.</returns>
-    public Task StopRun(string streamId)
+    public async Task StopRun(string streamId)
     {
-        _runService.StopRun(streamId);
-        return Task.CompletedTask;
+        await _runService.StopRunAsync(streamId);
     }
 
     /// <summary>Saves the arrangement of the panes inside a stream's viewport.</summary>

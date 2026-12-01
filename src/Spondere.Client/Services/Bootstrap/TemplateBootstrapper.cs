@@ -62,7 +62,14 @@ internal sealed class TemplateBootstrapper : BackgroundService
 
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
-        string templatesRoot = Path.Combine(_environment.ContentRootPath, "templates");
+        // In dev, templates live at the repo root: ../../templates from the project
+        // folder, which is the working directory when running via dotnet run. In a
+        // published binary, templates are copied next to the executable, so the
+        // content root (the executable's directory) is the right base.
+        bool isDev = File.Exists(Path.Combine(Directory.GetCurrentDirectory(), "appsettings.json"));
+        string templatesRoot = isDev
+            ? Path.GetFullPath("../../templates", Directory.GetCurrentDirectory())
+            : Path.Combine(_environment.ContentRootPath, "templates");
 
         try
         {

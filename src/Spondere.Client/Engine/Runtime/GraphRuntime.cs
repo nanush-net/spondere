@@ -238,8 +238,20 @@ internal sealed class GraphRuntime : IDisposable
 
     private void OnNodeSatisfied(string nodeId)
     {
-        if (_run is { } run && run.TryAcceptWork())
+        if (_run is not { } run || !run.TryAcceptWork())
+            return;
+
+        try
+        {
             StartNode(_nodeBinder.NodesById[nodeId], run);
+        }
+        catch
+        {
+            if (run.TryReleaseWork())
+                run.MarkWorkCompleted();
+
+            throw;
+        }
     }
 
     private void StartNode(GraphNode node, GraphRunState run)
@@ -264,30 +276,46 @@ internal sealed class GraphRuntime : IDisposable
 
     private async Task RunUntilCompletedAsync(GraphRunState run)
     {
-        await EmitRunEventAsync(run.RunId, StructuralEventTypes.RunStarted, run.CancellationToken, new { graph_hash = _graphHash });
-        await run.WorkCompleted.Task;
-
-        run.MarkCompleting();
-
-        if (run.Stopped)
+        try
         {
-            ResetRunState(resetPersistent: true);
+            await EmitRunEventAsync(run.RunId, StructuralEventTypes.RunStarted, run.CancellationToken, new { graph_hash = _graphHash });
+            await run.WorkCompleted.Task;
+
+            run.MarkCompleting();
+
+            if (run.Stopped)
+            {
+                ResetRunState(resetPersistent: true);
+                try
+                {
+                    await EmitRunEventAsync(run.RunId, StructuralEventTypes.RunAborted, CancellationToken.None, new { reason = run.StopReason })
+                        .WaitAsync(TimeSpan.FromSeconds(1));
+                }
+                catch (TimeoutException)
+                {
+                    // Event sink hung during abort; run terminates anyway
+                }
+                ReleaseRun(run);
+                return;
+            }
+
+            ResetRunState(resetPersistent: false);
             try
             {
-                await EmitRunEventAsync(run.RunId, StructuralEventTypes.RunAborted, CancellationToken.None, new { reason = run.StopReason })
+                await EmitRunEventAsync(run.RunId, StructuralEventTypes.RunCompleted, run.CancellationToken)
                     .WaitAsync(TimeSpan.FromSeconds(1));
             }
             catch (TimeoutException)
             {
-                // Event sink hung during abort; run terminates anyway
+                // Event sink hung during completion; run terminates anyway
             }
             ReleaseRun(run);
-            return;
         }
-
-        ResetRunState(resetPersistent: false);
-        await EmitRunEventAsync(run.RunId, StructuralEventTypes.RunCompleted, run.CancellationToken);
-        ReleaseRun(run);
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Run {RunId} terminated unexpectedly", run.RunId);
+            ReleaseRun(run);
+        }
     }
 
     private void ReleaseRun(GraphRunState run)
@@ -400,22 +428,27 @@ internal sealed class GraphRuntime : IDisposable
 
     private async Task ExecuteNodeAsync(GraphNode node, GraphRunState run, NodeContext context)
     {
-        NodeExecutionWrapper wrapper = new(_eventSink, run.RunId, _loggerFactory);
+        try
+        {
+            NodeExecutionWrapper wrapper = new(_eventSink, run.RunId, _loggerFactory);
 
-        NodeResult? result = await wrapper.ExecuteAsync(
-            node,
-            _nodeBinder.GetNodeImplementation(node.NodeId),
-            context,
-            run.CancellationToken,
-            run.WorkCompleted.Task);
+            NodeResult? result = await wrapper.ExecuteAsync(
+                node,
+                _nodeBinder.GetNodeImplementation(node.NodeId),
+                context,
+                run.CancellationToken,
+                run.WorkCompleted.Task);
 
-        context.GetCapability<IContentStream>()?.Close();
+            context.GetCapability<IContentStream>()?.Close();
 
-        if (result is not null)
-            DeliverOutputs(node, result);
-
-        if (run.TryReleaseWork())
-            run.MarkWorkCompleted();
+            if (result is not null)
+                DeliverOutputs(node, result);
+        }
+        finally
+        {
+            if (run.TryReleaseWork())
+                run.MarkWorkCompleted();
+        }
     }
 
     /// <summary>Clears the per-run state.</summary>

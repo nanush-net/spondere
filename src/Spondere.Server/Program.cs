@@ -18,12 +18,19 @@ using Spondere.Server.Stores;
 // is resolved by the data layout: user-scope data sits under the user's own
 // directory, where the user is the one the request's auth token names, and
 // installation-scope data sits directly under the root.
-// Use the executable's directory as the content root so appsettings.json is
-// found regardless of the caller's working directory.
+// In dev, the working directory is the project source folder, where appsettings.json
+// lives. In a published binary, the user runs from anywhere, so appsettings.json sits
+// next to the executable instead. When appsettings.json is in the working directory,
+// the content root stays there (dev). When it is not, the content root moves to the
+// executable's directory (publish).
+string contentRoot = File.Exists(Path.Combine(Directory.GetCurrentDirectory(), "appsettings.json"))
+    ? Directory.GetCurrentDirectory()
+    : AppContext.BaseDirectory;
+
 WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
     Args = args,
-    ContentRootPath = AppContext.BaseDirectory,
+    ContentRootPath = contentRoot,
 });
 
 builder.Logging.AddSimpleConsole(options => options.SingleLine = true);

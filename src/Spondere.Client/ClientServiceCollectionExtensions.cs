@@ -350,7 +350,7 @@ internal static class ClientServiceCollectionExtensions
         services.AddSingleton(sp => new RemoteEventStreamStore(sp.GetRequiredService<ServerTransport>()));
         services.AddSingleton<IContentStore>(sp => sp.GetRequiredService<RemoteContentStore>());
         services.AddSingleton<IEventStreamStore>(sp => sp.GetRequiredService<RemoteEventStreamStore>());
-        services.AddSingleton(sp => new EventBusRegistry(sp.GetRequiredService<IEventStreamStore>()));
+        services.AddSingleton(sp => new EventBusRegistry(sp.GetRequiredService<IEventStreamStore>(), sp.GetRequiredService<ILoggerFactory>()));
         services.AddSingleton(sp => new StateCache(
             sp.GetRequiredService<ClientDataLayout>().CacheRoot,
             sp.GetRequiredService<ILogger<StateCache>>()));
@@ -612,6 +612,7 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<EntityService>(),
             sp.GetRequiredService<ProjectionDefinitionRegistry>(),
             sp.GetRequiredService<EventBusRegistry>(),
+            sp.GetRequiredService<IEventStreamStore>(),
             sp.GetRequiredService<NodeRegistry>(),
             sp.GetRequiredService<GraphTypeRegistry>(),
             sp.GetRequiredService<TriggerRouter>(),

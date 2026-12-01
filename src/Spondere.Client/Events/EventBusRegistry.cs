@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Events;
 using Spondere.Core.Events;
 
@@ -13,11 +14,13 @@ namespace Spondere.Client.Events;
 internal sealed class EventBusRegistry
 {
     private readonly IEventStreamStore _store;
+    private readonly ILoggerFactory _loggerFactory;
     private readonly Dictionary<string, EventBus> _buses = [];
 
-    internal EventBusRegistry(IEventStreamStore store)
+    internal EventBusRegistry(IEventStreamStore store, ILoggerFactory loggerFactory)
     {
         _store = store;
+        _loggerFactory = loggerFactory;
     }
 
     /// <summary>Gets the bus for a stream, creating it when it does not exist.</summary>
@@ -27,7 +30,7 @@ internal sealed class EventBusRegistry
     {
         if (!_buses.TryGetValue(eventStreamId, out EventBus? bus))
         {
-            bus = new EventBus(_store, eventStreamId);
+            bus = new EventBus(_store, eventStreamId, _loggerFactory.CreateLogger<EventBus>());
             _buses[eventStreamId] = bus;
         }
 

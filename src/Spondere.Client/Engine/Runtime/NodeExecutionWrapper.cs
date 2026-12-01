@@ -71,6 +71,29 @@ internal sealed class NodeExecutionWrapper(IEventSink eventSink, Guid runId, ILo
             }
             return null;
         }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Node {NodeId} ({NodeType}) threw in run {RunId}", node.NodeId, node.NodeType, runId);
+
+            if (!runCompleted.IsCompleted)
+            {
+                try
+                {
+                    await EmitEventAsync(
+                        StructuralEventTypes.NodeCompleted,
+                        node,
+                        context.LoopContext,
+                        new NodeCompletedData("failed", ex.Message),
+                        CancellationToken.None)
+                        .WaitAsync(TimeSpan.FromSeconds(1));
+                }
+                catch (TimeoutException)
+                {
+                    // Event sink hung during failure reporting; the node still terminates
+                }
+            }
+            return null;
+        }
     }
 
     /// <summary>Maps a node status to the value recorded on the terminal event.</summary>

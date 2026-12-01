@@ -40,6 +40,7 @@ internal sealed record GraphRunState
 
     private readonly CancellationTokenSource _cancellationSource;
     private CancellationTokenSource? _abortTimeoutCts;
+    private readonly object _stateLock = new();
 
     /// <summary>Creates the state for a run.</summary>
     /// <param name="runId">The run's id.</param>
@@ -63,17 +64,23 @@ internal sealed record GraphRunState
     /// <param name="reason">Reason for the stop, or null.</param>
     internal void RequestStop(string? reason)
     {
-        if (Stopped)
-            return;
+        bool noActiveWork;
+        lock (_stateLock)
+        {
+            if (Stopped)
+                return;
 
-        Stopped = true;
-        StopReason = reason;
+            Stopped = true;
+            StopReason = reason;
+            noActiveWork = ActiveNodeCount == 0;
+        }
+
         _cancellationSource.Cancel();
 
         _abortTimeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(1));
         _abortTimeoutCts.Token.Register(static state => ((TaskCompletionSource)state!).TrySetResult(), WorkCompleted);
 
-        if (ActiveNodeCount == 0)
+        if (noActiveWork)
             MarkWorkCompleted();
     }
 
@@ -82,19 +89,25 @@ internal sealed record GraphRunState
     /// <returns>True when the work was admitted; false when the run is stopped or its work is complete.</returns>
     internal bool TryAcceptWork()
     {
-        if (Stopped || WorkCompleted.Task.IsCompleted)
-            return false;
+        lock (_stateLock)
+        {
+            if (Stopped || WorkCompleted.Task.IsCompleted)
+                return false;
 
-        ActiveNodeCount++;
-        return true;
+            ActiveNodeCount++;
+            return true;
+        }
     }
 
     /// <summary>Releases one node's work from the run.</summary>
     /// <returns>True when no node is running after the release; false otherwise.</returns>
     internal bool TryReleaseWork()
     {
-        ActiveNodeCount--;
-        return ActiveNodeCount == 0;
+        lock (_stateLock)
+        {
+            ActiveNodeCount--;
+            return ActiveNodeCount == 0;
+        }
     }
 
     /// <summary>Signals that no node is running.</summary>

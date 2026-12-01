@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Events;
 using Spondere.Core.Events;
 
@@ -16,12 +17,14 @@ internal sealed class EventBus : IEventBus
 {
     private readonly IEventStreamStore _store;
     private readonly string _eventStreamId;
+    private readonly ILogger<EventBus> _logger;
     private readonly List<Action<string, EventEnvelope>> _subscribers = [];
 
-    internal EventBus(IEventStreamStore store, string eventStreamId)
+    internal EventBus(IEventStreamStore store, string eventStreamId, ILogger<EventBus> logger)
     {
         _store = store;
         _eventStreamId = eventStreamId;
+        _logger = logger;
     }
 
     /// <summary>Appends one event and notifies every subscriber.</summary>
@@ -33,7 +36,16 @@ internal sealed class EventBus : IEventBus
         EventEnvelope persisted = await _store.AppendAsync(_eventStreamId, envelope, cancellationToken);
 
         foreach (Action<string, EventEnvelope> handler in _subscribers)
-            handler(_eventStreamId, persisted);
+        {
+            try
+            {
+                handler(_eventStreamId, persisted);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Event subscriber threw while handling {EventType} on stream {EventStreamId}", persisted.Type, _eventStreamId);
+            }
+        }
 
         return persisted;
     }
