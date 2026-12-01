@@ -3,126 +3,91 @@
 ![License: AGPL-3.0](https://img.shields.io/badge/engine-AGPL--3.0-blue)
 ![License: Apache-2.0](https://img.shields.io/badge/plugins-Apache--2.0-green)
 
-Spondere is a harness building infrastructure software for domain-specific agents and automations. An authoring, management and governance platform with a visual editor, built on a graph engine with structural hard gates and full observability.
-
-You compose agents and automations as graphs with a visual editor or as data. Configuration UI is built automatically from the graph's properties.
-The graph engine records a complete event tape on every run.
-
-The interface your users see is a projection of the event tape, composed of building blocks the graph declares. You decide what it is: a chat, a dashboard, a control panel, or anything else your agent or automation needs.
-
-Graphs export and import as JSON for sharing, versioning and agent generation. Standalone executable exports are on the roadmap.
-
-> Alpha: authoring works today, management is in progress, governance is planned. See the roadmap below.
-
-> Spondere is in Alpha Development and testing
+**Spondere** is an open-source unified platform for building, using, and managing AI agents and automations from a single tool.
 
 ![Spondere](docs/images/readme-image.png)
 
 ---
 
-## How It Works
+**Unified Platform**
 
-As the engine walks the graph it records an event stream on every step, every action and configuration change, so you get full provenance for debugging, observability and audit with no extra setup.
+Instead of stitching together a fragile stack of single-purpose SaaS product and custom tools, Spondere handles the entire agent lifecycle in one product.
 
-Configurations input UI and the projections UI are derived from what the nodes declare and are fully customizable.
+In Spondere each agent is a harness you can build, download or share, you then use and manage all your agents and automations from a single tool, with full observability and control.
 
-Spondere works with any OpenAI-compatible endpoint, local or cloud, and is easily extensible to more provider protocols.
+**Deterministic Action Enforcement**
 
-The backend is written in C#. The node API is simple to build with, and a language-agnostic node protocol is on the roadmap.
+Every resource touching action is routed through a deterministic gate evaluating the actions based on user defined policies. if the action is not approved or listed it is rejected at the gate before it is routed to the tools and resources.
+
+**Graph Engine and Editor**
+
+Build your own agents and automations as graphs with a visual editor or as data and the agent config UI builds itself automatically.
+
+**Fully Transparent and Observable**
+
+As the engine walks the graph or you change the live config, everything is recorded into an event stream, a raw tape of every action, gate, and data mutation. Every other system in Spondere is built on top of it, which is what makes the platform flexible robust and transparent.
+
+**Customizable and Auto-Generated UIs**
+
+The agent UI is a projection of the event stream tape, composed from building blocks.
+You decide what it is: a chat, a dashboard, a control panel, or anything else your agent or automation needs.
+
+**Open-Source**
+
+Spondere is open source because AI tools are becoming fundamental infrastructure tools, and these tools should available to all, without model providers lock-in.
+
+> Spondere is in Alpha Development and testing
 
 ---
 
 ## Getting Started
 
-### Prerequisites
-
-- .NET 10 SDK (`net10.0`)
-- Node.js 20.19+ or 22.12+ (required by Vite 8)
-
-### Clone
+Prerequisites: .NET 10 SDK (`net10.0`), Node.js 20.19+ or 22.12+ (required by Vite 8).
 
 ```bash
 git clone git@github.com:nanush-net/spondere.git
 cd spondere
-```
 
-### Build the UI
-
-```bash
+# Build the UI
 cd src/Spondere.Client.Web
 npm install
 npm run build
 cd ../..
-```
 
-The build writes to `artifacts/wwwroot`, which the client host serves as static files.
-
-### Run the server
-
-In one terminal, from the repo root:
-
-```bash
+# Run the server
 dotnet run --project src/Spondere.Server
-```
 
-### Run the client
-
-In a second terminal, from the repo root:
-
-```bash
+# In a second terminal, run the client
 dotnet run --project src/Spondere.Client
 ```
 
-Open <http://localhost:9191>. The server listens on 9192.
-
 ### First run
 
-1. Open Spondere - <http://localhost:9191>
-2. Create a new endpoint pool & model pool
-3. Create a new endpoint & model entries
-4. Select the model in the Instance config
-5. Open the built-in chat template
-6. Chat
+1. Open Spondere at <http://localhost:9191>
+2. Pair the client & server - copy the code from the server terminal and past it in the UI
+3. Create the first user - register the first user (this becomes the admin user)
+4. Create a new endpoint pool & model pool
+5. Create a new endpoint & model entries
+6. Select the model in the Instance config
+7. Open the built-in chat template
+8. Chat
 
-To build from source see the Docs
+See the Getting Started docs for more.
 
 ---
 
 ## Features
 
-- **Build the harness, not just the prompt** - An agent in Spondere is not a markdown file with a system prompt and some variables. It is a full logical graph. You define the flow, the agentic loops, the decision points. Build an agent that manages its own context with multiple LLMs, a decision model and an embedder working together, or any other architecture you can draw. Every graph is a different agent with wildly different behavior.
-
-
-- **UI that builds itself** - Config inputs UI emerge automatically from the graph. Projections UI - are customizable and can create any chat UI, dashboards, control panels. No UI code to write to get a working tool, and fully customizable when you want to take control.
-
-
-- **Run in Spondere or export** - Agents and automations work naturally inside the platform.
-  Graphs can be exported and imported as simple JSON for sharing, versioning, and agents generation.
-  Deployment is on the Roadmap and any graph, instance or bundle will exports as a single self-contained executable app. The file will carry its own logic, engine runtime, config surface and interface.
-
-
-- **Full-fidelity event stream record** - This is not logging. Other platforms record a summary of what happened. Spondere records everything, every step the engine took, every config change, every piece of content generated and edited, every gate decision. It is the engine's operational data, not a probe into it. Uncompromised and complete down to the detail, it doubles as your audit trail, debug trace and observability into everything with no extra setup.
-
-
-- **Structural hard gates** - [next item in the road map] Safety is not a prompt asking the model to behave. Every resource-touching operation, file access, command execution, tool calls, passes through a single enforcement point that denies by default. Deterministic, not probabilistic. You define what is allowed, the engine enforces it.
-
-
-- **Dockable UI** - Every panel in the workspace is dockable. Arrange the editor into whatever layout fits your workflow.
-
-
-- **Governance for teams and organizations** - [on the road map] Set up guardrails, access rules and budgets for your teams from one place. Define who can do what, where, and at what cost, per user, per team, per agent. IT admins get a real governance layer. Policy is authored centrally and enforced structurally.
-
-
-- **Data-driven execution** - Nodes fire when their inputs are ready, independent nodes run concurrently. No pre-set order, the data drives the walk. Graphs are simple JSON data structures, so agents themselves can read, write and generate new graphs, which means they can self improve over time.
-
-
-- **Any provider, any model** - Works with any OpenAI-compatible endpoint today, local or cloud or mixed. More provider protocols coming, and the architecture is built to add them cleanly.
-
-
-- **Extend with custom nodes** - Build nodes in C# against a clean Apache 2.0 contracts assembly. Your code stays under your license. A language-agnostic node protocol is on the roadmap.
-
-
-- **Triggers** - Chat triggers today. Webhook, cron and more triggers on the way.
+- Agents and automations are built as a graph. they are full logical units and not just a system prompt telling the LLM how to behave.
+- Complete event stream record - every action, gate, and data mutation. It is the substrate every other system in Spondere is built on.
+- Data-driven execution - nodes fire when their inputs are ready, independent nodes run concurrently
+- Graphs are JSON you can export, import and share, and agents can read, write, and validate graphs
+- Works with any OpenAI-compatible endpoint, local or cloud, and is built to add more provider protocols easily
+- Simple C# API for custom nodes, tools, inference providers adapters with an Apache 2.0 contracts assembly so your code stays under your license.
+- Internal triggers exist now, with external triggers like cron and webhooks coming soon
+- Pools for parameters and resources access control 
+- Every agent action passes through a hard gate that denies by default unless you define it as allowed
+- Guardrails, access rules, and budgets per user, team, and agent, with policy authored centrally and enforced structurally
 
 ---
 
@@ -139,36 +104,33 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full project layout and dependenc
 
 ## Roadmap
 
-**Next**
-
-- Gate enforcement: file system access, path restrictions, command control
-- Execution loops (retry, reflection, iteration)
-- Tool calling and MCP support
-- HITL for supervised actions
-
-**Then**
-
-- Engine and UI cleanup, internal reorganization
-
-**After that (options being evaluated)**
-
-- Webhooks, Cron and other external triggers hooked into the existing Trigger System
-- Memory system (persistence across sessions)
-- Governanace: Projects, Workspaces, Users & Auth, more policy & safety controls etc...
-- Custom authored projections UI
-- Projections primitives for live data visualization & controls
-- Standalone builds (self-contained runnable files)
+- Notification system for user feedback - toaster and log pane
+- External triggers
+- More nodes: compression, memory nudge, logical units etc...
+- Memory system
+- Knowlegebase systems
 - Agents Evaluation suite
+- built-in sandboxing (dedicated OS user or internal containers) for agents actions and tools 
+- Projections authoring UI pane & Projections primitives for live data visualization & controls
+- Standalone builds (self-contained runnable files)
 - File viewers - PDF, HTML, Code files, image
+- Governance: Projects, Users management, more policy & safety controls etc...
 - Custom nodes via nodes protocol (language-agnostic node extensibility)
 
 ---
 
 ## Contributing
 
-Not accepting pull requests yet. The architecture is still settling. Once it stabilizes, contributions will be welcome. Star the repo, open issues, and join [GitHub Discussions](https://github.com/nanush-net/spondere/discussions) in the meantime.
+Best way to help ATM is by providing feedback, and opening issues when you find them.
+In addition the current frontend code is the weakest link because I'm not an experienced frontend developer, so if you have any feedback about the frontend code it is highly appreciated if you drop in the [Discord](https://discord.gg/hWQCDSrfHU) and let me know of any advice or feedback you might have.
+
+Not accepting pull requests yet. The architecture is still settling. Once it stabilizes, contributions will be welcome. Star the repo, open issues, and join [Discord](https://discord.gg/hWQCDSrfHU)
 
 ---
+
+## Security
+
+for security issues please do not open an issue and follow the guidelines in the [SECURITY](SECURITY.md) file
 
 ## License
 
