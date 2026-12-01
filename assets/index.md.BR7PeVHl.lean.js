@@ -1,0 +1,1 @@
+import{_ as t,o as a,c as n,a2 as r}from"./chunks/framework.Cfv_SvpA.js";const c=JSON.parse('{"title":"Spondere Manual","description":"","frontmatter":{},"headers":[],"relativePath":"index.md","filePath":"index.md"}'),o={name:"index.md"};function d(i,e,s,l,h,p){return a(),n("div",null,[...e[0]||(e[0]=[r("",7)])])}const m=t(o,[["render",d]]);export{c as __pageData,m as default};
