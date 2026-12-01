@@ -6,7 +6,7 @@
 #   irm https://raw.githubusercontent.com/<org>/<repo>/main/Tooling/deployment/install.ps1 | iex
 #
 # Environment variables:
-#   $env:SPONDERE_REPO = "nanush-net/spondere-private"
+#   $env:SPONDERE_REPO = "nanush-net/spondere"
 #   $env:SPONDERE_VERSION = "0.1.0"
 
 $ErrorActionPreference = "Stop"

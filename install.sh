@@ -7,7 +7,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/<org>/<repo>/main/Tooling/deployment/install.sh | sh
 #
 # Environment variables:
-#   SPONDERE_REPO    - GitHub repo path (default: nanush-net/spondere-private)
+#   SPONDERE_REPO    - GitHub repo path (default: nanush-net/spondere)
 #   SPONDERE_VERSION - Release tag to download (default: latest)
 #   SPONDERE_LOCAL   - Path to a local dist/ directory to install from instead of GitHub
 
