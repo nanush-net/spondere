@@ -100,6 +100,10 @@ internal static class ClientServiceCollectionExtensions
     }
 
     /// <summary>Registers the server-backed entity stores and the entity service.</summary>
+    /// <remarks>
+    /// Local-scope pools live per device under the device root. The server scope is reached over the transport,
+    /// so the client never reads or writes the server's data directory.
+    /// </remarks>
     /// <param name="services">The service collection to add to.</param>
     private static void AddEntityStores(IServiceCollection services)
     {
@@ -523,6 +527,7 @@ internal static class ClientServiceCollectionExtensions
                 sp.GetRequiredService<ClientSettings>().MaxMatchesPerFile,
                 sp.GetRequiredService<ClientSettings>().SearchMatchWindow));
             toolRegistry.Register(new DeleteFileTool());
+            toolRegistry.Register(new ReplaceTextTool(sp.GetRequiredService<ClientSettings>().ReplaceTextMaxFileSizeBytes));
             return toolRegistry;
         });
     }

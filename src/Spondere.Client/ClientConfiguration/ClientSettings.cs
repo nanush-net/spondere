@@ -63,6 +63,13 @@ public sealed class ClientSettings
     /// </remarks>
     public int SearchMatchWindow { get; set; } = 30;
 
+    /// <summary>The maximum file size in bytes the replace_text tool will read and rewrite.</summary>
+    /// <remarks>
+    /// Files above this size are rejected before any read happens. The cap exists because the tool holds
+    /// the file's bytes and its decoded text in memory at once; at this size that peak stays bounded.
+    /// </remarks>
+    public int ReplaceTextMaxFileSizeBytes { get; set; } = 10 * 1024 * 1024;
+
     /// <summary>Whether the read_text_file tool prefixes each output line with its 1-based line number in the file.</summary>
     public bool ReadTextFileIncludeLineNumbers { get; set; } = false;
 

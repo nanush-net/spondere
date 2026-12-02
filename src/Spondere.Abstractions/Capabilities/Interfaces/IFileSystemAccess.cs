@@ -19,12 +19,17 @@ public interface IFileSystemAccess : IToolCapability
         string path, long offset = -1, long length = -1, CancellationToken cancellationToken = default);
 
     /// <summary>Writes content to a file, creating or overwriting it.</summary>
+    /// <remarks>
+    /// The non-append write is atomic: the content goes to a temp file beside the target and is renamed over it, so a
+    /// reader never sees a partial file and a failure leaves the target untouched (reported as a failure result, not
+    /// thrown). The append write is not atomic: it appends in place and propagates I/O errors and cancellation.
+    /// </remarks>
     /// <param name="path">Path of the file to write. The destination directory must exist.</param>
     /// <param name="content">The content to write.</param>
-    /// <param name="append">True appends, creating the file when missing; false creates or overwrites.</param>
+    /// <param name="append">True appends, creating the file when missing; false creates or overwrites atomically.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
-    /// <returns>Succeeded, absent when a touched path does not exist, or denied by policy.</returns>
-    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is signalled.</exception>
+    /// <returns>Succeeded, absent when a touched path does not exist, or denied by policy. For the non-append write, an I/O failure (including cancellation) is a failure result, not an exception.</returns>
+    /// <exception cref="OperationCanceledException">The token was signalled during an append write. Non-append writes report cancellation as a failure result.</exception>
     Task<FSAccessResult> WriteAsync(
         string path, ReadOnlyMemory<byte> content, bool append = false, CancellationToken cancellationToken = default);
 
@@ -46,9 +51,9 @@ public interface IFileSystemAccess : IToolCapability
         CancellationToken cancellationToken = default);
 
     /// <summary>Creates a directory and every missing level above it.</summary>
-    /// <param name="path">Path of the directory to create.</param>
+    /// <param name="path">Path to create.</param>
     /// <param name="cancellationToken">Cancels the creation.</param>
-    /// <returns>Succeeded when the directory exists after the call; absent or denied by policy otherwise.</returns>
+    /// <returns>The outcome.</returns>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is signalled.</exception>
     Task<FSAccessResult> CreateDirectoryAsync(string path, CancellationToken cancellationToken = default);
 
@@ -92,11 +97,11 @@ public interface IFileSystemAccess : IToolCapability
     Task<FileSystemTransferResult> MoveAsync(
         string fromPath, string toPath, bool overwrite = false, CancellationToken cancellationToken = default);
 
-    /// <summary>Copies a file, or a directory flat or recursive.</summary>
-    /// <remarks>Entries denied by the user's policy are skipped and counted; the permitted tree is copied.</remarks>
+    /// <summary>Copies a file or directory flat or recursive.</summary>
+    /// <remarks>Entries denied by the user's policy are skipped and counted; the rest is copied and the operation completes.</remarks>
     /// <param name="fromPath">Path to copy.</param>
     /// <param name="toPath">Destination path. An existing destination file is overwritten.</param>
-    /// <param name="recursive">True copies a directory tree.</param>
+    /// <param name="recursive">True copies the directory and its permitted descendants.</param>
     /// <param name="cancellationToken">Cancels the copy.</param>
     /// <returns>The copy's outcome.</returns>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is signalled.</exception>

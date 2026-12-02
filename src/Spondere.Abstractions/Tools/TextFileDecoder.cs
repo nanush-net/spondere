@@ -13,12 +13,24 @@ public static class TextFileDecoder
 
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
+    private static readonly UTF8Encoding StrictUtf8WithBom = new(encoderShouldEmitUTF8Identifier: true, throwOnInvalidBytes: true);
+
     public static bool TryDecodeTextFile(ReadOnlyMemory<byte> bytes, out string text, out string? error)
+        => TryDecodeTextFile(bytes, out text, out _, out error);
+
+    /// <summary>Decodes the bytes and also reports the encoding to reuse for encode-back.</summary>
+    /// <remarks>
+    /// A UTF-8 BOM yields a BOM-emitting UTF-8 encoding so encode-back writes the BOM again; the decoded text is
+    /// identical either way. Encoding detection itself is unchanged: BOM, then binary sniff, then strict UTF-8,
+    /// then Latin-1 fallback.
+    /// </remarks>
+    public static bool TryDecodeTextFile(ReadOnlyMemory<byte> bytes, out string text, out Encoding encoding, out string? error)
     {
         ReadOnlySpan<byte> span = bytes.Span;
 
         if (TryReadBomEncoding(span, out Encoding? bomEncoding, out int bomLength))
         {
+            encoding = bomEncoding == StrictUtf8 ? StrictUtf8WithBom : bomEncoding!;
             text = bomEncoding!.GetString(span[bomLength..]);
             error = null;
             return true;
@@ -28,11 +40,13 @@ public static class TextFileDecoder
         if (IsBinaryContent(sample))
         {
             text = string.Empty;
+            encoding = StrictUtf8;
             error = "file looks like binary content, not text";
             return false;
         }
 
-        text = DetectTextEncoding(span).GetString(span);
+        encoding = DetectTextEncoding(span);
+        text = encoding.GetString(span);
         error = null;
         return true;
     }
