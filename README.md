@@ -3,7 +3,7 @@
 ![License: AGPL-3.0](https://img.shields.io/badge/engine-AGPL--3.0-blue)
 ![License: Apache-2.0](https://img.shields.io/badge/plugins-Apache--2.0-green)
 
-**Spondere** is an open-source unified platform for building, using, and managing AI agents and automations from a single tool.
+**Spondere** is an open-source unified platform for building, using, and managing AI agents, it is built as an event-sourced system where every action passes through deterministic policy enforcement.
 
 ![Spondere](docs/images/readme-image.png)
 
@@ -43,6 +43,8 @@ Spondere is open source because AI tools are becoming fundamental infrastructure
 ## Getting Started
 
 ### Install the released version
+
+[Releases](https://github.com/nanush-net/spondere/releases)
 
 Linux and macOS:
 
@@ -93,15 +95,15 @@ dotnet run --project src/Spondere.Client
 
 ### First run
 
-1. Open Spondere at <http://localhost:9191>
-2. Pair the client & server - copy the code from the server terminal and past it in the UI
+1. Open Spondere at <http://localhost:9191> or <http://localhost:10091> if you are running from source.
+2. Pair the client & server - copy the code from the server terminal and paste it in the UI
 3. Create the first user - register the first user (this becomes the admin user)
 4. Click the Pool icon in the left side bar
 5. Create a new endpoint pool & model pool
 6. Create a new endpoint & model entries
 7. Select the model in the Instance config
 8. Open the built-in agent template
-9. Chat
+9. Start working
 
 ## Docs
 
@@ -141,7 +143,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full project layout and dependenc
 - External triggers
 - More nodes: compression, memory nudge, logical units etc...
 - Memory system
-- Knowlegebase systems
+- Knowledge base systems
 - Agents Evaluation suite
 - built-in sandboxing (dedicated OS user or internal containers) for agents actions and tools 
 - Projections authoring UI pane & Projections primitives for live data visualization & controls
