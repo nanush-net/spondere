@@ -88,9 +88,9 @@ public sealed class ProjectionService
             {
                 if (entry.Engines.TryGetValue(projectionId, out ProjectionEngine? existing))
                 {
-                    _logger.LogWarning(
-                        "Projection {ProjectionId} for stream {EventStreamId} is already active, re-emitting state",
-                        projectionId, eventStreamId);
+                    //_logger.LogWarning(
+                    //    "Projection {ProjectionId} for stream {EventStreamId} is already active, re-emitting state",
+                    //    projectionId, eventStreamId);
 
                     StateChanged?.Invoke(eventStreamId, projectionId, existing.GetSnapshot(), ProjectionChange.Full);
 

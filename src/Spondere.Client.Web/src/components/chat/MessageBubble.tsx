@@ -35,7 +35,7 @@ export function MessageBubble({ item, kind }: MessageBubbleProps) {
   return (
     <div className="chat-message-bubble">
       {label && <span className="chat-message-label">{label}</span>}
-      <MarkdownContent text={text} />
+      <MarkdownContent text={text} streaming={isStreaming} />
       {isStreaming && <span className="chat-streaming-cursor" />}
     </div>
   );

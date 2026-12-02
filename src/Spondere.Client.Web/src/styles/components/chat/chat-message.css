@@ -95,26 +95,25 @@
 }
 
 /* -----------------------------------------------------------------------
-   Streaming indicator - pulsing dot at the end of a growing message
+   Streaming indicator - blinking caret at the end of a growing message
    ----------------------------------------------------------------------- */
 
 .chat-streaming-cursor {
   display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-left: 4px;
-  border-radius: var(--radius-pill);
+  width: 0.325em;
+  height: 1.1em;
+  margin-left: 2px;
   background: var(--color-primary);
-  vertical-align: middle;
-  animation: chat-pulse 1.2s ease-in-out infinite;
+  vertical-align: -0.15em;
+  animation: chat-caret-blink 1.1s steps(1) infinite;
 }
 
-@keyframes chat-pulse {
+@keyframes chat-caret-blink {
   0%,
   100% {
-    opacity: 0.25;
+    opacity: 1;
   }
   50% {
-    opacity: 1;
+    opacity: 0;
   }
 }

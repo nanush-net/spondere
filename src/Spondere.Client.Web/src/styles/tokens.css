@@ -56,15 +56,16 @@
      ----------------------------------------------------------------------- */
   --color-success: var(--color-primary);           /* alias: primary */
   --color-warning: #C78021;
+  --color-warning-wash: rgb(199 135 33 / 0.4);
   --color-danger: #E5534B;
   --color-danger-wash: rgba(229, 83, 75, 0.3);    /* #24E5534B */
 
   /* -----------------------------------------------------------------------
      Color - Text
      ----------------------------------------------------------------------- */
-  --color-text: rgb(255 255 255 / 0.85);
-  --color-text-muted: rgba(255, 255, 255, 0.72);   /* #B8FFFFFF */
-  --color-text-subtle: rgba(255, 255, 255, 0.55);  /* #8CFFFFFF */
+  --color-text: rgb(217 217 217 / 0.85);
+  --color-text-muted: rgb(204 204 204 / 0.7);   /* #B8FFFFFF */
+  --color-text-subtle: rgb(204 204 204 / 0.55);  /* #8CFFFFFF */
   --color-selection: rgba(157, 189, 74, 0.24);     /* #3D9DBD4A */
 
   /* -----------------------------------------------------------------------
@@ -112,6 +113,16 @@
   --font-size-badge: 10px;
   --font-size-badge-compact: 8px;
   --font-size-badge-status: 11px;
+
+    /* -----------------------------------------------------------------------
+     Font sizes for chat & markdown
+     ----------------------------------------------------------------------- */
+    --font-size-h1: 48px;
+    --font-size-h2: 36px;
+    --font-size-h3: 26px;
+    --font-size-h4: 24px;
+    --font-size-h5: 24px;
+    --font-size-h6: 24px;
 
   /* -----------------------------------------------------------------------
      Letter spacing

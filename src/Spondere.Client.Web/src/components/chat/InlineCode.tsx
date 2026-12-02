@@ -11,11 +11,8 @@ import { copyText } from "../../lib/clipboard";
 
 type InlineCodeProps = ComponentProps<"code"> & ExtraProps;
 
-// Renders one markdown <code>. Inline spans copy their text on click; fenced
-// blocks keep the plain look. A fenced block arrives here as the <code> inside
-// a <pre>: it carries a `language-*` class when the fence names a language, and
-// its text always ends in a newline (mdast-util-to-hast appends one). Inline
-// code has neither, so "no class and no trailing newline" separates them.
+// Renders an inline markdown <code> chip: click copies the text. Fenced
+// blocks are routed to CodeBlock before they reach this component.
 export function InlineCode({
   children,
   className,
@@ -23,21 +20,12 @@ export function InlineCode({
   const [copied, setCopied] = useState(false);
   const copyTimer = useRef<number | null>(null);
 
-  // Clear the pending "copied" reset on unmount. Above the isBlock early
-  // return - hooks cannot run conditionally.
+  // Clear the pending "copied" reset on unmount.
   useEffect(() => {
     return () => {
       if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
     };
   }, []);
-
-  const isBlock =
-    /language-/.test(className ?? "") ||
-    (typeof children === "string" && children.endsWith("\n"));
-
-  if (isBlock) {
-    return <code className={className}>{children}</code>;
-  }
 
   const text = typeof children === "string" ? children : String(children ?? "");
 
