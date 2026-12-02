@@ -143,7 +143,7 @@ internal sealed class McpTokenDelegatingHandler : DelegatingHandler
             string? tokenEndpoint = ReadString(root, "tokenEndpoint");
             string? clientId = ReadString(root, "clientId");
             string? clientSecret = ReadString(root, "clientSecret");
-            if (tokenEndpoint is null || clientId is null || clientSecret is null)
+            if (tokenEndpoint is null || clientId is null)
             {
                 return null;
             }
@@ -170,8 +170,13 @@ internal sealed class McpTokenDelegatingHandler : DelegatingHandler
             ["grant_type"] = "refresh_token",
             ["refresh_token"] = current.RefreshToken ?? string.Empty,
             ["client_id"] = current.ClientId,
-            ["client_secret"] = current.ClientSecret,
         };
+
+        // A public client (no secret issued) refreshes without a client_secret.
+        if (!string.IsNullOrEmpty(current.ClientSecret))
+        {
+            parameters["client_secret"] = current.ClientSecret;
+        }
 
         if (!string.IsNullOrWhiteSpace(current.ResourceUrl))
         {
@@ -302,7 +307,7 @@ internal sealed class McpTokenDelegatingHandler : DelegatingHandler
     /// <param name="ExpiresAt">The instant the access token expires.</param>
     /// <param name="TokenEndpoint">The provider's token endpoint used for refresh.</param>
     /// <param name="ClientId">The OAuth client id.</param>
-    /// <param name="ClientSecret">The OAuth client secret.</param>
+    /// <param name="ClientSecret">The OAuth client secret, or null for a public client.</param>
     /// <param name="ResourceUrl">The RFC 8707 resource indicator for the protected resource, sent on refresh when present.</param>
-    internal sealed record TokenSet(string AccessToken, string? RefreshToken, DateTimeOffset ExpiresAt, string TokenEndpoint, string ClientId, string ClientSecret, string? ResourceUrl = null);
+    internal sealed record TokenSet(string AccessToken, string? RefreshToken, DateTimeOffset ExpiresAt, string TokenEndpoint, string ClientId, string? ClientSecret, string? ResourceUrl = null);
 }

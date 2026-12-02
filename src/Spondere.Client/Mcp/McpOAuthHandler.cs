@@ -14,6 +14,7 @@ namespace Spondere.Client.Mcp;
 /// <remarks>
 /// Reads the per-server provider configuration (endpoints, client id, client secret, scopes) from
 /// <see cref="AuthenticationProperties.Items"/> at challenge and token-exchange time, so one handler serves every MCP server.
+/// A missing client secret means the server issued a public client; the exchange then relies on PKCE alone.
 /// </remarks>
 internal sealed class McpOAuthHandler : OAuthHandler<McpOAuthOptions>
 {
@@ -83,24 +84,30 @@ internal sealed class McpOAuthHandler : OAuthHandler<McpOAuthOptions>
     /// <summary>Exchanges an authorization code for tokens at the provider's token endpoint.</summary>
     /// <param name="context">The code exchange context carrying the code, redirect URI, and the properties with the token endpoint and client credentials.</param>
     /// <returns>The token response from the provider.</returns>
-    /// <remarks>Reads <c>tokenEndpoint</c>, <c>clientId</c>, and <c>clientSecret</c> from <c>context.Properties.Items</c> and POSTs the code exchange there.</remarks>
+    /// <remarks>Reads <c>tokenEndpoint</c> and <c>clientId</c> from <c>context.Properties.Items</c> and POSTs the code exchange there. <c>clientSecret</c> is sent only when present; a public client authenticates with the PKCE code verifier alone.</remarks>
     protected override async Task<OAuthTokenResponse> ExchangeCodeAsync(OAuthCodeExchangeContext context)
     {
         string tokenEndpoint = context.Properties.Items["tokenEndpoint"]
             ?? throw new InvalidOperationException("The MCP OAuth code exchange requires a 'tokenEndpoint' item in the authentication properties.");
         string clientId = context.Properties.Items["clientId"]
             ?? throw new InvalidOperationException("The MCP OAuth code exchange requires a 'clientId' item in the authentication properties.");
-        string clientSecret = context.Properties.Items["clientSecret"]
-            ?? throw new InvalidOperationException("The MCP OAuth code exchange requires a 'clientSecret' item in the authentication properties.");
+        string? clientSecret = context.Properties.Items.TryGetValue("clientSecret", out string? secret)
+            && !string.IsNullOrWhiteSpace(secret)
+                ? secret
+                : null;
 
         Dictionary<string, string> parameters = new()
         {
             ["client_id"] = clientId,
             ["redirect_uri"] = context.RedirectUri,
-            ["client_secret"] = clientSecret,
             ["code"] = context.Code,
             ["grant_type"] = "authorization_code",
         };
+
+        if (clientSecret is not null)
+        {
+            parameters["client_secret"] = clientSecret;
+        }
 
         if (context.Properties.Items.TryGetValue(OAuthConstants.CodeVerifierKey, out string? codeVerifier)
             && !string.IsNullOrEmpty(codeVerifier))

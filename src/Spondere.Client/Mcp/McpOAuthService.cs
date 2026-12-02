@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -96,7 +97,7 @@ internal sealed class McpOAuthService
     /// <param name="serverId">The id of the MCP server to authorize.</param>
     /// <param name="httpContext">The HTTP context the challenge is issued on.</param>
     /// <param name="ct">Cancels the discovery and challenge.</param>
-    /// <remarks>Discovers the provider's endpoints via the server's protected-resource metadata, persists them, then challenges with the MCP OAuth scheme.</remarks>
+    /// <remarks>Discovers the provider's endpoints via the server's protected-resource metadata, persists them, then challenges with the MCP OAuth scheme. When no client id is stored, registers dynamically via the authorization server's registration endpoint when one is advertised.</remarks>
     public async Task TriggerAuthAsync(string serverId, HttpContext httpContext, CancellationToken ct)
     {
         string key = SecretKeyFor(serverId);
@@ -120,11 +121,6 @@ internal sealed class McpOAuthService
             {
                 _logger.LogWarning(ex, "The stored MCP credential entry for key {SecretKey} is not valid JSON", key);
             }
-        }
-
-        if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
-        {
-            throw new InvalidOperationException($"No OAuth credentials stored for MCP server {serverId}.");
         }
 
         McpServerDefinition? server = await _serverStore.ReadAsync(serverId, ct).ConfigureAwait(false);
@@ -261,7 +257,10 @@ internal sealed class McpOAuthService
             throw new InvalidOperationException("The authorization server metadata is missing the required issuer field.");
         }
 
-        string issuerValue = issuerElement.GetString()!;
+        // Trailing slashes are not significant here - the authorization server URI
+        // is trimmed above, and providers such as Tavily publish the issuer with a
+        // trailing slash.
+        string issuerValue = issuerElement.GetString()!.TrimEnd('/');
         if (!string.Equals(issuerValue, authServerUri, StringComparison.Ordinal))
         {
             throw new InvalidOperationException(
@@ -291,6 +290,43 @@ internal sealed class McpOAuthService
             ? SplitScopes(wwwAuthenticateScope)
             : prmScopes;
 
+        // If no client id is stored, try dynamic client registration. The
+        // authorization server decides whether to issue a confidential client
+        // (with a secret) or a public client (PKCE only, no secret).
+        if (string.IsNullOrWhiteSpace(clientId))
+        {
+            if (!asRoot.TryGetProperty("registration_endpoint", out JsonElement regEndpointElement)
+                || regEndpointElement.ValueKind != JsonValueKind.String
+                || string.IsNullOrWhiteSpace(regEndpointElement.GetString()))
+            {
+                throw new InvalidOperationException(
+                    $"No OAuth client id stored for MCP server {serverId}, and the authorization server does not support dynamic client registration.");
+            }
+
+            string registrationEndpoint = regEndpointElement.GetString()!;
+            string redirectUri = $"{httpContext.Request.Scheme}://{httpContext.Request.Host}/signin-mcp";
+
+            DcrClientCredentials dcrCredentials = await RegisterClientAsync(registrationEndpoint, redirectUri, ct).ConfigureAwait(false);
+            clientId = dcrCredentials.ClientId;
+            clientSecret = dcrCredentials.ClientSecret;
+
+            entry["clientId"] = clientId;
+            if (clientSecret is not null)
+            {
+                entry["clientSecret"] = clientSecret;
+                if (dcrCredentials.ClientSecretExpiresAt is not null)
+                {
+                    entry["clientSecretExpiresAt"] = dcrCredentials.ClientSecretExpiresAt;
+                }
+            }
+            else
+            {
+                // The server issued a public client - drop any stale secret material.
+                entry.Remove("clientSecret");
+                entry.Remove("clientSecretExpiresAt");
+            }
+        }
+
         entry["tokenEndpoint"] = tokenEndpoint;
         entry["authorizationEndpoint"] = authorizationEndpoint;
         entry["resourceUrl"] = serverUrl;
@@ -304,7 +340,10 @@ internal sealed class McpOAuthService
         };
         properties.Items["serverId"] = serverId;
         properties.Items["clientId"] = clientId;
-        properties.Items["clientSecret"] = clientSecret;
+        if (clientSecret is not null)
+        {
+            properties.Items["clientSecret"] = clientSecret;
+        }
         properties.Items["authEndpoint"] = authorizationEndpoint;
         properties.Items["tokenEndpoint"] = tokenEndpoint;
         properties.Items["scopes"] = string.Join(" ", scopes);
@@ -468,6 +507,57 @@ internal sealed class McpOAuthService
         }
     }
 
+    /// <summary>Registers this client dynamically with the authorization server (RFC 7591) and returns the issued credentials.</summary>
+    /// <param name="registrationEndpoint">The registration endpoint advertised in the authorization server metadata.</param>
+    /// <param name="redirectUri">The redirect URI to register for the authorization code flow.</param>
+    /// <param name="ct">Cancels the registration request.</param>
+    /// <returns>The issued client credentials. The secret is null for public clients, which authenticate with PKCE alone.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when registration fails or the response is missing the client id.</exception>
+    private async Task<DcrClientCredentials> RegisterClientAsync(
+        string registrationEndpoint,
+        string redirectUri,
+        CancellationToken ct)
+    {
+        EnsureSecureEndpoint(registrationEndpoint, "dynamic client registration endpoint");
+
+        string requestBody = new JsonObject
+        {
+            ["redirect_uris"] = new JsonArray(redirectUri),
+            ["client_name"] = "Spondere",
+            ["grant_types"] = new JsonArray("authorization_code", "refresh_token"),
+            ["response_types"] = new JsonArray("code"),
+            ["token_endpoint_auth_method"] = "client_secret_post",
+        }.ToJsonString();
+
+        using JsonDocument response = await PostJsonAsync(registrationEndpoint, requestBody, ct).ConfigureAwait(false);
+        JsonElement root = response.RootElement;
+
+        string? clientId = root.TryGetProperty("client_id", out JsonElement clientIdElement)
+            && clientIdElement.ValueKind == JsonValueKind.String
+            ? clientIdElement.GetString()
+            : null;
+        if (string.IsNullOrWhiteSpace(clientId))
+        {
+            throw new InvalidOperationException("Registration response missing client_id.");
+        }
+
+        // A missing client_secret is not an error: the server may issue a public
+        // client, in which case the flow proceeds with PKCE alone.
+        string? clientSecret = root.TryGetProperty("client_secret", out JsonElement clientSecretElement)
+            && clientSecretElement.ValueKind == JsonValueKind.String
+            && !string.IsNullOrEmpty(clientSecretElement.GetString())
+            ? clientSecretElement.GetString()
+            : null;
+
+        long? clientSecretExpiresAt = root.TryGetProperty("client_secret_expires_at", out JsonElement expiresElement)
+            && expiresElement.ValueKind == JsonValueKind.Number
+            && expiresElement.TryGetInt64(out long parsedExpiresAt)
+                ? parsedExpiresAt
+                : null;
+
+        return new DcrClientCredentials(clientId, clientSecret, clientSecretExpiresAt);
+    }
+
     private async Task<JsonDocument> ReadJsonAsync(string url, CancellationToken ct)
     {
         using HttpResponseMessage response = await _metadataClient.GetAsync(url, ct).ConfigureAwait(false);
@@ -475,7 +565,47 @@ internal sealed class McpOAuthService
         string content = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         return JsonDocument.Parse(content);
     }
+
+    private async Task<JsonDocument> PostJsonAsync(string url, string jsonBody, CancellationToken ct)
+    {
+        using StringContent content = new(jsonBody, Encoding.UTF8, "application/json");
+        using HttpResponseMessage response = await _metadataClient.PostAsync(url, content, ct).ConfigureAwait(false);
+        string responseBody = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            // Try to parse RFC 7591 error response
+            string errorDetail = responseBody;
+            try
+            {
+                using JsonDocument errorDoc = JsonDocument.Parse(responseBody);
+                if (errorDoc.RootElement.TryGetProperty("error", out JsonElement errorElement))
+                {
+                    string? error = errorElement.GetString();
+                    string? description = errorDoc.RootElement.TryGetProperty("error_description", out JsonElement descElement)
+                        ? descElement.GetString()
+                        : null;
+                    errorDetail = description is not null ? $"{error}: {description}" : error ?? responseBody;
+                }
+            }
+            catch (JsonException) { /* Not JSON, use raw body */ }
+
+            throw new InvalidOperationException(
+                $"Dynamic client registration failed with status {(int)response.StatusCode}: {errorDetail}");
+        }
+
+        return JsonDocument.Parse(responseBody);
+    }
 }
+
+/// <summary>The credentials issued by a dynamic client registration (RFC 7591).</summary>
+/// <param name="ClientId">The issued client id.</param>
+/// <param name="ClientSecret">The issued client secret, or null when the server issues a public client (PKCE only).</param>
+/// <param name="ClientSecretExpiresAt">The client secret expiry as a Unix timestamp in seconds, or null when not issued. 0 means never expires.</param>
+internal sealed record DcrClientCredentials(
+    string ClientId,
+    string? ClientSecret,
+    long? ClientSecretExpiresAt);
 
 /// <summary>The authorization status of an MCP server, with credential presence.</summary>
 /// <param name="Status">Whether the server holds usable tokens.</param>

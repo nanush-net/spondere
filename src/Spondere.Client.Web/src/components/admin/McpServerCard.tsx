@@ -341,16 +341,14 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
                       {revokeAuth.isPending ? "Revoking…" : "Revoke"}
                     </Button>
                   )}
-                  {authStatus.hasClientId && authStatus.hasClientSecret && (
-                    <Button
-                      variant={authStatus.status === "Authorized" ? "ghost" : "solid"}
-                      tone="primary"
-                      size="s"
-                      onClick={() => window.open(`/auth/mcp/login?serverId=${encodeURIComponent(server.id)}`, "_blank")}
-                    >
-                      {authStatus.status === "Authorized" ? "Re-authorize" : "Authorize"}
-                    </Button>
-                  )}
+                  <Button
+                    variant={authStatus.status === "Authorized" ? "ghost" : "solid"}
+                    tone="primary"
+                    size="s"
+                    onClick={() => window.open(`/auth/mcp/login?serverId=${encodeURIComponent(server.id)}`, "_blank")}
+                  >
+                    {authStatus.status === "Authorized" ? "Re-authorize" : "Authorize"}
+                  </Button>
                 </>
               ) : authStatusError ? (
                 <>
