@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Projections;
@@ -329,7 +330,7 @@ internal static class ConfigSurfaceExtractor
     private static JsonElement? ResolveNodeDefault(IReadOnlyDictionary<string, object?>? values, string name)
     {
         if (values is not null && values.TryGetValue(name, out object? value))
-            return JsonSerializer.SerializeToElement(value);
+            return JsonSerializer.SerializeToElement(value, SpondereJson.Options);
 
         return null;
     }
@@ -343,7 +344,7 @@ internal static class ConfigSurfaceExtractor
         if (value is null)
             return null;
 
-        return JsonSerializer.SerializeToElement(value);
+        return JsonSerializer.SerializeToElement(value, SpondereJson.Options);
     }
 
     /// <summary>Reads the graph author's default for an input.</summary>

@@ -22,7 +22,11 @@ public sealed record FilePathRef : IGraphType, IPoolReference
             ClrType = typeof(FilePathRef),
             DisplayName = "File Paths",
             SupportsPool = true,
-            SupportsEmbedded = false
+            SupportsEmbedded = true,
+            Fields =
+            [
+                new EmbeddedField {Name = nameof(Path), Widget = Widget.TextBox }
+            ]
         };
 
     /// <summary>Formats the reference as its qualified entry id.</summary>

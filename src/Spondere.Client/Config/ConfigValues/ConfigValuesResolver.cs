@@ -1,5 +1,5 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Types;
 using Spondere.Client.Services.Pools;
 using Spondere.Core.Config;
@@ -88,12 +88,6 @@ internal sealed class ConfigValuesResolver
         return new ConfigValuesResult(new ConfigValues(resolved), issues);
     }
 
-    private static readonly JsonSerializerOptions s_wireOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-        Converters = { new JsonStringEnumConverter() }
-    };
-
     /// <summary>Deserializes a profile entry's stored value to the input's graph type.</summary>
     /// <remarks>
     /// A profile entry stores JSON. This turns it into an instance of the input's CLR type, which for a pool
@@ -110,7 +104,7 @@ internal sealed class ConfigValuesResolver
         {
             return element.ValueKind == JsonValueKind.Null
                 ? null
-                : JsonSerializer.Deserialize(element.GetRawText(), inputType, s_wireOptions);
+                : JsonSerializer.Deserialize(element.GetRawText(), inputType, SpondereJson.Options);
         }
 
         return storedValue;
@@ -144,7 +138,7 @@ internal sealed class ConfigValuesResolver
     {
         if (input.GraphDefaultValue is JsonElement fixedValue)
         {
-            object value = JsonSerializer.Deserialize(fixedValue, input.GraphTypeDefinition.ClrType, s_wireOptions)!;
+            object value = JsonSerializer.Deserialize(fixedValue, input.GraphTypeDefinition.ClrType, SpondereJson.Options)!;
             resolved[input.Key] = value;
             return;
         }
@@ -171,14 +165,14 @@ internal sealed class ConfigValuesResolver
     {
         if (input.GraphDefaultValue is JsonElement graphDefault)
         {
-            object value = JsonSerializer.Deserialize(graphDefault, input.GraphTypeDefinition.ClrType, s_wireOptions)!;
+            object value = JsonSerializer.Deserialize(graphDefault, input.GraphTypeDefinition.ClrType, SpondereJson.Options)!;
             resolved[input.Key] = value;
             return;
         }
 
         if (input.NodeDefaultValue is JsonElement nodeDefault)
         {
-            object value = JsonSerializer.Deserialize(nodeDefault, input.GraphTypeDefinition.ClrType, s_wireOptions)!;
+            object value = JsonSerializer.Deserialize(nodeDefault, input.GraphTypeDefinition.ClrType, SpondereJson.Options)!;
             resolved[input.Key] = value;
             return;
         }
