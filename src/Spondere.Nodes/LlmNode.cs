@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using Spondere.Abstractions.Capabilities;
 using Spondere.Abstractions.Capabilities.Interfaces;
@@ -81,7 +80,6 @@ public sealed class LlmNode : INode
             SemanticEventTypes.InferenceStarted,
             new { model = request.Model.ToString() },
             null,
-            null,
             cancellationToken);
 
         // Inference with streaming
@@ -109,10 +107,10 @@ public sealed class LlmNode : INode
             switch (part.Kind)
             {
                 case InferencePartKind.Content :
-                    await EmitContentPartEvent(SemanticEventTypes.InferenceContent, context, ((ContentPart)part).Text!, llmModel, cancellationToken);
+                    await EmitContentPartEvent(SemanticEventTypes.InferenceContent, context, ((InferenceContentPart)part).Entry.Text!, llmModel, cancellationToken);
                     break;
                 case InferencePartKind.Reasoning :
-                    await EmitContentPartEvent(SemanticEventTypes.ThinkingContent, context, ((ContentPart)part).Text!, llmModel, cancellationToken);
+                    await EmitContentPartEvent(SemanticEventTypes.ThinkingContent, context, ((InferenceContentPart)part).Entry.Text!, llmModel, cancellationToken);
                     break;
                 case InferencePartKind.ToolCall :
                     await EmitToolCallEvent(context, (ToolCall)part, llmModel, cancellationToken);
@@ -131,7 +129,6 @@ public sealed class LlmNode : INode
                 [EventDataFields.CachedInputTokens] = result.Usage?.CachedInputTokens,
             },
             null,
-            null,
             cancellationToken);
 
         return NodeResult.SetOutputPort(InferenceResult, result).Complete();
@@ -139,22 +136,21 @@ public sealed class LlmNode : INode
 
     private static async Task EmitContentPartEvent(string semanticEvent, INodeContext context, string content, string model, CancellationToken cancellationToken)
     {
-        var (contentBytes, contentRef) = NodeUtils.GetContentBytesAndRef(content);
+        ContentEntry entry = ContentEntry.FromText(content);
         await context.EventEmitter.EmitAsync(
             semanticEvent,
             new Dictionary<string, object?>
             {
                 ["model"] = model,
             },
-            contentRef,
-            contentBytes,
+            [entry],
             cancellationToken);
     }
 
     private static async Task EmitToolCallEvent(INodeContext context, ToolCall toolCall, string model, CancellationToken cancellationToken)
     {
         string content = JsonSerializer.Serialize(toolCall, SpondereJson.Options);
-        var (contentBytes, contentRef) = NodeUtils.GetContentBytesAndRef(content);
+        ContentEntry entry = ContentEntry.FromText(content);
 
         await context.EventEmitter.EmitAsync(
             SemanticEventTypes.ToolCallRequested,
@@ -164,8 +160,7 @@ public sealed class LlmNode : INode
                 [EventDataFields.ToolCallId] = toolCall.Id,
                 [EventDataFields.ToolName] = toolCall.Name,
             },
-            contentRef,
-            contentBytes,
+            [entry],
             cancellationToken);
     }
 
@@ -196,13 +191,12 @@ public sealed class LlmNode : INode
     /// <param name="text">Channel text. Must be non-empty.</param>
     private static async Task EmitPartialAsync(INodeContext context, string eventType, string text)
     {
-        var (bytes, contentRef) = NodeUtils.GetContentBytesAndRef(text);
+        ContentEntry entry = ContentEntry.FromText(text);
 
         await context.EventEmitter.EmitAsync(
             eventType,
             new Dictionary<string, object?>(),
-            contentRef,
-            bytes,
+            [entry],
             CancellationToken.None);
     }
 }

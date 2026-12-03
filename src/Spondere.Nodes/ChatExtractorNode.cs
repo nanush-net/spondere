@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Spondere.Abstractions.Capabilities;
 using Spondere.Abstractions.Capabilities.Interfaces;
+using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Nodes;
@@ -127,15 +128,26 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
 
             foreach (EventEnvelope envelope in group.OrderBy(e => e.Seq ?? 0))
             {
-                if (!TryGetContentRef(envelope, out string contentRef))
+                if (!TryGetContentInfos(envelope, out IReadOnlyList<ContentInfo> infos))
                     continue;
 
-                ReadOnlyMemory<byte>? content = await access.GetContentAsync(contentRef, cancellationToken);
-                if (content is null)
-                    return NodeResult.Fail(
-                        $"Content '{contentRef}' not found; the Event Stream references a dangling content_ref.");
+                List<InferenceContentPart> parts = new(infos.Count);
+                string? text = null;
 
-                LlmContextItem? item = MapItem(envelope, contentRef, content.Value);
+                foreach (ContentInfo info in infos)
+                {
+                    ReadOnlyMemory<byte>? content = await access.GetContentAsync(info.ContentRef, cancellationToken);
+                    if (content is null)
+                        return NodeResult.Fail(
+                            $"Content '{info.ContentRef}' not found; the Event Stream references a content entry that is not in the store.");
+
+                    InferenceContentPart part = ToPart(info, content.Value);
+                    if (text is null && part.Entry.Text is { } partText)
+                        text = partText;
+                    parts.Add(part);
+                }
+
+                LlmContextItem? item = MapItem(envelope, parts, text);
                 if (item is not null)
                     items.Add(item);
             }
@@ -154,36 +166,43 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
         return NodeResult.SetOutputPort(Context, new LlmContext { Runs = runs }).Complete();
     }
 
+    /// <summary>Resolves one content entry's bytes to an inference content part.</summary>
+    /// <remarks>Text entries decode the bytes as UTF-8 text; binary entries carry the bytes as-is with the entry's media type and file format.</remarks>
+    /// <param name="info">The content entry's identity and type metadata, as recorded on the envelope.</param>
+    /// <param name="bytes">The resolved content bytes.</param>
+    /// <returns>The content part for the entry.</returns>
+    private static InferenceContentPart ToPart(ContentInfo info, ReadOnlyMemory<byte> bytes) =>
+        new()
+        {
+            Kind = InferencePartKind.Content,
+            Entry = info.MediaType == MediaType.Text
+                ? new ContentEntry { ContentInfo = info, Text = Encoding.UTF8.GetString(bytes.Span) }
+                : new ContentEntry { ContentInfo = info, Bytes = bytes }
+        };
+
     /// <summary>Maps one content-bearing event to a context item.</summary>
     /// <remarks>
-    /// Every chat item type is text. A binary item type, from a future extractor, resolves to the content
-    /// part's bytes and media type instead of text; no binary content producer exists yet.
-    /// Tool call and tool result items carry their structured fields (id, name, arguments) in the item's
-    /// <see cref="LlmContextItem.Properties"/> bag, read from the event's payload and content, so an adapter
-    /// can rebuild the provider's tool-call shape.
+    /// Each content entry on the event becomes one content part; text entries carry decoded text and binary
+    /// entries carry bytes with their media type and file format. Tool call and tool result items carry their
+    /// structured fields (id, name, arguments) in the item's
+    /// <see cref="LlmContextItem.Properties"/> bag, read from the event's payload and the first text part, so an
+    /// adapter can rebuild the provider's tool-call shape.
     /// </remarks>
     /// <param name="envelope">The event to map.</param>
-    /// <param name="contentRef">The content reference the payload was resolved from.</param>
-    /// <param name="content">The resolved content bytes, decoded as UTF-8 text.</param>
+    /// <param name="parts">The resolved content parts, in the envelope's content order.</param>
+    /// <param name="text">The first text part's text, or null when the event carries no text part.</param>
     /// <returns>The context item, or null when the event contributes nothing to the context window.</returns>
-    private LlmContextItem? MapItem(EventEnvelope envelope, string contentRef, ReadOnlyMemory<byte> content)
+    private LlmContextItem? MapItem(EventEnvelope envelope, IReadOnlyList<InferenceContentPart> parts, string? text)
     {
         string? itemType = ItemTypeFor(envelope);
         if (itemType is null)
             return null;
 
-        string text = Encoding.UTF8.GetString(content.Span);
-
         return new LlmContextItem
         {
             Type = itemType,
             Seq = (int)(envelope.Seq ?? 0),
-            Content = [new ContentPart
-            {
-                Type = ContentPartType.Text,
-                Text = text,
-                ContentRef = contentRef
-            }],
+            Content = parts,
             LoopIteration = envelope.LoopContext.GetLoopIteration(),
             Properties = ToolProperties(envelope, itemType, text)
         };
@@ -197,9 +216,9 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
     /// </remarks>
     /// <param name="envelope">The event to read.</param>
     /// <param name="itemType">The mapped item type.</param>
-    /// <param name="text">The event's content decoded as UTF-8 text.</param>
+    /// <param name="text">The event's first text part, or null when the event carries no text part.</param>
     /// <returns>The properties bag for a tool item, or null for any other item type.</returns>
-    private static IReadOnlyDictionary<string, object?>? ToolProperties(EventEnvelope envelope, string itemType, string text)
+    private static IReadOnlyDictionary<string, object?>? ToolProperties(EventEnvelope envelope, string itemType, string? text)
     {
         if (itemType != LlmContextItemTypes.ToolCall && itemType != LlmContextItemTypes.ToolResult)
             return null;
@@ -214,7 +233,7 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
         if (name is not null)
             properties["tool_name"] = name;
 
-        if (itemType == LlmContextItemTypes.ToolCall)
+        if (itemType == LlmContextItemTypes.ToolCall && text is not null)
         {
             string? arguments = ReadToolCallArguments(text);
             if (arguments is not null)

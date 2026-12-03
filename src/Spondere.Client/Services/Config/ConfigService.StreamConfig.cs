@@ -49,7 +49,7 @@ public sealed partial class ConfigService // Stream Config
                 [EDF.NewValue] = newValue,
                 [EDF.Source] = source?.ToString()
             },
-            contentRef: null);
+            contentInfos: null);
 
         await _busRegistry.GetOrCreate(eventStreamId).AppendAsync(envelope, cancellationToken);
         _logger.LogInformation("Applied config override {ConfigKey} to stream {EventStreamId}", configKey, eventStreamId);

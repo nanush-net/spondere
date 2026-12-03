@@ -44,7 +44,7 @@ internal sealed class ToolExecutionService : IToolExecution
         if (gateResult.Outcome == GateOutcome.EndRun)
             return ToolCallGateResult.EndRun();
         if (gateResult.Outcome == GateOutcome.Deny)
-            return ToolCallGateResult.Denied(WithUserNote(gateResult.Reason, gateResult));
+            return ToolCallGateResult.Denied(WithUserNote([ToolResultContent.FromText(gateResult.Reason)], gateResult));
 
         if (!TryGetToolCapabilities(tool, gateResult, out var failed, out var capabilities))
             return failed! with { ToolCallResult = WithUserNote(failed.ToolCallResult, gateResult) };
@@ -55,10 +55,11 @@ internal sealed class ToolExecutionService : IToolExecution
         if (cancellationToken.IsCancellationRequested)
             throw new OperationCanceledException(cancellationToken);
 
-        if (!toolResult.IsSuccess)
-            return ToolCallGateResult.Failed(WithUserNote(toolResult.Content, gateResult));
+        IReadOnlyList<ToolResultContent> toolOutput = WithUserNote(toolResult.Content, gateResult);
 
-        return ToolCallGateResult.Succeeded(WithUserNote(toolResult.Content, gateResult));
+        return toolResult.IsSuccess
+            ? ToolCallGateResult.Succeeded(toolOutput)
+            : ToolCallGateResult.Failed(toolOutput);
     }
 
     private bool TryGetToolCapabilities(ITool tool, GateResult gateResult, out ToolCallGateResult? failed, out Dictionary<Type, object> capabilities)
@@ -86,19 +87,24 @@ internal sealed class ToolExecutionService : IToolExecution
         return true;
     }
 
-    /// <summary>Prepends the user's note to the text the model will read as the tool result.</summary>
+    /// <summary>Prepends the user's note to the content the model will read as the tool result.</summary>
     /// <remarks>
     /// A note is only present when the gate held the call and the user typed one. It is prefixed with a marker the
-    /// model can read and a closing marker so the note's extent is unambiguous. Paths where the gate never held the
-    /// call pass the text through unchanged.
+    /// model can read and a closing marker so the note's extent is unambiguous. The note rides a leading text part:
+    /// prepended to the first text part when there is one, otherwise inserted as its own leading part. Paths where
+    /// the gate never held the call pass the content through unchanged.
     /// </remarks>
-    private static string WithUserNote(string text, GateResult gateResult)
+    private static IReadOnlyList<ToolResultContent> WithUserNote(IReadOnlyList<ToolResultContent> content, GateResult gateResult)
     {
         string? note = gateResult.HoldResolution?.Message;
         if (string.IsNullOrWhiteSpace(note))
-            return text;
+            return content;
 
-        return $"[User Note] {note.Trim()} [End User Note]\n{text}";
+        string prefix = $"[User Note] {note.Trim()} [End User Note]\n";
+        if (content.Count > 0 && content[0].Text is { } firstText)
+            return [ToolResultContent.FromText(prefix + firstText), .. content.Skip(1)];
+
+        return [ToolResultContent.FromText(prefix.TrimEnd('\n')), .. content];
     }
 
     private ValueTask EmitGateCompletedEventAsync(IEventEmitter eventEmitter, GateResult gateResult, CancellationToken cancellationToken)
@@ -110,7 +116,6 @@ internal sealed class ToolExecutionService : IToolExecution
                 [EventDataFields.Status] = gateResult.Outcome.ToString(),
                 [EventDataFields.Reason] = gateResult.Reason
             },
-            null,
             null,
             cancellationToken
         );

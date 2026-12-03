@@ -1,4 +1,3 @@
-using System.Text;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
@@ -24,20 +23,20 @@ public sealed class WriteBoolVariable : WriteVariableBase
         ValueFields: [Name.ToDescriptor()],
         EmittedEvents: [SemanticEventTypes.Describe(SemanticEventTypes.VariableWritten)]);
 
-    /// <summary>Encodes the flag as the text true or false.</summary>
+    /// <summary>Serializes the flag as the text true or false.</summary>
     /// <param name="context">The node's execution context. Carries the flag on <see cref="Value"/>.</param>
-    /// <param name="content">The encoded content bytes. Empty when the value cannot be read.</param>
-    /// <returns>Null when the flag is encoded, or a failed result when the value port carries no value.</returns>
-    protected override NodeResult? TryEncodeValue(INodeContext context, out byte[] content)
+    /// <param name="text">The serialized value. Empty when the value cannot be read.</param>
+    /// <returns>Null when the flag is serialized, or a failed result when the value port carries no value.</returns>
+    protected override NodeResult? TryEncodeValue(INodeContext context, out string text)
     {
         InputReader inputReader = this.ReadInputs(context).GetFirst(Value, out BoolFlag value);
         if (inputReader.Fail is { } fail)
         {
-            content = [];
+            text = string.Empty;
             return fail;
         }
 
-        content = Encoding.UTF8.GetBytes(value.Value ? "true" : "false");
+        text = value.Value ? "true" : "false";
         return null;
     }
 }

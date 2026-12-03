@@ -51,7 +51,7 @@ public sealed class TriggerNode : INode
         if (context.TriggerKey is { } triggerKey)
             eventData[EventDataFields.TriggerKey] = triggerKey;
 
-        await context.EventEmitter.EmitAsync(SemanticEventTypes.TriggerInputReceived, eventData, null, null, cancellationToken);
+        await context.EventEmitter.EmitAsync(SemanticEventTypes.TriggerInputReceived, eventData, null, cancellationToken);
 
         //Payload payload = new() { Data = context.TriggerPayload };
         ActivationSignal signal = new ActivationSignal();

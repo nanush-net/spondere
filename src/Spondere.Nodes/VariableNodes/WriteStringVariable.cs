@@ -1,4 +1,3 @@
-using System.Text;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
@@ -24,20 +23,20 @@ public sealed class WriteStringVariable : WriteVariableBase
         ValueFields: [Name.ToDescriptor()],
         EmittedEvents: [SemanticEventTypes.Describe(SemanticEventTypes.VariableWritten)]);
 
-    /// <summary>Encodes the string as UTF-8 text.</summary>
+    /// <summary>Serializes the string as itself.</summary>
     /// <param name="context">The node's execution context. Carries the string on <see cref="Value"/>.</param>
-    /// <param name="content">The encoded content bytes. Empty when the value cannot be read.</param>
-    /// <returns>Null when the string is encoded, or a failed result when the value port carries no value.</returns>
-    protected override NodeResult? TryEncodeValue(INodeContext context, out byte[] content)
+    /// <param name="text">The string. Empty when the value cannot be read.</param>
+    /// <returns>Null when the string is serialized, or a failed result when the value port carries no value.</returns>
+    protected override NodeResult? TryEncodeValue(INodeContext context, out string text)
     {
         InputReader inputReader = this.ReadInputs(context).GetFirst(Value, out StringValue value);
         if (inputReader.Fail is { } fail)
         {
-            content = [];
+            text = string.Empty;
             return fail;
         }
 
-        content = Encoding.UTF8.GetBytes(value.Text);
+        text = value.Text;
         return null;
     }
 }

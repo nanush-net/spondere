@@ -105,7 +105,8 @@ internal static class FieldValueExtractor
             "loop_context" => ExtractLoopContext(envelope),
             "loop_iteration" => envelope?.LoopContext.GetLoopIteration()?.ToString(),
             "seq" => envelope.Seq?.ToString(),
-            "content_ref" => envelope.ContentRef,
+            // placeholder until the content array is mapped properly; carries the first entry's ref.
+            "content_ref" => envelope.ContentInfos?.FirstOrDefault()?.ContentRef,
             _ => null,
         };
     }

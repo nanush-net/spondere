@@ -1,4 +1,3 @@
-using System.Text;
 using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
@@ -37,15 +36,14 @@ public sealed class StringTriggerNode : INode
 
         StringValue stringValue = new() { Text = stringText };
 
-        byte[] contentBytes = Encoding.UTF8.GetBytes(stringValue.Text);
-        string contentRef = ContentHasher.ComputeHash(contentBytes);
+        ContentEntry entry = ContentEntry.FromText(stringValue.Text);
 
         Dictionary<string, object?> eventData = new();
 
         if (context.TriggerKey is { } triggerKey)
             eventData[EventDataFields.TriggerKey] = triggerKey;
 
-        await context.EventEmitter.EmitAsync(SemanticEventTypes.TriggerInputReceived, eventData, contentRef, contentBytes, cancellationToken);
+        await context.EventEmitter.EmitAsync(SemanticEventTypes.TriggerInputReceived, eventData, [entry], cancellationToken);
 
         return NodeResult.SetOutputPort(StringOut, stringValue).Complete();
     }

@@ -1,6 +1,5 @@
-using System.Globalization;
-using System.Text;
 using Spondere.Abstractions.Capabilities;
+using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
@@ -79,14 +78,20 @@ public abstract class ReadVariableBase : EventStreamReaderNode
             return NodeResult.Fail(
                 $"Variable '{variable.Text}' has not been written yet; write it before reading it.");
 
-        if (!TryGetContentRef(lastWrite, out string contentRef))
+        if (!TryGetContentInfos(lastWrite, out IReadOnlyList<ContentInfo> infos))
             return NodeResult.Fail(
-                $"Variable '{variable.Text}' was written without a content_ref; the write carries no value.");
+                $"Variable '{variable.Text}' was written without content; the write carries no value.");
 
-        ReadOnlyMemory<byte>? content = await access.GetContentAsync(contentRef, cancellationToken);
+        if (infos.Count != 1)
+            return NodeResult.Fail(
+                $"Variable '{variable.Text}' was written with {infos.Count} content parts; a variable write carries exactly one.");
+
+        ContentInfo contentInfo = infos[0];
+
+        ReadOnlyMemory<byte>? content = await access.GetContentAsync(contentInfo.ContentRef, cancellationToken);
         if (content is null)
             return NodeResult.Fail(
-                $"Content '{contentRef}' not found; the write of variable '{variable.Text}' references a dangling content_ref.");
+                $"Content '{contentInfo.ContentRef}' not found; the write of variable '{variable.Text}' references content that is not in the store.");
 
         NodeResult completed = BuildCompleted(variable.Text, content.Value);
         if (completed.Status != NodeStatus.Completed)
@@ -100,9 +105,9 @@ public abstract class ReadVariableBase : EventStreamReaderNode
                 [EventDataFields.VariableName] = variable.Text,
                 [EventDataFields.VariableSeq] = lastWrite.Seq,
             },
-            contentRef,
-            null,
-            cancellationToken);
+            [new ContentEntry { ContentInfo = contentInfo }],
+            cancellationToken,
+            storeContent: false);
 
         return completed;
     }

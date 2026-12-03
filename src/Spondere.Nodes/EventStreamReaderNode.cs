@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Spondere.Abstractions.Capabilities.Interfaces;
+using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 
@@ -87,13 +88,13 @@ public abstract class EventStreamReaderNode : INode
                 ? element.GetString()
                 : null;
 
-    /// <summary>Reads the content reference off an event.</summary>
+    /// <summary>Reads the content entries off an event.</summary>
     /// <param name="envelope">The event to read.</param>
-    /// <param name="contentRef">The event's content reference. Empty when the event carries no content.</param>
-    /// <returns>True when the event carries a non-empty content reference; false otherwise.</returns>
-    protected static bool TryGetContentRef(EventEnvelope envelope, out string contentRef)
+    /// <param name="infos">The event's content entries. Empty when the event carries no content.</param>
+    /// <returns>True when the event carries at least one content entry; false otherwise.</returns>
+    protected static bool TryGetContentInfos(EventEnvelope envelope, out IReadOnlyList<ContentInfo> infos)
     {
-        contentRef = envelope.ContentRef ?? string.Empty;
-        return contentRef.Length > 0;
+        infos = envelope.ContentInfos ?? [];
+        return infos.Count > 0;
     }
 }

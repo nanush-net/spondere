@@ -550,7 +550,7 @@ internal sealed class GraphRuntime : IDisposable
             loopContext: null,
             seq: null,
             data: data ?? new { },
-            contentRef: null);
+            contentInfos: null);
         await _eventSink.AppendAsync(envelope, cancellationToken);
     }
 }

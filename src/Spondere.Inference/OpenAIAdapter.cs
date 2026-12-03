@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Spondere.Abstractions.Capabilities.Interfaces;
+using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Inference;
 using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Tools;
@@ -154,7 +155,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
     private void AppendRunMessages(JsonArray messages, LlmContextRun run)
     {
         string? pendingReasoning = null;
-        List<ContentPart> pendingContent = [];
+        List<InferenceContentPart> pendingContent = [];
         List<LlmContextItem> pendingToolCalls = [];
 
         foreach (LlmContextItem item in run.Items)
@@ -206,7 +207,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
     /// </remarks>
     private void FlushAssistant(
         JsonArray messages,
-        List<ContentPart> pendingContent,
+        List<InferenceContentPart> pendingContent,
         List<LlmContextItem> pendingToolCalls,
         ref string? pendingReasoning)
     {
@@ -233,7 +234,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         if (pendingContent.Count > 0)
         {
             JsonArray parts = new();
-            foreach (ContentPart part in pendingContent)
+            foreach (InferenceContentPart part in pendingContent)
                 parts.Add(SerializeContentPart(part));
 
             message["content"] = parts;
@@ -295,8 +296,8 @@ public sealed class OpenAIAdapter : IInferenceAdapter
     private static string AppendReasoning(string? current, LlmContextItem item)
     {
         StringBuilder text = new(current ?? string.Empty);
-        foreach (ContentPart part in item.Content)
-            if (part.Text is { } partText)
+        foreach (InferenceContentPart part in item.Content)
+            if (part.Entry.Text is { } partText)
                 text.Append(partText);
 
         return text.ToString();
@@ -343,7 +344,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         else
         {
             JsonArray parts = new();
-            foreach (ContentPart part in item.Content)
+            foreach (InferenceContentPart part in item.Content)
                 parts.Add(SerializeContentPart(part));
 
             msg["content"] = parts;
@@ -357,8 +358,8 @@ public sealed class OpenAIAdapter : IInferenceAdapter
     private static string PlainTextContent(LlmContextItem item)
     {
         StringBuilder text = new();
-        foreach (ContentPart part in item.Content)
-            if (part.Text is { } partText)
+        foreach (InferenceContentPart part in item.Content)
+            if (part.Entry.Text is { } partText)
                 text.Append(partText);
 
         return text.ToString();
@@ -386,37 +387,47 @@ public sealed class OpenAIAdapter : IInferenceAdapter
     /// yet.
     /// </remarks>
     /// <exception cref="NotSupportedException">The part carries a type the adapter does not map.</exception>
-    private JsonNode SerializeContentPart(ContentPart part) => part.Type switch
+    private JsonNode SerializeContentPart(InferenceContentPart part) => part.Entry.ContentInfo.MediaType switch
     {
-        ContentPartType.Text => new JsonObject { ["type"] = "text", ["text"] = part.Text ?? string.Empty },
-        ContentPartType.Image => SerializeBinaryPart("image_url", part),
-        ContentPartType.Audio => SerializeBinaryPart("input_audio", part),
-        ContentPartType.Video => SerializeBinaryPart("video_url", part),
+        MediaType.Text => new JsonObject { ["type"] = "text", ["text"] = part.Entry.Text ?? string.Empty },
+        MediaType.Image => SerializeBinaryPart("image_url", part),
+        MediaType.Audio => SerializeBinaryPart("input_audio", part),
+        MediaType.Video => SerializeBinaryPart("video_url", part),
         _ => UnsupportedContentType(part)
     };
 
     /// <summary>Serializes a resolved binary part as the provider's envelope carrying a base64 data URI.</summary>
-    /// <remarks>The envelope key equals the content type.</remarks>
+    /// <remarks>
+    /// The full MIME type is reconstructed from the content's media type and file format
+    /// (e.g. <see cref="MediaType.Image"/> + "png" → "image/png"). The envelope key equals the content type.
+    /// </remarks>
     /// <exception cref="InvalidOperationException">The part carries no resolved bytes.</exception>
-    private JsonNode SerializeBinaryPart(string envelopeKey, ContentPart part)
+    private JsonNode SerializeBinaryPart(string envelopeKey, InferenceContentPart part)
     {
-        if (part.Bytes is not { } bytes)
+        if (part.Entry.Bytes is not { } bytes)
         {
-            _logger.LogError("Binary content part {ContentType} carries no resolved bytes", part.Type);
-            throw new InvalidOperationException($"Binary content part '{part.Type}' carries no resolved bytes.");
+            _logger.LogError("Binary content part {ContentType} carries no resolved bytes", part.Entry.ContentInfo.MediaType);
+            throw new InvalidOperationException($"Binary content part '{part.Entry.ContentInfo.MediaType}' carries no resolved bytes.");
         }
 
-        string mediaType = part.MediaType ?? "application/octet-stream";
-        string dataUri = $"data:{mediaType};base64,{Convert.ToBase64String(bytes.Span)}";
+        string fileFormat = part.Entry.ContentInfo.FileFormat ?? "octet-stream";
+        string mimeType = part.Entry.ContentInfo.MediaType switch
+        {
+            MediaType.Image => $"image/{fileFormat}",
+            MediaType.Audio => $"audio/{fileFormat}",
+            MediaType.Video => $"video/{fileFormat}",
+            _ => throw new InvalidOperationException($"Unexpected media type {part.Entry.ContentInfo.MediaType} for binary part.")
+        };
+        string dataUri = $"data:{mimeType};base64,{Convert.ToBase64String(bytes.Span)}";
         return new JsonObject { ["type"] = envelopeKey, [envelopeKey] = new JsonObject { ["url"] = dataUri } };
     }
 
     /// <summary>Logs and rejects a content part whose type the adapter does not map.</summary>
     /// <exception cref="NotSupportedException">Always. The part carries an unmapped type.</exception>
-    private JsonNode UnsupportedContentType(ContentPart part)
+    private JsonNode UnsupportedContentType(InferenceContentPart part)
     {
-        _logger.LogError("Content type {ContentType} is not supported by the OpenAI adapter", part.Type);
-        throw new NotSupportedException($"Content type '{part.Type}' is not supported by the OpenAI adapter.");
+        _logger.LogError("Content type {ContentType} is not supported by the OpenAI adapter", part.Entry.ContentInfo.MediaType);
+        throw new NotSupportedException($"Content type '{part.Entry.ContentInfo.MediaType}' is not supported by the OpenAI adapter.");
     }
 
     /// <summary>Serializes one tool definition as a function the model may call.</summary>
@@ -770,11 +781,10 @@ public sealed class OpenAIAdapter : IInferenceAdapter
 
             foreach ((InferencePartKind kind, StringBuilder text) in _runs)
             {
-                parts.Add(new ContentPart
+                parts.Add(new InferenceContentPart
                 {
                     Kind = kind,
-                    Type = ContentPartType.Text,
-                    Text = text.ToString()
+                    Entry = ContentEntry.FromText(text.ToString())
                 });
             }
 

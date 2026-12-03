@@ -1,10 +1,12 @@
 using Spondere.Abstractions.Capabilities;
 using Spondere.Abstractions.Capabilities.ToolCalls;
 using Spondere.Abstractions.Capabilities.Interfaces;
+using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
+using Spondere.Abstractions.Tools;
 using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Nodes;
@@ -57,7 +59,7 @@ public sealed class ToolCallNode : INode
             ToolCallGateResult callResult =
                 await toolExecutionGate.RequestToolCallAsync(gateRequest, context.EventEmitter, cancellationToken);
 
-            var (contentBytes, contentRef) = NodeUtils.GetContentBytesAndRef(callResult.ToolCallResult);
+            List<ContentEntry> entries = ToContentEntries(callResult.ToolCallResult);
 
             await context.EventEmitter.EmitAsync(
                 SemanticEventTypes.ToolCallCompleted,
@@ -67,8 +69,7 @@ public sealed class ToolCallNode : INode
                     [EventDataFields.ToolCallId] = toolCallRequest.Id,
                     [EventDataFields.ToolName] = toolCallRequest.Name
                 },
-                contentRef,
-                contentBytes,
+                entries.Count > 0 ? entries : null,
                 cancellationToken);
 
             if (callResult.Outcome == ToolCallOutcome.EndRun)
@@ -79,5 +80,24 @@ public sealed class ToolCallNode : INode
         }
 
         return NodeResult.SetOutputPort(HasToolCalls, new BoolFlag { Value = hasCalls }).Complete();
+    }
+
+    /// <summary>Converts tool result content parts into content entries for emission.</summary>
+    /// <remarks>Text parts become text entries; binary parts become binary entries carrying their bytes. A binary part without bytes is a defect in the tool and throws.</remarks>
+    private static List<ContentEntry> ToContentEntries(IReadOnlyList<ToolResultContent> parts)
+    {
+        List<ContentEntry> entries = new(parts.Count);
+        foreach (ToolResultContent part in parts)
+        {
+            if (part.MediaType == MediaType.Text)
+                entries.Add(ContentEntry.FromText(part.Text ?? string.Empty));
+            else
+                entries.Add(ContentEntry.FromBinary(
+                    part.MediaType,
+                    part.FileFormat ?? "bin",
+                    part.Bytes ?? throw new InvalidOperationException("A binary tool result part carries no bytes.")));
+        }
+
+        return entries;
     }
 }

@@ -266,7 +266,7 @@ internal sealed class FileEventStreamStore : IEventStreamStore
                 projectRef: projectRef,
                 archetypeHash: null,
                 configHash: null),
-            contentRef: null),
+            contentInfos: null),
         seq: seq);
 
     /// <summary>Returns a copy of an envelope with a sequence number.</summary>
@@ -284,7 +284,7 @@ internal sealed class FileEventStreamStore : IEventStreamStore
         loopContext: envelope.LoopContext,
         seq: seq,
         data: envelope.Data,
-        contentRef: envelope.ContentRef);
+        contentInfos: envelope.ContentInfos);
 
     private static async Task WriteEnvelopeAsync(StreamWriter writer, EventEnvelope envelope, CancellationToken cancellationToken)
     {

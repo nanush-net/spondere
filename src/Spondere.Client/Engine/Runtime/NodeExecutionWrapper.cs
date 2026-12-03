@@ -132,7 +132,7 @@ internal sealed class NodeExecutionWrapper(IEventSink eventSink, Guid runId, ILo
             loopContext: loopContext,
             seq: null,
             data: data ?? new { },
-            contentRef: null);
+            contentInfos: null);
         await eventSink.AppendAsync(envelope, cancellationToken);
     }
 }

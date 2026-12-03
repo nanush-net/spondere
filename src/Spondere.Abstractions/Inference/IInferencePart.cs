@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Spondere.Abstractions.Content;
 
 namespace Spondere.Abstractions.Inference;
 
@@ -9,7 +10,7 @@ namespace Spondere.Abstractions.Inference;
 /// and the serializer needs the discriminator to rebuild each part from an interface list.
 /// </remarks>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "part_type")]
-[JsonDerivedType(typeof(ContentPart), "content_part")]
+[JsonDerivedType(typeof(InferenceContentPart), "content_part")]
 [JsonDerivedType(typeof(ToolCall), "tool_call")]
 public interface IInferencePart
 {

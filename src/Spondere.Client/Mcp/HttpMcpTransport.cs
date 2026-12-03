@@ -2,6 +2,7 @@ using System.Text.Json;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using Spondere.Abstractions.Tools;
 using Spondere.Client.Configuration;
 using Spondere.Client.Services;
 using Spondere.Core.Entities;
@@ -192,7 +193,7 @@ internal sealed class HttpMcpTransport : IMcpTransport
                 "Verify the server is running and reachable.");
         }
 
-        string content = ExtractTextContent(result, toolName);
+        IReadOnlyList<ToolResultContent> content = McpContentExtractor.Extract(result, toolName);
         bool isError = result.IsError ?? false;
         return McpTransportResult<McpToolCallResult>.Ok(new McpToolCallResult(content, isError));
     }
@@ -233,22 +234,6 @@ internal sealed class HttpMcpTransport : IMcpTransport
     {
         using JsonDocument document = JsonDocument.Parse("{}");
         return document.RootElement.Clone();
-    }
-
-    private string ExtractTextContent(CallToolResult result, string toolName)
-    {
-        List<string> texts = new();
-        foreach (object block in result.Content)
-        {
-            if (block is TextContentBlock textBlock && !string.IsNullOrEmpty(textBlock.Text))
-            {
-                texts.Add(textBlock.Text);
-            }
-        }
-
-        return texts.Count > 0
-            ? string.Join("\n", texts)
-            : $"The MCP server returned no text content for the tool '{toolName}'.";
     }
 
     private bool IsInitialized() => _client is not null;

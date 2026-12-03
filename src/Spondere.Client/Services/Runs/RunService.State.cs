@@ -83,7 +83,7 @@ public sealed partial class RunService // State
             loopContext: null,
             seq: null,
             data: new { reason },
-            contentRef: null);
+            contentInfos: null);
 
         try
         {

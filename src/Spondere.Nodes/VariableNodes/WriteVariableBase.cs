@@ -13,7 +13,7 @@ namespace Spondere.Nodes.VariableNodes;
 /// to the chain.
 /// Variables are scoped per stream and resolve last-write-wins: the latest write of a name is the value, so a
 /// second writer to one name is legal and a reader sees whichever write landed last.
-/// A subclass supplies the value's type, its port, and its encoding.
+/// A subclass supplies the value's type, its port, and its serialization.
 /// </remarks>
 public abstract class WriteVariableBase : INode
 {
@@ -41,7 +41,7 @@ public abstract class WriteVariableBase : INode
     /// </remarks>
     /// <param name="context">The node's execution context. Carries the value on its input port and the name on its value field.</param>
     /// <param name="cancellationToken">Cancels the run. Signalled when the run is stopped.</param>
-    /// <returns>A completed result carrying one activation on <see cref="Activation"/>, or a failed result when the variable name is empty or the value cannot be read or encoded.</returns>
+    /// <returns>A completed result carrying one activation on <see cref="Activation"/>, or a failed result when the variable name is empty or the value cannot be read or serialized.</returns>
     /// <exception cref="OperationCanceledException">The run is cancelled before the event is appended.</exception>
     public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
@@ -51,10 +51,10 @@ public abstract class WriteVariableBase : INode
         if (variable.VariableId.Length == 0)
             return NodeResult.Fail("The write variable references no variable; pick one on the node's name field.");
 
-        if (TryEncodeValue(context, out byte[] content) is { } fail)
+        if (TryEncodeValue(context, out string text) is { } fail)
             return fail;
 
-        string contentRef = ContentHasher.ComputeHash(content);
+        ContentEntry entry = ContentEntry.FromText(text);
 
         await context.EventEmitter.EmitAsync(
             SemanticEventTypes.VariableWritten,
@@ -63,19 +63,21 @@ public abstract class WriteVariableBase : INode
                 [EventDataFields.VariableId] = variable.VariableId,
                 [EventDataFields.VariableName] = variable.Text,
             },
-            contentRef,
-            content,
+            [entry],
             cancellationToken);
 
         return NodeResult.SetOutputPort(Activation, new ActivationSignal()).Complete();
     }
 
-    /// <summary>Encodes the value the node received on its typed port.</summary>
-    /// <remarks>The encoding is the subclass's own, so the bytes a reader decodes are the bytes its own writer produced.</remarks>
+    /// <summary>Serializes the value the node received on its typed port to text.</summary>
+    /// <remarks>
+    /// The serialization is the subclass's own, so a reader of the same subclass decodes what its own writer produced.
+    /// The base UTF-8 encodes the text and stores it as a text content entry.
+    /// </remarks>
     /// <param name="context">The node's execution context. Carries the value on the node's input port.</param>
-    /// <param name="content">The encoded content bytes. Empty when the value cannot be read.</param>
-    /// <returns>Null when the value is encoded, or a failed result naming the missing or unencodable value.</returns>
-    protected abstract NodeResult? TryEncodeValue(INodeContext context, out byte[] content);
+    /// <param name="text">The serialized value. Empty when the value cannot be read.</param>
+    /// <returns>Null when the value is serialized, or a failed result naming the missing or unserializable value.</returns>
+    protected abstract NodeResult? TryEncodeValue(INodeContext context, out string text);
 
     /// <summary>Reads the variable reference off the node's value field.</summary>
     /// <param name="context">The node's execution context. Carries the resolved value fields.</param>

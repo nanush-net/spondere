@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
@@ -25,20 +24,20 @@ public sealed class WriteIntVariable : WriteVariableBase
         ValueFields: [Name.ToDescriptor()],
         EmittedEvents: [SemanticEventTypes.Describe(SemanticEventTypes.VariableWritten)]);
 
-    /// <summary>Encodes the number as invariant UTF-8 text.</summary>
+    /// <summary>Serializes the number as invariant text.</summary>
     /// <param name="context">The node's execution context. Carries the number on <see cref="Value"/>.</param>
-    /// <param name="content">The encoded content bytes. Empty when the value cannot be read.</param>
-    /// <returns>Null when the number is encoded, or a failed result when the value port carries no value.</returns>
-    protected override NodeResult? TryEncodeValue(INodeContext context, out byte[] content)
+    /// <param name="text">The serialized value. Empty when the value cannot be read.</param>
+    /// <returns>Null when the number is serialized, or a failed result when the value port carries no value.</returns>
+    protected override NodeResult? TryEncodeValue(INodeContext context, out string text)
     {
         InputReader inputReader = this.ReadInputs(context).GetFirst(Value, out IntValue value);
         if (inputReader.Fail is { } fail)
         {
-            content = [];
+            text = string.Empty;
             return fail;
         }
 
-        content = Encoding.UTF8.GetBytes(value.Value.ToString(CultureInfo.InvariantCulture));
+        text = value.Value.ToString(CultureInfo.InvariantCulture);
         return null;
     }
 }

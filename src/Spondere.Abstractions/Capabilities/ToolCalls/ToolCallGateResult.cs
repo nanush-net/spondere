@@ -1,3 +1,5 @@
+using Spondere.Abstractions.Tools;
+
 namespace Spondere.Abstractions.Capabilities.ToolCalls;
 
 public record ToolCallGateResult()
@@ -5,31 +7,36 @@ public record ToolCallGateResult()
     public required ToolCallOutcome Outcome  { get; init; }
 
     ///<summary>The result of the tool call</summary>
-    /// <remarks>On Success: tool output, On Fail: tool error, On End Run: leave an empty string </remarks>
-    public required string ToolCallResult  { get; init; }
+    /// <remarks>On Success: the tool's output parts, On Fail: the error as a text part, On End Run: empty.</remarks>
+    public required IReadOnlyList<ToolResultContent> ToolCallResult  { get; init; }
 
-    public static ToolCallGateResult Succeeded(string toolOutput) => new()
+    public static ToolCallGateResult Succeeded(IReadOnlyList<ToolResultContent> content) => new()
     {
         Outcome = ToolCallOutcome.Succeeded,
-        ToolCallResult = toolOutput
+        ToolCallResult = content
     };
 
-    public static ToolCallGateResult Failed(string reason) => new()
+    public static ToolCallGateResult Succeeded(string toolOutput) =>
+        Succeeded([ToolResultContent.FromText(toolOutput)]);
+
+    public static ToolCallGateResult Failed(IReadOnlyList<ToolResultContent> content) => new()
     {
         Outcome = ToolCallOutcome.Failed,
-        ToolCallResult = reason
+        ToolCallResult = content
     };
 
-    public static ToolCallGateResult Denied(string reason) => new()
+    public static ToolCallGateResult Failed(string reason) =>
+        Failed([ToolResultContent.FromText(reason)]);
+
+    public static ToolCallGateResult Denied(IReadOnlyList<ToolResultContent> content) => new()
     {
         Outcome = ToolCallOutcome.Failed,
-        ToolCallResult = reason
+        ToolCallResult = content
     };
 
     public static ToolCallGateResult EndRun() => new()
     {
         Outcome = ToolCallOutcome.EndRun,
-        ToolCallResult = ""
+        ToolCallResult = []
     };
 }
-

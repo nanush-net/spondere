@@ -55,7 +55,7 @@ public sealed record LlmContextItem
     public required int Seq { get; init; }
 
     /// <summary>The item's content.</summary>
-    public required IReadOnlyList<ContentPart> Content { get; init; }
+    public required IReadOnlyList<InferenceContentPart> Content { get; init; }
 
     /// <summary>The innermost loop iteration the item was produced in.</summary>
     /// <value>The iteration when the event came from inside a loop; null otherwise.</value>

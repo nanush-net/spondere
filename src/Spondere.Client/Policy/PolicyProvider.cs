@@ -257,7 +257,7 @@ internal sealed class PolicyProvider : IPolicyProvider
                 [EventDataFields.ToolName] = toolName,
                 [EventDataFields.Restriction] = restriction?.ToString()
             },
-            contentRef: null);
+            contentInfos: null);
 
         await _busRegistry.GetOrCreate(streamId).AppendAsync(envelope, cancellationToken);
     }

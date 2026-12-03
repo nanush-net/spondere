@@ -1,3 +1,5 @@
+using Spondere.Abstractions.Content;
+
 namespace Spondere.Abstractions.Events;
 
 /// <summary>One event as recorded on a run's stream.</summary>
@@ -48,11 +50,12 @@ public sealed record EventEnvelope
 
     /// <summary>The content the event carries.</summary>
     /// <remarks>
-    /// The reference names content in the content store, which is content-addressed, so the reference is the
-    /// pointer and the bytes live elsewhere. An event that carries no content has null.
+    /// Each entry names content in the content store, which is content-addressed, so the reference is the
+    /// pointer and the bytes live elsewhere. Bytes stay off the tape (D-ES-009): each entry carries its
+    /// reference, media type, and file format only. An event that carries no content has null.
     /// </remarks>
-    /// <value>The content reference, or null when the event carries no content.</value>
-    public string? ContentRef { get; }
+    /// <value>A list of typed content references, or null when the event carries no content.</value>
+    public IReadOnlyList<ContentInfo>? ContentInfos { get; }
 
     /// <summary>Creates an event envelope.</summary>
     /// <param name="type">Event type name.</param>
@@ -65,7 +68,7 @@ public sealed record EventEnvelope
     /// <param name="loopContext">Nested loop context, or null.</param>
     /// <param name="seq">Position on the stream, or null.</param>
     /// <param name="data">Event payload, or null.</param>
-    /// <param name="contentRef">Content the event carries, or null.</param>
+    /// <param name="contentInfos">Content the event carries, or null.</param>
     public EventEnvelope(
         string type,
         int schemaVersion,
@@ -77,7 +80,7 @@ public sealed record EventEnvelope
         IReadOnlyList<LoopContextEntry>? loopContext,
         long? seq,
         object? data,
-        string? contentRef)
+        IReadOnlyList<ContentInfo>? contentInfos)
     {
         Type = type;
         SchemaVersion = schemaVersion;
@@ -89,7 +92,7 @@ public sealed record EventEnvelope
         LoopContext = loopContext;
         Seq = seq;
         Data = data;
-        ContentRef = contentRef;
+        ContentInfos = contentInfos;
     }
 
     /// <summary>The schema version current emitters write.</summary>

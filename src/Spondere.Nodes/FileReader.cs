@@ -5,6 +5,7 @@ using Spondere.Abstractions.Capabilities.ToolCalls;
 using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
+using Spondere.Abstractions.Tools;
 using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Nodes;
@@ -84,9 +85,15 @@ public sealed class FileReader : INode
         ToolCallGateResult callResult =
             await toolExecution.RequestToolCallAsync(gateRequest, context.EventEmitter, cancellationToken);
 
-        if (callResult.Outcome != ToolCallOutcome.Succeeded)
-            return NodeResult.Fail(callResult.ToolCallResult);
+        string flattened = FlattenText(callResult.ToolCallResult);
 
-        return NodeResult.SetOutputPort(Text, new StringValue { Text = callResult.ToolCallResult }).Complete();
+        if (callResult.Outcome != ToolCallOutcome.Succeeded)
+            return NodeResult.Fail(flattened);
+
+        return NodeResult.SetOutputPort(Text, new StringValue { Text = flattened }).Complete();
     }
+
+    /// <summary>Flattens the text parts of a tool result into one string. Binary parts carry no text and are skipped.</summary>
+    private static string FlattenText(IReadOnlyList<ToolResultContent> parts) =>
+        string.Join("\n", parts.Where(part => part.Text is not null).Select(part => part.Text));
 }
