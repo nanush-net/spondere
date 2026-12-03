@@ -2,6 +2,20 @@
 
 All notable changes to Spondere are recorded here.
 
+## [0.1.3] - 2026-12-03
+
+### Added
+
+- Token usage for each inference call, shown in the chat. Input, output, and
+  total tokens always appear. Cached, cache-write, reasoning, audio, and
+  tool-use tokens appear when the provider reports them.
+- Syntax highlighting for code blocks in chat messages.
+
+### Changed
+
+- Chat styling pass. Message spacing, markdown heading sizes, collapsible chip
+  spacing, and the base background color.
+
 ## [0.1.2] - 2026-12-01
 
 ### Added
