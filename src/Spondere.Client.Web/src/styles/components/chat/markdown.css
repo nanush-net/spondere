@@ -9,15 +9,15 @@
 
 /* Collapse the outer block margins so the bubble padding stays even. */
 .markdown-content > :first-child {
-  margin-top: 0;
+  margin-top: 0.6rem;
 }
 
 .markdown-content > :last-child {
-  margin-bottom: 0;
+  margin-bottom: 0.6rem;
 }
 
 .markdown-content p {
-  margin: 0 0 0.6em;
+  margin-bottom: 0.6rem;
 }
 
 .markdown-content h1,

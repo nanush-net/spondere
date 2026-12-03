@@ -5,6 +5,7 @@
   border-radius: var(--radius-s);
   background: var(--color-bg-1);
   overflow: hidden;
+  margin: 0.15rem 0.0rem;
 }
 
 .collapsible-chip-header {
