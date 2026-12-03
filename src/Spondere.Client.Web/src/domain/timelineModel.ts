@@ -1,4 +1,5 @@
 import type { CollectionItem } from "../types/projections";
+import { readIntField } from "../types/fieldAccess";
 import { groupBy } from "../lib/groupBy";
 
 // Pure chat-timeline weave. Data in, data out - no React, no state, no I/O.
@@ -25,12 +26,93 @@ export interface AssistantStep {
   loopId: string | null;
 }
 
+export interface UsageSummary {
+  inputTokens: number;
+  outputTokens: number;
+  cachedInputTokens: number;
+}
+
+// One content step's usage, or null when the event carried no usage data.
+export function itemUsage(item: CollectionItem): UsageSummary | null {
+  const inputTokens = readIntField(item, "input_tokens");
+  const outputTokens = readIntField(item, "output_tokens");
+  if (inputTokens === null || outputTokens === null) return null;
+  return {
+    inputTokens,
+    outputTokens,
+    cachedInputTokens: readIntField(item, "cached_input_tokens") ?? 0,
+  };
+}
+
+// Aggregate usage for the footer: the input side is the provider's own
+// reading from the latest usage-reporting call (not a sum - the provider
+// re-sends the full context each call, so summing would double-count it);
+// output tokens sum across calls because each call generates new tokens.
+// The cached-input count comes from that same latest call. Null when no
+// step reported usage.
+function aggregateUsage(steps: AssistantStep[]): UsageSummary | null {
+  let outputTokens = 0;
+  let latest: UsageSummary | null = null;
+  for (const step of steps) {
+    if (step.kind !== "content") continue;
+    const usage = itemUsage(step.item);
+    if (!usage) continue;
+    outputTokens += usage.outputTokens;
+    latest = usage;
+  }
+  return latest ? { ...latest, outputTokens } : null;
+}
+
+// Stream-wide totals for the input box footer. Context window is the live
+// size of the conversation: the latest call's input plus its output. In is
+// every input token sent, minus those served from cache (the arithmetic
+// meaning of "total non-cached input"). Out is every output token generated.
+export interface StreamTotals {
+  contextWindow: number;
+  totalIn: number;
+  totalOut: number;
+  totalCacheHits: number;
+}
+
+// Aggregates the content steps' usage into the stream footer's figures.
+// Null when no call reported usage.
+export function aggregateStreamTotals(steps: AssistantStep[]): StreamTotals | null {
+  let totalIn = 0;
+  let totalOut = 0;
+  let totalCacheHits = 0;
+  let lastIn = 0;
+  let lastOut = 0;
+  let any = false;
+  for (const step of steps) {
+    if (step.kind !== "content") continue;
+    const usage = itemUsage(step.item);
+    if (!usage) continue;
+    any = true;
+    totalIn += usage.inputTokens;
+    totalOut += usage.outputTokens;
+    totalCacheHits += usage.cachedInputTokens;
+    lastIn = usage.inputTokens;
+    lastOut = usage.outputTokens;
+  }
+  if (!any) return null;
+  return {
+    contextWindow: lastIn + lastOut,
+    totalIn: totalIn - totalCacheHits,
+    totalOut,
+    totalCacheHits,
+  };
+}
+
 export interface ComposedAssistantMessage {
   runId: string;
   // The first content step's seq - fixed at creation, never re-derived from
   // later content, so the composed message does not move mid-stream.
   seq: number;
   steps: AssistantStep[];
+  // Footer usage: the latest usage-reporting call's input/cached figures (the
+  // provider's own count, not a sum) with output summed across the run. Null
+  // when no step reported usage - the UI shows nothing rather than zeros.
+  usage: UsageSummary | null;
 }
 
 export interface RunTimeline {
@@ -176,11 +258,31 @@ export function composeAssistantMessages(
         ? seqOf(sortedContents[0])
         : minSeq(steps.map((s) => s.item));
 
-    composed.push({ runId, seq, steps });
+    composed.push({ runId, seq, steps, usage: aggregateUsage(steps) });
   }
 
   composed.sort((a, b) => a.seq - b.seq);
   return composed;
+}
+
+// Per-step delta of input tokens against the previous usage-reporting call
+// in the stream, keyed by item identity. The first usage-reporting call maps
+// to null, meaning "show the full count"; calls without usage get no entry.
+// Computed over the whole timeline so tool-loop iterations and later runs
+// delta against whatever ran before them, not against their own run.
+export function computeInputDeltas(timelines: RunTimeline[]): Map<CollectionItem, number | null> {
+  const deltas = new Map<CollectionItem, number | null>();
+  let previousInput: number | null = null;
+  for (const timeline of timelines) {
+    for (const step of timeline.assistant.steps) {
+      if (step.kind !== "content") continue;
+      const input = readIntField(step.item, "input_tokens");
+      if (input === null) continue;
+      deltas.set(step.item, previousInput === null ? null : input - previousInput);
+      previousInput = input;
+    }
+  }
+  return deltas;
 }
 
 // Level 2 - weave user messages with composed assistant messages into one
@@ -211,7 +313,7 @@ export function weaveRunTimelines(
       runId,
       seq: minSeq(seqCandidates),
       userMessages: users,
-      assistant: assistant ?? { runId, seq: 0, steps: [] },
+      assistant: assistant ?? { runId, seq: 0, steps: [], usage: null },
     });
   }
 

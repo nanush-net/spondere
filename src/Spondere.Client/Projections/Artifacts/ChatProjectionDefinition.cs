@@ -15,7 +15,9 @@ namespace Spondere.Client.Projections;
 /// The rules set the run status from the run lifecycle events, append a message or trace when one starts, and
 /// settle it when it completes. The rules that settle a message also cover the paths where no completion arrives:
 /// a user stop aborts the run, and a failed inference returns without completing. Without them a message stays
-/// Streaming and the UI never clears its streaming indicator.
+/// Streaming and the UI never clears its streaming indicator. A separate rule copies the per-call token usage
+/// from the completion event onto the message, matching without a status filter so it reaches messages already
+/// finalized by the content rule.
 /// The rules that finalize a thinking trace create the trace when none exists, because the live stream creates
 /// the trace but a rebuild has no live stream. The rules that attach partial content carry the content persisted
 /// when a run aborts or fails mid-inference, so the text survives a restart.
@@ -75,6 +77,9 @@ internal static class ChatProjectionDefinition
                     new FieldDef("status", FieldType.String),
                     new FieldDef("live_content", FieldType.String),
                     new FieldDef("loop_iteration", FieldType.Integer),
+                    new FieldDef("input_tokens", FieldType.Integer),
+                    new FieldDef("output_tokens", FieldType.Integer),
+                    new FieldDef("cached_input_tokens", FieldType.Integer),
                 ]),
                 new CollectionSlot("thinking_traces",
                 [
@@ -202,6 +207,28 @@ internal static class ChatProjectionDefinition
                     [
                         new FieldMapping("status", literalValue: "Final"),
                         new FieldMapping("live_content", literalValue: ""),
+                    ])),
+
+            new ReducerRule(
+                filters:
+                [
+                    new FilterCondition(FilterType.EventType, SemanticEventTypes.InferenceCompleted),
+                    new FilterCondition(FilterType.NodeType, "LlmNode"),
+                ],
+                action: new RuleAction(
+                    RuleActionType.Update,
+                    targetSlot: "assistant_messages",
+                    matchConditions:
+                    [
+                        new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("loop_iteration", ValueSource.EventEnvelopeField, sourceFieldName: "loop_iteration"),
+                    ],
+                    setFields:
+                    [
+                        new FieldMapping("input_tokens", ValueSource.EventDataField, sourceFieldName: EventDataFields.InputTokens),
+                        new FieldMapping("output_tokens", ValueSource.EventDataField, sourceFieldName: EventDataFields.OutputTokens),
+                        new FieldMapping("cached_input_tokens", ValueSource.EventDataField, sourceFieldName: EventDataFields.CachedInputTokens),
                     ])),
 
             new ReducerRule(
@@ -453,7 +480,7 @@ internal static class ChatProjectionDefinition
         return new ProjectionDefinition(
             id: ProjectionId,
             displayName: DisplayName,
-            configHash: "chat-projection-v4",
+            configHash: "chat-projection-v5",
             eventStreamIds: [eventStreamId],
             stateShape: shape,
             rules: rules,

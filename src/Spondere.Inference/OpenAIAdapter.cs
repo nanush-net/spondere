@@ -50,8 +50,9 @@ public sealed class OpenAIAdapter : IInferenceAdapter
     /// <summary>Serializes a request into the provider's wire format.</summary>
     /// <remarks>
     /// The model is sent as the provider model id: the pool is routing, not a provider concern. The request
-    /// always asks for a stream. The system prompt becomes the leading system message, inline for alpha. Runs
-    /// flatten to a message sequence in sequence order, and roles come from the item type.
+    /// always asks for a stream and always asks the provider to include usage on the final chunk. The system
+    /// prompt becomes the leading system message, inline for alpha. Runs flatten to a message sequence in
+    /// sequence order, and roles come from the item type.
     /// Tools and the tool choice are sent only when the request carries tools.
     /// </remarks>
     /// <returns>The serialized request body. Never null.</returns>
@@ -65,6 +66,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
             ["model"] = request.Model.ProviderModelId,
             ["stream"] = true
         };
+        root["stream_options"] = new JsonObject { ["include_usage"] = true };
 
         JsonArray messages = SerializeMessages(request);
         root["messages"] = messages;
@@ -487,10 +489,11 @@ public sealed class OpenAIAdapter : IInferenceAdapter
     /// Tool calls stream as fragments: the id and the function name arrive on the first fragment for an index,
     /// and the argument JSON arrives in pieces across the fragments that follow. Fragments accumulate by index
     /// and assemble into tool call parts when the stream ends.
-    /// Reading ends at the done marker or at the end of the stream, and a stream that ends without a finish
-    /// reason yields a null finish reason.
+    /// Usage rides on its own chunk, ahead of or on the final content chunk; it is read from the chunk root,
+    /// not from a choice. Reading ends at the done marker or at the end of the stream, and a stream that ends
+    /// without a finish reason yields a null finish reason.
     /// </remarks>
-    /// <returns>The parsed result. The result carries its parts in arrival order and, when the provider supplies it, a finish reason.</returns>
+    /// <returns>The parsed result. The result carries its parts in arrival order, and, when the provider supplies them, a finish reason and usage.</returns>
     /// <exception cref="JsonException">A data line is not valid JSON.</exception>
     /// <exception cref="OperationCanceledException">The read is cancelled.</exception>
     public async Task<InferenceResult> ParseStreamingResponseAsync(
@@ -501,6 +504,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         PartAccumulator parts = new();
         SortedDictionary<int, PendingToolCall> pendingToolCalls = new();
         string? finishReason = null;
+        InferenceUsage? usage = null;
 
         while (true)
         {
@@ -516,6 +520,9 @@ public sealed class OpenAIAdapter : IInferenceAdapter
                 break;
 
             using JsonDocument chunk = JsonDocument.Parse(data);
+
+            if (chunk.RootElement.TryGetProperty("usage", out JsonElement usageElement))
+                usage = ReadUsage(usageElement);
 
             if (!chunk.RootElement.TryGetProperty("choices", out JsonElement choices) || choices.GetArrayLength() == 0)
                 continue;
@@ -565,7 +572,51 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         return new InferenceResult
         {
             Parts = parts.Complete(toolCalls),
-            FinishReason = finishReason
+            FinishReason = finishReason,
+            Usage = usage
+        };
+    }
+
+    /// <summary>Maps the provider's usage object onto the canonical shape.</summary>
+    /// <remarks>
+    /// Input, output, and total are always present in the provider's usage object.
+    /// Cached input tokens arrive under prompt_tokens_details. Reasoning tokens
+    /// arrive under completion_tokens_details.
+    /// </remarks>
+    /// <param name="usage">The provider's usage JSON object.</param>
+    /// <returns>The normalized usage. Never null.</returns>
+    private static InferenceUsage ReadUsage(JsonElement usage)
+    {
+        int inputTokens = usage.TryGetProperty("prompt_tokens", out JsonElement promptTokens) && promptTokens.ValueKind == JsonValueKind.Number
+            ? promptTokens.GetInt32() : 0;
+        int outputTokens = usage.TryGetProperty("completion_tokens", out JsonElement completionTokens) && completionTokens.ValueKind == JsonValueKind.Number
+            ? completionTokens.GetInt32() : 0;
+        int totalTokens = usage.TryGetProperty("total_tokens", out JsonElement totalTokensElement) && totalTokensElement.ValueKind == JsonValueKind.Number
+            ? totalTokensElement.GetInt32() : inputTokens + outputTokens;
+
+        int? cachedInputTokens = null;
+        if (usage.TryGetProperty("prompt_tokens_details", out JsonElement promptTokensDetails) &&
+            promptTokensDetails.TryGetProperty("cached_tokens", out JsonElement cachedTokens) &&
+            cachedTokens.ValueKind == JsonValueKind.Number)
+        {
+            cachedInputTokens = cachedTokens.GetInt32();
+        }
+
+        int? reasoningTokens = null;
+        if (usage.TryGetProperty("completion_tokens_details", out JsonElement completionTokensDetails) &&
+            completionTokensDetails.TryGetProperty("reasoning_tokens", out JsonElement reasoningTokensElement) &&
+            reasoningTokensElement.ValueKind == JsonValueKind.Number)
+        {
+            reasoningTokens = reasoningTokensElement.GetInt32();
+        }
+
+        return new InferenceUsage
+        {
+            InputTokens = inputTokens,
+            OutputTokens = outputTokens,
+            TotalTokens = totalTokens,
+            CachedInputTokens = cachedInputTokens,
+            ReasoningTokens = reasoningTokens
         };
     }
 

@@ -69,4 +69,16 @@ public static class EventDataFields
     /// <summary>The restriction field on a tool policy changed event's payload.</summary>
     /// <remarks>Carries the restriction to apply, or null to remove the stream's narrowing for the tool.</remarks>
     public const string Restriction = "restriction";
+
+    /// <summary>The input token count field on an inference completed event's payload.</summary>
+    /// <remarks>Null when the provider returns no usage data.</remarks>
+    public const string InputTokens = "input_tokens";
+
+    /// <summary>The output token count field on an inference completed event's payload.</summary>
+    /// <remarks>Null when the provider returns no usage data.</remarks>
+    public const string OutputTokens = "output_tokens";
+
+    /// <summary>The cached input token count field on an inference completed event's payload.</summary>
+    /// <remarks>Null when the provider returns no usage data or reports no cached tokens.</remarks>
+    public const string CachedInputTokens = "cached_input_tokens";
 }

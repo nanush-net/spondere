@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, useMemo } from "react";
 import { ArrowDown } from "lucide-react";
 import { useChatTimeline } from "../../queries/useChatTimeline";
 import { useRunStatus } from "../../queries/useRunStatus";
@@ -9,8 +9,10 @@ import { ThinkingTrace } from "./ThinkingTrace";
 import { ToolCallChipGroup } from "./ToolCallChipGroup";
 import { ChatInput } from "./ChatInput";
 import { IconButton } from "../ui/IconButton";
+import { Tooltip } from "../ui/Tooltip";
 import { useChatScroll } from "./useChatScroll";
-import { timestampOf, seqOf, type AssistantStep } from "../../domain/timelineModel";
+import { timestampOf, seqOf, aggregateStreamTotals, computeInputDeltas, itemUsage, type AssistantStep } from "../../domain/timelineModel";
+import { formatDelta, formatUsage, formatTurnUsage } from "../../lib/formatTokens";
 import type { CollectionItem } from "../../types/projections";
 import { cx } from "../../lib/cx";
 
@@ -41,6 +43,42 @@ function groupToolCalls(steps: AssistantStep[]): StepGroup[] {
   return groups;
 }
 
+// Group consecutive steps of one iteration (an inference call: its thinking,
+// its content, its tool calls - all share loop_iteration). One usage chip is
+// rendered per iteration, on the iteration itself, so hovering any part of
+// the iteration - thinking, content, or tool calls - reveals the same
+// iteration's numbers.
+function groupIterations(steps: AssistantStep[]): AssistantStep[][] {
+  const iterations: AssistantStep[][] = [];
+  for (const step of steps) {
+    const key = step.loopId ?? "";
+    const last = iterations[iterations.length - 1];
+    const lastKey = last === undefined ? undefined : (last[0].loopId ?? "");
+    if (last && key === lastKey) {
+      last.push(step);
+    } else {
+      iterations.push([step]);
+    }
+  }
+  return iterations;
+}
+
+// The usage chip label for one iteration: the delta against the previous
+// usage-reporting call's input. The stream's first call has no delta to
+// show, so it renders its full input count instead. Null when the call that
+// produced the iteration reported no usage.
+function iterationUsageLabel(
+  iteration: AssistantStep[],
+  inputDeltas: Map<CollectionItem, number | null>,
+): string | null {
+  const contentStep = iteration.find((s) => s.kind === "content");
+  if (!contentStep) return null;
+  const usage = itemUsage(contentStep.item);
+  if (!usage) return null;
+  const delta = inputDeltas.get(contentStep.item) ?? null;
+  return formatUsage(usage, delta === null ? {} : { inputDisplay: formatDelta(delta) });
+}
+
 interface ChatViewProps {
   streamId: string;
   projectionId: string;
@@ -63,6 +101,11 @@ interface ChatViewProps {
 export function ChatView({ streamId, projectionId, assistantName }: ChatViewProps) {
   const timeline = useChatTimeline(streamId, projectionId);
   const runStatus = useRunStatus(streamId, projectionId);
+  const streamTotals = useMemo(
+    () => aggregateStreamTotals(timeline.flatMap((run) => run.assistant.steps)),
+    [timeline],
+  );
+  const inputDeltas = useMemo(() => computeInputDeltas(timeline), [timeline]);
   const { scrollerRef, following, hasOverflow, onScroll, jumpToBottom, requestYank } =
     useChatScroll(timeline);
 
@@ -92,16 +135,34 @@ export function ChatView({ streamId, projectionId, assistantName }: ChatViewProp
                   <div className="chat-message chat-message--assistant">
                     <MessageTitle name={assistantName} timestamp={timestampOf(run.assistant.steps[0].item)}/>
                     <MessageRegion>
-                      {groupToolCalls(run.assistant.steps).map((group) =>
-                        group.kind === "tool_calls" ? (
-                          <ToolCallChipGroup key={`tool-calls-${seqOf(group.items[0])}`} items={group.items} />
-                        ) : group.step.kind === "thinking" ? (
-                          <ThinkingTrace key={`thinking-${seqOf(group.step.item)}`} item={group.step.item} />
-                        ) : (
-                          <MessageBubble key={`content-${seqOf(group.step.item)}`} item={group.step.item} kind="assistant"/>
-                        ),
-                      )}
+                      {groupIterations(run.assistant.steps).map((iteration) => {
+                        const usageLabel = iterationUsageLabel(iteration, inputDeltas);
+                        return (
+                          <div key={`${seqOf(iteration[0].item)}-${iteration[0].kind}`} className="chat-iteration">
+                            {groupToolCalls(iteration).map((group) =>
+                              group.kind === "tool_calls" ? (
+                                <ToolCallChipGroup key={`tool-calls-${seqOf(group.items[0])}`} items={group.items} />
+                              ) : group.step.kind === "thinking" ? (
+                                <ThinkingTrace key={`thinking-${seqOf(group.step.item)}`} item={group.step.item} />
+                              ) : (
+                                <MessageBubble key={`content-${seqOf(group.step.item)}`} item={group.step.item} kind="assistant" />
+                              ),
+                            )}
+                            {usageLabel && <span className="chat-message-usage">{usageLabel}</span>}
+                          </div>
+                        );
+                      })}
                     </MessageRegion>
+                    {run.assistant.usage && (
+                      <Tooltip
+                        content="In is the last iteration prompt size. Out is the total output tokens this turn produced. Cache hits is the amount of tokens that used the provider's prefix cache."
+                        side="top"
+                      >
+                        <div className="chat-usage-footer" tabIndex={0}>
+                          {formatTurnUsage(run.assistant.usage)}
+                        </div>
+                      </Tooltip>
+                    )}
                   </div>
                 )}
               </div>
@@ -110,6 +171,7 @@ export function ChatView({ streamId, projectionId, assistantName }: ChatViewProp
               )}
             </Fragment>
           ))}
+          <div className="chat-messages-end-spacer" aria-hidden="true" />
         </div>
         {hasOverflow && !following && (
           <IconButton
@@ -125,6 +187,7 @@ export function ChatView({ streamId, projectionId, assistantName }: ChatViewProp
         controlId={CHAT_CONTROL_ID}
         runStatus={runStatus}
         onSend={requestYank}
+        streamTotals={streamTotals}
       />
     </div>
   );

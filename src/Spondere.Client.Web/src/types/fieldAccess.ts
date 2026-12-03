@@ -24,6 +24,22 @@ export function readStringField(
   return undefined;
 }
 
+// Read an integer field. Returns null when absent, null, or not a finite
+// number. Numeric strings are accepted: the projection carries event payload
+// scalars as their JSON text.
+export function readIntField(
+  item: CollectionItem,
+  key: string,
+): number | null {
+  const value = item.fields[key];
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
 // Read a value slot from projection state. Same boundary, different container.
 export function readValueSlot(
   state: ProjectionState,

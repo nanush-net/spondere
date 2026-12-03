@@ -156,6 +156,6 @@ function emptyTimeline(
     runId,
     seq: 0,
     userMessages,
-    assistant: { runId, seq: 0, steps: [] },
+    assistant: { runId, seq: 0, steps: [], usage: null },
   };
 }

@@ -57,6 +57,14 @@
     border-top: 1px solid var(--color-hairline-strong);
 }
 
+/* End-of-feed breathing room. Unlike the filling run's reserved area, this
+   holds even after a long answer outgrows it - the last message never sits
+   flush against the input. Flex item, so it shrinks with the scroller. */
+.chat-messages-end-spacer {
+  flex-shrink: 0;
+  height: 30vh;
+}
+
 /* -----------------------------------------------------------------------
    Jump to bottom - floats over the stream, shown only when not following
    ----------------------------------------------------------------------- */

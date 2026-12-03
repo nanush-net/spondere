@@ -27,4 +27,8 @@ public sealed record InferenceResult : IGraphType
     /// <summary>The reason the provider stopped generating.</summary>
     /// <value>Null when the provider supplies no reason.</value>
     public string? FinishReason { get; init; }
+
+    /// <summary>The token accounting for the call, when the provider supplies usage data.</summary>
+    /// <value>Null when the provider returns no usage information.</value>
+    public InferenceUsage? Usage { get; init; }
 }

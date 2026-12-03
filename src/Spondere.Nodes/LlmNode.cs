@@ -125,7 +125,10 @@ public sealed class LlmNode : INode
             new Dictionary<string, object?>
             {
                 ["model"] = llmModel,
-                ["finish_reason"] = result.FinishReason
+                ["finish_reason"] = result.FinishReason,
+                [EventDataFields.InputTokens] = result.Usage?.InputTokens,
+                [EventDataFields.OutputTokens] = result.Usage?.OutputTokens,
+                [EventDataFields.CachedInputTokens] = result.Usage?.CachedInputTokens,
             },
             null,
             null,

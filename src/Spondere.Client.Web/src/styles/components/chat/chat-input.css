@@ -1,11 +1,44 @@
 /* Spondere UI - Chat Input */
 
+/* Drag handle for resizing the textarea - mirrors the pane splitters:
+   1px hairline, ~16px hit area, hover and drag highlight. */
+.chat-input-resize {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  height: 12px;
+  margin: -6px 0;
+  cursor: row-resize;
+  background: transparent;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+
+.chat-input-resize::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: var(--color-hairline);
+}
+
+.chat-input-resize:hover::before,
+.chat-input-resize:focus-visible::before {
+  background: var(--color-hairline-strong);
+}
+
+.chat-input-resize[data-dragging]::before {
+  background: var(--color-primary);
+}
+
 .chat-input {
   display: flex;
   align-items: flex-end;
   gap: 0.5rem;
   padding: 0.6rem 0.75rem;
-  border-top: 1px solid var(--color-hairline);
   flex-shrink: 0;
   flex-wrap: wrap;
   background: var(--color-bg-2);
@@ -34,6 +67,12 @@
   font-size: var(--font-size-l);
   line-height: 1.5;
   outline: none;
+}
+
+.chat-input-field--sized {
+  field-sizing: fixed;
+  max-height: none;
+  overflow-y: auto;
 }
 
 .chat-input-field:focus {
@@ -66,4 +105,19 @@
   border-color: var(--color-danger);
   background: var(--color-danger-wash);
   color: var(--color-danger);
+}
+
+/* Stream totals across the whole conversation. Wraps to its own full-width
+   row below the input row, set off by a hairline. */
+.chat-stream-usage {
+  flex-basis: 100%;
+  flex-shrink: 0;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  letter-spacing: var(--letter-spacing-s);
+  color: var(--color-text-subtle);
+  border-top: 1px solid var(--color-hairline);
+  margin-top: 0.4rem;
+  padding: 0.35rem 0.15rem 0;
 }
