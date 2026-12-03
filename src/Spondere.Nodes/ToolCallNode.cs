@@ -83,20 +83,12 @@ public sealed class ToolCallNode : INode
     }
 
     /// <summary>Converts tool result content parts into content entries for emission.</summary>
-    /// <remarks>Text parts become text entries; binary parts become binary entries carrying their bytes. A binary part without bytes is a defect in the tool and throws.</remarks>
-    private static List<ContentEntry> ToContentEntries(IReadOnlyList<ToolResultContent> parts)
+    /// <remarks>A binary part without bytes is a defect in the tool and throws.</remarks>
+    private static List<ContentEntry> ToContentEntries(IReadOnlyList<ContentPayload> parts)
     {
         List<ContentEntry> entries = new(parts.Count);
-        foreach (ToolResultContent part in parts)
-        {
-            if (part.MediaType == MediaType.Text)
-                entries.Add(ContentEntry.FromText(part.Text ?? string.Empty));
-            else
-                entries.Add(ContentEntry.FromBinary(
-                    part.MediaType,
-                    part.FileFormat ?? "bin",
-                    part.Bytes ?? throw new InvalidOperationException("A binary tool result part carries no bytes.")));
-        }
+        foreach (ContentPayload part in parts)
+            entries.Add(ContentEntry.FromPayload(part));
 
         return entries;
     }

@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Spondere.Abstractions.Content;
 using Spondere.Client.Config;
+using Spondere.Client.FileSystem;
 using Spondere.Client.Projections;
 using Spondere.Client.Services;
 using Spondere.Client.Services.Config;
@@ -29,6 +31,7 @@ public sealed class StreamHub : Hub
     private readonly ConfigService _configService;
     private readonly EntityService _entityService;
     private readonly TapeQueryService _tapeQueryService;
+    private readonly FileContentReader _fileContentReader;
 
     public StreamHub(
         ProjectionService projectionService,
@@ -36,12 +39,15 @@ public sealed class StreamHub : Hub
         ConfigService configService,
         EntityService entityService,
         TapeQueryService tapeQueryService)
+        EntityService entityService,
+        FileContentReader fileContentReader)
     {
         _projectionService = projectionService;
         _runService = runService;
         _configService = configService;
         _entityService = entityService;
         _tapeQueryService = tapeQueryService;
+        _fileContentReader = fileContentReader;
     }
 
     /// <summary>Joins the stream's group, activates its projections, and returns their current state.</summary>
@@ -162,6 +168,33 @@ public sealed class StreamHub : Hub
     /// <returns>The fire result. Never null.</returns>
     public Task<FireControlReport> FireControl(string streamId, string controlId, object? payload)
         => _runService.FireControlAsync(streamId, controlId, payload, Context.ConnectionAborted);
+
+    /// <summary>Fires a compound projection input control: a message and file attachments.</summary>
+    /// <remarks>
+    /// The browser sends the message text and the paths of the files the user picked. The files are read here,
+    /// at the boundary; the payload enters the graph as resolved content and never carries a path.
+    /// A file that cannot be read fails the fire with a reason; no part of the message is delivered.
+    /// </remarks>
+    /// <param name="streamId">Id of the stream to fire on.</param>
+    /// <param name="controlId">Id of the projection input control that fired.</param>
+    /// <param name="messageText">The message text. May be empty when the firing carries attachments only.</param>
+    /// <param name="attachmentPaths">Paths of the files to attach, in the order they attach.</param>
+    /// <returns>The fire result. Never null.</returns>
+    public async Task<FireControlReport> FireCompoundControl(
+        string streamId, string controlId, string messageText, IReadOnlyList<string> attachmentPaths)
+    {
+        List<ContentPayload> attachments = new(attachmentPaths.Count);
+        foreach (string path in attachmentPaths)
+        {
+            FileContentReadResult read = await _fileContentReader.ReadAsync(path, Context.ConnectionAborted);
+            if (read.Payload is null)
+                return FireControlReport.Failed(controlId, read.Error!);
+            attachments.Add(read.Payload);
+        }
+
+        CompoundTriggerPayload payload = new() { MessageText = messageText, Attachments = attachments };
+        return await _runService.FireControlAsync(streamId, controlId, payload, Context.ConnectionAborted);
+    }
 
     /// <summary>Stops a stream's run.</summary>
     /// <param name="streamId">Id of the stream to stop.</param>

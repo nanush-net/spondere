@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Capabilities.ToolCalls;
+using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Tools;
 using Spondere.Client.Configuration;
@@ -44,7 +45,7 @@ internal sealed class ToolExecutionService : IToolExecution
         if (gateResult.Outcome == GateOutcome.EndRun)
             return ToolCallGateResult.EndRun();
         if (gateResult.Outcome == GateOutcome.Deny)
-            return ToolCallGateResult.Denied(WithUserNote([ToolResultContent.FromText(gateResult.Reason)], gateResult));
+            return ToolCallGateResult.Denied(WithUserNote([ContentPayload.FromText(gateResult.Reason)], gateResult));
 
         if (!TryGetToolCapabilities(tool, gateResult, out var failed, out var capabilities))
             return failed! with { ToolCallResult = WithUserNote(failed.ToolCallResult, gateResult) };
@@ -55,7 +56,7 @@ internal sealed class ToolExecutionService : IToolExecution
         if (cancellationToken.IsCancellationRequested)
             throw new OperationCanceledException(cancellationToken);
 
-        IReadOnlyList<ToolResultContent> toolOutput = WithUserNote(toolResult.Content, gateResult);
+        IReadOnlyList<ContentPayload> toolOutput = WithUserNote(toolResult.Content, gateResult);
 
         return toolResult.IsSuccess
             ? ToolCallGateResult.Succeeded(toolOutput)
@@ -94,7 +95,7 @@ internal sealed class ToolExecutionService : IToolExecution
     /// prepended to the first text part when there is one, otherwise inserted as its own leading part. Paths where
     /// the gate never held the call pass the content through unchanged.
     /// </remarks>
-    private static IReadOnlyList<ToolResultContent> WithUserNote(IReadOnlyList<ToolResultContent> content, GateResult gateResult)
+    private static IReadOnlyList<ContentPayload> WithUserNote(IReadOnlyList<ContentPayload> content, GateResult gateResult)
     {
         string? note = gateResult.HoldResolution?.Message;
         if (string.IsNullOrWhiteSpace(note))
@@ -102,9 +103,9 @@ internal sealed class ToolExecutionService : IToolExecution
 
         string prefix = $"[User Note] {note.Trim()} [End User Note]\n";
         if (content.Count > 0 && content[0].Text is { } firstText)
-            return [ToolResultContent.FromText(prefix + firstText), .. content.Skip(1)];
+            return [ContentPayload.FromText(prefix + firstText), .. content.Skip(1)];
 
-        return [ToolResultContent.FromText(prefix.TrimEnd('\n')), .. content];
+        return [ContentPayload.FromText(prefix.TrimEnd('\n')), .. content];
     }
 
     private ValueTask EmitGateCompletedEventAsync(IEventEmitter eventEmitter, GateResult gateResult, CancellationToken cancellationToken)

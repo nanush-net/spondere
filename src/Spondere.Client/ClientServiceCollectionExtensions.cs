@@ -191,6 +191,7 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<ServerTransport>()));
 
         services.AddSingleton(_ => new FileSystemBrowser());
+        services.AddSingleton(sp => new FileContentReader(sp.GetRequiredService<ClientSettings>()));
 
         services.AddSingleton<Func<Guid?>>(sp => () => sp.GetRequiredService<AuthService>().GetUserId());
     }
@@ -435,6 +436,7 @@ internal static class ClientServiceCollectionExtensions
             NodeRegistry nodeRegistry = new();
             nodeRegistry.Register(new TriggerNode());
             nodeRegistry.Register(new StringTriggerNode());
+            nodeRegistry.Register(new CompoundTriggerNode());
             nodeRegistry.Register(new LlmNode());
             nodeRegistry.Register(new ChatExtractorNode());
             nodeRegistry.Register(new RequestBuilderNode());

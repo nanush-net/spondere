@@ -107,4 +107,11 @@ public sealed class ClientSettings
     /// evicted rather than exceed either limit.
     /// </remarks>
     public long MaxContentCacheMemoryBytes { get; set; } = 128 * 1024 * 1024;
+
+    /// <summary>The maximum size in bytes of one attachment the client reads at intake.</summary>
+    /// <remarks>
+    /// Files above this size are refused before any read happens. An attachment is held in memory, stored in
+    /// the content store, and emitted with its event, so the cap bounds all three.
+    /// </remarks>
+    public int MaxAttachmentFileSizeBytes { get; set; } = 5 * 1024 * 1024;
 }

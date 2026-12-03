@@ -2,6 +2,7 @@ using System.Text.Json;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Tools;
 using Spondere.Client.Configuration;
 using Spondere.Client.Services;
@@ -193,7 +194,7 @@ internal sealed class HttpMcpTransport : IMcpTransport
                 "Verify the server is running and reachable.");
         }
 
-        IReadOnlyList<ToolResultContent> content = McpContentExtractor.Extract(result, toolName);
+        IReadOnlyList<ContentPayload> content = McpContentExtractor.Extract(result, toolName);
         bool isError = result.IsError ?? false;
         return McpTransportResult<McpToolCallResult>.Ok(new McpToolCallResult(content, isError));
     }

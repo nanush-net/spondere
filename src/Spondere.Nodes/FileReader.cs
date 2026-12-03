@@ -2,6 +2,7 @@ using System.Text.Json;
 using Spondere.Abstractions.Capabilities;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Capabilities.ToolCalls;
+using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
@@ -94,6 +95,6 @@ public sealed class FileReader : INode
     }
 
     /// <summary>Flattens the text parts of a tool result into one string. Binary parts carry no text and are skipped.</summary>
-    private static string FlattenText(IReadOnlyList<ToolResultContent> parts) =>
+    private static string FlattenText(IReadOnlyList<ContentPayload> parts) =>
         string.Join("\n", parts.Where(part => part.Text is not null).Select(part => part.Text));
 }
