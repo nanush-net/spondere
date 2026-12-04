@@ -104,13 +104,13 @@
   display: flex;
   flex-direction: column;
   border-radius: var(--radius-s);
-  outline: 1px solid transparent;
-  outline-offset: 2px;
+  border-top: 1px solid transparent;
+  border-bottom: 1px solid transparent;
   transition: outline-color 0.15s ease;
 }
 
 .chat-iteration:hover {
-  outline-color: var(--color-hairline-wash);
+  border-color: var(--color-hairline-wash);
 }
 
 /* Per-iteration token usage. Hover-only: revealed on hovering any part of
