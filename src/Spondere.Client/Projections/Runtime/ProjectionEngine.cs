@@ -270,7 +270,7 @@ internal sealed class ProjectionEngine
                 return;
 
             ProjectionChange change = _reducer.ReduceEvent(_state, eventStreamId, envelope);
-            PinChangedContentRefsLocked(change);
+            UpdateContentPinsLocked(change);
             publishedChange = SnapshotChangeLocked(change);
         }
 
@@ -348,10 +348,14 @@ internal sealed class ProjectionEngine
         }
     }
 
-    /// <summary>Pins the content references a change carries. Caller holds the engine lock.</summary>
-    /// <remarks>The change selects which slots and items to look at; the references themselves are re-read from state under the lock, never taken from the change.</remarks>
-    /// <param name="change">The change to pin refs for.</param>
-    private void PinChangedContentRefsLocked(ProjectionChange change)
+    /// <summary>Updates the content pins for the references a change carries. Caller holds the engine lock.</summary>
+    /// <remarks>
+    /// Added and updated items pin their references, and the references are re-read from state under the lock,
+    /// never taken from the change. Removed items unpin theirs: they left the state, so the projection no longer
+    /// displays them, and the removal is read from the change because they are gone from state.
+    /// </remarks>
+    /// <param name="change">The change to update pins for.</param>
+    private void UpdateContentPinsLocked(ProjectionChange change)
     {
         foreach (ValueSlotChange valueSlot in change.ChangedValueSlots)
         {
@@ -374,6 +378,12 @@ internal sealed class ProjectionEngine
             {
                 if (!string.IsNullOrEmpty(contentRef))
                     _contentCache.Pin(contentRef, _owner);
+            }
+
+            foreach (string contentRef in _refScanner.ScanItemsDirect(collectionChange.SlotName, collectionChange.RemovedItems))
+            {
+                if (!string.IsNullOrEmpty(contentRef))
+                    _contentCache.Unpin(contentRef, _owner);
             }
         }
     }
@@ -468,7 +478,9 @@ internal sealed class ProjectionEngine
         {
             List<CollectionItem> added = [.. collectionChange.AddedItems.Select(CopyItem)];
             List<CollectionItem> updated = [.. collectionChange.UpdatedItems.Select(CopyItem)];
-            collectionChanges.Add(new ProjectionChange.CollectionChange(collectionChange.SlotName, added, updated));
+            List<CollectionItem> removed = [.. collectionChange.RemovedItems.Select(CopyItem)];
+            collectionChanges.Add(new ProjectionChange.CollectionChange(
+                collectionChange.SlotName, added, updated, removed));
         }
 
         return new ProjectionChange(valueSlots, collectionChanges, _state.LastSeq, change.IsFull);

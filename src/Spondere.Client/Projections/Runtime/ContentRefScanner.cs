@@ -71,6 +71,30 @@ internal sealed class ContentRefScanner
             yield return s;
     }
 
+    /// <summary>Reads the content references the given items carry.</summary>
+    /// <remarks>
+    /// Reads the items given, without looking them up in state. Removed items are no longer in state, so the
+    /// identity match <see cref="ScanChangedItems"/> relies on cannot find them.
+    /// </remarks>
+    /// <param name="slotName">The collection slot the items belong to.</param>
+    /// <param name="items">The items to read.</param>
+    /// <returns>The content references the items carry. Empty when the slot declares no content-ref fields.</returns>
+    internal IEnumerable<string> ScanItemsDirect(string slotName, IReadOnlyList<CollectionItem> items)
+    {
+        if (!_contentRefCollectionFields.TryGetValue(slotName, out HashSet<string>? refFields))
+            yield break;
+
+        foreach (CollectionItem item in items)
+        {
+            foreach (string fieldName in refFields)
+            {
+                object? value = item.GetField(fieldName);
+                if (value is string s)
+                    yield return s;
+            }
+        }
+    }
+
     /// <summary>Reads the content references held by state items matching the given changed items.</summary>
     /// <remarks>Matches state items to the changed items by reference identity, so the refs come from state, never from the change's own references.</remarks>
     /// <param name="state">The state to read.</param>

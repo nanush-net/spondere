@@ -20,6 +20,9 @@ namespace Spondere.Client.Hubs;
 [Authorize]
 public sealed class StreamHub : Hub
 {
+    /// <summary>Key of the connection's watched stream ids in <see cref="HubCallerContext.Items"/>.</summary>
+    private const string SubscribedStreamsKey = "subscribedStreams";
+
     private readonly ProjectionService _projectionService;
     private readonly RunService _runService;
     private readonly ConfigService _configService;
@@ -42,6 +45,8 @@ public sealed class StreamHub : Hub
     /// One call subscribes the browser and hands it the initial state of every projection together.
     /// The browser names the stream only. Which projections that stream runs is the client process's answer: it
     /// resolves the association from the archetype, so the browser never decides what a stream projects.
+    /// The connection's reference to the stream is recorded before the activation, so a disconnect releases it
+    /// even when the activation fails. A repeated subscribe on one connection holds one reference, not two.
     /// </remarks>
     /// <param name="streamId">Id of the stream to subscribe to.</param>
     /// <returns>The state per projection id, or null when the stream has no projections. Never fails on a missing stream.</returns>
@@ -49,21 +54,83 @@ public sealed class StreamHub : Hub
     {
         CancellationToken ct = Context.ConnectionAborted;
         await Groups.AddToGroupAsync(Context.ConnectionId, $"stream-{streamId}", ct);
-        await _projectionService.ActivateAsync(streamId, ct);
 
-        IReadOnlyDictionary<string, ProjectionState> states = _projectionService.GetStates(streamId);
+        if (TrackStreamSubscription(streamId))
+        {
+            try
+            {
+                await _projectionService.ActivateAsync(streamId, ct);
+            }
+            catch
+            {
+                // The activation counts the caller before it does any work, so a failed attempt still holds a
+                // reference. Releasing it lets a retry activate the stream instead of finding it already counted.
+                UntrackStreamSubscription(streamId);
+                await _projectionService.DeactivateAsync(streamId, CancellationToken.None);
+                throw;
+            }
+        }
+
+        IReadOnlyDictionary<string, ProjectionState> states =
+            await _projectionService.GetStatesAsync(streamId, ct);
         return states.Count == 0 ? null : states;
     }
 
-    /// <summary>Deactivates the projection and leaves the stream's group.</summary>
+    /// <summary>Leaves the stream's group and releases this connection's reference to it.</summary>
+    /// <remarks>
+    /// A connection that holds no reference releases nothing: an unsubscribe without a subscribe must not release
+    /// another connection's reference. The projections deactivate only when no connection holds a reference.
+    /// The release runs uncancelled: the connection's token is already cancelled once the connection is gone, and
+    /// a cancelled wait would skip the release and leave the engines active with no viewer.
+    /// </remarks>
     /// <param name="streamId">Id of the stream to unsubscribe from.</param>
-    /// <returns>A task that completes when the projection is deactivated and the group is left.</returns>
+    /// <returns>A task that completes when the reference is released and the group is left.</returns>
     public async Task UnsubscribeProjection(string streamId)
     {
-        CancellationToken ct = Context.ConnectionAborted;
-        await _projectionService.DeactivateAsync(streamId, ct);
-        await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"stream-{streamId}", ct);
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, $"stream-{streamId}", Context.ConnectionAborted);
+
+        if (UntrackStreamSubscription(streamId))
+            await _projectionService.DeactivateAsync(streamId, CancellationToken.None);
     }
+
+    /// <summary>Releases the stream references the closed connection still held.</summary>
+    /// <remarks>
+    /// Runs uncancelled: <see cref="HubCallerContext.ConnectionAborted"/> is already cancelled here, and a cancelled
+    /// wait would skip the release. A stream another connection still watches keeps its projections.
+    /// </remarks>
+    /// <param name="exception">The exception that closed the connection, or null when it closed without one.</param>
+    /// <returns>A task that completes when every stream the connection watched is released.</returns>
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        if (Context.Items[SubscribedStreamsKey] is HashSet<string> streamIds)
+        {
+            foreach (string streamId in streamIds)
+                await _projectionService.DeactivateAsync(streamId, CancellationToken.None);
+        }
+
+        await base.OnDisconnectedAsync(exception);
+    }
+
+    /// <summary>Records the connection as a viewer of the stream.</summary>
+    /// <remarks>A connection holds one reference per stream, however many times it subscribes to it.</remarks>
+    /// <param name="streamId">Id of the stream being watched.</param>
+    /// <returns>True when the stream was not recorded for this connection yet; false when it already was.</returns>
+    private bool TrackStreamSubscription(string streamId)
+    {
+        if (Context.Items[SubscribedStreamsKey] is not HashSet<string> streamIds)
+        {
+            streamIds = [];
+            Context.Items[SubscribedStreamsKey] = streamIds;
+        }
+
+        return streamIds.Add(streamId);
+    }
+
+    /// <summary>Forgets the connection's reference to the stream.</summary>
+    /// <param name="streamId">Id of the stream to forget.</param>
+    /// <returns>True when the connection held a reference to the stream; false when it held none.</returns>
+    private bool UntrackStreamSubscription(string streamId) =>
+        Context.Items[SubscribedStreamsKey] is HashSet<string> streamIds && streamIds.Remove(streamId);
 
     /// <summary>Resolves a content reference to its bytes.</summary>
     /// <param name="contentRef">Reference to resolve.</param>

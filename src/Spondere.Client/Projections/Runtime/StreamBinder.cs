@@ -6,7 +6,9 @@ namespace Spondere.Client.Projections;
 
 /// <summary>Applies a content stream's live tokens to projection state.</summary>
 /// <remarks>
-/// Owns the channel binding lifecycle: it subscribes when a stream is created and unsubscribes on deactivation.
+/// Owns the channel binding lifecycle: it subscribes when a stream is created, unsubscribes when the channel
+/// closes or on deactivation. Dropping the binding on close releases the channel, and with it the text it
+/// accumulated.
 /// The engine owns the state and the binder writes to that same object, then notifies the engine of the change.
 /// State mutation runs under the engine's lock, passed in at construction; the lock is released before the
 /// state-changed callback fires, so subscriber code never runs under the engine lock.
@@ -17,7 +19,7 @@ internal sealed class StreamBinder
     private readonly ProjectionState _state;
     private readonly Action<ProjectionChange> _onStateChanged;
     private readonly Lock _stateLock;
-    private readonly List<(IContentChannel Channel, Action<string> TokenHandler)> _channelBindings = [];
+    private readonly List<(IContentChannel Channel, Action<string> TokenHandler, Action ClosedHandler)> _channelBindings = [];
 
     internal StreamBinder(ProjectionDefinition definition, ProjectionState state, Action<ProjectionChange> onStateChanged, Lock stateLock)
     {
@@ -28,14 +30,18 @@ internal sealed class StreamBinder
     }
 
     /// <summary>Subscribes to the channels of a newly created content stream.</summary>
-    /// <remarks>Every binding in the definition is checked, and the stream's node type must match a binding's node type filter when it sets one.</remarks>
+    /// <remarks>
+    /// Every binding in the definition is checked, and the stream's node type must match a binding's node type filter when it sets one.
+    /// Each binding is recorded and its closed handler attached under the engine lock, so a close that runs
+    /// concurrently either happens first or finds the binding recorded.
+    /// </remarks>
     /// <param name="contentStream">The stream that was created.</param>
     /// <param name="loopContext">The loop iterations the stream's node runs in, or null outside a loop.</param>
     internal void BindStream(IContentStream contentStream, IReadOnlyList<LoopContextEntry>? loopContext)
     {
         int? loopIteration = loopContext.GetLoopIteration();
 
-        List<(IContentChannel Channel, Action<string> TokenHandler)> newBindings = [];
+        List<(IContentChannel Channel, Action<string> TokenHandler, Action ClosedHandler)> newBindings = [];
         foreach (StreamBinding binding in _definition.StreamBindings)
         {
             if (binding.NodeTypeFilter is not null && binding.NodeTypeFilter != contentStream.NodeType)
@@ -44,21 +50,52 @@ internal sealed class StreamBinder
             IContentChannel channel = contentStream.GetChannel(binding.ChannelKind);
             Action<string> tokenHandler = token => ApplyLiveToken(binding, contentStream.NodeId, contentStream.RunId, token, loopIteration);
 
+            Action? closedHandler = null;
+            closedHandler = () => UnbindClosedChannel(channel, tokenHandler, closedHandler!);
+
             channel.TokenWritten += tokenHandler;
-            newBindings.Add((channel, tokenHandler));
+            newBindings.Add((channel, tokenHandler, closedHandler));
         }
 
         lock (_stateLock)
+        {
             _channelBindings.AddRange(newBindings);
+
+            foreach ((IContentChannel channel, Action<string> _, Action closedHandler) in newBindings)
+                channel.Closed += closedHandler;
+        }
     }
 
     /// <summary>Unsubscribes from every bound channel. Caller must hold the engine lock.</summary>
     internal void UnbindAll()
     {
-        foreach ((IContentChannel channel, Action<string> handler) in _channelBindings)
-            channel.TokenWritten -= handler;
+        foreach ((IContentChannel channel, Action<string> tokenHandler, Action closedHandler) in _channelBindings)
+        {
+            channel.TokenWritten -= tokenHandler;
+            channel.Closed -= closedHandler;
+        }
 
         _channelBindings.Clear();
+    }
+
+    /// <summary>Releases one binding when its channel closes.</summary>
+    /// <remarks>
+    /// Idempotency comes from the binding list itself: a binding removed here is gone before <see cref="UnbindAll"/>
+    /// sees it, and a binding unbound there has already had its closed handler detached.
+    /// </remarks>
+    /// <param name="channel">The channel that closed.</param>
+    /// <param name="tokenHandler">The token handler attached for the binding.</param>
+    /// <param name="closedHandler">The closed handler attached for the binding.</param>
+    private void UnbindClosedChannel(IContentChannel channel, Action<string> tokenHandler, Action closedHandler)
+    {
+        lock (_stateLock)
+        {
+            if (!_channelBindings.Remove((channel, tokenHandler, closedHandler)))
+                return;
+
+            channel.TokenWritten -= tokenHandler;
+            channel.Closed -= closedHandler;
+        }
     }
 
     /// <summary>Appends one live token to the item the binding targets.</summary>

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Events;
 using Spondere.Client.Events;
@@ -20,8 +19,10 @@ namespace Spondere.Client.Services.Projections;
 /// callback carries each notification onward, so every consumer sees it on one thread.
 /// A stream runs one engine per projection it declares, so all state and lifecycle here is keyed by the stream
 /// and the projection together.
-/// Per-stream activation and deactivation are serialized by a per-stream semaphore; the engine map for a stream
-/// is created atomically. State reads do not take the semaphore.
+/// Per-stream engine work is serialized by a per-stream semaphore; the engine map for a stream is created
+/// atomically. State reads take the same semaphore, so a read never sees a map being cleared.
+/// Each stream's entry counts the connections watching it: its engine set is created when the count rises from
+/// zero and destroyed when the count returns to zero.
 /// </remarks>
 public sealed class ProjectionService
 {
@@ -32,7 +33,15 @@ public sealed class ProjectionService
     private readonly StateCache _stateCache;
     private readonly ContentCache _contentCache;
     private readonly ILogger<ProjectionService> _logger;
-    private readonly ConcurrentDictionary<string, StreamEntry> _streams = new();
+    private readonly Dictionary<string, StreamEntry> _streams = [];
+
+    /// <summary>Guards <see cref="_streams"/> and every entry's reference count.</summary>
+    /// <remarks>
+    /// Held only for lookups, insertions, removals, and integer arithmetic: no await and no I/O run under it.
+    /// The engine work runs under the stream's own <see cref="StreamEntry.Gate"/> instead, so one stream's
+    /// activation never blocks another stream's.
+    /// </remarks>
+    private readonly Lock _streamsLock = new();
 
     /// <summary>Raised when any projection's state changes.</summary>
     /// <remarks>
@@ -59,23 +68,35 @@ public sealed class ProjectionService
         _logger = logger;
     }
 
-    /// <summary>Activates every projection a stream declares.</summary>
+    /// <summary>Activates every projection a stream declares and counts the caller as one of its viewers.</summary>
     /// <remarks>
     /// The stream's instance names the archetype, and the archetype names the projections, so the service resolves
     /// the association itself and activates each declared projection.
     /// A stream whose instance or archetype is missing has no projections to activate, which is an expected
     /// outcome: the stream still opens, and its viewport shows the panes that need no projection.
+    /// The reference is counted before the engine work, so two connections watching one stream share one engine set.
     /// Activating a projection that is already active does not replace the running engine, because the first
     /// engine's bus subscription would leak. The current state is re-emitted as a full change instead, so a
     /// resubscriber gets a snapshot.
     /// The whole activation runs under the stream's lifecycle guard, so it cannot interleave with a deactivation
-    /// of the same stream.
+    /// of the same stream. A caller must release the reference with <see cref="DeactivateAsync"/> exactly once.
     /// </remarks>
     /// <param name="eventStreamId">Id of the stream to activate.</param>
     /// <param name="cancellationToken">Cancels the resolution and the activation.</param>
     public async Task ActivateAsync(string eventStreamId, CancellationToken cancellationToken)
     {
-        StreamEntry entry = GetOrCreateEntry(eventStreamId);
+        StreamEntry? entry;
+        lock (_streamsLock)
+        {
+            if (!_streams.TryGetValue(eventStreamId, out entry))
+            {
+                entry = new StreamEntry();
+                _streams[eventStreamId] = entry;
+            }
+
+            entry.RefCount++;
+        }
+
         await entry.Gate.WaitAsync(cancellationToken);
         try
         {
@@ -91,10 +112,6 @@ public sealed class ProjectionService
             {
                 if (entry.Engines.TryGetValue(projectionId, out ProjectionEngine? existing))
                 {
-                    //_logger.LogWarning(
-                    //    "Projection {ProjectionId} for stream {EventStreamId} is already active, re-emitting state",
-                    //    projectionId, eventStreamId);
-
                     StateChanged?.Invoke(eventStreamId, projectionId, existing.GetSnapshot(), ProjectionChange.Full);
 
                     continue;
@@ -129,17 +146,35 @@ public sealed class ProjectionService
         }
     }
 
-    /// <summary>Deactivates every projection of a stream.</summary>
-    /// <remarks>Does nothing when the stream has no active projection. Runs under the stream's lifecycle guard.</remarks>
+    /// <summary>Releases one viewer of a stream, and deactivates its projections when no viewer is left.</summary>
+    /// <remarks>
+    /// Does nothing when the stream has no entry, and does nothing to the engines when another viewer still holds
+    /// a reference. The reference is released under the stream's lifecycle guard, together with the teardown, so no
+    /// activation can complete between the count reaching zero and the engines being destroyed. The entry is
+    /// removed after the guard is released, when the reference count is still zero.
+    /// </remarks>
     /// <param name="eventStreamId">Id of the stream to deactivate.</param>
-    /// <param name="cancellationToken">Cancels the deactivation.</param>
+    /// <param name="cancellationToken">Cancels the wait for the stream's lifecycle guard and the teardown.</param>
     public async Task DeactivateAsync(string eventStreamId, CancellationToken cancellationToken)
     {
-        StreamEntry entry = GetOrCreateEntry(eventStreamId);
+        StreamEntry? entry;
+        lock (_streamsLock)
+        {
+            if (!_streams.TryGetValue(eventStreamId, out entry))
+                return;
+        }
 
         await entry.Gate.WaitAsync(cancellationToken);
         try
         {
+            // Released under the guard: the count and the teardown are one step, so an activation cannot complete
+            // between the count reaching zero and the engines being cleared.
+            lock (_streamsLock)
+            {
+                if (--entry.RefCount > 0)
+                    return;
+            }
+
             foreach (KeyValuePair<string, ProjectionEngine> engineEntry in entry.Engines)
             {
                 _logger.LogInformation(
@@ -154,21 +189,44 @@ public sealed class ProjectionService
         {
             entry.Gate.Release();
         }
+
+        // Re-checked after the guard is released: a viewer that arrived while the engines were being destroyed
+        // counted itself against this entry, and its activation expects to find it here.
+        lock (_streamsLock)
+        {
+            if (entry.RefCount == 0)
+                _streams.Remove(eventStreamId);
+        }
     }
 
     /// <summary>Gets the current state of every active projection on a stream.</summary>
-    /// <remarks>Reads the stream's engine map directly; an engine mid-activation reports its current state, and its completion publishes the full change.</remarks>
+    /// <remarks>Takes the stream's lifecycle guard, so it never reads an engine map that is being cleared.</remarks>
     /// <param name="eventStreamId">Id of the stream.</param>
+    /// <param name="cancellationToken">Cancels the wait for the stream's lifecycle guard.</param>
     /// <returns>The state per projection id. Empty when the stream has no active projection. Never null.</returns>
-    public IReadOnlyDictionary<string, ProjectionState> GetStates(string eventStreamId)
+    public async Task<IReadOnlyDictionary<string, ProjectionState>> GetStatesAsync(
+        string eventStreamId,
+        CancellationToken cancellationToken)
     {
         Dictionary<string, ProjectionState> statesByProjectionId = [];
 
-        if (!_streams.TryGetValue(eventStreamId, out StreamEntry? entry))
-            return statesByProjectionId;
+        StreamEntry? entry;
+        lock (_streamsLock)
+        {
+            if (!_streams.TryGetValue(eventStreamId, out entry))
+                return statesByProjectionId;
+        }
 
-        foreach (KeyValuePair<string, ProjectionEngine> engineEntry in entry.Engines)
-            statesByProjectionId[engineEntry.Key] = engineEntry.Value.GetSnapshot();
+        await entry.Gate.WaitAsync(cancellationToken);
+        try
+        {
+            foreach (KeyValuePair<string, ProjectionEngine> engineEntry in entry.Engines)
+                statesByProjectionId[engineEntry.Key] = engineEntry.Value.GetSnapshot();
+        }
+        finally
+        {
+            entry.Gate.Release();
+        }
 
         return statesByProjectionId;
     }
@@ -183,8 +241,12 @@ public sealed class ProjectionService
     /// <param name="loopContext">The loop iterations the stream's node runs in, or null outside a loop.</param>
     public void OnContentStreamCreated(string eventStreamId, IContentStream contentStream, IReadOnlyList<LoopContextEntry>? loopContext)
     {
-        if (!_streams.TryGetValue(eventStreamId, out StreamEntry? entry))
-            return;
+        StreamEntry? entry;
+        lock (_streamsLock)
+        {
+            if (!_streams.TryGetValue(eventStreamId, out entry))
+                return;
+        }
 
         foreach (ProjectionEngine engine in entry.Engines.Values)
             engine.OnContentStreamCreated(contentStream, loopContext);
@@ -230,20 +292,20 @@ public sealed class ProjectionService
         return archetype?.Projections ?? [];
     }
 
-    /// <summary>Gets the stream's lifecycle entry, creating it when the stream has none.</summary>
-    /// <remarks>Concurrent first callers receive the same entry; the factory has no side effects beyond construction.</remarks>
-    /// <param name="eventStreamId">Id of the stream.</param>
-    /// <returns>The stream's entry. Never null.</returns>
-    private StreamEntry GetOrCreateEntry(string eventStreamId) =>
-        _streams.GetOrAdd(eventStreamId, _ => new StreamEntry());
-
-    /// <summary>Per-stream lifecycle state: the engine map and the guard that serializes activate against deactivate.</summary>
+    /// <summary>Per-stream lifecycle state: the engine map, the viewers watching it, and the guard around the engine work.</summary>
     private sealed class StreamEntry
     {
         /// <summary>The stream's engines, keyed by projection id. Mutated only under <see cref="Gate"/>.</summary>
         internal Dictionary<string, ProjectionEngine> Engines { get; } = [];
 
-        /// <summary>Serializes activate and deactivate for the stream.</summary>
+        /// <summary>Serializes the engine work of activate, deactivate, and state reading for the stream.</summary>
+        /// <remarks>
+        /// Held across the engine's I/O. One gate belongs to one stream, so streams do not block one another.
+        /// </remarks>
         internal SemaphoreSlim Gate { get; } = new(1, 1);
+
+        /// <summary>The number of connections watching the stream.</summary>
+        /// <remarks>Read and written only under the service's stream lock. The engine set exists while it is above zero.</remarks>
+        internal int RefCount { get; set; }
     }
 }

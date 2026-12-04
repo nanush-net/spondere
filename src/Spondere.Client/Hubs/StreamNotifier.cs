@@ -198,13 +198,18 @@ internal sealed class StreamNotifier
         }
 
         /// <summary>Folds two changes to the same collection slot together, keeping the incoming item version.</summary>
+        /// <remarks>
+        /// A slot's ceiling can add and remove in the same window: an item appended and then trimmed away appears
+        /// in both lists, and the reader appends before it removes, which leaves the item gone.
+        /// </remarks>
         private static ProjectionChange.CollectionChange MergeCollectionChange(
             ProjectionChange.CollectionChange pending,
             ProjectionChange.CollectionChange incoming) =>
             new(
                 incoming.SlotName,
                 MergeItems(pending.AddedItems, incoming.AddedItems),
-                MergeItems(pending.UpdatedItems, incoming.UpdatedItems));
+                MergeItems(pending.UpdatedItems, incoming.UpdatedItems),
+                MergeItems(pending.RemovedItems, incoming.RemovedItems));
 
         /// <summary>Folds two item lists together, matching items by sequence number and keeping the incoming version.</summary>
         /// <remarks>An item carrying no sequence number cannot be matched, so it is always kept as a distinct entry.</remarks>

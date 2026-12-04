@@ -53,18 +53,25 @@ public sealed record ProjectionChange
         /// <summary>The items the mutation updated.</summary>
         public IReadOnlyList<CollectionItem> UpdatedItems { get; }
 
+        /// <summary>The items the mutation removed from the slot.</summary>
+        /// <value>The items dropped by a slot's item ceiling. Empty when the mutation removed nothing.</value>
+        public IReadOnlyList<CollectionItem> RemovedItems { get; }
+
         /// <summary>Creates a collection change.</summary>
         /// <param name="slotName">Name of the collection slot.</param>
         /// <param name="addedItems">Items the mutation added.</param>
         /// <param name="updatedItems">Items the mutation updated.</param>
+        /// <param name="removedItems">Items the mutation removed. Null means none.</param>
         public CollectionChange(
             string slotName,
             IReadOnlyList<CollectionItem> addedItems,
-            IReadOnlyList<CollectionItem> updatedItems)
+            IReadOnlyList<CollectionItem> updatedItems,
+            IReadOnlyList<CollectionItem>? removedItems = null)
         {
             SlotName = slotName;
             AddedItems = addedItems;
             UpdatedItems = updatedItems;
+            RemovedItems = removedItems ?? [];
         }
     }
 }

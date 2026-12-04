@@ -9,9 +9,22 @@ internal sealed class ProjectionReducer
 {
     private readonly ProjectionDefinition _definition;
 
+    /// <summary>The item ceiling per collection slot.</summary>
+    /// <value>
+    /// Key: the slot's name. Value: the most items the slot retains. A slot that sets no ceiling is absent,
+    /// which is what makes every append read the lookup as "no ceiling" rather than as a missing slot.
+    /// </value>
+    private readonly Dictionary<string, int> _maxItemsBySlot = [];
+
     internal ProjectionReducer(ProjectionDefinition definition)
     {
         _definition = definition;
+
+        foreach (CollectionSlot slot in definition.StateShape.CollectionSlots)
+        {
+            if (slot.MaxItems is not null)
+                _maxItemsBySlot[slot.Name] = slot.MaxItems.Value;
+        }
     }
 
     /// <summary>Reduces one event into state.</summary>
@@ -42,7 +55,7 @@ internal sealed class ProjectionReducer
         return new ProjectionChange(changedValueSlots, collectionChanges, state.LastSeq);
     }
 
-    private static void ExecuteAction(
+    private void ExecuteAction(
         ProjectionState state,
         RuleAction action,
         string eventStreamId,
@@ -59,9 +72,14 @@ internal sealed class ProjectionReducer
                 break;
 
             case RuleActionType.Append:
-                (string SlotName, CollectionItem AddedItem)? appended = ExecuteAppend(state, action, eventStreamId, envelope);
+                (string SlotName, CollectionItem AddedItem, List<CollectionItem> RemovedItems)? appended =
+                    ExecuteAppend(state, action, eventStreamId, envelope);
                 if (appended is not null)
-                    collectionChanges.Add(new ProjectionChange.CollectionChange(appended.Value.SlotName, [appended.Value.AddedItem], []));
+                    collectionChanges.Add(new ProjectionChange.CollectionChange(
+                        appended.Value.SlotName,
+                        [appended.Value.AddedItem],
+                        [],
+                        appended.Value.RemovedItems));
                 break;
 
             case RuleActionType.Update:
@@ -71,11 +89,14 @@ internal sealed class ProjectionReducer
                 break;
 
             case RuleActionType.Upsert:
-                (string SlotName, List<CollectionItem> AddedItems, List<CollectionItem> UpdatedItems)? upserted =
+                (string SlotName, List<CollectionItem> AddedItems, List<CollectionItem> UpdatedItems, List<CollectionItem> RemovedItems)? upserted =
                     ExecuteUpsert(state, action, eventStreamId, envelope);
                 if (upserted is not null)
                     collectionChanges.Add(new ProjectionChange.CollectionChange(
-                        upserted.Value.SlotName, upserted.Value.AddedItems, upserted.Value.UpdatedItems));
+                        upserted.Value.SlotName,
+                        upserted.Value.AddedItems,
+                        upserted.Value.UpdatedItems,
+                        upserted.Value.RemovedItems));
                 break;
         }
     }
@@ -103,8 +124,8 @@ internal sealed class ProjectionReducer
     /// <param name="action">The action to run.</param>
     /// <param name="eventStreamId">The event's stream id.</param>
     /// <param name="envelope">The event being reduced.</param>
-    /// <returns>The name of the target slot and the appended item, or null when the state declares no such slot.</returns>
-    private static (string SlotName, CollectionItem AddedItem)? ExecuteAppend(
+    /// <returns>The name of the target slot, the appended item, and the items the slot's ceiling dropped, or null when the state declares no such slot.</returns>
+    private (string SlotName, CollectionItem AddedItem, List<CollectionItem> RemovedItems)? ExecuteAppend(
         ProjectionState state,
         RuleAction action,
         string eventStreamId,
@@ -122,7 +143,23 @@ internal sealed class ProjectionReducer
 
         collection.Add(item);
 
-        return (action.TargetSlot, item);
+        return (action.TargetSlot, item, TrimToMaxItems(action.TargetSlot, collection));
+    }
+
+    /// <summary>Drops the oldest items past the slot's item ceiling.</summary>
+    /// <param name="slotName">The collection slot.</param>
+    /// <param name="collection">The slot's items, which are trimmed in place.</param>
+    /// <returns>The items dropped. Empty when the slot sets no ceiling or holds no more than it allows.</returns>
+    private List<CollectionItem> TrimToMaxItems(string slotName, List<CollectionItem> collection)
+    {
+        if (!_maxItemsBySlot.TryGetValue(slotName, out int maxItems) || collection.Count <= maxItems)
+            return [];
+
+        int dropCount = collection.Count - maxItems;
+        List<CollectionItem> dropped = collection.GetRange(0, dropCount);
+        collection.RemoveRange(0, dropCount);
+
+        return dropped;
     }
 
     /// <summary>Sets fields on the items that match every match condition.</summary>
@@ -172,8 +209,8 @@ internal sealed class ProjectionReducer
     /// <param name="action">The action to run.</param>
     /// <param name="eventStreamId">The event's stream id.</param>
     /// <param name="envelope">The event being reduced.</param>
-    /// <returns>The name of the target slot with the items added and updated, or null when the state declares no such slot or the action carries no match conditions.</returns>
-    private static (string SlotName, List<CollectionItem> AddedItems, List<CollectionItem> UpdatedItems)? ExecuteUpsert(
+    /// <returns>The name of the target slot with the items added, updated, and dropped, or null when the state declares no such slot or the action carries no match conditions.</returns>
+    private (string SlotName, List<CollectionItem> AddedItems, List<CollectionItem> UpdatedItems, List<CollectionItem> RemovedItems)? ExecuteUpsert(
         ProjectionState state,
         RuleAction action,
         string eventStreamId,
@@ -202,7 +239,7 @@ internal sealed class ProjectionReducer
         }
 
         if (updatedItems.Count > 0)
-            return (action.TargetSlot, [], updatedItems);
+            return (action.TargetSlot, [], updatedItems, []);
 
         CollectionItem created = new();
         foreach (FieldMapping mapping in action.MatchConditions)
@@ -219,6 +256,6 @@ internal sealed class ProjectionReducer
 
         collection.Add(created);
 
-        return (action.TargetSlot, [created], []);
+        return (action.TargetSlot, [created], [], TrimToMaxItems(action.TargetSlot, collection));
     }
 }

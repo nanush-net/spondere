@@ -26,6 +26,13 @@ internal static class EventsProjectionDefinition
     /// <summary>The collection slot holding one item per event.</summary>
     private const string EventsSlot = "events";
 
+    /// <summary>How many of the stream's most recent events the slot retains.</summary>
+    /// <remarks>
+    /// The tape is the source of truth and holds every event; this window bounds the projection's state. A reader
+    /// that wants an older event reads the tape.
+    /// </remarks>
+    private const int EventWindowItems = 200;
+
     /// <summary>The controls the events projection exposes.</summary>
     /// <value>Empty: the projection is read-only. Never null.</value>
     internal static IReadOnlyList<ProjectionControlDescriptor> Controls { get; } = [];
@@ -51,7 +58,8 @@ internal static class EventsProjectionDefinition
                     new FieldDef("loop_context", FieldType.LoopContext),
                     new FieldDef("content_ref", FieldType.ContentRef),
                     new FieldDef("data", FieldType.String),
-                ]),
+                ],
+                maxItems: EventWindowItems),
             ]);
 
         // No filters: an empty condition list matches every event, which is how a rule says "every event on the

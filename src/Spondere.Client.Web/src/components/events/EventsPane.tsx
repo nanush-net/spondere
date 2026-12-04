@@ -47,8 +47,9 @@ export function EventsPane({ streamId, projectionId, archetypeId }: EventsPanePr
           <div className="events-pane-empty">No events yet</div>
         ) : (
           events.map((item, index) => (
-            // The projection appends one item per event and never reorders, so the
-            // position is stable for the life of the item.
+            // The projection appends one item per event and never reorders, and its
+            // window drops the oldest items from the front. The seq is the item's
+            // identity, so a row keeps it as the window moves.
             <EventRow item={item} nodeNames={nodeNames} key={readEventKey(item, index)} />
           ))
         )}

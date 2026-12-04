@@ -65,10 +65,10 @@ export function createStreamConnection(
 
 // Apply a ProjectionChange delta to cached state. Every value comes from the
 // change: a value slot carries its new value, and the change carries the
-// state's last sequence number. Collection changes carry the full added and
-// updated items. Updated items are matched on their seq, which uniquely
-// identifies an item within a slot. Unchanged items keep their reference, so
-// the components rendering them do not re-render.
+// state's last sequence number. Collection changes carry the full added,
+// updated, and removed items. Updated and removed items are matched on their
+// seq, which uniquely identifies an item within a slot. Unchanged items keep
+// their reference, so the components rendering them do not re-render.
 function applyProjectionChange(
   prev: ProjectionState,
   change: ProjectionChange,
@@ -99,6 +99,17 @@ function applyProjectionChange(
       const idx = items.findIndex((item) => seqOf(item) === updatedKey);
       if (idx >= 0) {
         items[idx] = updated;
+      }
+    }
+
+    // Remove the items the server's window dropped, so the cached state keeps
+    // the same window the server holds instead of growing past it. Removal runs
+    // last: an item appended and trimmed away within one delta ends up gone.
+    for (const removed of collChange.removedItems) {
+      const removedKey = seqOf(removed);
+      const idx = items.findIndex((item) => seqOf(item) === removedKey);
+      if (idx >= 0) {
+        items.splice(idx, 1);
       }
     }
 
