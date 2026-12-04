@@ -105,7 +105,8 @@ internal sealed class StreamBinder
                     matchingItem.SetField(binding.ContentItemField, currentContent + token);
                     change = new ProjectionChange(
                         [],
-                        [new ProjectionChange.CollectionChange(binding.TargetSlot, [], [matchingItem])]);
+                        [new ProjectionChange.CollectionChange(binding.TargetSlot, [], [matchingItem])],
+                        streamSeq);
                 }
             }
             else
@@ -122,7 +123,8 @@ internal sealed class StreamBinder
                 collection.Add(newItem);
                 change = new ProjectionChange(
                     [],
-                    [new ProjectionChange.CollectionChange(binding.TargetSlot, [newItem], [])]);
+                    [new ProjectionChange.CollectionChange(binding.TargetSlot, [newItem], [])],
+                    streamSeq);
             }
         }
 

@@ -35,8 +35,11 @@ public sealed class ProjectionService
     private readonly ConcurrentDictionary<string, StreamEntry> _streams = new();
 
     /// <summary>Raised when any projection's state changes.</summary>
-    /// <remarks>Carries the stream id and the projection id, so a listener can route the change to one projection's view.</remarks>
-    public event Action<string, string, ProjectionState, ProjectionChange>? StateChanged;
+    /// <remarks>
+    /// Carries the stream id and the projection id, so a listener can route the change to one projection's view.
+    /// The state is null for a delta change: the change carries the values, and a listener applies them to the state it holds.
+    /// </remarks>
+    public event Action<string, string, ProjectionState?, ProjectionChange>? StateChanged;
 
     internal ProjectionService(
         EntityService entityService,

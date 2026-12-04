@@ -25,7 +25,7 @@ internal sealed class ProjectionReducer
     /// <returns>The change the reduction made. Empty when no rule matched.</returns>
     internal ProjectionChange ReduceEvent(ProjectionState state, string eventStreamId, EventEnvelope envelope)
     {
-        List<string> changedValueSlots = [];
+        List<ValueSlotChange> changedValueSlots = [];
         List<ProjectionChange.CollectionChange> collectionChanges = [];
 
         foreach (ReducerRule rule in _definition.Rules)
@@ -39,7 +39,7 @@ internal sealed class ProjectionReducer
         if (envelope.Seq is not null && envelope.Seq.Value > state.LastSeq)
             state.LastSeq = envelope.Seq.Value;
 
-        return new ProjectionChange(changedValueSlots, collectionChanges);
+        return new ProjectionChange(changedValueSlots, collectionChanges, state.LastSeq);
     }
 
     private static void ExecuteAction(
@@ -47,15 +47,15 @@ internal sealed class ProjectionReducer
         RuleAction action,
         string eventStreamId,
         EventEnvelope envelope,
-        List<string> changedValueSlots,
+        List<ValueSlotChange> changedValueSlots,
         List<ProjectionChange.CollectionChange> collectionChanges)
     {
         switch (action.ActionType)
         {
             case RuleActionType.Set:
-                string? setSlot = ExecuteSet(state, action, eventStreamId, envelope);
+                (string SlotName, object? Value)? setSlot = ExecuteSet(state, action, eventStreamId, envelope);
                 if (setSlot is not null)
-                    changedValueSlots.Add(setSlot);
+                    changedValueSlots.Add(new ValueSlotChange(setSlot.Value.SlotName, setSlot.Value.Value));
                 break;
 
             case RuleActionType.Append:
@@ -85,8 +85,8 @@ internal sealed class ProjectionReducer
     /// <param name="action">The action to run.</param>
     /// <param name="eventStreamId">The event's stream id.</param>
     /// <param name="envelope">The event being reduced.</param>
-    /// <returns>The name of the slot that was set, or null when the state declares no such slot.</returns>
-    private static string? ExecuteSet(ProjectionState state, RuleAction action, string eventStreamId, EventEnvelope envelope)
+    /// <returns>The name of the slot that was set with the value it holds, or null when the state declares no such slot.</returns>
+    private static (string SlotName, object? Value)? ExecuteSet(ProjectionState state, RuleAction action, string eventStreamId, EventEnvelope envelope)
     {
         if (!state.ValueSlots.ContainsKey(action.TargetSlot))
             return null;
@@ -95,7 +95,7 @@ internal sealed class ProjectionReducer
         object? value = FieldValueExtractor.ExtractValue(mapping, eventStreamId, envelope, streamNodeId: null, streamRunId: null, streamSeq: null);
         state.ValueSlots[action.TargetSlot] = value;
 
-        return action.TargetSlot;
+        return (action.TargetSlot, state.ValueSlots[action.TargetSlot]);
     }
 
     /// <summary>Appends an item to a collection slot.</summary>

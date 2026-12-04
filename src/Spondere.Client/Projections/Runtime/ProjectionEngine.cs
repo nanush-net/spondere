@@ -51,8 +51,12 @@ internal sealed class ProjectionEngine
     private readonly HashSet<string> _bufferingStreams = [];
     private readonly Lock _pendingLock = new();
 
-    /// <summary>Raised after state is mutated. Invoked after the engine lock is released; the state argument is a snapshot.</summary>
-    internal event Action<ProjectionState, ProjectionChange>? StateChanged;
+    /// <summary>Raised after state is mutated. Invoked after the engine lock is released.</summary>
+    /// <remarks>
+    /// The state argument is a snapshot, or null for a delta change. A delta change carries the new values itself,
+    /// so subscribers apply it to the state they already hold.
+    /// </remarks>
+    internal event Action<ProjectionState?, ProjectionChange>? StateChanged;
 
     /// <summary>Creates an engine for one projection on one stream.</summary>
     /// <param name="definition">The projection definition to run.</param>
@@ -109,7 +113,7 @@ internal sealed class ProjectionEngine
         lock (_engineLock)
             PinAllContentRefsLocked();
 
-        PublishSnapshot(ProjectionChange.Full);
+        PublishFull(ProjectionChange.Full);
     }
 
     /// <summary>Subscribes to every stream's bus and starts buffering what arrives.</summary>
@@ -258,7 +262,6 @@ internal sealed class ProjectionEngine
     /// <param name="envelope">The event to reduce.</param>
     private void ReduceAndNotify(string eventStreamId, EventEnvelope envelope)
     {
-        ProjectionState snapshot;
         ProjectionChange publishedChange;
 
         lock (_engineLock)
@@ -268,10 +271,10 @@ internal sealed class ProjectionEngine
 
             ProjectionChange change = _reducer.ReduceEvent(_state, eventStreamId, envelope);
             PinChangedContentRefsLocked(change);
-            (snapshot, publishedChange) = CaptureLocked(change);
+            publishedChange = SnapshotChangeLocked(change);
         }
 
-        StateChanged?.Invoke(snapshot, publishedChange);
+        StateChanged?.Invoke(null, publishedChange);
     }
 
     /// <summary>Catches state up from the cached sequence number.</summary>
@@ -350,9 +353,9 @@ internal sealed class ProjectionEngine
     /// <param name="change">The change to pin refs for.</param>
     private void PinChangedContentRefsLocked(ProjectionChange change)
     {
-        foreach (string slotName in change.ChangedValueSlots)
+        foreach (ValueSlotChange valueSlot in change.ChangedValueSlots)
         {
-            foreach (string contentRef in _refScanner.ScanValueSlot(_state, slotName))
+            foreach (string contentRef in _refScanner.ScanValueSlot(_state, valueSlot.SlotName))
             {
                 if (!string.IsNullOrEmpty(contentRef))
                     _contentCache.Pin(contentRef, _owner);
@@ -375,9 +378,10 @@ internal sealed class ProjectionEngine
         }
     }
 
-    /// <summary>Publishes a state snapshot and its change to subscribers, outside the engine lock.</summary>
+    /// <summary>Publishes a full state snapshot and its change to subscribers, outside the engine lock.</summary>
+    /// <remarks>Used on activation, where subscribers hold no state to apply a delta to.</remarks>
     /// <param name="change">The change the mutation produced.</param>
-    private void PublishSnapshot(ProjectionChange change)
+    private void PublishFull(ProjectionChange change)
     {
         ProjectionState snapshot;
         ProjectionChange publishedChange;
@@ -388,9 +392,22 @@ internal sealed class ProjectionEngine
         StateChanged?.Invoke(snapshot, publishedChange);
     }
 
+    /// <summary>Publishes a change alone to subscribers, outside the engine lock.</summary>
+    /// <remarks>The change carries the new values itself, so no state snapshot is taken.</remarks>
+    /// <param name="change">The change the mutation produced.</param>
+    private void PublishDelta(ProjectionChange change)
+    {
+        ProjectionChange publishedChange;
+
+        lock (_engineLock)
+            publishedChange = SnapshotChangeLocked(change);
+
+        StateChanged?.Invoke(null, publishedChange);
+    }
+
     /// <summary>Called by the stream binder after a live token mutated state. The binder calls this after releasing the engine lock.</summary>
     /// <param name="change">The change the token produced.</param>
-    private void OnStreamBinderChanged(ProjectionChange change) => PublishSnapshot(change);
+    private void OnStreamBinderChanged(ProjectionChange change) => PublishDelta(change);
 
     /// <summary>Captures a snapshot of the state and a deep copy of the change. Caller holds the engine lock.</summary>
     /// <param name="change">The change to copy.</param>
@@ -437,10 +454,15 @@ internal sealed class ProjectionEngine
         return copy;
     }
 
-    /// <summary>Deep-copies the change, including the items its collections carry. Caller holds the engine lock.</summary>
+    /// <summary>Deep-copies the change, including the values its slots carry. Caller holds the engine lock.</summary>
     /// <param name="change">The change to copy.</param>
+    /// <returns>The copied change, stamped with the state's current last sequence number.</returns>
     private ProjectionChange SnapshotChangeLocked(ProjectionChange change)
     {
+        List<ValueSlotChange> valueSlots = new(change.ChangedValueSlots.Count);
+        foreach (ValueSlotChange valueSlot in change.ChangedValueSlots)
+            valueSlots.Add(new ValueSlotChange(valueSlot.SlotName, CopyValue(valueSlot.Value)));
+
         List<ProjectionChange.CollectionChange> collectionChanges = new(change.ChangedCollectionSlots.Count);
         foreach (ProjectionChange.CollectionChange collectionChange in change.ChangedCollectionSlots)
         {
@@ -449,7 +471,7 @@ internal sealed class ProjectionEngine
             collectionChanges.Add(new ProjectionChange.CollectionChange(collectionChange.SlotName, added, updated));
         }
 
-        return new ProjectionChange([.. change.ChangedValueSlots], collectionChanges, change.IsFull);
+        return new ProjectionChange(valueSlots, collectionChanges, _state.LastSeq, change.IsFull);
     }
 
     /// <summary>Builds the pin owner key for one projection on one stream.</summary>

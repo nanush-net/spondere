@@ -39,12 +39,12 @@ internal sealed class StreamNotifier
     /// <remarks>Runs on the engine's thread. The send is fire-and-forget: the hub context is thread-safe, so nothing is marshalled and nothing is awaited.</remarks>
     /// <param name="streamId">Id of the stream the change belongs to.</param>
     /// <param name="projectionId">Id of the projection the change belongs to.</param>
-    /// <param name="state">The projection's new state.</param>
+    /// <param name="state">The projection's new state, or null for a delta change.</param>
     /// <param name="change">What changed in the state.</param>
     private void OnProjectionStateChanged(
         string streamId,
         string projectionId,
-        ProjectionState state,
+        ProjectionState? state,
         ProjectionChange change)
     {
         _ = _hubContext.Clients
