@@ -15,11 +15,11 @@
   /* -----------------------------------------------------------------------
      Color - Backgrounds (warm brown-black ladder, higher = more raised)
      ----------------------------------------------------------------------- */
-  --color-bg-0: #0f0c08;
-  --color-bg-1: #0f0e0d;
-  --color-bg-2: #1a1510;
-  --color-bg-3: #1f1913;
-  --color-bg-4: #261f17;
+  --color-bg-0: #0d0d0d;
+  --color-bg-1: #121212;
+  --color-bg-2: #1a1a1a;
+  --color-bg-3: #242424;
+  --color-bg-4: #2b2b2b;
 
   --color-scrim: rgba(0, 0, 0, 0.5);            /* #80000000 */
   --color-transparent: transparent;
@@ -64,16 +64,16 @@
   /* -----------------------------------------------------------------------
      Color - Text
      ----------------------------------------------------------------------- */
-  --color-text: rgb(217 217 217 / 0.85);
-  --color-text-muted: rgb(204 204 204 / 0.7);   /* #B8FFFFFF */
-  --color-text-subtle: rgb(204 204 204 / 0.55);  /* #8CFFFFFF */
+  --color-text: #bfbfbf;
+  --color-text-muted: rgb(191 191 191 / 0.7);   /* #B8FFFFFF */
+  --color-text-subtle: rgb(191 191 191 / 0.55);  /* #8CFFFFFF */
   --color-selection: rgba(157, 189, 74, 0.24);     /* #3D9DBD4A */
 
   /* -----------------------------------------------------------------------
      Color - Code editor
      ----------------------------------------------------------------------- */
   --color-editor-bg: var(--color-bg-2);            /* alias: bg-0 */
-  --color-editor-text: #E8E6DF;
+  --color-editor-text: #bfbfbf;
 
   /* -----------------------------------------------------------------------
      Spacing scale (2px steps)
