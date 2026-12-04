@@ -12,15 +12,24 @@ export interface CollectionItem {
 }
 
 export interface ProjectionChange {
-  changedValueSlots: string[];
+  changedValueSlots: ValueSlotChange[];
   changedCollectionSlots: CollectionChange[];
+  lastSeq: number;
   isFull: boolean;
+}
+
+// One value slot a change touched, carrying the slot's value after the mutation
+// so a delta applies to cached state without the full state.
+export interface ValueSlotChange {
+  slotName: string;
+  value: unknown;
 }
 
 export interface CollectionChange {
   slotName: string;
   addedItems: CollectionItem[];
   updatedItems: CollectionItem[];
+  removedItems: CollectionItem[];
 }
 
 // --- Projections (EditorHub.GetProjections) ---

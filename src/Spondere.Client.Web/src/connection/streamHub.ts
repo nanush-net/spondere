@@ -11,10 +11,11 @@ import { createHub } from "./createHub";
 //
 // Push wiring (set up once, not per-component):
 //   "ProjectionStateChanged" (streamId, projectionId, state, change) ->
-//     full rebuild (change.isFull) replaces the projection's cached state;
-//     otherwise applies the change deltas to cached state.
-//     A stream runs one projection per id, so state and timeline are keyed by
-//     both: a push for one projection never touches another's cache entry.
+//     a full change carries the whole state and replaces the projection's
+//     cached state; a delta carries only what changed and is applied on top of
+//     the cached state. A stream runs one projection per id, so state and
+//     timeline are keyed by both: a push for one projection never touches
+//     another's cache entry.
 //
 //   Run status and runtime state do not ride this connection: they flow via
 //   StreamStatusChanged and RuntimeStateChanged on RunHub.
@@ -28,55 +29,58 @@ export function createStreamConnection(
     (
       streamId: string,
       projectionId: string,
-      state: ProjectionState,
+      state: ProjectionState | null,
       change: ProjectionChange,
     ) => {
-      if (change.isFull) {
+      if (change.isFull && state !== null) {
         queryClient.setQueryData(queryKeys.projection(streamId, projectionId), state);
         queryClient.setQueryData(
           queryKeys.timeline(streamId, projectionId),
           buildTimeline(state, projectionId),
         );
-      } else {
-        queryClient.setQueryData(
-          queryKeys.projection(streamId, projectionId),
-          (prev: ProjectionState | undefined) => {
-            if (!prev) return state;
-            return applyProjectionChange(prev, state, change);
-          },
-        );
-        // Derived timeline: patch only the runs named by the delta (O(changed)).
-        queryClient.setQueryData(
-          queryKeys.timeline(streamId, projectionId),
-          (prev: RunTimeline[] | undefined) =>
-            patchTimeline(prev, state, change, projectionId),
-        );
+        return;
       }
+
+      // A delta applies to state the cache already holds. With no cached state
+      // there is nothing to apply it to: the subscribe response or a refetch
+      // supplies the full state, so the push is dropped rather than cached as null.
+      const projectionKey = queryKeys.projection(streamId, projectionId);
+      const prevState = queryClient.getQueryData<ProjectionState>(projectionKey);
+      if (!prevState) return;
+
+      queryClient.setQueryData(projectionKey, applyProjectionChange(prevState, change));
+
+      // Derived timeline: patch only the runs named by the delta (O(changed)).
+      // A cold timeline cache is dropped for the same reason as cold state.
+      const timelineKey = queryKeys.timeline(streamId, projectionId);
+      const prevTimeline = queryClient.getQueryData<RunTimeline[]>(timelineKey);
+      if (!prevTimeline) return;
+
+      queryClient.setQueryData(timelineKey, patchTimeline(prevTimeline, change, projectionId));
     },
   );
 
   return connection;
 }
 
-// Apply a ProjectionChange delta to cached state. Value slots carry only
-// slot names in the change - the new values come from `state`. Collection
-// changes carry the full added/updated items. Updated items are matched on
-// their slot + seq, which uniquely identifies an item within a slot.
+// Apply a ProjectionChange delta to cached state. Every value comes from the
+// change: a value slot carries its new value, and the change carries the
+// state's last sequence number. Collection changes carry the full added and
+// updated items. Updated items are matched on their seq, which uniquely
+// identifies an item within a slot. Unchanged items keep their reference, so
+// the components rendering them do not re-render.
 function applyProjectionChange(
   prev: ProjectionState,
-  state: ProjectionState,
   change: ProjectionChange,
 ): ProjectionState {
   const next: ProjectionState = {
     valueSlots: { ...prev.valueSlots },
     collectionSlots: { ...prev.collectionSlots },
-    lastSeq: state.lastSeq,
+    lastSeq: change.lastSeq,
   };
 
-  // Update changed value slots - new values come from state, not change
-  // (ProjectionChange carries slot names only, not values)
-  for (const slotName of change.changedValueSlots) {
-    next.valueSlots[slotName] = state.valueSlots[slotName];
+  for (const slot of change.changedValueSlots) {
+    next.valueSlots[slot.slotName] = slot.value;
   }
 
   // Apply collection changes

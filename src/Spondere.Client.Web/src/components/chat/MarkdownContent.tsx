@@ -1,6 +1,6 @@
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { useMemo, type ComponentProps, type ReactNode } from "react";
+import { memo, useMemo, type ComponentProps, type ReactNode } from "react";
 import { InlineCode } from "./InlineCode";
 import { CodeBlock } from "./CodeBlock";
 
@@ -49,7 +49,11 @@ function Code({
 // no innerHTML path and no sanitizer to maintain. The wrapper keeps the parser
 // choice in one place; MessageBubble is its only consumer today.
 // The `pre` override unwraps fenced blocks: CodeBlock renders its own <pre>.
-export function MarkdownContent({
+//
+// Memoized on text and streaming: a message that re-renders for another reason
+// (content resolved, status label changed) does not re-parse text that did not
+// change. A streaming message still parses on every token: its text changes.
+export const MarkdownContent = memo(function MarkdownContent({
   text,
   streaming = false,
 }: {
@@ -73,4 +77,4 @@ export function MarkdownContent({
       </Markdown>
     </div>
   );
-}
+});

@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { useResolveContent } from "../../queries/useResolveContent";
 import { MarkdownContent } from "./MarkdownContent";
 import type { CollectionItem } from "../../types/projections";
@@ -15,7 +16,11 @@ interface MessageBubbleProps {
 //   user      - always content_ref (user messages are always final)
 // A per-message component is required because useResolveContent is a hook -
 // hooks cannot be called conditionally or in a loop.
-export function MessageBubble({ item, kind }: MessageBubbleProps) {
+//
+// Memoized on its props: a delta push reuses the item references it did not
+// change, so only the message that changed re-renders. The memo does not block
+// re-renders caused by the component's own hooks, such as content resolving.
+export const MessageBubble = memo(function MessageBubble({ item, kind }: MessageBubbleProps) {
   const status = readStringField(item, "status") ?? undefined;
   const contentRef = readStringField(item, "content_ref") ?? null;
   const liveContent = readStringField(item, "live_content") ?? "";
@@ -39,4 +44,4 @@ export function MessageBubble({ item, kind }: MessageBubbleProps) {
       {isStreaming && <span className="chat-streaming-cursor" />}
     </div>
   );
-}
+});

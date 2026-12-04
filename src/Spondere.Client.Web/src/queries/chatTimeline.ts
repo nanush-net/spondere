@@ -33,13 +33,11 @@ export function buildTimeline(state: ProjectionState, projectionId: string): Run
 }
 
 export function patchTimeline(
-  prev: RunTimeline[] | undefined,
-  state: ProjectionState,
+  prev: RunTimeline[],
   change: ProjectionChange,
   projectionId: string,
 ): RunTimeline[] {
   if (projectionId !== CHAT_PROJECTION_ID) return [];
-  if (!prev) return buildTimeline(state, projectionId);
 
   const changed = collectChangedByRun(change);
   if (changed.size === 0) return prev;
