@@ -1,0 +1,35 @@
+/* Spondere UI - Code Block Theme */
+/* Color layer for Shiki syntax highlighting. The theme object in
+   lib/codeTheme.ts carries the scope groupings - which TextMate scopes read as
+   keywords, functions, types - and names a variable for every color it applies.
+   The colors themselves resolve here, from the tokens in tokens.css, so the
+   palette has one source of truth and a different theme is a CSS override
+   rather than a code change.
+
+   Scoped to .code-block rather than :root: the block that owns the editor
+   surface owns its token colors. Shiki writes its colors as inline var()
+   values on spans inside the block, so they resolve through the DOM ancestry. */
+
+.code-block {
+  --code-fg: var(--color-editor-text);
+  --code-bg: var(--color-editor-bg);
+
+  /* Comments are a whisper of the land color, not a neutral gray note. */
+  --code-token-comment: var(--color-primary-wash);
+
+  --code-token-string: var(--color-warning-wash);
+
+  /* Control flow carries the mineral. */
+  --code-token-keyword: var(--color-detail);
+
+  --code-token-constant: var(--color-warning);
+
+  /* Calls read as water, types as land. */
+  --code-token-function: var(--color-info);
+  --code-token-type: var(--color-primary);
+
+  --code-token-property: var(--color-editor-text);
+
+  /* Operators and punctuation read as structure, not content. */
+  --code-token-punctuation: var(--color-text-muted);
+}
