@@ -18,7 +18,7 @@ internal static class EventRowFields
         new FieldMapping("node_type", ValueSource.EventEnvelopeField, sourceFieldName: "node_type"),
         new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
         new FieldMapping("loop_context", ValueSource.EventEnvelopeField, sourceFieldName: "loop_context"),
-        new FieldMapping("content_ref", ValueSource.EventEnvelopeField, sourceFieldName: "content_ref"),
+        new FieldMapping("content_infos", ValueSource.EventEnvelopeField, sourceFieldName: "content_infos"),
         new FieldMapping("data", ValueSource.EventData),
     ];
 

@@ -2,9 +2,9 @@ namespace Spondere.Client.Projections;
 
 /// <summary>The field types projection state supports.</summary>
 /// <remarks>
-/// Primitives only: projection state carries data, not nested objects. A content reference is a string pointing
-/// into the content store. A loop context is the event envelope's loop context array, stored so the UI can
-/// display and query it.
+/// Primitives only: projection state carries data, not nested objects. A content array is JSON text naming the
+/// content store entries an event carries. A loop context is the event envelope's loop context array, stored so
+/// the UI can display and query it.
 /// </remarks>
 internal enum FieldType
 {
@@ -20,8 +20,8 @@ internal enum FieldType
     /// <summary>A boolean value.</summary>
     Boolean,
 
-    /// <summary>A reference into the content store.</summary>
-    ContentRef,
+    /// <summary>The event envelope's content array, as JSON text.</summary>
+    ContentInfos,
 
     /// <summary>The event envelope's loop context.</summary>
     LoopContext
@@ -58,7 +58,7 @@ internal enum ValueSource
     /// <summary>A field of the event envelope, such as the node id or the run id.</summary>
     EventEnvelopeField,
 
-    /// <summary>A field of the event's data payload, such as the content reference or the model.</summary>
+    /// <summary>A field of the event's data payload, such as the tool call id or the model.</summary>
     EventDataField,
 
     /// <summary>The event's whole data payload, as raw JSON text.</summary>

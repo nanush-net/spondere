@@ -5,26 +5,24 @@ namespace Spondere.Server.Stores;
 
 /// <summary>Selects the content an archive may move with its entity.</summary>
 /// <remarks>
-/// Content is content-addressed and shared by construction, so a reference is movable only when no live stream
-/// references it. This type owns the tape line format for that question: an archive and a restore both read
-/// content refs out of tapes, and one reader keeps the field name in one place.
-/// <para>
-/// The scan errs toward leaving content in place. A reference that is still reachable from any live tape stays
-/// where it is; an orphan left live is a cleanup concern, not a data-loss one.
-/// </para>
+/// A content ref is movable only when no live tape references it.
+/// A ref still referenced by any live tape stays in place.
+/// Live tapes are the *.jsonl files in the tapes root.
+/// Tapes of the streams being archived are not live for this scan.
+/// A filesystem error goes to the caller as the operating system error.
 /// </remarks>
 internal static class ContentDeduction
 {
-    /// <summary>The serialized content ref field, as the shared JSON profile writes it.</summary>
-    /// <remarks>The envelope carries the reference and the snake-case profile writes it under this name.</remarks>
+    /// <summary>The serialized content ref field, as the shared JSON profile writes it on a content array entry.</summary>
     private const string ContentRefField = "\"content_ref\":\"";
 
     /// <summary>Reads every content ref one tape carries.</summary>
-    /// <remarks>A missing tape holds no refs, so a stream whose tape never landed contributes nothing.</remarks>
+    /// <remarks>A missing tape yields no refs.</remarks>
     /// <param name="tapePath">Path of the tape to read.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The distinct content refs on the tape. Empty when it carries none or does not exist. Never null.</returns>
-    internal static async Task<IReadOnlyList<string>> RefsInTapeAsync(
+    /// <exception cref="OperationCanceledException">The read is canceled.</exception>
+    internal static async Task<IReadOnlyList<string>> GetRefsInTapeAsync(
         string tapePath,
         CancellationToken cancellationToken)
     {
@@ -36,7 +34,7 @@ internal static class ContentDeduction
 
         foreach (string line in lines)
         {
-            foreach (string contentRef in ContentRefsOf(line))
+            foreach (string contentRef in GetContentRefsOf(line))
                 refs.Add(contentRef);
         }
 
@@ -44,12 +42,19 @@ internal static class ContentDeduction
     }
 
     /// <summary>Selects the content refs no live stream references.</summary>
-    /// <param name="tapesRoot">Directory holding the user's live stream tapes.</param>
+    /// <remarks>
+    /// A missing tapes root yields every candidate ref.
+    /// Tapes of the streams being archived are not scanned.
+    /// The scan stops early when every candidate ref is still referenced.
+    /// A missing tape yields no refs. A tape that fails to read fails the scan.
+    /// </remarks>
+    /// <param name="tapesRoot">Directory holding the live stream tapes.</param>
     /// <param name="candidateRefs">Content refs the archived streams reference.</param>
     /// <param name="archivedStreamIds">Ids of the streams being archived.</param>
     /// <param name="cancellationToken">Cancels the scan.</param>
     /// <returns>The refs only the archived streams reference. Empty when every ref is shared. Never null.</returns>
-    internal static async Task<IReadOnlyList<string>> UnsharedRefsAsync(
+    /// <exception cref="OperationCanceledException">The scan is canceled.</exception>
+    internal static async Task<IReadOnlyList<string>> GetOrphanedRefsAsync(
         string tapesRoot,
         IReadOnlyList<string> candidateRefs,
         IReadOnlyList<string> archivedStreamIds,
@@ -73,7 +78,7 @@ internal static class ContentDeduction
             if (archived.Contains(Path.GetFileNameWithoutExtension(tapePath)))
                 continue;
 
-            IReadOnlyList<string> refs = await RefsInTapeAsync(tapePath, cancellationToken);
+            IReadOnlyList<string> refs = await GetRefsInTapeAsync(tapePath, cancellationToken);
 
             foreach (string contentRef in refs)
             {
@@ -91,7 +96,7 @@ internal static class ContentDeduction
     /// <summary>Reads the content refs one serialized event line carries.</summary>
     /// <param name="line">The serialized event line.</param>
     /// <returns>The content refs on the line. Empty when it carries none. Never null.</returns>
-    private static IEnumerable<string> ContentRefsOf(string line)
+    private static IEnumerable<string> GetContentRefsOf(string line)
     {
         int searchFrom = 0;
 

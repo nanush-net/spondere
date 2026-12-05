@@ -17,6 +17,7 @@ using Spondere.Client.Server;
 using Spondere.Client.Services;
 using Spondere.Client.Services.Bootstrap;
 using Spondere.Client.Services.Config;
+using Spondere.Client.Services.Content;
 using Spondere.Client.Services.Editor;
 using Spondere.Client.Services.Entities;
 using Spondere.Client.Services.Inference;
@@ -364,10 +365,10 @@ internal static class ClientServiceCollectionExtensions
         services.AddSingleton(sp => new StateCache(
             sp.GetRequiredService<ClientDataLayout>().CacheRoot,
             sp.GetRequiredService<ILogger<StateCache>>()));
-        services.AddSingleton(sp => new ContentCache(
+        services.AddSingleton(sp => new ContentCacheService(
             sp.GetRequiredService<IContentStore>(),
             sp.GetRequiredService<ClientDataLayout>().ContentCacheRoot,
-            sp.GetRequiredService<ILogger<ContentCache>>(),
+            sp.GetRequiredService<ILogger<ContentCacheService>>(),
             sp.GetRequiredService<ClientSettings>().MaxContentCacheMemoryEntries,
             sp.GetRequiredService<ClientSettings>().MaxContentCacheMemoryBytes));
 
@@ -377,7 +378,7 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<EventBusRegistry>(),
             sp.GetRequiredService<IEventStreamStore>(),
             sp.GetRequiredService<StateCache>(),
-            sp.GetRequiredService<ContentCache>(),
+            sp.GetRequiredService<ContentCacheService>(),
             sp.GetRequiredService<ILogger<ProjectionService>>()));
 
         services.AddSingleton(sp => new TapeQueryService(

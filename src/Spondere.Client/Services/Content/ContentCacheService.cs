@@ -3,13 +3,14 @@ using Microsoft.Extensions.Logging;
 using Spondere.Core.Content;
 using Spondere.Core.Persistence;
 
-namespace Spondere.Client.Projections;
+namespace Spondere.Client.Services.Content;
 
 /// <summary>Caches content the client displays, in memory and on disk.</summary>
 /// <remarks>
-/// Two layers over the content store: an in-memory least-recently-used cache and a disk cache. Both are shared
-/// across projections. Content is cached when it arrives, whether from a live stream or a server fetch, and a
-/// miss refetches it from the server, which lets the client display content without the server.
+/// Two layers over the content store: an in-memory least-recently-used cache and a disk cache. Both are shared by
+/// every consumer of content: the projection engines and the hub that resolves content for the browser. A read
+/// caches the bytes it returns, and a miss refetches them from the server, which lets the client display content
+/// without the server.
 /// A content reference an active projection uses is pinned, so it is evicted last and only under capacity pressure.
 /// Pins are held per owner, an owner being one active projection, so a reference two projections display stays pinned
 /// while either still uses it. A projection pins after activation and on a state change, and releases its own pins on
@@ -18,11 +19,11 @@ namespace Spondere.Client.Projections;
 /// The memory layer, the LRU order, its byte counter, and the pin sets are one compound structure guarded by a
 /// single lock; disk I/O never runs under it. The disk byte counter uses interlocked operations.
 /// </remarks>
-internal sealed class ContentCache
+public sealed class ContentCacheService
 {
     private readonly IContentStore _contentStore;
     private readonly string _diskCacheDirectory;
-    private readonly ILogger<ContentCache> _logger;
+    private readonly ILogger<ContentCacheService> _logger;
     private readonly int _maxMemoryEntries;
     private readonly long _maxMemoryBytes;
     private readonly long _maxDiskBytes;
@@ -35,10 +36,10 @@ internal sealed class ContentCache
     private long _memoryBytes;
     private long _diskBytes;
 
-    internal ContentCache(
+    internal ContentCacheService(
         IContentStore contentStore,
         string diskCacheDirectory,
-        ILogger<ContentCache> logger,
+        ILogger<ContentCacheService> logger,
         int maxMemoryEntries,
         long maxMemoryBytes,
         long maxDiskBytes = 256 * 1024 * 1024)
@@ -56,7 +57,7 @@ internal sealed class ContentCache
     /// <param name="contentRef">Reference to resolve.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The content bytes. Never null.</returns>
-    /// <exception cref="InvalidOperationException">The reference resolves to nothing, which means a projection holds a dangling content reference.</exception>
+    /// <exception cref="InvalidOperationException">The reference resolves to nothing, which means the caller holds a dangling content reference.</exception>
     internal async Task<ReadOnlyMemory<byte>> GetAsync(string contentRef, CancellationToken cancellationToken)
     {
         lock (_lock)
@@ -88,7 +89,7 @@ internal sealed class ContentCache
         ReadOnlyMemory<byte>? content = await _contentStore.GetAsync(contentRef, cancellationToken);
         if (content is null)
             throw new InvalidOperationException(
-                $"Content '{contentRef}' not found; the projection references a dangling content_ref.");
+                $"Content '{contentRef}' not found; the reference is dangling.");
 
         await PutAsync(contentRef, content.Value, cancellationToken);
         return content.Value;

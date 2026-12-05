@@ -1,3 +1,7 @@
+using System.Text.Json;
+using Spondere.Abstractions.Content;
+using Spondere.Abstractions.Infrastructure;
+
 namespace Spondere.Client.Projections;
 
 /// <summary>Scans projection state for the content references its state shape declares.</summary>
@@ -12,7 +16,7 @@ internal sealed class ContentRefScanner
     {
         foreach (ValueSlot slot in shape.ValueSlots)
         {
-            if (slot.FieldType == FieldType.ContentRef)
+            if (slot.FieldType == FieldType.ContentInfos)
                 _contentRefValueSlots.Add(slot.Name);
         }
 
@@ -21,7 +25,7 @@ internal sealed class ContentRefScanner
             HashSet<string> refFields = [];
             foreach (FieldDef field in slot.CollectionItemFields)
             {
-                if (field.FieldType == FieldType.ContentRef)
+                if (field.FieldType == FieldType.ContentInfos)
                     refFields.Add(field.FieldName);
             }
 
@@ -30,15 +34,18 @@ internal sealed class ContentRefScanner
         }
     }
 
-    /// <summary>Scans state for every non-null content reference.</summary>
+    /// <summary>Scans state for every content reference.</summary>
     /// <param name="state">The state to scan.</param>
     /// <returns>The content references found. Empty when state holds none.</returns>
     internal IEnumerable<string> Scan(ProjectionState state)
     {
         foreach (string slotName in _contentRefValueSlots)
         {
-            if (state.ValueSlots.TryGetValue(slotName, out object? value) && value is string s)
-                yield return s;
+            if (state.ValueSlots.TryGetValue(slotName, out object? value))
+            {
+                foreach (string contentRef in ContentRefsOf(value))
+                    yield return contentRef;
+            }
         }
 
         foreach (KeyValuePair<string, HashSet<string>> entry in _contentRefCollectionFields)
@@ -50,9 +57,8 @@ internal sealed class ContentRefScanner
             {
                 foreach (string fieldName in entry.Value)
                 {
-                    object? value = item.GetField(fieldName);
-                    if (value is string s)
-                        yield return s;
+                    foreach (string contentRef in ContentRefsOf(item.GetField(fieldName)))
+                        yield return contentRef;
                 }
             }
         }
@@ -67,8 +73,11 @@ internal sealed class ContentRefScanner
         if (!_contentRefValueSlots.Contains(slotName))
             yield break;
 
-        if (state.ValueSlots.TryGetValue(slotName, out object? value) && value is string s)
-            yield return s;
+        if (!state.ValueSlots.TryGetValue(slotName, out object? value))
+            yield break;
+
+        foreach (string contentRef in ContentRefsOf(value))
+            yield return contentRef;
     }
 
     /// <summary>Reads the content references the given items carry.</summary>
@@ -88,9 +97,8 @@ internal sealed class ContentRefScanner
         {
             foreach (string fieldName in refFields)
             {
-                object? value = item.GetField(fieldName);
-                if (value is string s)
-                    yield return s;
+                foreach (string contentRef in ContentRefsOf(item.GetField(fieldName)))
+                    yield return contentRef;
             }
         }
     }
@@ -126,10 +134,28 @@ internal sealed class ContentRefScanner
 
             foreach (string fieldName in refFields)
             {
-                object? value = item.GetField(fieldName);
-                if (value is string s)
-                    yield return s;
+                foreach (string contentRef in ContentRefsOf(item.GetField(fieldName)))
+                    yield return contentRef;
             }
         }
+    }
+
+    /// <summary>Reads the content references a content-array field value carries.</summary>
+    /// <param name="value">The field value to read, or null.</param>
+    /// <returns>The references in array order. Empty when the field holds no content array.</returns>
+    /// <exception cref="JsonException">The value is not a serialized content array, which means the field was written outside <see cref="FieldValueExtractor"/>.</exception>
+    private static IEnumerable<string> ContentRefsOf(object? value)
+    {
+        if (value is not string serializedContentInfos)
+            yield break;
+
+        IReadOnlyList<ContentInfo>? contentInfos =
+            JsonSerializer.Deserialize<List<ContentInfo>>(serializedContentInfos, SpondereJson.Options);
+
+        if (contentInfos is null)
+            yield break;
+
+        foreach (ContentInfo contentInfo in contentInfos)
+            yield return contentInfo.ContentRef;
     }
 }

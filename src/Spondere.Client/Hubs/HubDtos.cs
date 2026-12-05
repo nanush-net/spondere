@@ -1,4 +1,6 @@
+using System.Text;
 using System.Text.Json;
+using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Projections;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
@@ -72,6 +74,25 @@ public sealed record ProjectionDto(
     string Id,
     string DisplayName,
     IReadOnlyList<ProjectionControlDto> Controls);
+
+/// <summary>One content reference resolved for display, on the wire.</summary>
+/// <remarks>
+/// <see cref="Data"/> carries the content as a UTF-8 string when the media type is
+/// <see cref="Spondere.Abstractions.Content.MediaType.Text"/>, and base64-encoded otherwise.
+/// </remarks>
+public sealed record ResolvedContentDto(
+    MediaType MediaType,
+    string Data)
+{
+    /// <summary>Projects resolved content bytes onto their wire shape.</summary>
+    /// <param name="mediaType">The content's media category, as the caller read it from the event's content array.</param>
+    /// <param name="content">The content bytes to project.</param>
+    /// <returns>The content as text for a text media type, and as base64 for any other. Never null.</returns>
+    public static ResolvedContentDto From(MediaType mediaType, ReadOnlyMemory<byte> content)
+        => mediaType == MediaType.Text
+            ? new ResolvedContentDto(mediaType, Encoding.UTF8.GetString(content.Span))
+            : new ResolvedContentDto(mediaType, Convert.ToBase64String(content.Span));
+}
 
 /// <summary>Every node type's descriptor on the wire.</summary>
 public sealed record NodeDescriptorListDto(

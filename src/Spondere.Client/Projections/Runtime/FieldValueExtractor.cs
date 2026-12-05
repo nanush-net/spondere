@@ -105,8 +105,7 @@ internal static class FieldValueExtractor
             "loop_context" => ExtractLoopContext(envelope),
             "loop_iteration" => envelope?.LoopContext.GetLoopIteration()?.ToString(),
             "seq" => envelope.Seq?.ToString(),
-            // placeholder until the content array is mapped properly; carries the first entry's ref.
-            "content_ref" => envelope.ContentInfos?.FirstOrDefault()?.ContentRef,
+            "content_infos" => ExtractContentInfos(envelope),
             _ => null,
         };
     }
@@ -136,6 +135,21 @@ internal static class FieldValueExtractor
             return null;
 
         return JsonSerializer.Serialize(loopContext, SpondereJson.Options);
+    }
+
+    /// <summary>Reads the event's content array as raw JSON text.</summary>
+    /// <remarks>
+    /// The array travels as one value because projection state carries primitives only, so each entry's reference
+    /// and media metadata stay together.
+    /// </remarks>
+    /// <param name="envelope">The envelope to read, or null.</param>
+    /// <returns>The content array as JSON text, or null when the event carries no content.</returns>
+    private static string? ExtractContentInfos(EventEnvelope? envelope)
+    {
+        if (envelope?.ContentInfos is not { Count: > 0 } contentInfos)
+            return null;
+
+        return JsonSerializer.Serialize(contentInfos, SpondereJson.Options);
     }
 
     /// <summary>Classifies the event by who emits its type.</summary>

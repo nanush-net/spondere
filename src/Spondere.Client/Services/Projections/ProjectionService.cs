@@ -2,6 +2,7 @@ using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Events;
 using Spondere.Client.Events;
 using Spondere.Client.Projections;
+using Spondere.Client.Services.Content;
 using Spondere.Client.Services.Entities;
 using Spondere.Core.Entities;
 using Spondere.Core.Events;
@@ -31,7 +32,7 @@ public sealed partial class ProjectionService
     private readonly EventBusRegistry _busRegistry;
     private readonly IEventStreamStore _eventStreamStore;
     private readonly StateCache _stateCache;
-    private readonly ContentCache _contentCache;
+    private readonly ContentCacheService _contentCache;
     private readonly ILogger<ProjectionService> _logger;
     private readonly Dictionary<string, StreamEntry> _streams = [];
 
@@ -56,7 +57,7 @@ public sealed partial class ProjectionService
         EventBusRegistry busRegistry,
         IEventStreamStore eventStreamStore,
         StateCache stateCache,
-        ContentCache contentCache,
+        ContentCacheService contentCache,
         ILogger<ProjectionService> logger)
     {
         _entityService = entityService;
@@ -250,21 +251,6 @@ public sealed partial class ProjectionService
 
         foreach (ProjectionEngine engine in entry.Engines.Values)
             engine.OnContentStreamCreated(contentStream, loopContext);
-    }
-
-    /// <summary>Resolves a content reference to its text.</summary>
-    /// <remarks>The projection engines pin the content an active projection references, so this is usually a cache hit.</remarks>
-    /// <param name="contentRef">Reference to resolve.</param>
-    /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>The content decoded as UTF-8 text, or null when the reference is empty.</returns>
-    /// <exception cref="InvalidOperationException">The reference resolves to nothing, which means a dangling content reference.</exception>
-    public async Task<string?> ResolveContentAsync(string contentRef, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrEmpty(contentRef))
-            return null;
-
-        ReadOnlyMemory<byte> bytes = await _contentCache.GetAsync(contentRef, cancellationToken);
-        return System.Text.Encoding.UTF8.GetString(bytes.ToArray());
     }
 
     /// <summary>Resolves the archetype a stream runs.</summary>

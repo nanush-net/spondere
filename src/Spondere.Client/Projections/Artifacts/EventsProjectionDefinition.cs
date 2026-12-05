@@ -56,7 +56,7 @@ internal static class EventsProjectionDefinition
                     new FieldDef("node_type", FieldType.String),
                     new FieldDef("run_id", FieldType.String),
                     new FieldDef("loop_context", FieldType.LoopContext),
-                    new FieldDef("content_ref", FieldType.ContentRef),
+                    new FieldDef("content_infos", FieldType.ContentInfos),
                     new FieldDef("data", FieldType.String),
                 ],
                 maxItems: EventWindowItems),
@@ -78,7 +78,7 @@ internal static class EventsProjectionDefinition
         return new ProjectionDefinition(
             id: ProjectionId,
             displayName: DisplayName,
-            configHash: "events-projection-v1",
+            configHash: "events-projection-v2",
             eventStreamIds: [eventStreamId],
             stateShape: shape,
             rules: rules,

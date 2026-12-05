@@ -4,6 +4,7 @@ using Spondere.Client.Events;
 using Spondere.Core;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Infrastructure;
+using Spondere.Client.Services.Content;
 using Spondere.Core.Events;
 using Spondere.Core.Persistence;
 
@@ -28,7 +29,7 @@ internal sealed class ProjectionEngine
     private readonly IEventStreamStore _eventStreamStore;
     private readonly EventBusRegistry _busRegistry;
     private readonly StateCache _cache;
-    private readonly ContentCache _contentCache;
+    private readonly ContentCacheService _contentCache;
 
     private readonly ProjectionReducer _reducer;
     private readonly StreamBinder _streamBinder;
@@ -71,7 +72,7 @@ internal sealed class ProjectionEngine
         IEventStreamStore eventStreamStore,
         EventBusRegistry busRegistry,
         StateCache cache,
-        ContentCache contentCache)
+        ContentCacheService contentCache)
     {
         _definition = definition;
         _owner = OwnerOf(eventStreamId, definition.Id);

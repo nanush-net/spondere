@@ -7,6 +7,7 @@ using Spondere.Client.FileSystem;
 using Spondere.Client.Projections;
 using Spondere.Client.Services;
 using Spondere.Client.Services.Config;
+using Spondere.Client.Services.Content;
 using Spondere.Client.Services.Entities;
 using Spondere.Client.Services.Projections;
 using Spondere.Client.Services.Runs;
@@ -33,6 +34,7 @@ public sealed class StreamHub : Hub
     private readonly EntityService _entityService;
     private readonly TapeQueryService _tapeQueryService;
     private readonly FileContentReader _fileContentReader;
+    private readonly ContentCacheService _contentCacheService;
 
     public StreamHub(
         ProjectionService projectionService,
@@ -40,7 +42,8 @@ public sealed class StreamHub : Hub
         ConfigService configService,
         EntityService entityService,
         TapeQueryService tapeQueryService,
-        FileContentReader fileContentReader)
+        FileContentReader fileContentReader,
+        ContentCacheService contentCacheService)
     {
         _projectionService = projectionService;
         _runService = runService;
@@ -48,6 +51,7 @@ public sealed class StreamHub : Hub
         _entityService = entityService;
         _tapeQueryService = tapeQueryService;
         _fileContentReader = fileContentReader;
+        _contentCacheService = contentCacheService;
     }
 
     /// <summary>Joins the stream's group, activates its projections, and returns their current state.</summary>
@@ -142,11 +146,24 @@ public sealed class StreamHub : Hub
     private bool UntrackStreamSubscription(string streamId) =>
         Context.Items[SubscribedStreamsKey] is HashSet<string> streamIds && streamIds.Remove(streamId);
 
-    /// <summary>Resolves a content reference to its bytes.</summary>
+    /// <summary>Resolves a content reference to displayable data.</summary>
+    /// <remarks>
+    /// The browser supplies the media type from the content array it holds, because the content store keeps bytes
+    /// only. Text content comes back as a string and binary content as base64. A reference an active projection
+    /// displays is pinned, so the read is usually a cache hit.
+    /// </remarks>
     /// <param name="contentRef">Reference to resolve.</param>
-    /// <returns>The content as text, or null when the reference does not resolve.</returns>
-    public Task<string?> ResolveContent(string contentRef)
-        => _projectionService.ResolveContentAsync(contentRef, Context.ConnectionAborted);
+    /// <param name="mediaType">The content's media category.</param>
+    /// <returns>The content in its wire form, or null when the reference is empty.</returns>
+    /// <exception cref="InvalidOperationException">The reference resolves to nothing, which means the caller holds a dangling content reference.</exception>
+    public async Task<ResolvedContentDto?> ResolveContent(string contentRef, MediaType mediaType)
+    {
+        if (string.IsNullOrEmpty(contentRef))
+            return null;
+
+        ReadOnlyMemory<byte> content = await _contentCacheService.GetAsync(contentRef, Context.ConnectionAborted);
+        return ResolvedContentDto.From(mediaType, content);
+    }
 
     /// <summary>Gets the projection input controls a stream's viewport renders.</summary>
     /// <remarks>
