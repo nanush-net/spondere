@@ -20,10 +20,8 @@
   background: var(--color-bg-0);
 }
 
-/* The list. One column, top to bottom, in tape order. No auto-scroll: the pane
-   never moves under a reader who is looking at an older event.
-   Rows are `flex: none` so the list scrolls instead of compressing: a row's height
-   is its content's height, and the overflow goes to the scrollbar. */
+/* The list. One column, newest first, so arrivals insert at the top.
+   Rows are `flex: none` so the list scrolls instead of compressing. */
 .events-list {
   display: flex;
   flex-direction: column;
@@ -32,6 +30,9 @@
   min-height: 0;
   overflow-y: auto;
   padding: var(--space-s);
+  /* useEventScrollAnchor owns the scroll hold; the browser's own anchoring would
+     fight it. */
+  overflow-anchor: none;
 }
 
 /* One event. The header sits one elevation above the body, so the line reads as

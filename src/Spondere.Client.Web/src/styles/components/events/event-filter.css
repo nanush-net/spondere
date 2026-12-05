@@ -1,0 +1,210 @@
+/* Spondere UI - Event stream pane filters */
+
+/* The filter row: one control per condition. Fields wrap rather than shrink, so the
+   row stays usable in a narrow viewport. */
+.events-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-s) var(--space-m);
+  flex: 0 0 auto;
+  padding: var(--space-s);
+  background: var(--color-bg-1);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.event-filter-text {
+  flex: 1 1 7rem;
+}
+
+.event-filter-text .text-input {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+}
+
+/* Date
+   ------------------------------------------------------------------------- */
+
+.event-filter-date-control {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+}
+
+/* Reads as a field, not a button: it holds a value the reader set. */
+.event-filter-date-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-s);
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.event-filter-date-trigger:hover,
+.event-filter-date-trigger[data-state="open"] {
+  border-color: var(--color-hairline-strong);
+}
+
+.event-filter-date-value {
+  color: var(--color-primary-bright);
+}
+
+.event-filter-date-empty {
+  color: var(--color-text-subtle);
+}
+
+/* Portalled out of the list, so the list's overflow cannot clip it. */
+.event-filter-calendar {
+  padding: var(--space-m);
+  background: var(--color-bg-3);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-m);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  z-index: 10000;
+}
+
+/* DayPicker's stylesheet is imported globally; these are the tokens it does not
+   know about. */
+.event-filter-calendar .rdp-root {
+  --rdp-accent-color: var(--color-primary);
+  --rdp-accent-background-color: var(--color-primary-wash);
+  --rdp-day-height: 26px;
+  --rdp-day-width: 26px;
+  --rdp-day_button-height: 24px;
+  --rdp-day_button-width: 24px;
+  --rdp-day_button-border-radius: var(--radius-s);
+  --rdp-selected-border: none;
+  --rdp-outside-opacity: 0.4;
+  --rdp-today-color: var(--color-primary-bright);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-text);
+}
+
+.event-filter-calendar .rdp-caption_label,
+.event-filter-calendar .rdp-weekday {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  letter-spacing: var(--letter-spacing-m);
+  color: var(--color-text-subtle);
+}
+
+.event-filter-calendar .rdp-button_next,
+.event-filter-calendar .rdp-button_previous {
+  color: var(--color-text-muted);
+  border-radius: var(--radius-s);
+}
+
+.event-filter-calendar .rdp-button_next:hover,
+.event-filter-calendar .rdp-button_previous:hover {
+  background: var(--color-info-wash);
+  color: var(--color-text);
+}
+
+/* Hour
+   ------------------------------------------------------------------------- */
+
+.event-filter-hours-control {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+}
+
+.event-filter-hour {
+  width: 3.75rem;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  text-align: center;
+}
+
+/* Text that cannot become a time, or a range that ends before it starts. */
+.event-filter-hour--invalid {
+  border-color: var(--color-danger);
+}
+
+.event-filter-hour:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.event-filter-hours-separator {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-text-subtle);
+}
+
+/* Clearing
+   ------------------------------------------------------------------------- */
+
+.event-filter-clear-one,
+.event-filter-clear-all {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  padding: var(--space-xs) var(--space-s);
+  background: var(--color-transparent);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-text-subtle);
+  cursor: pointer;
+}
+
+.event-filter-clear-one {
+  padding: var(--space-xxs);
+  border-color: var(--color-transparent);
+}
+
+.event-filter-clear-one:hover,
+.event-filter-clear-all:hover {
+  color: var(--color-text);
+  border-color: var(--color-hairline-strong);
+}
+
+/* Query status
+   ------------------------------------------------------------------------- */
+
+/* A statement about the search, so it sits with the filter rather than in the
+   table's scroll area. */
+.events-pane-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  flex: 0 0 auto;
+  padding: var(--space-xs) var(--space-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-text-subtle);
+  background: var(--color-bg-1);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.events-pane-note--failed {
+  color: var(--color-danger);
+  background: var(--color-danger-wash);
+}
+
+.events-pane-note-action {
+  margin-left: auto;
+  padding: var(--space-xxs) var(--space-s);
+  background: var(--color-transparent);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxxs);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.events-pane-note-action:hover {
+  color: var(--color-primary-bright);
+  border-color: var(--color-primary-deep);
+}

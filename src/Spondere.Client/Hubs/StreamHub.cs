@@ -7,6 +7,7 @@ using Spondere.Client.Services.Config;
 using Spondere.Client.Services.Entities;
 using Spondere.Client.Services.Projections;
 using Spondere.Client.Services.Runs;
+using Spondere.Client.Services.Tape;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 
@@ -27,17 +28,20 @@ public sealed class StreamHub : Hub
     private readonly RunService _runService;
     private readonly ConfigService _configService;
     private readonly EntityService _entityService;
+    private readonly TapeQueryService _tapeQueryService;
 
     public StreamHub(
         ProjectionService projectionService,
         RunService runService,
         ConfigService configService,
-        EntityService entityService)
+        EntityService entityService,
+        TapeQueryService tapeQueryService)
     {
         _projectionService = projectionService;
         _runService = runService;
         _configService = configService;
         _entityService = entityService;
+        _tapeQueryService = tapeQueryService;
     }
 
     /// <summary>Joins the stream's group, activates its projections, and returns their current state.</summary>
@@ -137,6 +141,14 @@ public sealed class StreamHub : Hub
     /// <returns>The content as text, or null when the reference does not resolve.</returns>
     public Task<string?> ResolveContent(string contentRef)
         => _projectionService.ResolveContentAsync(contentRef, Context.ConnectionAborted);
+
+    /// <summary>Searches the stream's tape.</summary>
+    /// <remarks>Reads the tape, not the projection's window, so matches include events the window has dropped.</remarks>
+    /// <param name="streamId">Id of the stream whose tape to search.</param>
+    /// <param name="query">The conditions, the starting sequence number, and the match limit.</param>
+    /// <returns>The matches in tape order, the sequence number read to, and whether older events were left unread. Never null.</returns>
+    public Task<TapeSearchResult> SearchTape(string streamId, TapeSearchQuery query)
+        => _tapeQueryService.SearchAsync(streamId, query, Context.ConnectionAborted);
 
     /// <summary>Fires a projection input control on a stream.</summary>
     /// <remarks>

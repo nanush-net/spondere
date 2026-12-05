@@ -23,6 +23,7 @@ using Spondere.Client.Services.Inference;
 using Spondere.Client.Services.Pools;
 using Spondere.Client.Services.Projections;
 using Spondere.Client.Services.Runs;
+using Spondere.Client.Services.Tape;
 using Spondere.Client.Triggers;
 using Spondere.Client.Config;
 using Spondere.Core.Content;
@@ -373,6 +374,10 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<StateCache>(),
             sp.GetRequiredService<ContentCache>(),
             sp.GetRequiredService<ILogger<ProjectionService>>()));
+
+        services.AddSingleton(sp => new TapeQueryService(
+            sp.GetRequiredService<IEventStreamStore>(),
+            sp.GetRequiredService<ILogger<TapeQueryService>>()));
     }
 
     /// <summary>Registers the inference dispatchers and the routing dispatcher that fronts them.</summary>

@@ -15,6 +15,9 @@ export const queryKeys = {
   projections: (streamId: string) => ["stream", streamId, "projection"] as const,
   timeline: (streamId: string, projectionId: string) =>
     ["stream", streamId, "timeline", projectionId] as const,
+  // Keyed on the conditions, so a different filter is a different query.
+  tapeSearch: (streamId: string, criteriaKey: string) =>
+    ["stream", streamId, "tapeSearch", criteriaKey] as const,
   content: (ref: string) => ["content", ref] as const,
   configSurface: (archetypeId: string) =>
     ["configSurface", archetypeId] as const,

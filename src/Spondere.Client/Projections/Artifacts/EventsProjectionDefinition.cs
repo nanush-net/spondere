@@ -72,19 +72,7 @@ internal static class EventsProjectionDefinition
                 action: new RuleAction(
                     RuleActionType.Append,
                     targetSlot: EventsSlot,
-                    setFields:
-                    [
-                        new FieldMapping("type", ValueSource.EventEnvelopeField, sourceFieldName: "type"),
-                        new FieldMapping("kind", ValueSource.EventEnvelopeField, sourceFieldName: "kind"),
-                        new FieldMapping("timestamp", ValueSource.EventEnvelopeField, sourceFieldName: "timestamp"),
-                        new FieldMapping("seq", ValueSource.EventEnvelopeField, sourceFieldName: "seq"),
-                        new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
-                        new FieldMapping("node_type", ValueSource.EventEnvelopeField, sourceFieldName: "node_type"),
-                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
-                        new FieldMapping("loop_context", ValueSource.EventEnvelopeField, sourceFieldName: "loop_context"),
-                        new FieldMapping("content_ref", ValueSource.EventEnvelopeField, sourceFieldName: "content_ref"),
-                        new FieldMapping("data", ValueSource.EventData),
-                    ])),
+                    setFields: EventRowFields.Mappings)),
         ];
 
         return new ProjectionDefinition(
