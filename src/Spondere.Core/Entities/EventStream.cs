@@ -29,18 +29,30 @@ public sealed record EventStream : ISpondereEntity
     /// every key it sees, which would corrupt the layout on the round trip.</remarks>
     public string? PaneLayout { get; }
 
+    /// <summary>The timestamp of the last event appended to the stream's tape.</summary>
+    /// <value>Set at creation and updated on every append. Null when the entity carries no value.</value>
+    public DateTimeOffset? LastEventDateTime { get; }
+
     /// <summary>Creates an event stream.</summary>
     /// <param name="id">Server-minted stream id.</param>
     /// <param name="name">Display name given by the user.</param>
     /// <param name="instanceRef">Id of the instance the stream relates to.</param>
     /// <param name="projectRef">Id of the project the stream belongs to.</param>
     /// <param name="paneLayout">Saved pane arrangement, or null for the factory arrangement.</param>
-    public EventStream(string id, string name, string instanceRef, string projectRef, string? paneLayout = null)
+    /// <param name="lastEventDateTime">Timestamp of the last event on the stream's tape, or null when the entity carries no value.</param>
+    public EventStream(
+        string id,
+        string name,
+        string instanceRef,
+        string projectRef,
+        string? paneLayout,
+        DateTimeOffset? lastEventDateTime)
     {
         Id = id;
         Name = name;
         InstanceRef = instanceRef;
         ProjectRef = projectRef;
         PaneLayout = paneLayout;
+        LastEventDateTime = lastEventDateTime;
     }
 }

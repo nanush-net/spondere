@@ -1,0 +1,13 @@
+/* Spondere UI - Pane header actions (shared primitive) */
+
+/* What sits at the right edge of a sidebar pane header: the controls that act on
+   the pane's contents. The roster header holds the stream order controls; the
+   projects header holds them beside the new-project control. One definition, so
+   the two headers keep the same spacing and neither pane carries its own copy. */
+
+.panel-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex: none;
+}

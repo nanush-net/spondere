@@ -21,6 +21,10 @@ internal sealed class RemoteEventStreamStore : IEventStreamStore
         _transport = transport;
     }
 
+    /// <summary>Raised after the server confirms an append, with the persisted envelope.</summary>
+    /// <remarks>The handler runs on the appending thread before the append returns.</remarks>
+    internal event Action<string, EventEnvelope>? EventAppended;
+
     /// <summary>Appends one event to a stream.</summary>
     /// <param name="eventStreamId">Id of the stream to append to.</param>
     /// <param name="envelope">The event to append.</param>
@@ -34,7 +38,11 @@ internal sealed class RemoteEventStreamStore : IEventStreamStore
 
         string response = await _transport.PostAsync(path, body, cancellationToken);
 
-        return JsonSerializer.Deserialize<EventEnvelope>(response, SpondereJson.Options)!;
+        EventEnvelope persisted = JsonSerializer.Deserialize<EventEnvelope>(response, SpondereJson.Options)!;
+
+        EventAppended?.Invoke(eventStreamId, persisted);
+
+        return persisted;
     }
 
     /// <summary>Reads a stream's events after a sequence number.</summary>

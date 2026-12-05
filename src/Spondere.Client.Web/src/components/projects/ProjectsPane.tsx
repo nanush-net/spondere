@@ -10,7 +10,10 @@ import { useRoster } from '../../queries/useRoster';
 import { queryKeys } from '../../queries/keys';
 import { useNavigation } from '../shell/NavigationContext';
 import { ProjectRow } from './ProjectRow';
+import { StreamSortButtons } from '../ui/StreamSortButtons';
+import { useStreamSort } from '../../store/streamSortStore';
 import { groupBy } from '../../lib/groupBy';
+import { sortStreams } from '../../lib/sortStreams';
 import type { Project } from '../../types/entities';
 
 // The projects pane, sibling to the roster in the sidebar. The roster is
@@ -35,6 +38,7 @@ export function ProjectsPane() {
   const { data: instances } = useInstances();
   const { data: rosterData } = useRoster();
   const [naming, setNaming] = useState(false);
+  const { by, direction } = useStreamSort();
 
   if (isLoading || isError || !projects) {
     return (
@@ -51,7 +55,10 @@ export function ProjectsPane() {
     );
   }
 
-  const streamsByProjectRef = groupBy(rosterData?.streams ?? [], (stream) => stream.projectRef);
+  // Order once, then group: ProjectRow groups by instance on the order it reads,
+  // so each instance's stream list comes out in the pane's chosen order.
+  const orderedStreams = sortStreams(rosterData?.streams ?? [], by, direction);
+  const streamsByProjectRef = groupBy(orderedStreams, (stream) => stream.projectRef);
   const instancesById = new Map((instances ?? []).map((instance) => [instance.id, instance]));
 
   // The default project is pinned first: it is the one that existed before the
@@ -75,13 +82,16 @@ export function ProjectsPane() {
     <div className="projects-pane">
       <div className="projects-pane-header">
         <span className="projects-pane-title">Projects</span>
-        <IconButton
-          icon={Plus}
-          tooltip="New project"
-          size={20}
-          iconSize={13}
-          onClick={() => setNaming(true)}
-        />
+        <div className="panel-header-actions">
+          <StreamSortButtons />
+          <IconButton
+            icon={Plus}
+            tooltip="New project"
+            size={20}
+            iconSize={13}
+            onClick={() => setNaming(true)}
+          />
+        </div>
       </div>
       <div className="projects-pane-body">
         {ordered.map((project, index) => (

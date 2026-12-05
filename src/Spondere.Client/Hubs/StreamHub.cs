@@ -38,8 +38,7 @@ public sealed class StreamHub : Hub
         RunService runService,
         ConfigService configService,
         EntityService entityService,
-        TapeQueryService tapeQueryService)
-        EntityService entityService,
+        TapeQueryService tapeQueryService,
         FileContentReader fileContentReader)
     {
         _projectionService = projectionService;

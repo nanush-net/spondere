@@ -23,6 +23,8 @@ import type { RosterDto, Promoted, Instance, EventStream, Project } from "../typ
 //   "ArchetypeUpdated" (archetypeId) -> invalidate the archetype and its config
 //   "ArchetypeDeleted" (archetypeId) -> drop the archetype's cache entries
 //   "StreamRenamed" (renamed) -> replace the stream entry by id
+//   "StreamLastEventChanged" (streamId, timestamp) -> merge the time into the
+//     stream entry's lastEventDateTime
 //
 // Reconnect:
 //   onreconnected -> queryClient.invalidateQueries() (refetch all active)
@@ -145,6 +147,25 @@ export function createEntityConnection(
       };
     });
   });
+
+  // Stream activity: merge the last event time into the stream entry. The time
+  // is a field on the entry the roster already holds, so there is no second
+  // query key and nothing to invalidate. StreamDeleted drops the entry, so a
+  // push for an archived stream finds nothing to merge into.
+  connection.on(
+    "StreamLastEventChanged",
+    (streamId: string, timestamp: string) => {
+      queryClient.setQueryData<RosterDto>(queryKeys.roster(), (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          streams: old.streams.map((s) =>
+            s.id === streamId ? { ...s, lastEventDateTime: timestamp } : s,
+          ),
+        };
+      });
+    },
+  );
 
   return connection;
 }

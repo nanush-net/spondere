@@ -1,4 +1,7 @@
+using System.Collections.Concurrent;
 using Microsoft.AspNetCore.SignalR;
+using Spondere.Abstractions.Events;
+using Spondere.Client.Server;
 using Spondere.Client.Services;
 using Spondere.Client.Services.Entities;
 using Spondere.Core.Config;
@@ -10,21 +13,34 @@ namespace Spondere.Client.Hubs;
 /// <summary>Bridges entity changes to every connected browser.</summary>
 internal sealed class EntityNotifier
 {
+    /// <summary>The time between coalesced activity flushes.</summary>
+    private static readonly TimeSpan ActivityFlushInterval = TimeSpan.FromSeconds(1);
+
     private readonly IHubContext<EntityHub> _hubContext;
     private readonly EntityService _entityService;
+    private readonly RemoteEventStreamStore _eventStreamStore;
     private readonly ILogger<EntityNotifier> _logger;
+
+    /// <summary>The last event timestamp buffered per stream, waiting for the next flush.</summary>
+    /// <remarks>Keyed by stream id, so one stream's append never overwrites another's pending time.</remarks>
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _pendingActivity = new();
+
+    private readonly PeriodicTimer _activityTimer = new(ActivityFlushInterval);
 
     public EntityNotifier(
         IHubContext<EntityHub> hubContext,
         EntityService entityService,
+        RemoteEventStreamStore eventStreamStore,
         ILogger<EntityNotifier> logger)
     {
         _hubContext = hubContext;
         _entityService = entityService;
+        _eventStreamStore = eventStreamStore;
         _logger = logger;
     }
 
-    /// <summary>Wires the entity event subscriptions.</summary>
+    /// <summary>Wires the entity and activity subscriptions and starts the activity flush loop.</summary>
+    /// <remarks>Called once at startup. The flush loop runs until the process exits.</remarks>
     internal void Start()
     {
         _entityService.OnEntityCreated += OnEntityCreated;
@@ -35,6 +51,8 @@ internal sealed class EntityNotifier
         _entityService.OnPromotedDeleted += OnPromotedDeleted;
         _entityService.OnInstanceDeleted += OnInstanceDeleted;
         _entityService.OnArchetypeDeleted += OnArchetypeDeleted;
+        _eventStreamStore.EventAppended += OnEventAppended;
+        _ = Task.Run(FlushActivityLoopAsync);
         _logger.LogInformation("Entity notifier started");
     }
 
@@ -118,5 +136,40 @@ internal sealed class EntityNotifier
             .SendAsync("ArchetypeDeleted", archetypeId, CancellationToken.None);
 
         _logger.LogDebug("Pushed archetype deletion for {ArchetypeId}", archetypeId);
+    }
+
+    /// <summary>Buffers a stream's appended event for the next activity flush.</summary>
+    /// <remarks>
+    /// The last write wins, so the buffered value only moves forward: appends are serialized per stream, and a
+    /// later append carries a later timestamp.
+    /// </remarks>
+    /// <param name="streamId">Id of the stream that received the event.</param>
+    /// <param name="envelope">The persisted event, carrying its timestamp.</param>
+    private void OnEventAppended(string streamId, EventEnvelope envelope)
+    {
+        _pendingActivity[streamId] = envelope.Timestamp;
+    }
+
+    /// <summary>Flushes the buffered last-event timestamps on every tick of the activity timer.</summary>
+    private async Task FlushActivityLoopAsync()
+    {
+        while (await _activityTimer.WaitForNextTickAsync())
+            FlushActivity();
+    }
+
+    /// <summary>Pushes each buffered stream's last event time and empties the map.</summary>
+    private void FlushActivity()
+    {
+        foreach (KeyValuePair<string, DateTimeOffset> entry in _pendingActivity)
+        {
+            if (!_pendingActivity.TryRemove(entry.Key, out DateTimeOffset timestamp))
+                continue;
+
+            _ = _hubContext.Clients
+                .All
+                .SendAsync("StreamLastEventChanged", entry.Key, timestamp, CancellationToken.None);
+
+            _logger.LogDebug("Pushed last event time {Timestamp} for stream {StreamId}", timestamp, entry.Key);
+        }
     }
 }

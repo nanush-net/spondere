@@ -56,7 +56,7 @@ internal sealed class EventStreamService
         CancellationToken cancellationToken)
     {
         string eventStreamId = EntityIds.NewId();
-        EventStream eventStream = new(eventStreamId, name, instanceRef, projectRef);
+        EventStream eventStream = new(eventStreamId, name, instanceRef, projectRef, null, DateTimeOffset.UtcNow);
 
         IEntityStore<EventStream> entityStore = _storeRegistry.GetEventStreamStore(userId);
         await entityStore.CreateAsync(eventStream, cancellationToken);
@@ -110,7 +110,9 @@ internal sealed class EventStreamService
         if (existing is null)
             return null;
 
-        EventStream renamed = new(existing.Id, name, existing.InstanceRef, existing.ProjectRef, existing.PaneLayout);
+        EventStream renamed = new(
+            existing.Id, name, existing.InstanceRef, existing.ProjectRef,
+            existing.PaneLayout, existing.LastEventDateTime);
         return await entityStore.UpdateAsync(renamed, cancellationToken);
     }
 
@@ -134,7 +136,8 @@ internal sealed class EventStreamService
             return null;
 
         EventStream updated = new(
-            existing.Id, existing.Name, existing.InstanceRef, existing.ProjectRef, paneLayout);
+            existing.Id, existing.Name, existing.InstanceRef, existing.ProjectRef,
+            paneLayout, existing.LastEventDateTime);
 
         return await entityStore.UpdateAsync(updated, cancellationToken);
     }
@@ -186,20 +189,34 @@ internal sealed class EventStreamService
         return await entityStore.DeleteAsync(eventStreamId, cancellationToken);
     }
 
-    /// <summary>Appends an event to a stream's tape.</summary>
+    /// <summary>Appends an event to a stream's tape and records the stream's last event time.</summary>
     /// <param name="userId">Id of the user the stream belongs to.</param>
     /// <param name="eventStreamId">Id of the stream to append to.</param>
     /// <param name="envelope">The event to append.</param>
     /// <param name="cancellationToken">Cancels the append.</param>
     /// <returns>The appended event, carrying the sequence number the sequencer assigned. Never null.</returns>
-    internal ValueTask<EventEnvelope> AppendAsync(
+    internal async ValueTask<EventEnvelope> AppendAsync(
         string userId,
         string eventStreamId,
         EventEnvelope envelope,
         CancellationToken cancellationToken)
     {
         FileEventStreamStore tapeStore = GetOrAddTapeStore(userId, eventStreamId);
-        return tapeStore.AppendAsync(eventStreamId, envelope, cancellationToken);
+        EventEnvelope persisted = await tapeStore.AppendAsync(eventStreamId, envelope, cancellationToken);
+
+        IEntityStore<EventStream> entityStore = _storeRegistry.GetEventStreamStore(userId);
+        EventStream? existing = await entityStore.ReadAsync(eventStreamId, cancellationToken);
+
+        if (existing is not null)
+        {
+            EventStream updated = new(
+                existing.Id, existing.Name, existing.InstanceRef, existing.ProjectRef, existing.PaneLayout,
+                persisted.Timestamp);
+
+            await entityStore.UpdateAsync(updated, cancellationToken);
+        }
+
+        return persisted;
     }
 
     /// <summary>Reads a stream's events after a sequence number.</summary>

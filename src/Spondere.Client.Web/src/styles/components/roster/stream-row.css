@@ -49,6 +49,19 @@
 /* The name's hover color is owned by the shared EditableName primitive
    (editable-name.css) - not overridden here. */
 
+/* The age of the stream's last event, sitting immediately before the status
+   pill. It is a figure, so it sits in mono with tabular numerals - the digits
+   stay in place while the label counts up. It never shrinks: the name is the one
+   part of the row that gives way when the row is too narrow. */
+.stream-row-time {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-subtle);
+  flex: none;
+  white-space: nowrap;
+}
+
 .stream-row-actions {
   display: flex;
   align-items: center;

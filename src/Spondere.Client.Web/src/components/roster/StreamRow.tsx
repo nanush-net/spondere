@@ -8,6 +8,8 @@ import { useHubs } from '../../connection/HubContext';
 import { useStreamStatus, isActiveStatus, isHeldStatus } from '../../queries/useStreamStatus';
 import { EditableName } from '../ui/EditableName';
 import { useState } from 'react';
+import { formatStreamTime } from '../../lib/formatStreamTime';
+import { useNow } from '../../lib/useNow';
 
 interface StreamRowProps {
   stream: EventStream;
@@ -18,6 +20,11 @@ export function StreamRow({ stream, onOpen }: StreamRowProps) {
   const { entity } = useHubs();
   const status = useStreamStatus(stream.id);
   const [confirmArchive, setConfirmArchive] = useState(false);
+
+  // The age of the stream's last event, read off the roster entry the row was
+  // handed. The ticker keeps an idle label aging rather than freezing at mount.
+  const now = useNow();
+  const time = formatStreamTime(stream.lastEventDateTime ?? null, now);
 
   // Archiving moves the stream and its tape to the archive folder, so the
   // confirmation says the record is kept rather than deleted.
@@ -35,6 +42,7 @@ export function StreamRow({ stream, onOpen }: StreamRowProps) {
           className="stream-row-name"
           onActivate={onOpen}
         />
+        {time && <span className="stream-row-time">{time}</span>}
         <Badge tone={isHeldStatus(status) ? 'danger' : isActiveStatus(status) ? 'info' : 'neutral'} shape="pill">
           {isHeldStatus(status) ? 'Held' : isActiveStatus(status) ? 'Running' : 'Idle'}
         </Badge>

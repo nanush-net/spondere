@@ -32,6 +32,10 @@ export interface EventStream {
   // The saved arrangement of the panes inside the viewport, as the FlexLayout
   // model serialized to a string. Absent or null = the factory arrangement.
   paneLayout?: string | null;
+  // Timestamp of the last event on the stream's tape. A cache of tape state:
+  // set at creation and updated on every append. Null when the stream carries
+  // no stored value, in which case no age label renders.
+  lastEventDateTime: string | null;
 }
 
 // A user-owned unit of work: organizes streams and carries the work's standing
