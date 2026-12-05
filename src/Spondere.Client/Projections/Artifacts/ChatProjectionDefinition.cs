@@ -35,13 +35,13 @@ internal static class ChatProjectionDefinition
     internal const string DisplayName = "chat";
 
     /// <summary>The controls the chat projection exposes.</summary>
-    /// <value>One text input that produces a string payload. Never null.</value>
+    /// <value>One message input that produces a string payload. Never null.</value>
     internal static IReadOnlyList<ProjectionControlDescriptor> Controls { get; } =
     [
         new()
         {
             Id = "message-input",
-            Kind = "text-input",
+            Kind = ControlKinds.TextInput,
             PayloadTypeName = typeof(StringValue).Name,
             TriggerKey = "message-input"
         }

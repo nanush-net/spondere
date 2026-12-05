@@ -184,7 +184,7 @@ public sealed class EditorHub : Hub
                 entry.Key,
                 displayNamesByProjectionId.GetValueOrDefault(entry.Key, entry.Key),
                 entry.Value
-                    .Select(c => new ProjectionControlDto(c.Id, c.Kind, c.PayloadTypeName))
+                    .Select(ProjectionControlDto.From)
                     .ToList()))
             .OrderBy(projection => projection.Id, StringComparer.Ordinal)
             .ToList();

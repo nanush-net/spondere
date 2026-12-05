@@ -321,7 +321,8 @@ public sealed class OpenAIAdapter : IInferenceAdapter
     /// <remarks>
     /// Assistant items do not reach here: they are buffered and flushed as one message by
     /// <see cref="FlushAssistant"/>. A tool message carries the tool call id it answers, which the provider
-    /// requires.
+    /// requires. A tool message's content is one plain string when the result carries text only, and a part
+    /// array when it carries a binary part.
     /// </remarks>
     private JsonNode? SerializeItem(LlmContextItem item, string role)
     {
@@ -339,7 +340,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
             }
 
             msg["tool_call_id"] = toolCallId;
-            msg["content"] = PlainTextContent(item);
+            msg["content"] = SerializeToolContent(item);
         }
         else
         {
@@ -353,8 +354,41 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         return msg;
     }
 
+    /// <summary>Serializes a tool result's content as one plain string, or as a part array when it carries a binary part.</summary>
+    /// <remarks>
+    /// A text-only result serializes as one string, the form every provider accepts for a tool message.
+    /// A result that carries a binary part serializes as a part array, because a plain string cannot carry the part.
+    /// </remarks>
+    /// <param name="item">The tool result item whose content to serialize.</param>
+    /// <returns>The content as a string value, or as an array of serialized parts.</returns>
+    /// <exception cref="InvalidOperationException">A binary part carries no resolved bytes.</exception>
+    /// <exception cref="NotSupportedException">A part carries a type the adapter does not map.</exception>
+    private JsonNode SerializeToolContent(LlmContextItem item)
+    {
+        if (!CarriesBinaryPart(item))
+            return PlainTextContent(item);
+
+        JsonArray parts = new();
+        foreach (InferenceContentPart part in item.Content)
+            parts.Add(SerializeContentPart(part));
+
+        return parts;
+    }
+
+    /// <summary>Reports whether the item carries a binary content part.</summary>
+    /// <param name="item">The item to inspect.</param>
+    /// <returns>True when a part's media type is not text; false otherwise.</returns>
+    private static bool CarriesBinaryPart(LlmContextItem item)
+    {
+        foreach (InferenceContentPart part in item.Content)
+            if (part.Entry.ContentInfo.MediaType != MediaType.Text)
+                return true;
+
+        return false;
+    }
+
     /// <summary>Reads the item's text parts as one plain string.</summary>
-    /// <remarks>Non-text parts are skipped; a tool result is text by construction.</remarks>
+    /// <remarks>Only called for a result that carries no binary part, so every part contributes its text.</remarks>
     private static string PlainTextContent(LlmContextItem item)
     {
         StringBuilder text = new();

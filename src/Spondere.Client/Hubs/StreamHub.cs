@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Spondere.Abstractions.Content;
+using Spondere.Abstractions.Projections;
 using Spondere.Client.Config;
 using Spondere.Client.FileSystem;
 using Spondere.Client.Projections;
@@ -146,6 +147,26 @@ public sealed class StreamHub : Hub
     /// <returns>The content as text, or null when the reference does not resolve.</returns>
     public Task<string?> ResolveContent(string contentRef)
         => _projectionService.ResolveContentAsync(contentRef, Context.ConnectionAborted);
+
+    /// <summary>Gets the projection input controls a stream's viewport renders.</summary>
+    /// <remarks>
+    /// The kind decides the component the browser renders and the hub method the control fires: the text control
+    /// calls <see cref="FireControl"/>, the compound control calls <see cref="FireCompoundControl"/>.
+    /// The browser renders what the client process resolves and never reads the binding structure.
+    /// </remarks>
+    /// <param name="streamId">Id of the stream.</param>
+    /// <returns>The controls of the stream's declared projections, in declared order. Empty when the stream declares no projection or its archetype cannot be read. Never null.</returns>
+    public async Task<IReadOnlyList<ProjectionControlDto>> GetControls(string streamId)
+    {
+        IReadOnlyList<ProjectionControlDescriptor> controls =
+            await _projectionService.GetControlsAsync(streamId, Context.ConnectionAborted);
+
+        List<ProjectionControlDto> dtos = new(controls.Count);
+        foreach (ProjectionControlDescriptor control in controls)
+            dtos.Add(ProjectionControlDto.From(control));
+
+        return dtos;
+    }
 
     /// <summary>Searches the stream's tape.</summary>
     /// <remarks>Reads the tape, not the projection's window, so matches include events the window has dropped.</remarks>

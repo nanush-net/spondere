@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Spondere.Abstractions.Projections;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Events;
@@ -56,7 +57,14 @@ public sealed record NodeDescriptorDto(
 public sealed record ProjectionControlDto(
     string Id,
     string Kind,
-    string PayloadTypeName);
+    string PayloadTypeName)
+{
+    /// <summary>Projects a control descriptor onto its wire shape.</summary>
+    /// <param name="control">The control descriptor to project.</param>
+    /// <returns>The control's id, kind, and payload type name.</returns>
+    public static ProjectionControlDto From(ProjectionControlDescriptor control)
+        => new(control.Id, control.Kind, control.PayloadTypeName);
+}
 
 /// <summary>A registered projection on the wire.</summary>
 /// <remarks>Lets the graph author associate a projection and bind its controls; the browser renders controls by kind.</remarks>

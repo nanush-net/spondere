@@ -8,6 +8,9 @@ namespace Spondere.Abstractions.Projections;
 /// assembly.
 /// The descriptor is the referent for a control trigger binding's control id, and <see cref="PayloadTypeName"/> is
 /// what the binding's payload compatibility check compares against the bound trigger node's output port type name.
+/// The descriptor declares the control. A stream's viewport resolves the effective kind from the trigger node its
+/// archetype binds the control to, so a control bound to a trigger that accepts attachments renders as the
+/// compound control.
 /// </remarks>
 public sealed record ProjectionControlDescriptor
 {
@@ -16,7 +19,7 @@ public sealed record ProjectionControlDescriptor
     public required string Id { get; init; }
 
     /// <summary>The control kind the browser resolves to a rendering component.</summary>
-    /// <value>An open-set name. The built-in text control is <c>text-input</c>. Never null.</value>
+    /// <value>An open-set name. The built-in text control is <c>text-input</c>; the compound control, a text box with an attachment button, is <c>multimodal-input</c>. Never null.</value>
     public required string Kind { get; init; }
 
     /// <summary>The wire type name of the payload the control produces.</summary>

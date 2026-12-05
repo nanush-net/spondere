@@ -24,7 +24,7 @@ namespace Spondere.Client.Services.Projections;
 /// Each stream's entry counts the connections watching it: its engine set is created when the count rises from
 /// zero and destroyed when the count returns to zero.
 /// </remarks>
-public sealed class ProjectionService
+public sealed partial class ProjectionService
 {
     private readonly EntityService _entityService;
     private readonly ProjectionDefinitionRegistry _definitionRegistry;
@@ -267,11 +267,33 @@ public sealed class ProjectionService
         return System.Text.Encoding.UTF8.GetString(bytes.ToArray());
     }
 
-    /// <summary>Resolves the projections a stream declares.</summary>
+    /// <summary>Resolves the archetype a stream runs.</summary>
     /// <remarks>
     /// The association lives on the archetype, so it resolves stream to instance to archetype. A missing stream,
-    /// instance, or archetype yields no projections: the association cannot be read, and the stream opens with the
-    /// panes that need none.
+    /// instance, or archetype yields null: the association cannot be read.
+    /// </remarks>
+    /// <param name="eventStreamId">Id of the stream.</param>
+    /// <param name="cancellationToken">Cancels the reads.</param>
+    /// <returns>The stream's archetype, or null when the stream, its instance reference, or its archetype is missing.</returns>
+    private async Task<Archetype?> ResolveArchetypeAsync(
+        string eventStreamId,
+        CancellationToken cancellationToken)
+    {
+        EventStream? stream = await _entityService.GetEventStreamAsync(eventStreamId, cancellationToken);
+        if (stream?.InstanceRef is null)
+            return null;
+
+        Instance? instance = await _entityService.GetInstanceAsync(stream.InstanceRef, cancellationToken);
+        if (instance is null)
+            return null;
+
+        return await _entityService.GetArchetypeAsync(instance.ArchetypeRef, cancellationToken);
+    }
+
+    /// <summary>Resolves the projections a stream declares.</summary>
+    /// <remarks>
+    /// A stream whose archetype cannot be read declares no projections: the stream opens with the panes that need
+    /// none.
     /// </remarks>
     /// <param name="eventStreamId">Id of the stream.</param>
     /// <param name="cancellationToken">Cancels the reads.</param>
@@ -279,18 +301,7 @@ public sealed class ProjectionService
     private async Task<IReadOnlyList<string>> ResolveProjectionIdsAsync(
         string eventStreamId,
         CancellationToken cancellationToken)
-    {
-        EventStream? stream = await _entityService.GetEventStreamAsync(eventStreamId, cancellationToken);
-        if (stream?.InstanceRef is null)
-            return [];
-
-        Instance? instance = await _entityService.GetInstanceAsync(stream.InstanceRef, cancellationToken);
-        if (instance is null)
-            return [];
-
-        Archetype? archetype = await _entityService.GetArchetypeAsync(instance.ArchetypeRef, cancellationToken);
-        return archetype?.Projections ?? [];
-    }
+        => (await ResolveArchetypeAsync(eventStreamId, cancellationToken))?.Projections ?? [];
 
     /// <summary>Per-stream lifecycle state: the engine map, the viewers watching it, and the guard around the engine work.</summary>
     private sealed class StreamEntry
