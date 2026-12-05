@@ -48,6 +48,13 @@ export function createStreamConnection(
       const prevState = queryClient.getQueryData<ProjectionState>(projectionKey);
       if (!prevState) return;
 
+      // A delta that predates the cached state is stale: it was buffered across a
+      // disconnect and arrives after the reconnect refetch replaced the cache. Applying
+      // it would overwrite newer state with older data. A larger jump is not stale
+      // though - coalescing collapses many events into one delta, so only a lower
+      // sequence number proves the push is behind the cache.
+      if (change.lastSeq < prevState.lastSeq) return;
+
       queryClient.setQueryData(projectionKey, applyProjectionChange(prevState, change));
 
       // Derived timeline: patch only the runs named by the delta (O(changed)).

@@ -14,8 +14,9 @@ namespace Spondere.Client.Projections;
 /// Pins are held per owner, an owner being one active projection, so a reference two projections display stays pinned
 /// while either still uses it. A projection pins after activation and on a state change, and releases its own pins on
 /// deactivation without touching another projection's.
-/// The memory layer, the LRU order, and the pin sets are one compound structure guarded by a single lock; disk I/O
-/// never runs under it. The disk byte counter uses interlocked operations.
+/// Both layers are bounded: the memory layer by entry count and by total bytes, the disk layer by total bytes.
+/// The memory layer, the LRU order, its byte counter, and the pin sets are one compound structure guarded by a
+/// single lock; disk I/O never runs under it. The disk byte counter uses interlocked operations.
 /// </remarks>
 internal sealed class ContentCache
 {
@@ -23,6 +24,7 @@ internal sealed class ContentCache
     private readonly string _diskCacheDirectory;
     private readonly ILogger<ContentCache> _logger;
     private readonly int _maxMemoryEntries;
+    private readonly long _maxMemoryBytes;
     private readonly long _maxDiskBytes;
 
     private readonly Lock _lock = new();
@@ -30,6 +32,7 @@ internal sealed class ContentCache
     private readonly Dictionary<string, (LinkedListNode<string> Node, ReadOnlyMemory<byte> Content)> _memoryCache = [];
     private readonly Dictionary<string, HashSet<string>> _pinnedRefsByOwner = [];
 
+    private long _memoryBytes;
     private long _diskBytes;
 
     internal ContentCache(
@@ -37,12 +40,14 @@ internal sealed class ContentCache
         string diskCacheDirectory,
         ILogger<ContentCache> logger,
         int maxMemoryEntries,
+        long maxMemoryBytes,
         long maxDiskBytes = 256 * 1024 * 1024)
     {
         _contentStore = contentStore;
         _diskCacheDirectory = diskCacheDirectory;
         _logger = logger;
         _maxMemoryEntries = maxMemoryEntries;
+        _maxMemoryBytes = maxMemoryBytes;
         _maxDiskBytes = maxDiskBytes;
     }
 
@@ -157,30 +162,34 @@ internal sealed class ContentCache
         {
             if (_memoryCache.TryGetValue(contentRef, out (LinkedListNode<string> Node, ReadOnlyMemory<byte> Content) existing))
             {
+                _memoryBytes += content.Length - existing.Content.Length;
                 _lruOrder.Remove(existing.Node);
                 _memoryCache[contentRef] = (existing.Node, content);
                 _lruOrder.AddFirst(existing.Node);
+                EvictMemoryLocked();
                 return;
             }
 
             LinkedListNode<string> node = _lruOrder.AddFirst(contentRef);
             _memoryCache[contentRef] = (node, content);
+            _memoryBytes += content.Length;
 
             EvictMemoryLocked();
         }
     }
 
-    /// <summary>Evicts the least recently used entries until the memory layer is within its limit. Caller holds the lock.</summary>
+    /// <summary>Evicts the least recently used entries until the memory layer is within both of its limits. Caller holds the lock.</summary>
     /// <remarks>Pinned entries are evicted only after every unpinned entry is gone; the loop always terminates.</remarks>
     private void EvictMemoryLocked()
     {
-        while (_memoryCache.Count > _maxMemoryEntries)
+        while (_memoryCache.Count > _maxMemoryEntries || _memoryBytes > _maxMemoryBytes)
         {
             LinkedListNode<string>? victim = FindEvictionCandidateLocked();
             if (victim is null)
                 return;
 
             _lruOrder.Remove(victim);
+            _memoryBytes -= _memoryCache[victim.Value].Content.Length;
             _memoryCache.Remove(victim.Value);
         }
     }

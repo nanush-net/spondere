@@ -99,4 +99,12 @@ public sealed class ClientSettings
     /// <summary>The maximum number of entries the in-memory content cache holds.</summary>
     /// <remarks>Pinned entries evict last, but the cap always holds: under pressure, the oldest pinned entry is evicted rather than exceed the limit.</remarks>
     public int MaxContentCacheMemoryEntries { get; set; } = 500;
+
+    /// <summary>The maximum total bytes the in-memory content cache holds.</summary>
+    /// <remarks>
+    /// The entry count does not bound memory on its own: a handful of long responses exceed a sane memory budget
+    /// while staying well under the count. Bytes and count are enforced together, and the oldest pinned entry is
+    /// evicted rather than exceed either limit.
+    /// </remarks>
+    public long MaxContentCacheMemoryBytes { get; set; } = 128 * 1024 * 1024;
 }

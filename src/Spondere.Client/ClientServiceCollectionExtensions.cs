@@ -362,7 +362,8 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<IContentStore>(),
             sp.GetRequiredService<ClientDataLayout>().ContentCacheRoot,
             sp.GetRequiredService<ILogger<ContentCache>>(),
-            sp.GetRequiredService<ClientSettings>().MaxContentCacheMemoryEntries));
+            sp.GetRequiredService<ClientSettings>().MaxContentCacheMemoryEntries,
+            sp.GetRequiredService<ClientSettings>().MaxContentCacheMemoryBytes));
 
         services.AddSingleton(sp => new ProjectionService(
             sp.GetRequiredService<EntityService>(),
