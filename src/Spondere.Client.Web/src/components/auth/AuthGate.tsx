@@ -13,12 +13,20 @@ import { useAuthStore } from "../../store/authStore";
 // Pairing comes first when the client needs it. A client that has not trusted
 // its server cannot sign in at all: the certificate check fails before any auth
 // route is reached, so a sign-in form there would only produce a confusing error.
-type GateState = "checking" | "pairing" | "onboarding" | "login" | "signed-in";
+//
+// The signed-in state carries the client's version, read from the status
+// response that every path into the shell already goes through. Holding it with
+// the state makes a signed-in shell without a version unrepresentable.
+type GateState =
+  | { kind: "checking" }
+  | { kind: "onboarding" }
+  | { kind: "login" }
+  | { kind: "signed-in"; appVersion: string };
 
 export function AuthGate(): ReactElement {
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const clearSessionToken = useAuthStore((s) => s.clearSessionToken);
-  const [state, setState] = useState<GateState>("checking");
+  const [state, setState] = useState<GateState>({ kind: "checking" });
   const [paired, setPaired] = useState<boolean | null>(null);
 
   // Whether this client trusts its server. Asked once on mount, and again
@@ -65,21 +73,22 @@ export function AuthGate(): ReactElement {
         const body = (await response.json()) as {
           onboarded: boolean;
           sessionValid: boolean;
+          appVersion: string;
         };
 
         if (cancelled) return;
 
         if (body.sessionValid) {
-          setState("signed-in");
+          setState({ kind: "signed-in", appVersion: body.appVersion });
           return;
         }
 
         if (sessionToken) clearSessionToken();
-        setState(body.onboarded ? "login" : "onboarding");
+        setState({ kind: body.onboarded ? "login" : "onboarding" });
       } catch {
         // The client process is unreachable; the sign-in screen is the honest
         // surface, and submitting it reports the connection failure.
-        if (!cancelled) setState("login");
+        if (!cancelled) setState({ kind: "login" });
       }
     }
 
@@ -93,15 +102,15 @@ export function AuthGate(): ReactElement {
   // Pairing succeeded. The pin exists now, so the sign-in surface is one call
   // away; no reload, and the user sees the form rather than a blank gate.
   const onPaired = useCallback(() => {
-    setState("checking");
+    setState({ kind: "checking" });
     setPaired(true);
   }, []);
 
   if (paired === null) return <div className="auth-gate" />;
   if (paired === false) return <Pairing onPaired={onPaired} />;
-  if (state === "checking") return <div className="auth-gate" />;
-  if (state === "onboarding") return <Onboarding />;
-  if (state === "login") return <Login />;
+  if (state.kind === "checking") return <div className="auth-gate" />;
+  if (state.kind === "onboarding") return <Onboarding />;
+  if (state.kind === "login") return <Login />;
 
-  return <App />;
+  return <App appVersion={state.appVersion} />;
 }

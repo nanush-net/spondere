@@ -1,15 +1,17 @@
 using Spondere.Client.Auth;
+using Spondere.Client.Configuration;
 using Spondere.Core.Crypto;
 
 namespace Spondere.Client.Endpoints;
 
 /// <summary>The client's auth endpoints, which the browser calls before it has a session.</summary>
 /// <remarks>
-/// These are the bootstrap surface: the browser cannot open a hub before it holds a session token, so these three
+/// These are the bootstrap surface: the browser cannot open a hub before it holds a session token, so these
 /// routes are plain HTTP rather than hub methods. They are mapped before the single-page fallback, otherwise an
 /// unmapped auth request would be answered with the app shell.
 /// <para>
-/// Only the session token crosses back to the browser. The server token and the user id stay in this process.
+/// The session token crosses back to the browser, and the client's version beside it in the status response. The
+/// server token and the user id stay in this process.
 /// </para>
 /// <para>
 /// A sign-in does one thing here: it produces a session. What follows from being signed in is the concern of
@@ -22,14 +24,18 @@ internal static class AuthEndpoints
     /// <param name="app">The application to map onto.</param>
     internal static void MapClientAuthEndpoints(this WebApplication app)
     {
-        // Reports both facts the gate needs in one call: whether the installation has an account, and whether
-        // the token this browser is holding still works. A token outlives the page but not the client process,
-        // so a refresh cannot assume the stored token is live.
+        // Reports what the browser needs in one call: whether the installation has an account, whether the token
+        // this browser is holding still works, and which build of the client it is talking to. A token outlives
+        // the page but not the client process, so a refresh cannot assume the stored token is live; the version
+        // rides along because this is the one call the page makes on every load.
         app.MapGet("/auth/status", async (HttpContext context, AuthService auth, CancellationToken ct) =>
         {
             bool sessionValid = context.User.Identity?.IsAuthenticated == true;
 
-            return Results.Json(new AuthStatusBody(await auth.IsOnboardedAsync(ct), sessionValid));
+            return Results.Json(new AuthStatusBody(
+                await auth.IsOnboardedAsync(ct),
+                sessionValid,
+                ClientAppInfo.AppVersion));
         });
 
         app.MapPost("/auth/onboard", async (OnboardBody body, AuthService auth, CancellationToken ct) =>
@@ -85,8 +91,8 @@ internal static class AuthEndpoints
     /// <summary>Request body for login.</summary>
     private sealed record LoginBody(string Email, string Password);
 
-    /// <summary>Response body reporting whether onboarding has happened and whether the caller's session is live.</summary>
-    private sealed record AuthStatusBody(bool Onboarded, bool SessionValid);
+    /// <summary>Response body reporting whether onboarding has happened, whether the caller's session is live, and the client's version.</summary>
+    private sealed record AuthStatusBody(bool Onboarded, bool SessionValid, string AppVersion);
 
     /// <summary>Response body carrying the browser's session token.</summary>
     private sealed record SessionBody(string SessionToken);

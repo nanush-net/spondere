@@ -14,10 +14,10 @@ interface ViewportHeaderProps {
   runStatus: string | null;
 }
 
-// Viewport header: the "Stream" title, then the stream and instance context,
-// each as an eyebrow over its name, followed by the stream's run status pill as
-// a further block. The stream name is editable in place; it is the roster's
-// entry, which the rename push replaces.
+// Viewport header: the "Stream" title, then the stream, instance, and project
+// context, each as a label beside its name on one row, followed by the stream's
+// run status pill as a further block. The stream name is editable in place; it
+// is the roster's entry, which the rename push replaces.
 export function ViewportHeader({ stream, runStatus }: ViewportHeaderProps) {
   const { entity } = useHubs();
   const { data: instance } = useInstance(stream.instanceRef ?? '');
@@ -39,7 +39,7 @@ export function ViewportHeader({ stream, runStatus }: ViewportHeaderProps) {
       <span className="viewport-header-title">Stream</span>
       <span className="viewport-header-divider" />
       <div className="viewport-header-field">
-        <span className="viewport-header-eyebrow">Stream Name</span>
+        <span className="viewport-header-field-label">Stream Name:</span>
         <EditableName
           value={stream.name}
           onCommit={(next) => entity.invoke('RenameStream', stream.id, next)}
@@ -48,12 +48,12 @@ export function ViewportHeader({ stream, runStatus }: ViewportHeaderProps) {
       </div>
       <span className="viewport-header-divider" />
       <div className="viewport-header-field">
-        <span className="viewport-header-eyebrow">Instance</span>
+        <span className="viewport-header-field-label">Instance:</span>
         <span className="viewport-header-name">{instanceName}</span>
       </div>
       <span className="viewport-header-divider" />
       <div className="viewport-header-field">
-        <span className="viewport-header-eyebrow">Project</span>
+        <span className="viewport-header-field-label">Project:</span>
         <span className="viewport-header-name">{projectName}</span>
       </div>
       <span className="viewport-header-divider" />

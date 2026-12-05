@@ -72,13 +72,13 @@ export function ProjectDetail({ projectId }: ProjectDetailProps) {
   return (
     <div className="project-detail">
       {/* The same header anatomy the stream and instance config viewports use: the
-          surface's name at the left, then the context it is showing as an eyebrow
-          over its name. A project's one context is the project itself. */}
+          surface's name at the left, then the context it is showing as a label
+          beside its name. A project's one context is the project itself. */}
       <div className="viewport-header">
         <span className="viewport-header-title">Project</span>
         <span className="viewport-header-divider" />
         <div className="viewport-header-field">
-          <span className="viewport-header-eyebrow">Project Name</span>
+          <span className="viewport-header-field-label">Project Name:</span>
           <EditableName
             value={project.name}
             onCommit={(next) => void rename(next)}

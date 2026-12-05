@@ -19,8 +19,8 @@ interface ConfigHeaderProps {
   onRenameTitle?: (next: string) => void;
 }
 
-// Header bar shared by both config contexts: eyebrow + title on the left, the
-// actions on the right. Same visual structure as ViewportHeader. Save is
+// Header bar shared by both config contexts: label + title on one row at the
+// left, the actions at the right. Same visual structure as ViewportHeader. Save is
 // disabled while saving or when nothing has changed (dirty). The promoted badge
 // shows on the instance config viewport when the instance is on the roster.
 // "Open Archetype" (instance config only) opens the archetype editor tab.
@@ -46,7 +46,7 @@ export function ConfigHeader({
         </>
       )}
       <div className="config-header-field">
-        <span className="config-header-eyebrow">Config</span>
+        <span className="config-header-field-label">Config:</span>
         {onRenameTitle ? (
           <EditableName
             value={title}

@@ -33,18 +33,20 @@
   flex: none;
 }
 
-/* One context field: an eyebrow label stacked over its name, left-aligned. */
+/* One context field: a quiet label beside its name, on one row. */
 .viewport-header-field {
   display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--space-s);
 }
 
-.viewport-header-eyebrow {
+.viewport-header-field-label {
   font-family: var(--font-mono);
   font-size: var(--font-size-eyebrow);
   letter-spacing: var(--letter-spacing-s);
   color: var(--color-text-subtle);
+  flex: none;
 }
 
 .viewport-header-name {

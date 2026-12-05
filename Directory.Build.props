@@ -8,10 +8,13 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
 
-    <!-- Version metadata. Overridden at publish time by -p:Version. -->
+    <!-- Version metadata. The release build overrides Version with -p:Version; the assembly version, the file
+         version, and the informational version derive from it, so the tag reaches every attribute. This value is
+         the fallback for a build that names no version. -->
     <Version>0.1.0</Version>
-    <AssemblyVersion>0.1.0.0</AssemblyVersion>
-    <FileVersion>0.1.0.0</FileVersion>
-    <InformationalVersion>0.1.0-alpha</InformationalVersion>
+
+    <!-- The informational version carries the commit id as build metadata (0.1.0+<commit id>), so a running build
+         names the source it was built from. The full id stays in the assembly; the UI shows it shortened. -->
+    <IncludeSourceRevisionInInformationalVersion>true</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 </Project>

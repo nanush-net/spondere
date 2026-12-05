@@ -48,7 +48,7 @@ function selectedTabId(model: Model): string | null {
   return model.getActiveTabset()?.getSelectedNode()?.getId() ?? null;
 }
 
-export function App() {
+export function App({ appVersion }: { appVersion: string }) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -64,7 +64,7 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <HubProvider queryClient={queryClient}>
-        <AppShell />
+        <AppShell appVersion={appVersion} />
       </HubProvider>
     </QueryClientProvider>
   );
@@ -75,7 +75,7 @@ export function App() {
 // and prunes tabs whose entity is gone. Everything that closes over the model
 // lives here, because a model the children hold separately would drift from the
 // one being saved.
-function AppShell() {
+function AppShell({ appVersion }: { appVersion: string }) {
   const { editor } = useHubs();
   const { data: rosterData, isFetched: rosterFetched } = useRoster();
   const { data: instances } = useInstances();
@@ -368,7 +368,7 @@ function AppShell() {
               </div>
             </div>
             <ViewportTabSync model={model} />
-            <StatusBar />
+            <StatusBar appVersion={appVersion} />
           </div>
         </TooltipProvider>
       </NavigationProvider>

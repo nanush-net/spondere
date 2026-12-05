@@ -4,14 +4,17 @@ import { useRuntimeStreams } from '../../queries/useRuntimeStreams';
 import { Badge, type BadgeTone } from '../ui/Badge';
 import type { ConnectionState } from '../../types/connection';
 
-const APP_VERSION = '0.1.0';
-
 // Status bar: the server link state, the engine run state with a running-stream
 // count, and the app version. Both states come from the global (roster) scope.
 // Each is a labelled badge carrying a word - a state the user has to decode from
 // a colour is a state they cannot read, and a badge with no label makes them
 // guess what it describes.
-export function StatusBar() {
+//
+// The version is the client process's own build version, handed down from the
+// auth gate: it arrives with the status response the gate fetches on every load,
+// so it names the build that is serving this page rather than a number written
+// into the bundle.
+export function StatusBar({ appVersion }: { appVersion: string }) {
   const connection = useConnectionState();
   const statuses = useStreamStatuses();
   // The always-mounted owner of the runtime snapshot, so every row's indicator
@@ -42,7 +45,7 @@ export function StatusBar() {
         </div>
       </div>
       <div className="status-bar-right">
-        <span className="status-bar-text">{APP_VERSION}</span>
+        <span className="status-bar-text">{appVersion}</span>
       </div>
     </div>
   );

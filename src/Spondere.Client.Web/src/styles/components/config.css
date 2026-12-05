@@ -58,10 +58,12 @@
   flex: none;
 }
 
+/* One context field: a quiet label beside its name, on one row. */
 .config-header-field {
   display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--space-s);
 }
 
 .config-header-divider {
@@ -71,11 +73,12 @@
   flex: none;
 }
 
-.config-header-eyebrow {
+.config-header-field-label {
   font-family: var(--font-mono);
   font-size: var(--font-size-eyebrow);
   letter-spacing: var(--letter-spacing-s);
   color: var(--color-text-subtle);
+  flex: none;
 }
 
 .config-header-name {
