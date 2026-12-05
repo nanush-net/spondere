@@ -10,6 +10,10 @@ import { GateHoldType, type GateDecision } from "../../types/gate";
 // a stream, so at most one is shown; a hold for a stream whose viewport is
 // not open surfaces through the status pill instead.
 //
+// The modal is contained in its viewport (scope="viewport"): the hold blocks
+// this stream's viewport and nothing else. The rest of the UI stays usable
+// while it waits, and the same window can answer a hold on another stream.
+//
 // The server push is the source of truth: the modal renders whatever the
 // hold cache holds for this stream and disappears when the hold is cleared
 // (resolved here, in another tab, or by a GateHoldResolved push).
@@ -102,6 +106,7 @@ export function GateHoldModal({ streamId }: { streamId: string }) {
       titleClassName="gate-hold__title"
       buttons={buttons}
       wide
+      scope="viewport"
     >
       <div className="gate-hold">
         {isBudgetHold && hold.budget ? (

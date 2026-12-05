@@ -21,6 +21,34 @@
   background: var(--color-scrim);
 }
 
+/* Contained modal (scope="viewport"): the dialog stays inside the surface that
+   renders it instead of the browser top layer, so it blocks that surface and
+   leaves the rest of the UI usable. The scope wrapper and the scrim position
+   against the host - the stream viewport (.viewport-content), which is the
+   positioning root. */
+.modal-scope {
+  position: absolute;
+  inset: 0;
+  /* Above the pane-level overlays inside the viewport, which sit at 10000. */
+  z-index: 20000;
+}
+
+.modal-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--color-scrim);
+}
+
+/* Centered in the host on both axes, and never taller than it. The UA sheet
+   already positions a non-modal dialog absolutely; inset: 0 with the modal's
+   own margin: auto centers it. */
+.modal--contained {
+  inset: 0;
+  max-height: calc(100% - var(--space-4xl) * 2);
+  /* A body taller than the host scrolls inside the dialog. */
+  overflow: auto;
+}
+
 .modal-title {
   margin-bottom: var(--space-l);
   font-family: var(--font-mono);
