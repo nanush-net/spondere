@@ -40,7 +40,7 @@ export function FileSystemPickerModal({
   initialPath,
   onSelect,
 }: FileSystemPickerModalProps) {
-  const { projects } = useHubs();
+  const { filesystem } = useHubs();
   const [listing, setListing] = useState<DirectoryListing | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [includeSubfolders, setIncludeSubfolders] = useState(initialIncludeSubfolders);
@@ -60,7 +60,7 @@ export function FileSystemPickerModal({
 
   const browse = async (nextPath: string) => {
     try {
-      const next = await projects.invoke<DirectoryListing>('BrowseClientDirectory', nextPath);
+      const next = await filesystem.invoke<DirectoryListing>('BrowseClientDirectory', nextPath);
       setListing(next);
       setError(null);
     } catch (failure) {

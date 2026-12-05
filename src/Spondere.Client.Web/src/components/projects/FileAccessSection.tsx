@@ -44,7 +44,7 @@ interface FileAccessSectionProps {
 // Every change goes back through the one write path. The browser never touches the
 // policy file - it is a protected zone.
 export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) {
-  const { policy: policyHub, projects: projectsHub } = useHubs();
+  const { policy: policyHub, filesystem: filesystemHub } = useHubs();
   const queryClient = useQueryClient();
   const picker = useFolderPicker();
 
@@ -65,7 +65,7 @@ export function FileAccessSection({ projectId, rules }: FileAccessSectionProps) 
     if (listings[path] !== undefined) return listings[path];
 
     try {
-      const listing = await projectsHub.invoke<DirectoryListing>('BrowseClientDirectory', path);
+      const listing = await filesystemHub.invoke<DirectoryListing>('BrowseClientDirectory', path);
       setListings((current) => ({ ...current, [path]: listing }));
       return listing;
     } catch {

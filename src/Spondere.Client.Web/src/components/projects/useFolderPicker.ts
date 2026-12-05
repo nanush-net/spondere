@@ -54,7 +54,7 @@ export interface FolderPicker {
 // answer carries the subfolder setting the caller proposed, while the in-browser
 // picker asks about subfolders itself and its answer carries what the user chose.
 export function useFolderPicker(): FolderPicker {
-  const { projects } = useHubs();
+  const { filesystem } = useHubs();
   const [fallbackOpen, setFallbackOpen] = useState(false);
   const [fallbackStartPath, setFallbackStartPath] = useState<string | undefined>(undefined);
   const [fallbackIncludeSubfolders, setFallbackIncludeSubfolders] = useState(true);
@@ -69,7 +69,7 @@ export function useFolderPicker(): FolderPicker {
       const kind = request.kind ?? 'folder';
       const includeSubfolders = kind === 'file' ? false : (request.includeSubfolders ?? true);
 
-      const result = await projects.invoke<PathPickResult>(
+      const result = await filesystem.invoke<PathPickResult>(
         kind === 'file' ? 'PickClientFile' : 'PickClientFolder',
         request.title,
         request.startPath ?? '',
@@ -93,7 +93,7 @@ export function useFolderPicker(): FolderPicker {
         setFallbackOpen(true);
       });
     },
-    [projects],
+    [filesystem],
   );
 
   const settle = (choice: FolderChoice | null) => {

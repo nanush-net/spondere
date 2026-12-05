@@ -78,6 +78,24 @@ public static class ContentClassifier
             : null;
     }
 
+    /// <summary>Derives the MIME type a binary content is served as.</summary>
+    /// <remarks>
+    /// A text format's MIME type is not derived this way: the extension-derived type of a text format is not its
+    /// registered type ("txt" would derive "text/txt"), so text keeps an explicit type.
+    /// </remarks>
+    /// <param name="mediaType">The binary media category. Must not be <see cref="MediaType.Text"/>.</param>
+    /// <param name="fileFormat">The file format without media prefix, e.g. "png".</param>
+    /// <returns>The MIME type, e.g. "image/png". Never null.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="mediaType"/> is <see cref="MediaType.Text"/>.</exception>
+    public static string BinaryMimeType(MediaType mediaType, string fileFormat) => mediaType switch
+    {
+        MediaType.Image => $"image/{fileFormat}",
+        MediaType.Audio => $"audio/{fileFormat}",
+        MediaType.Video => $"video/{fileFormat}",
+        _ => throw new ArgumentOutOfRangeException(
+            nameof(mediaType), mediaType, "A text format has no binary MIME type.")
+    };
+
     /// <summary>Classifies a MIME type, ignoring any parameters.</summary>
     /// <param name="mimeType">The MIME type, e.g. "text/plain; charset=utf-8".</param>
     /// <returns>The format, or null when the type is not supported.</returns>

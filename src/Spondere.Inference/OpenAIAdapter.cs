@@ -432,8 +432,8 @@ public sealed class OpenAIAdapter : IInferenceAdapter
 
     /// <summary>Serializes a resolved binary part as the provider's envelope carrying a base64 data URI.</summary>
     /// <remarks>
-    /// The full MIME type is reconstructed from the content's media type and file format
-    /// (e.g. <see cref="MediaType.Image"/> + "png" → "image/png"). The envelope key equals the content type.
+    /// The full MIME type comes from <see cref="ContentClassifier.BinaryMimeType"/>, derived from the content's media
+    /// type and file format. The envelope key equals the content type.
     /// </remarks>
     /// <exception cref="InvalidOperationException">The part carries no resolved bytes.</exception>
     private JsonNode SerializeBinaryPart(string envelopeKey, InferenceContentPart part)
@@ -445,13 +445,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         }
 
         string fileFormat = part.Entry.ContentInfo.FileFormat ?? "octet-stream";
-        string mimeType = part.Entry.ContentInfo.MediaType switch
-        {
-            MediaType.Image => $"image/{fileFormat}",
-            MediaType.Audio => $"audio/{fileFormat}",
-            MediaType.Video => $"video/{fileFormat}",
-            _ => throw new InvalidOperationException($"Unexpected media type {part.Entry.ContentInfo.MediaType} for binary part.")
-        };
+        string mimeType = ContentClassifier.BinaryMimeType(part.Entry.ContentInfo.MediaType, fileFormat);
         string dataUri = $"data:{mimeType};base64,{Convert.ToBase64String(bytes.Span)}";
         return new JsonObject { ["type"] = envelopeKey, [envelopeKey] = new JsonObject { ["url"] = dataUri } };
     }

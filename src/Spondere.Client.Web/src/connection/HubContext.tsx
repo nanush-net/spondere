@@ -14,7 +14,7 @@ import { createRunConnection } from "./runHub";
 import { createEditorConnection } from "./editorHub";
 import { createConfigConnection } from "./configHub";
 import { createPoolConnection } from "./poolHub";
-import { createProjectsConnection } from "./projectsHub";
+import { createFilesystemConnection } from "./filesystemHub";
 import { createPolicyConnection } from "./policyHub";
 import { createGateConnection } from "./gateHub";
 import { createStreamConnection } from "./streamHub";
@@ -27,7 +27,7 @@ export interface HubConnections {
   editor: HubConnection;
   config: HubConnection;
   pool: HubConnection;
-  projects: HubConnection;
+  filesystem: HubConnection;
   policy: HubConnection;
   gate: HubConnection;
   stream: HubConnection;
@@ -56,12 +56,12 @@ export function HubProvider({
     const editor = createEditorConnection(queryClient);
     const config = createConfigConnection(queryClient);
     const pool = createPoolConnection(queryClient);
-    const projects = createProjectsConnection(queryClient);
+    const filesystem = createFilesystemConnection(queryClient);
     const policy = createPolicyConnection(queryClient);
     const gate = createGateConnection(queryClient);
     const stream = createStreamConnection(queryClient);
     const mcp = createMcpConnection(queryClient);
-    ref.current = { entity, run, editor, config, pool, projects, policy, gate, stream, mcp };
+    ref.current = { entity, run, editor, config, pool, filesystem, policy, gate, stream, mcp };
 
     void Promise.all([
       entity.start(),
@@ -69,7 +69,7 @@ export function HubProvider({
       editor.start(),
       config.start(),
       pool.start(),
-      projects.start(),
+      filesystem.start(),
       policy.start(),
       gate.start(),
       stream.start(),
@@ -78,7 +78,7 @@ export function HubProvider({
       // Seed the initial connection state. onreconnected/onclose only fire on
       // a change, so the first successful start must set Connected explicitly.
       queryClient.setQueryData(queryKeys.connection(), "Connected");
-      setHubs({ entity, run, editor, config, pool, projects, policy, gate, stream, mcp });
+      setHubs({ entity, run, editor, config, pool, filesystem, policy, gate, stream, mcp });
     });
 
     // Cleanup: stop all ten connections on unmount. StrictMode will unmount
@@ -92,7 +92,7 @@ export function HubProvider({
       void editor.stop();
       void config.stop();
       void pool.stop();
-      void projects.stop();
+      void filesystem.stop();
       void policy.stop();
       void gate.stop();
       void stream.stop();

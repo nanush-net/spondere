@@ -114,4 +114,27 @@ public sealed class ClientSettings
     /// the content store, and emitted with its event, so the cap bounds all three.
     /// </remarks>
     public int MaxAttachmentFileSizeBytes { get; set; } = 5 * 1024 * 1024;
+
+    /// <summary>The maximum length in pixels of an image attachment's longest side.</summary>
+    /// <remarks>
+    /// An image whose longest side exceeds this value is scaled down at intake, preserving its aspect ratio. The
+    /// stored content, the browser's preview, and the request the model receives all carry the smaller image.
+    /// 0 disables the scaling.
+    /// </remarks>
+    public int AttachmentImageMaxDimension { get; set; } = 1568;
+
+    /// <summary>Whether image attachments are re-encoded as JPEG at intake.</summary>
+    /// <remarks>
+    /// On: every image attachment is encoded as JPEG at <see cref="AttachmentImageJpegQuality"/>, and a transparent
+    /// pixel is flattened onto black, because the JPEG format carries no alpha channel.
+    /// Off: an image that needs no scaling keeps its original bytes and format, and a scaled image is encoded in its
+    /// own format.
+    /// </remarks>
+    public bool AttachmentImageCompressToJpeg { get; set; } = true;
+
+    /// <summary>The JPEG quality used when an image attachment is encoded as JPEG.</summary>
+    /// <remarks>
+    /// 1-100; a value outside the range is clamped. Ignored when <see cref="AttachmentImageCompressToJpeg"/> is off.
+    /// </remarks>
+    public int AttachmentImageJpegQuality { get; set; } = 85;
 }

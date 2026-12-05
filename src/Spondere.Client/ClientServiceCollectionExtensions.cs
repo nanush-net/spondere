@@ -9,6 +9,7 @@ using Spondere.Client.FileSystem;
 using Spondere.Abstractions.Gate;
 using Spondere.Client.Gate;
 using Spondere.Client.Hubs;
+using Spondere.Client.Imaging;
 using Spondere.Client.Policy;
 using Spondere.Client.PoolTypes;
 using Spondere.Client.Projections;
@@ -191,7 +192,10 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<ServerTransport>()));
 
         services.AddSingleton(_ => new FileSystemBrowser());
-        services.AddSingleton(sp => new FileContentReader(sp.GetRequiredService<ClientSettings>()));
+        services.AddSingleton(sp => new ImageOptimizer(sp.GetRequiredService<ClientSettings>()));
+        services.AddSingleton(sp => new FileContentReader(
+            sp.GetRequiredService<ClientSettings>(),
+            sp.GetRequiredService<ImageOptimizer>()));
 
         services.AddSingleton<Func<Guid?>>(sp => () => sp.GetRequiredService<AuthService>().GetUserId());
     }
