@@ -2,6 +2,34 @@
 
 All notable changes to Spondere are recorded here.
 
+## [0.1.4] - 2026-12-05
+
+### Added
+
+- Event filters. The event pane searches the whole tape by event type, node
+  type, node, and time range.
+- The status bar shows the client's build version. The version names the release
+  it was built from, and the short commit id tells you the exact source.
+- Viewport headers show each label inline with its value.
+
+### Changed
+
+- Events are listed newest first, and the scroll position holds while a stream
+  updates.
+- Code block theme colors moved into a CSS token layer.
+- Interface colors and chat message styling pass.
+
+### Fixed
+
+- Memory growth during long runs. Projection updates now carry only what
+  changed, coalesce per stream and projection on a 50 ms flush, and the browser
+  applies each change directly with memoized chat rendering. A closed connection
+  releases its stream references, and a projection update older than the
+  browser's cached sequence is dropped on reconnect instead of overwriting newer
+  state.
+- The gate hold modal froze the entire interface. Hold modals are now scoped to
+  the viewport that raised them, so the rest of the interface stays usable.
+
 ## [0.1.3] - 2026-12-03
 
 ### Added
