@@ -132,7 +132,7 @@ internal sealed class ArchiveService
         foreach (string streamId in streamIds)
         {
             string tapePath = Path.Combine(_layout.EventStreamTapesRoot(userId), $"{streamId}.jsonl");
-            IReadOnlyList<string> refs = await ContentDeduction.RefsInTapeAsync(tapePath, cancellationToken);
+            IReadOnlyList<string> refs = await ContentDeduction.GetRefsInTapeAsync(tapePath, cancellationToken);
             contentRefs.UnionWith(refs);
         }
 
@@ -150,7 +150,7 @@ internal sealed class ArchiveService
         IReadOnlyList<string> archivedStreamIds,
         CancellationToken cancellationToken)
     {
-        IReadOnlyList<string> unshared = await ContentDeduction.UnsharedRefsAsync(
+        IReadOnlyList<string> unshared = await ContentDeduction.GetOrphanedRefsAsync(
             _layout.EventStreamTapesRoot(userId), contentRefs, archivedStreamIds, cancellationToken);
 
         foreach (string contentRef in unshared)
@@ -181,7 +181,7 @@ internal sealed class ArchiveService
         foreach (EventStream stream in streams)
         {
             string archivedTapePath = Path.Combine(archivedTapesRoot, $"{stream.Id}.jsonl");
-            IReadOnlyList<string> refs = await ContentDeduction.RefsInTapeAsync(archivedTapePath, cancellationToken);
+            IReadOnlyList<string> refs = await ContentDeduction.GetRefsInTapeAsync(archivedTapePath, cancellationToken);
             contentRefs.UnionWith(refs);
         }
 
