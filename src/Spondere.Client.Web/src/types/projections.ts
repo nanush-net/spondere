@@ -1,6 +1,14 @@
 // Wire types for the stream's live surface: projection state, the pushes that
 // change it, the controls it fires, and the runtime behind it.
 
+// The control kinds the built-in vocabulary defines. Mirrors ControlKinds on
+// the client process; a control's kind decides the component that renders it
+// and the hub method it fires.
+export const ControlKinds = {
+  TextInput: "text-input",
+  MultimodalInput: "multimodal-input",
+} as const;
+
 export interface ProjectionState {
   valueSlots: Record<string, unknown>;
   collectionSlots: Record<string, CollectionItem[]>;

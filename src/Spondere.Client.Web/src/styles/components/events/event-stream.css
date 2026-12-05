@@ -174,12 +174,15 @@
   text-align: left;
 }
 
-/* The content reference the event carries, if it carries one. It is a hover
-   target, so the column holds its width and the reference keeps its own scale. */
+/* The content references the event carries, if it carries any. They are hover
+   targets, so the column holds its width and the references keep their own scale. */
 .event-row-content {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 /* The outcome an event reports, drawn as a solid square: green for a success, red
@@ -296,6 +299,16 @@
 
 .event-content-preview {
   min-width: 14rem;
+}
+
+/* An image the event carries, shown in the hover card instead of text. Capped
+   so a large capture stays a preview. */
+.event-content-image {
+  display: block;
+  max-width: 20rem;
+  max-height: 14rem;
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
 }
 
 /* The content the reference names. Body face at reading size: this is prose the

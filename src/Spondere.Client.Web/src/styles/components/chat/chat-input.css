@@ -44,6 +44,72 @@
   background: var(--color-bg-2);
 }
 
+/* Files picked for the next send, each a thumbnail-or-glyph chip with a remove
+   button. Spans the row above the field like the error line. */
+.chat-attachments {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.2rem 0 0;
+}
+
+.chat-attachment {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 14rem;
+  padding: 0.25rem 0.35rem;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-m);
+  background: var(--color-bg-1);
+}
+
+.chat-attachment-thumb {
+  width: 2rem;
+  height: 2rem;
+  object-fit: cover;
+  border-radius: var(--radius-s);
+  flex-shrink: 0;
+}
+
+.chat-attachment-icon {
+  color: var(--color-text-subtle);
+  flex-shrink: 0;
+}
+
+.chat-attachment-name {
+  font-family: var(--font-body);
+  font-size: var(--font-size-xs);
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-attachment-name--error {
+  color: var(--color-danger);
+}
+
+.chat-attachment-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--color-text-subtle);
+  cursor: pointer;
+}
+
+.chat-attachment-remove:hover {
+  color: var(--color-text);
+  background: var(--color-bg-3);
+}
+
 /* A fire that did not reach its trigger node. Spans the row above the field, so
    the text the author typed stays where it is. */
 .chat-input-error {

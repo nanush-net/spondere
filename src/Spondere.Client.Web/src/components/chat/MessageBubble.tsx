@@ -2,7 +2,9 @@ import { memo } from "react";
 import { useResolveContent } from "../../queries/useResolveContent";
 import { MarkdownContent } from "./MarkdownContent";
 import type { CollectionItem } from "../../types/projections";
-import { readStringField } from "../../types/fieldAccess";
+import { readStringField, readContentParts } from "../../types/fieldAccess";
+import type { ContentPart } from "../../types/content";
+import { contentDataUrl } from "../../lib/content";
 
 interface MessageBubbleProps {
   item: CollectionItem;
@@ -11,37 +13,66 @@ interface MessageBubbleProps {
 
 // Renders one message's content bubble. Content source depends on status:
 //   Streaming - live_content from state (growing string)
-//   Final     - resolved content_ref
-//   Aborted/Failed - content_ref if set (persisted partial), else live_content
-//   user      - always content_ref (user messages are always final)
+//   Final     - the content array on the item, one part at a time
+//   Aborted/Failed - the content array if set (persisted partial), else live_content
+//   user      - always the content array (user messages are always final)
 // A per-message component is required because useResolveContent is a hook -
-// hooks cannot be called conditionally or in a loop.
+// hooks cannot be called conditionally or in a loop; each part resolves in its
+// own ContentPartView for the same reason.
 //
 // Memoized on its props: a delta push reuses the item references it did not
 // change, so only the message that changed re-renders. The memo does not block
 // re-renders caused by the component's own hooks, such as content resolving.
 export const MessageBubble = memo(function MessageBubble({ item, kind }: MessageBubbleProps) {
   const status = readStringField(item, "status") ?? undefined;
-  const contentRef = readStringField(item, "content_ref") ?? null;
   const liveContent = readStringField(item, "live_content") ?? "";
-
-  // User messages are always final: resolve content_ref. Assistant messages
-  // that are Final or carry a persisted partial ref also resolve it.
-  const shouldResolve =
-    kind === "user" || (contentRef !== null && status !== "Streaming");
-  const { data: resolved } = useResolveContent(shouldResolve ? contentRef : null);
+  const parts = readContentParts(item, "content_infos");
 
   const isStreaming = kind === "assistant" && status === "Streaming";
-  const text = isStreaming ? liveContent : (resolved ?? liveContent);
-
   const label =
     status === "Aborted" || status === "Failed" ? status : undefined;
 
   return (
     <div className="chat-message-bubble">
       {label && <span className="chat-message-label">{label}</span>}
-      <MarkdownContent text={text} streaming={isStreaming} />
+      {isStreaming ? (
+        <MarkdownContent text={liveContent} streaming={true} />
+      ) : parts.length > 0 ? (
+        parts.map((part, index) => <ContentPartView key={`${part.contentRef}-${index}`} part={part} />)
+      ) : (
+        <MarkdownContent text={liveContent} streaming={false} />
+      )}
       {isStreaming && <span className="chat-streaming-cursor" />}
     </div>
   );
 });
+
+// One part of a message's content: text renders as markdown, an image renders
+// inline, anything else as a labelled line. A component of its own because
+// resolution is a hook.
+function ContentPartView({ part }: { part: ContentPart }) {
+  const { data, isError } = useResolveContent(part.contentRef, part.mediaType);
+
+  if (isError) {
+    return <span className="chat-message-note">Content not available.</span>;
+  }
+  if (!data) return null;
+
+  if (part.mediaType === "Text") {
+    return <MarkdownContent text={data.data} />;
+  }
+  if (part.mediaType === "Image") {
+    return (
+      <img
+        className="chat-message-image"
+        src={contentDataUrl(part, data.data)}
+        alt={part.fileName ?? "Attached image"}
+      />
+    );
+  }
+  return (
+    <span className="chat-message-note">
+      {part.fileName ?? `${part.mediaType} content`}
+    </span>
+  );
+}

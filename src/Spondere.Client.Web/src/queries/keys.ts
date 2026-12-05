@@ -19,6 +19,11 @@ export const queryKeys = {
   tapeSearch: (streamId: string, criteriaKey: string) =>
     ["stream", streamId, "tapeSearch", criteriaKey] as const,
   content: (ref: string) => ["content", ref] as const,
+  // The control descriptors a stream's viewport renders, with the bound
+  // trigger's kind resolved by the client process.
+  streamControls: (streamId: string) => ["stream", streamId, "controls"] as const,
+  // A preview of one picked file, keyed by its path.
+  filePreview: (path: string) => ["filePreview", path] as const,
   configSurface: (archetypeId: string) =>
     ["configSurface", archetypeId] as const,
   // Pool reads. Every key sits under one root, so a pool write invalidates

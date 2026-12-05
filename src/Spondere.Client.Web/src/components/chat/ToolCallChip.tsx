@@ -3,7 +3,7 @@ import { CollapsibleChip } from "../ui/CollapsibleChip";
 import { MarkdownContent } from "./MarkdownContent";
 import { useResolveContent } from "../../queries/useResolveContent";
 import type { CollectionItem } from "../../types/projections";
-import { readStringField } from "../../types/fieldAccess";
+import { readStringField, readContentParts } from "../../types/fieldAccess";
 
 interface ToolCallChipProps {
   item: CollectionItem;
@@ -15,16 +15,18 @@ interface ToolCallChipProps {
 // humanized tool name. Expanded: the arguments (one bullet per top-level
 // argument, nested values as pretty JSON) and the result rendered as
 // markdown. Arguments and result are read from the request/result content
-// refs the projection stores - nothing about a specific tool is known here.
+// arrays the projection stores - nothing about a specific tool is known here.
 export function ToolCallChip({ item, open, onOpenChange }: ToolCallChipProps) {
   const toolName = readStringField(item, "tool_name") ?? "tool";
   const status = readStringField(item, "status") ?? "Running";
   const outcome = readStringField(item, "outcome") ?? null;
-  const requestRef = readStringField(item, "request_ref") ?? null;
-  const resultRef = readStringField(item, "result_ref") ?? null;
+  const requestPart = readContentParts(item, "request_content_infos")[0] ?? null;
+  const resultPart = readContentParts(item, "result_content_infos")[0] ?? null;
 
-  const { data: requestText } = useResolveContent(requestRef);
-  const { data: resultText } = useResolveContent(resultRef);
+  const { data: requestContent } = useResolveContent(requestPart?.contentRef ?? null, requestPart?.mediaType ?? null);
+  const { data: resultContent } = useResolveContent(resultPart?.contentRef ?? null, resultPart?.mediaType ?? null);
+  const requestText = requestContent?.mediaType === "Text" ? requestContent.data : null;
+  const resultText = resultContent?.mediaType === "Text" ? resultContent.data : null;
 
   const args = parseToolCallArguments(requestText);
   const rendersMarkdown = hasMarkdownPathArgument(args);
@@ -55,6 +57,13 @@ export function ToolCallChip({ item, open, onOpenChange }: ToolCallChipProps) {
           </ul>
         ) : (
           <p className="tool-call-empty">No arguments.</p>
+        )}
+        {resultPart != null && resultPart.mediaType !== "Text" && (
+          <div className="tool-call-result">
+            <span className="tool-call-empty">
+              Binary result ({resultPart.fileFormat ?? resultPart.mediaType.toLowerCase()})
+            </span>
+          </div>
         )}
         {resultText != null && (
           <div className="tool-call-result">

@@ -1,8 +1,13 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { FileText, Paperclip, X } from "lucide-react";
 import { useHubs } from "../../connection/HubContext";
 import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 import { Tooltip } from "../ui/Tooltip";
-import type { FireControlReport } from "../../types/projections";
+import { FileSystemPickerModal } from "../projects/FileSystemPickerModal";
+import { useFolderPicker } from "../projects/useFolderPicker";
+import { useFilePreview } from "../../queries/useFilePreview";
+import { ControlKinds, type FireControlReport } from "../../types/projections";
 import type { StreamTotals } from "../../domain/timelineModel";
 import { formatStreamTotals } from "../../lib/formatTokens";
 
@@ -16,49 +21,128 @@ interface ChatInputProps {
   // Stream-wide totals. Null when no iteration reported usage; the
   // footer is hidden.
   streamTotals: StreamTotals | null;
+  // The kind the client process resolved for this control's bound trigger.
+  // "multimodal-input" shows the attachment affordance; anything else - including
+  // undefined while the metadata is loading - renders the text-only input.
+  controlKind?: string;
 }
 
 const MIN_INPUT_HEIGHT = 56;
 const MAX_INPUT_VIEWPORT_FRACTION = 0.6;
 
+interface Attachment {
+  path: string;
+}
+
+// The file name shown on a chip before (or if) the preview resolves. Display
+// only - the client never works out a path from it.
+function displayName(path: string): string {
+  const segments = path.split(/[\\/]/);
+  return segments[segments.length - 1] || path;
+}
+
+// One picked file, waiting to be sent: its preview thumbnail (or a file glyph
+// for a text file), its name, and a remove button. The preview is built from
+// the same bytes the send path reads.
+function AttachmentChip({ path, onRemove }: { path: string; onRemove: () => void }) {
+  const { data, isError } = useFilePreview(path);
+  const preview = data?.preview ?? null;
+  const error = isError ? "The file could not be previewed." : (data?.error ?? null);
+  const name = preview?.fileName ?? displayName(path);
+
+  return (
+    <span className="chat-attachment" title={error ?? path}>
+      {preview?.dataUrl ? (
+        <img className="chat-attachment-thumb" src={preview.dataUrl} alt={name} />
+      ) : (
+        <FileText className="chat-attachment-icon" size={16} aria-hidden="true" />
+      )}
+      <span className={error ? "chat-attachment-name chat-attachment-name--error" : "chat-attachment-name"}>
+        {name}
+      </span>
+      <button
+        type="button"
+        className="chat-attachment-remove"
+        aria-label={`Remove ${name}`}
+        onClick={onRemove}
+      >
+        <X size={12} aria-hidden="true" />
+      </button>
+    </span>
+  );
+}
+
 // Chat input: textarea + send/stop. Send fires the projection input control
 // with the typed text; the client process resolves the control to its bound
 // trigger node and builds the runtime on demand, so the browser sends no node id
-// and needs no start call. Stop is shown while a run is active. Send is disabled
-// while a run is in flight, or when the last send reported a failure the author
-// has to fix. The drag handle sizes the textarea the way the pane splitters
-// size panes: a 1px hairline with a wide hit area, drag up to grow. A null
-// height means the textarea auto-sizes to its content (the default);
+// and needs no start call. A control bound to a compound trigger adds an
+// attachment button: the picked files ride the fire as paths and are read,
+// classified, and stored by the client process, never by the browser. Stop is
+// shown while a run is active. Send is disabled while a run is in flight, or
+// when there is nothing to send, or when the last send reported a failure the
+// author has to fix. The drag handle sizes the textarea the way the pane
+// splitters size panes: a 1px hairline with a wide hit area, drag up to grow.
+// A null height means the textarea auto-sizes to its content (the default);
 // dragging switches to an explicit pixel height, double-clicking the handle
 // restores auto sizing.
-export function ChatInput({ streamId, controlId, runStatus, onSend, streamTotals }: ChatInputProps) {
+export function ChatInput({ streamId, controlId, runStatus, onSend, streamTotals, controlKind }: ChatInputProps) {
   const { stream } = useHubs();
   const [text, setText] = useState("");
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [inputHeight, setInputHeight] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dragStart = useRef<{ pointerY: number; height: number } | null>(null);
+  const picker = useFolderPicker();
 
+  const canAttach = controlKind === ControlKinds.MultimodalInput;
   const isRunning = runStatus === "Running";
-  const canSend = !isRunning && text.trim().length > 0;
+  const canSend =
+    !isRunning &&
+    (text.trim().length > 0 || (canAttach && attachments.length > 0));
+
+  const handleAttach = () => {
+    void (async () => {
+      const choice = await picker.pick({ kind: "file", title: "Attach a file" });
+      if (choice) {
+        setAttachments((current) =>
+          current.some((attachment) => attachment.path === choice.path)
+            ? current
+            : [...current, { path: choice.path }],
+        );
+      }
+    })();
+  };
+
+  const removeAttachment = (path: string) =>
+    setAttachments((current) => current.filter((attachment) => attachment.path !== path));
 
   const handleSend = async () => {
     if (!canSend) return;
     onSend?.();
 
-    const result = await stream.invoke<FireControlReport>(
-      "FireControl",
-      streamId,
-      controlId,
-      text,
-    );
+    const result = canAttach
+      ? await stream.invoke<FireControlReport>(
+          "FireCompoundControl",
+          streamId,
+          controlId,
+          text,
+          attachments.map((attachment) => attachment.path),
+        )
+      : await stream.invoke<FireControlReport>(
+          "FireControl",
+          streamId,
+          controlId,
+          text,
+        );
 
     // An expected failure is data, not an exception: the control did not reach
     // its trigger node, and the author needs to see why.
     if (result.status === "Fired") {
       setError(null);
       setText("");
+      setAttachments([]);
       return;
     }
 
@@ -134,6 +218,27 @@ export function ChatInput({ streamId, controlId, runStatus, onSend, streamTotals
             {error}
           </div>
         )}
+        {attachments.length > 0 && (
+          <div className="chat-attachments">
+            {attachments.map((attachment) => (
+              <AttachmentChip
+                key={attachment.path}
+                path={attachment.path}
+                onRemove={() => removeAttachment(attachment.path)}
+              />
+            ))}
+          </div>
+        )}
+        {canAttach && (
+          <IconButton
+            icon={Paperclip}
+            tooltip="Attach a file"
+            onClick={handleAttach}
+            tooltipSide="top"
+            size={36}
+            iconSize={20}
+          />
+        )}
         <textarea
           ref={textareaRef}
           className={inputHeight === null ? "chat-input-field" : "chat-input-field chat-input-field--sized"}
@@ -164,6 +269,14 @@ export function ChatInput({ streamId, controlId, runStatus, onSend, streamTotals
           </Tooltip>
         )}
       </div>
+      <FileSystemPickerModal
+        open={picker.fallbackOpen}
+        onClose={picker.closeFallback}
+        title="Attach a file"
+        mode="file"
+        initialPath={picker.fallbackStartPath}
+        onSelect={(path) => picker.resolveFallback(path, false)}
+      />
     </>
   );
 }

@@ -3,7 +3,7 @@ import { Tooltip } from "../ui/Tooltip";
 import { EventDataView } from "./EventDataView";
 import { ContentRefValue } from "./ContentRefValue";
 import { formatMessageTime } from "../chat/formatTime";
-import { readStringField } from "../../types/fieldAccess";
+import { readStringField, readContentParts } from "../../types/fieldAccess";
 import { truncateId } from "../../lib/truncateId";
 import type { CollectionItem } from "../../types/projections";
 
@@ -34,7 +34,7 @@ export function EventRow({ item, nodeNames }: EventRowProps) {
   const runId = readStringField(item, "run_id");
   const loopContext = readStringField(item, "loop_context");
   const data = readStringField(item, "data") ?? null;
-  const contentRef = readStringField(item, "content_ref") ?? null;
+  const contentParts = readContentParts(item, "content_infos");
 
   const outcome = readOutcome(type, data);
   const nodeName = nodeId ? nodeNames.get(nodeId) : undefined;
@@ -46,7 +46,9 @@ export function EventRow({ item, nodeNames }: EventRowProps) {
       <span className="event-row-node-name">{nodeName}</span>
       <span className="event-row-node-type">{nodeType}</span>
       <span className="event-row-content">
-        {contentRef && <ContentRefValue contentRef={contentRef} />}
+        {contentParts.map((part, index) => (
+          <ContentRefValue key={`${part.contentRef}-${index}`} part={part} />
+        ))}
       </span>
       <span className="event-row-time">{formatMessageTime(timestamp)}</span>
       <span className="event-row-seq">#{seq}</span>

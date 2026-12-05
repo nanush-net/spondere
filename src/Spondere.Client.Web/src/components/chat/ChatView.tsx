@@ -2,6 +2,7 @@ import { Fragment, useMemo } from "react";
 import { ArrowDown } from "lucide-react";
 import { useChatTimeline } from "../../queries/useChatTimeline";
 import { useRunStatus } from "../../queries/useRunStatus";
+import { useStreamControls } from "../../queries/useStreamControls";
 import { MessageBubble } from "./MessageBubble";
 import { MessageTitle } from "./MessageTitle";
 import { MessageRegion } from "./MessageRegion";
@@ -101,6 +102,10 @@ interface ChatViewProps {
 export function ChatView({ streamId, projectionId, assistantName }: ChatViewProps) {
   const timeline = useChatTimeline(streamId, projectionId);
   const runStatus = useRunStatus(streamId, projectionId);
+  const { data: controls } = useStreamControls(streamId);
+  // The kind the client process resolved for this control's bound trigger;
+  // undefined until the metadata lands, which renders the text-only input.
+  const controlKind = controls?.find((control) => control.id === CHAT_CONTROL_ID)?.kind;
   const streamTotals = useMemo(
     () => aggregateStreamTotals(timeline.flatMap((run) => run.assistant.steps)),
     [timeline],
@@ -188,6 +193,7 @@ export function ChatView({ streamId, projectionId, assistantName }: ChatViewProp
         runStatus={runStatus}
         onSend={requestYank}
         streamTotals={streamTotals}
+        controlKind={controlKind}
       />
     </div>
   );
