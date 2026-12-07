@@ -24,7 +24,7 @@ namespace Spondere.Client.Services.Orchestration;
 /// Cycle state is in memory. A restart loses open cycles; no reply is delivered for them.
 /// Worker stream ids travel truncated to <see cref="ShortIdLength"/> characters on the wire; the full id stays internal.
 /// The gate authorizes the dispatch; the orchestrator performs no authorization. It re-reads the grants only to map
-/// a prefix target to the stream the gate let through; it never second-guesses that decision.
+/// a fragment target to the stream the gate let through; it never second-guesses that decision.
 /// The manager's dispatched payload is stamped "[Message from {id}, {name}]"; the worker's reply is stamped "[Reply from {id}, {name}]".
 /// </remarks>
 internal sealed class InstanceOrchestrator : IInstanceOrchestrator
@@ -229,7 +229,8 @@ internal sealed class InstanceOrchestrator : IInstanceOrchestrator
 
     /// <summary>Stamps the reply body and invokes the manager's entry node.</summary>
     /// <remarks>
-    /// A completed run whose last inference content is missing or not text delivers a failure reply instead of silence.
+    /// A run whose last inference content and last inference partial are both missing or non-text delivers a failure reply instead of silence.
+    /// An aborted run delivers its partial content when it produced any.
     /// A failure to deliver is logged; the worker's output is not recoverable after the cycle is evicted.
     /// </remarks>
     private async Task DeliverReplyAsync(DispatchCycle cycle, string terminalEventType, CancellationToken cancellationToken)
