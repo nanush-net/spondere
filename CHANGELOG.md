@@ -2,6 +2,40 @@
 
 All notable changes to Spondere are recorded here.
 
+## [0.1.5] - 2026-12-07
+
+### Added
+
+- Image support. Chat messages, event rows, and tool calls show image
+  previews. Images are optimized on intake before they reach the model.
+- File attachments in chat. Attach a file with the attachment button, or paste
+  a screenshot from the clipboard, and the model receives the file name with
+  its content.
+- Multi-select in the file picker, so one pick returns several files.
+- `view_image` tool. The model reads a jpg, png, gif, or webp file and sees it.
+- `dotnet_build` and `npm_run_build` tools. A build reports its errors back to
+  the model instead of the full log. These are temporary, and they stay until
+  the full command execution capability arrives.
+- Compound trigger node. `CompoundTriggerNode` receives a message together with its attachments as
+  one event: the message text first, then one content entry per attachment in
+  order. The output port carries the message text.
+- `FileContentReader` node.
+- Stream ordering in the roster and the projects view.
+
+### Changed
+
+- Content travels as structured multi-part payloads. A message, a tool result,
+  and an event can carry text and binary parts together, and each part keeps
+  its media type and file name.
+- The projects hub became the filesystem hub, and file previews resolve
+  through the content cache.
+
+### Fixed
+
+- Pasting a folder path into the chat input treated the folder as an
+  attachment. Pasted paths are now classified first: a file becomes an
+  attachment, and a folder stays in the field as text.
+
 ## [0.1.4] - 2026-12-05
 
 ### Added
