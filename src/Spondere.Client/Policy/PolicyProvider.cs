@@ -17,7 +17,8 @@ namespace Spondere.Client.Policy;
 /// <summary>Gathers every policy section the gate consumes from the layer that holds it.</summary>
 /// <remarks>
 /// Reads filesystem rules through the path policy store, tool rules through the tool policy store and the
-/// stream tape, budget values through the config service, and zone paths from the client data layout.
+/// stream tape, dispatch grants through the dispatch policy store, budget values through the config service,
+/// and zone paths from the client data layout.
 /// Merges nothing across sections: each section keeps its layer identity. Writes nothing: the policy stores
 /// and the tape remain the only write paths.
 /// <para>
@@ -39,6 +40,7 @@ internal sealed class PolicyProvider : IPolicyProvider
 {
     private readonly IPolicyStore<PathRule> _pathPolicyStore;
     private readonly IPolicyStore<ToolRule> _toolPolicyStore;
+    private readonly IPolicyStore<DispatchRule> _dispatchPolicyStore;
     private readonly ConfigService _configService;
     private readonly ClientDataLayout _dataLayout;
     private readonly IEventStreamStore _eventStreamStore;
@@ -48,6 +50,7 @@ internal sealed class PolicyProvider : IPolicyProvider
     /// <summary>Creates the provider over the services that own each section.</summary>
     /// <param name="pathPolicyStore">The policy store that owns filesystem rules.</param>
     /// <param name="toolPolicyStore">The policy store that owns instance tool rules.</param>
+    /// <param name="dispatchPolicyStore">The policy store that owns instance dispatch grants.</param>
     /// <param name="configService">The config service that resolves a stream's profile and instance.</param>
     /// <param name="dataLayout">The client data layout that owns the zone paths.</param>
     /// <param name="eventStreamStore">The event stream store that holds the stream tapes.</param>
@@ -56,6 +59,7 @@ internal sealed class PolicyProvider : IPolicyProvider
     internal PolicyProvider(
         IPolicyStore<PathRule> pathPolicyStore,
         IPolicyStore<ToolRule> toolPolicyStore,
+        IPolicyStore<DispatchRule> dispatchPolicyStore,
         ConfigService configService,
         ClientDataLayout dataLayout,
         IEventStreamStore eventStreamStore,
@@ -64,6 +68,7 @@ internal sealed class PolicyProvider : IPolicyProvider
     {
         _pathPolicyStore = pathPolicyStore;
         _toolPolicyStore = toolPolicyStore;
+        _dispatchPolicyStore = dispatchPolicyStore;
         _configService = configService;
         _dataLayout = dataLayout;
         _eventStreamStore = eventStreamStore;
@@ -86,11 +91,13 @@ internal sealed class PolicyProvider : IPolicyProvider
         PolicyZones zones = new(_dataLayout.SecretsRoot, _dataLayout.SafetyConfigRoot, _dataLayout.PolicyRoot);
         IReadOnlyList<HitlRule> hitlRules = await GatherHitlRulesAsync();
         IReadOnlyList<ApprovalRecord> approvals = await GatherApprovalsAsync();
-        StreamEffectiveToolsPolicy streamToolsPolicy = await GatherStreamEffectiveToolsPolicyAsync(streamId, cancellationToken);
+        Instance instance = await _configService.GetStreamInstanceAsync(streamId, cancellationToken);
+        StreamEffectiveToolsPolicy streamToolsPolicy = await GatherStreamEffectiveToolsPolicyAsync(instance, streamId, cancellationToken);
+        IReadOnlyList<DispatchRule> dispatch = await _dispatchPolicyStore.ReadAsync(instance.Id, cancellationToken);
         IReadOnlyList<string> serverDenyPatterns = []; // the server holds no deny patterns in alpha
 
         return new PolicyBundle(
-            fsRules, budget, serverDenyPatterns, zones, hitlRules, approvals, streamToolsPolicy.Effective);
+            fsRules, budget, serverDenyPatterns, zones, hitlRules, approvals, streamToolsPolicy.Effective, dispatch);
     }
 
     /// <summary>Gathers the tool restrictions for the stream's instance, narrowed by the stream's tape.</summary>
@@ -107,8 +114,21 @@ internal sealed class PolicyProvider : IPolicyProvider
     public async Task<StreamEffectiveToolsPolicy> GatherStreamEffectiveToolsPolicyAsync(
         string streamId,
         CancellationToken cancellationToken)
+        => await GatherStreamEffectiveToolsPolicyAsync(
+            await _configService.GetStreamInstanceAsync(streamId, cancellationToken),
+            streamId,
+            cancellationToken);
+
+    /// <summary>Gathers the tool restrictions for a resolved instance, narrowed by the stream's tape.</summary>
+    /// <param name="instance">The instance whose tool rules are the base.</param>
+    /// <param name="streamId">Id of the stream whose tape carries the overrides.</param>
+    /// <param name="cancellationToken">Cancels the gather.</param>
+    /// <returns>The stream's tool policy view. Never null.</returns>
+    private async Task<StreamEffectiveToolsPolicy> GatherStreamEffectiveToolsPolicyAsync(
+        Instance instance,
+        string streamId,
+        CancellationToken cancellationToken)
     {
-        Instance instance = await _configService.GetStreamInstanceAsync(streamId, cancellationToken);
         Dictionary<string, PolicyRuleType> instanceBase = await GetInstanceToolAccess(instance, cancellationToken);
         Dictionary<string, PolicyRuleType?> streamOverrides = await ReadToolPolicyOverridesAsync(streamId, cancellationToken);
         Dictionary<string, PolicyRuleType> effectiveToolPolicies = new(StringComparer.Ordinal);

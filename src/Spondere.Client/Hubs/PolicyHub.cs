@@ -8,7 +8,7 @@ using Spondere.Core.Policy;
 
 namespace Spondere.Client.Hubs;
 
-/// <summary>The hub the browser holds for policy: path rules, instance tool rules, and stream tool overrides.</summary>
+/// <summary>The hub the browser holds for policy: path rules, instance tool rules, stream tool overrides, and instance dispatch grants.</summary>
 /// <remarks>
 /// Path rules read and write through the path policy store: <see cref="GetPathRules"/> reads a project's rules,
 /// <see cref="WritePathRules"/> replaces them.
@@ -16,21 +16,26 @@ namespace Spondere.Client.Hubs;
 /// <see cref="WriteInstanceToolRules"/> writes an instance's tool rules.
 /// <see cref="GetStreamToolPolicy"/> reads a stream's effective tool policy.
 /// <see cref="WriteStreamToolPolicyOverride"/> records a stream tool override on the stream tape.
+/// <see cref="GetInstanceDispatchPolicy"/> reads an instance's dispatch grants.
+/// <see cref="WriteInstanceDispatchPolicy"/> replaces an instance's dispatch grants.
 /// </remarks>
 [Authorize]
 public sealed class PolicyHub : Hub
 {
     private readonly IPolicyStore<PathRule> _pathPolicyStore;
     private readonly IPolicyStore<ToolRule> _toolPolicyStore;
+    private readonly IPolicyStore<DispatchRule> _dispatchPolicyStore;
     private readonly IPolicyProvider _policyProvider;
 
     public PolicyHub(
         IPolicyStore<PathRule> pathPolicyStore,
         IPolicyStore<ToolRule> toolPolicyStore,
+        IPolicyStore<DispatchRule> dispatchPolicyStore,
         IPolicyProvider policyProvider)
     {
         _pathPolicyStore = pathPolicyStore;
         _toolPolicyStore = toolPolicyStore;
+        _dispatchPolicyStore = dispatchPolicyStore;
         _policyProvider = policyProvider;
     }
 
@@ -106,4 +111,14 @@ public sealed class PolicyHub : Hub
             toolName,
             restriction is null ? null : Enum.Parse<PolicyRuleType>(restriction),
             Context.ConnectionAborted);
+
+    /// <summary>Reads an instance's dispatch grants: the targets the instance may dispatch to.</summary>
+    /// <param name="instanceId">Id of the instance.</param>
+    /// <returns>One grant per allowed target. Never null.</returns>
+    public Task<IReadOnlyList<DispatchRule>> GetInstanceDispatchPolicy(string instanceId)
+        => _dispatchPolicyStore.ReadAsync(instanceId, Context.ConnectionAborted);
+
+    /// <summary>Replaces an instance's dispatch grants as one atomic write.</summary>
+    public Task WriteInstanceDispatchPolicy(string instanceId, IReadOnlyList<DispatchRule> rules)
+        => _dispatchPolicyStore.WriteAsync(instanceId, rules, Context.ConnectionAborted);
 }

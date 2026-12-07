@@ -61,6 +61,40 @@ public sealed partial class RunService // Triggers
         return FireControlReport.Fired(controlId);
     }
 
+    /// <summary>Invokes a trigger node on a stream, building the runtime when missing.</summary>
+    /// <remarks>Unlike <see cref="FireControlAsync"/>, the caller names the node; the archetype's control bindings are not consulted.</remarks>
+    /// <param name="eventStreamId">Id of the stream to invoke on.</param>
+    /// <param name="triggerNodeId">Id of the trigger node to invoke.</param>
+    /// <param name="payload">Payload for the trigger, or null.</param>
+    /// <param name="cancellationToken">Cancels the runtime ensure.</param>
+    /// <returns>Invoked when the payload reached the node; Failed with the reason otherwise. Never null.</returns>
+    public async Task<TriggerInvokeReport> InvokeTriggerNodeAsync(
+        string eventStreamId,
+        string triggerNodeId,
+        object? payload,
+        CancellationToken cancellationToken)
+    {
+        RuntimeProvisionReport built = await CreateRuntimeAsync(eventStreamId, cancellationToken);
+        if (built.ProvisionStatus == RuntimeProvisionStatus.Failed)
+            return TriggerInvokeReport.Failed(built.Error!);
+
+        if (!TryGetStreamRuntime(eventStreamId, out StreamRuntime? streamRuntime))
+            return TriggerInvokeReport.Failed(FailWithLog(
+                LogLevel.Error, $"Stream {eventStreamId} lost its runtime between the ensure and the invoke"));
+
+        try
+        {
+            streamRuntime.Runtime.InvokeTriggerNode(triggerNodeId, payload);
+        }
+        catch (KeyNotFoundException)
+        {
+            return TriggerInvokeReport.Failed(FailWithLog(
+                LogLevel.Error, $"Stream {eventStreamId} has no node {triggerNodeId}"));
+        }
+
+        return TriggerInvokeReport.Invoked;
+    }
+
     /// <summary>Binds every trigger node of a graph to the trigger definition its config names.</summary>
     /// <remarks>
     /// A trigger node declares <c>IsTrigger</c> on its descriptor and names its trigger definition in a

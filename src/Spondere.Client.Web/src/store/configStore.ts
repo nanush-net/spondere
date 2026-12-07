@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import type { Profile, ToolPolicyRuleType } from "../types/entities";
+import type { DispatchRule, Profile, ToolPolicyRuleType } from "../types/entities";
 import type { DraftScope } from "../lib/scopeKey";
 import { valueEquals } from "../lib/configUtils";
 
@@ -31,11 +31,20 @@ export interface ToolDraft {
   baseline: Record<string, ToolPolicyRuleType>;
 }
 
+// A per-instance buffer of dispatch grant edits. Mirrors ToolDraft: the rules
+// hold the user's unsaved set, the baseline records what the stored policy said
+// when the buffer was seeded, and a set equal to its baseline is not dirty.
+export interface DispatchDraft {
+  rules: DispatchRule[];
+  baseline: DispatchRule[];
+}
+
 interface ConfigStore {
   instanceDrafts: Record<string, ConfigDraft>;
   streamDrafts: Record<string, ConfigDraft>;
   instanceToolDrafts: Record<string, ToolDraft>;
   streamToolDrafts: Record<string, ToolDraft>;
+  instanceDispatchDrafts: Record<string, DispatchDraft>;
   // Derived unsaved signal, published by the config pages for the viewport tab
   // indicator (keyed "instance:<id>" / "stream:<id>"). Not a source of truth -
   // dirty is recomputed from the buffer against the stored profile.
@@ -45,14 +54,17 @@ interface ConfigStore {
   initStreamDraft: (streamId: string, profile: Profile) => void;
   initInstanceToolDraft: (instanceId: string, rules: Record<string, ToolPolicyRuleType>) => void;
   initStreamToolDraft: (streamId: string, rules: Record<string, ToolPolicyRuleType>) => void;
+  initInstanceDispatchDraft: (instanceId: string, rules: DispatchRule[]) => void;
   setToolRule: (
     scope: DraftScope,
     scopeId: string,
     toolName: string,
     rule: ToolPolicyRuleType,
   ) => void;
+  setInstanceDispatchRules: (instanceId: string, rules: DispatchRule[]) => void;
   clearInstanceToolDraft: (instanceId: string) => void;
   clearStreamToolDraft: (streamId: string) => void;
+  clearInstanceDispatchDraft: (instanceId: string) => void;
   updateValue: (
     scope: DraftScope,
     scopeId: string,
@@ -203,6 +215,56 @@ function withToolBaseline(
   return next;
 }
 
+// A stable order for grant sets, by instance id.
+function normalizeDispatchRules(rules: DispatchRule[]): DispatchRule[] {
+  return [...rules].sort((a, b) => (a.instanceId < b.instanceId ? -1 : a.instanceId === b.instanceId ? 0 : 1));
+}
+
+function dispatchRuleKey(rule: DispatchRule): string {
+  return rule.instanceId;
+}
+
+function dispatchDraftsEqual(a: DispatchDraft, b: DispatchDraft): boolean {
+  const left = normalizeDispatchRules(a.rules);
+  const right = normalizeDispatchRules(b.rules);
+  if (left.length !== right.length) return false;
+  return left.every((rule, i) => dispatchRuleKey(rule) === dispatchRuleKey(right[i]));
+}
+
+// Merge an incoming grant set into an existing buffer. Grants the user added
+// survive; grants the user removed stay removed; grants the user did not touch
+// adopt the stored state. The baseline then advances to the stored set.
+function reconcileDispatchDraft(
+  draft: DispatchDraft,
+  rules: DispatchRule[],
+): DispatchDraft {
+  const baselineKeys = new Set(draft.baseline.map(dispatchRuleKey));
+  const draftKeys = new Set(draft.rules.map(dispatchRuleKey));
+  const userAdded = draft.rules.filter((rule) => !baselineKeys.has(dispatchRuleKey(rule)));
+  const userRemoved = new Set(
+    draft.baseline.filter((rule) => !draftKeys.has(dispatchRuleKey(rule))).map(dispatchRuleKey),
+  );
+
+  const merged = [
+    ...rules.filter((rule) => !userRemoved.has(dispatchRuleKey(rule))),
+    ...userAdded,
+  ];
+
+  return { rules: merged, baseline: [...rules] };
+}
+
+// Backfill the baseline for dispatch buffers persisted before it existed.
+function withDispatchBaseline(
+  drafts: Record<string, DispatchDraft> | undefined,
+): Record<string, DispatchDraft> {
+  if (!drafts) return {};
+  const next: Record<string, DispatchDraft> = {};
+  for (const [id, draft] of Object.entries(drafts)) {
+    next[id] = draft.baseline ? draft : { ...draft, baseline: [...draft.rules] };
+  }
+  return next;
+}
+
 export const useConfigStore = create<ConfigStore>()(
   persist(
     (set, get) => ({
@@ -210,6 +272,7 @@ export const useConfigStore = create<ConfigStore>()(
       streamDrafts: {},
       instanceToolDrafts: {},
       streamToolDrafts: {},
+      instanceDispatchDrafts: {},
       unsaved: {},
 
       // Publish the derived unsaved flag. Guarded so an unchanged value does not
@@ -242,6 +305,30 @@ export const useConfigStore = create<ConfigStore>()(
         const next = reconcileDraft(existing, profile);
         if (draftsEqual(existing, next)) return;
         set((s) => ({ streamDrafts: { ...s.streamDrafts, [streamId]: next } }));
+      },
+
+      initInstanceDispatchDraft: (instanceId, rules) => {
+        const existing = get().instanceDispatchDrafts[instanceId];
+        if (!existing) {
+          set((s) => ({ instanceDispatchDrafts: { ...s.instanceDispatchDrafts, [instanceId]: { rules: [...rules], baseline: [...rules] } } }));
+          return;
+        }
+        const next = reconcileDispatchDraft(existing, rules);
+        if (dispatchDraftsEqual(existing, next)) return;
+        set((s) => ({ instanceDispatchDrafts: { ...s.instanceDispatchDrafts, [instanceId]: next } }));
+      },
+
+      setInstanceDispatchRules: (instanceId, rules) => {
+        set((s) => {
+          const draft = s.instanceDispatchDrafts[instanceId];
+          if (!draft) return s;
+          return {
+            instanceDispatchDrafts: {
+              ...s.instanceDispatchDrafts,
+              [instanceId]: { ...draft, rules: [...rules] },
+            },
+          };
+        });
       },
 
       initInstanceToolDraft: (instanceId, rules) => {
@@ -352,6 +439,13 @@ export const useConfigStore = create<ConfigStore>()(
           return { streamDrafts: next };
         }),
 
+      clearInstanceDispatchDraft: (instanceId) =>
+        set((s) => {
+          const next = { ...s.instanceDispatchDrafts };
+          delete next[instanceId];
+          return { instanceDispatchDrafts: next };
+        }),
+
       clearInstanceToolDraft: (instanceId) =>
         set((s) => {
           const next = { ...s.instanceToolDrafts };
@@ -378,6 +472,7 @@ export const useConfigStore = create<ConfigStore>()(
           streamDrafts: withBaseline(p.streamDrafts),
           instanceToolDrafts: withToolBaseline(p.instanceToolDrafts),
           streamToolDrafts: withToolBaseline(p.streamToolDrafts),
+          instanceDispatchDrafts: withDispatchBaseline(p.instanceDispatchDrafts),
         };
       },
     },

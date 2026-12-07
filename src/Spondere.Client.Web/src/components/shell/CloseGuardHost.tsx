@@ -76,11 +76,18 @@ export function CloseGuardHost({ getModel, closeRequestRef }: CloseGuardHostProp
       queryClient.getQueryData<ToolPolicyDto[]>(queryKeys.streamToolPolicy(streamId)),
     writeInstanceToolRules: (instanceId, rules) =>
       policy.invoke("WriteInstanceToolRules", instanceId, rules),
+    writeInstanceDispatchRules: (instanceId, rules) =>
+      policy.invoke("WriteInstanceDispatchPolicy", instanceId, rules),
     writeStreamToolPolicyOverride: (streamId, toolName, restriction) =>
       policy.invoke("WriteStreamToolPolicyOverride", streamId, toolName, restriction),
     invalidateToolPolicy: (scope, id) => {
       void queryClient.invalidateQueries({
         queryKey: scope === "instance" ? queryKeys.instanceToolPolicy(id) : queryKeys.streamToolPolicy(id),
+      });
+    },
+    invalidateInstanceDispatchPolicy: (instanceId) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.instanceDispatchPolicy(instanceId),
       });
     },
   };

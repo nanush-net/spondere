@@ -2,7 +2,7 @@ import { Actions, type Model, TabNode } from "flexlayout-react";
 import { useEditorStore } from "../store/editorStore";
 import { useConfigStore } from "../store/configStore";
 import { scopeKey } from "./scopeKey";
-import { buildProfile, saveStreamOverrides, isToolDraftDirty, changedStreamOverrides } from "./configUtils";
+import { buildProfile, saveStreamOverrides, isToolDraftDirty, isDispatchDraftDirty, changedStreamOverrides } from "./configUtils";
 import { TabComponents } from "../layout/tabComponents";
 import type { Profile, ToolPolicyRuleType } from "../types/entities";
 import type { StreamConfigDto } from "../types/config";
@@ -39,12 +39,17 @@ export interface TabSaveActions {
     instanceId: string,
     rules: { toolName: string; policyRule: ToolPolicyRuleType }[],
   ) => Promise<unknown>;
+  writeInstanceDispatchRules: (
+    instanceId: string,
+    rules: { instanceId: string }[],
+  ) => Promise<unknown>;
   writeStreamToolPolicyOverride: (
     streamId: string,
     toolName: string,
     restriction: ToolPolicyRuleType | null,
   ) => Promise<unknown>;
   invalidateToolPolicy: (scope: "instance" | "stream", id: string) => void;
+  invalidateInstanceDispatchPolicy: (instanceId: string) => void;
 }
 
 // Resolve a tab to its close target from the tab's component and config. Null
@@ -77,7 +82,8 @@ export function isTargetDirty(target: TabCloseTarget): boolean {
     case "instance-config":
       return (
         (useConfigStore.getState().unsaved[scopeKey("instance", target.instanceId)] ?? false) ||
-        isToolDraftDirty(useConfigStore.getState().instanceToolDrafts[target.instanceId])
+        isToolDraftDirty(useConfigStore.getState().instanceToolDrafts[target.instanceId]) ||
+        isDispatchDraftDirty(useConfigStore.getState().instanceDispatchDrafts[target.instanceId])
       );
     case "stream-config":
       return (
@@ -114,6 +120,12 @@ export async function saveTarget(
         );
         useConfigStore.getState().clearInstanceToolDraft(target.instanceId);
         actions.invalidateToolPolicy("instance", target.instanceId);
+      }
+      const dispatchDraft = useConfigStore.getState().instanceDispatchDrafts[target.instanceId];
+      if (dispatchDraft && isDispatchDraftDirty(dispatchDraft)) {
+        await actions.writeInstanceDispatchRules(target.instanceId, dispatchDraft.rules);
+        useConfigStore.getState().clearInstanceDispatchDraft(target.instanceId);
+        actions.invalidateInstanceDispatchPolicy(target.instanceId);
       }
       return;
     }
@@ -161,6 +173,7 @@ export function performTabClose(model: Model, tabId: string, target: TabCloseTar
     case "instance-config":
       useConfigStore.getState().clearInstanceDraft(target.instanceId);
       useConfigStore.getState().clearInstanceToolDraft(target.instanceId);
+      useConfigStore.getState().clearInstanceDispatchDraft(target.instanceId);
       return;
     case "stream-config":
       useConfigStore.getState().clearStreamDraft(target.streamId);

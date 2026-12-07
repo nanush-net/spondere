@@ -14,9 +14,11 @@ import { ConfigHeader } from "./ConfigHeader";
 import { ConfigForm } from "./ConfigForm";
 import { InstanceDescriptionSection } from "./InstanceDescriptionSection";
 import { InstanceToolPolicySection } from "./InstanceToolPolicySection";
+import { InstanceDispatchPolicySection } from "./InstanceDispatchPolicySection";
 import { CollapsibleSection } from "../ui/CollapsibleSection";
-import { isDirty, isToolDraftDirty, buildProfile } from "../../lib/configUtils";
+import { isDirty, isToolDraftDirty, isDispatchDraftDirty, buildProfile } from "../../lib/configUtils";
 import { saveInstanceToolRules } from "../../lib/toolPolicySave";
+import { saveInstanceDispatchRules } from "../../lib/dispatchPolicySave";
 import { scopeKey } from "../../lib/scopeKey";
 import { useNavigation } from "../shell/NavigationContext";
 import type { ConfigPageLayout } from "../../types/entities";
@@ -48,14 +50,17 @@ export function InstanceConfigPage({
   const unsetValue = useConfigStore((s) => s.unsetValue);
   const setUnsaved = useConfigStore((s) => s.setUnsaved);
   const clearInstanceToolDraft = useConfigStore((s) => s.clearInstanceToolDraft);
+  const clearInstanceDispatchDraft = useConfigStore((s) => s.clearInstanceDispatchDraft);
   const draft = useConfigStore((s) => s.instanceDrafts[instanceId]);
   const toolDraft = useConfigStore((s) => s.instanceToolDrafts[instanceId]);
+  const dispatchDraft = useConfigStore((s) => s.instanceDispatchDrafts[instanceId]);
 
   const { policy } = useHubs();
   const queryClient = useQueryClient();
   const updateProfile = useUpdateProfile();
   const renameInstance = useRenameInstance();
   const [toolSaving, setToolSaving] = useState(false);
+  const [dispatchSaving, setDispatchSaving] = useState(false);
 
   // Seed the edit buffer from the stored profile once it is available. init* is
   // a no-op when a buffer already exists, so this never clobbers unsaved edits.
@@ -67,7 +72,8 @@ export function InstanceConfigPage({
   // After a successful save the instance cache catches up, so this clears itself.
   const configDirty = isDirty(draft, instance?.profile);
   const toolDirty = isToolDraftDirty(toolDraft);
-  const dirty = configDirty || toolDirty;
+  const dispatchDirty = isDispatchDraftDirty(dispatchDraft);
+  const dirty = configDirty || toolDirty || dispatchDirty;
   const values = draft?.values ?? {};
   const sources = draft?.source ?? {};
 
@@ -114,6 +120,18 @@ export function InstanceConfigPage({
         }
       })();
     }
+    if (dispatchDirty && dispatchDraft) {
+      setDispatchSaving(true);
+      void (async () => {
+        try {
+          await saveInstanceDispatchRules(policy, instanceId, dispatchDraft.rules);
+          await queryClient.invalidateQueries({ queryKey: queryKeys.instanceDispatchPolicy(instanceId) });
+          clearInstanceDispatchDraft(instanceId);
+        } finally {
+          setDispatchSaving(false);
+        }
+      })();
+    }
   };
 
   return (
@@ -122,7 +140,7 @@ export function InstanceConfigPage({
         label="Instance"
         title={instanceTitle}
         onSave={handleSave}
-        saving={updateProfile.isPending || toolSaving}
+        saving={updateProfile.isPending || toolSaving || dispatchSaving}
         dirty={dirty}
         promoted={promoted}
         onOpenArchetype={() => openArchetypeEditor(archetypeId, archetype?.name ?? "Untitled")}
@@ -134,6 +152,8 @@ export function InstanceConfigPage({
         <InstanceDescriptionSection instanceId={instanceId} description={instance?.description} />
 
         <InstanceToolPolicySection instanceId={instanceId} />
+
+        <InstanceDispatchPolicySection instanceId={instanceId} />
 
         <CollapsibleSection title="Profile" defaultOpen={true}>
           <ConfigForm

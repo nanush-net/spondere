@@ -13,11 +13,15 @@ public static class ResourceTypes
     /// <summary>A filesystem path a tool parameter names, whether a single path or a scope root.</summary>
     public const string Path = "Path";
 
+    /// <summary>An instance or one of its streams that a dispatch targets.</summary>
+    public const string Instance = "Instance";
+
     /// <summary>Every resource type name a declaration can carry.</summary>
     /// <value>Built from the constants above, so the names have one source. Never null.</value>
     public static IReadOnlySet<string> Names { get; } = new HashSet<string>
     {
         Tool,
         Path,
+        Instance,
     };
 }

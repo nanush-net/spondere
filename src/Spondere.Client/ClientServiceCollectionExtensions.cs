@@ -20,6 +20,7 @@ using Spondere.Client.Services.Content;
 using Spondere.Client.Services.Editor;
 using Spondere.Client.Services.Entities;
 using Spondere.Client.Services.Inference;
+using Spondere.Client.Services.Orchestration;
 
 using Spondere.Client.Services.Pools;
 using Spondere.Client.Services.Projections;
@@ -191,6 +192,9 @@ internal static class ClientServiceCollectionExtensions
         services.AddSingleton<IPolicyStore<ToolRule>>(sp => new RemoteToolPolicyStore(
             sp.GetRequiredService<ServerTransport>()));
 
+        services.AddSingleton<IPolicyStore<DispatchRule>>(sp => new RemoteDispatchPolicyStore(
+            sp.GetRequiredService<ServerTransport>()));
+
         services.AddSingleton(_ => new FileSystemBrowser());
         services.AddSingleton(sp => new ImageOptimizer(sp.GetRequiredService<ClientSettings>()));
         services.AddSingleton(sp => new FileContentReader(
@@ -220,6 +224,7 @@ internal static class ClientServiceCollectionExtensions
         services.AddSingleton<IPolicyProvider>(sp => new PolicyProvider(
             sp.GetRequiredService<IPolicyStore<PathRule>>(),
             sp.GetRequiredService<IPolicyStore<ToolRule>>(),
+            sp.GetRequiredService<IPolicyStore<DispatchRule>>(),
             sp.GetRequiredService<ConfigService>(),
             sp.GetRequiredService<ClientDataLayout>(),
             sp.GetRequiredService<IEventStreamStore>(),
@@ -256,6 +261,7 @@ internal static class ClientServiceCollectionExtensions
                     sp.GetRequiredService<INetworkPathClassifier>(),
                     sp.GetRequiredService<ClientSettings>()),
                 new ToolEvaluator(),
+                new InstanceEvaluator(sp.GetRequiredService<EntityService>()),
             ],
             sp.GetRequiredService<IPolicyProvider>(),
             () => sp.GetRequiredService<AuthService>().GetUserId(),
@@ -646,5 +652,15 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<GraphRuntimeFactory>(),
             sp.GetRequiredService<IGate>(),
             sp.GetRequiredService<ILogger<RunService>>()));
+
+        // The dispatch orchestrator is application-scope: one tally of open dispatch cycles for the process.
+        services.AddSingleton<IInstanceOrchestrator>(sp => new InstanceOrchestrator(
+            sp.GetRequiredService<EntityService>(),
+            sp.GetRequiredService<RunService>(),
+            sp.GetRequiredService<IPolicyStore<DispatchRule>>(),
+            sp.GetRequiredService<IEventStreamStore>(),
+            sp.GetRequiredService<IContentStore>(),
+            sp.GetRequiredService<EventBusRegistry>(),
+            sp.GetRequiredService<ILogger<InstanceOrchestrator>>()));
     }
 }

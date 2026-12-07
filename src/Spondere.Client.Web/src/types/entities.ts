@@ -59,6 +59,12 @@ export interface PathRule {
 
 export type ToolPolicyRuleType = "Allow" | "Hitl" | "Deny";
 
+// One dispatch grant: an instance the calling instance may dispatch to. The
+// grant covers every stream of the target, including ones created later.
+export interface DispatchRule {
+  instanceId: string;
+}
+
 // One tool's policy as the browser renders it. The instance surface reads
 // instancePolicyRule only. The stream surface reads all three: streamOverride is
 // null when the stream has no override for the tool, streamEffective is the

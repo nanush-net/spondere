@@ -19,6 +19,7 @@ public sealed class PolicyBundle
     /// <param name="hitlRules">The HITL requirements for the project.</param>
     /// <param name="approvals">The valid stream approvals.</param>
     /// <param name="tools">The restriction each restricted tool carries, keyed by tool name.</param>
+    /// <param name="dispatch">The grants naming the instances the instance may dispatch to.</param>
     internal PolicyBundle(
         IReadOnlyList<PathRule> fsRules,
         BudgetPolicy budget,
@@ -26,7 +27,8 @@ public sealed class PolicyBundle
         PolicyZones protectedZones,
         IReadOnlyList<HitlRule> hitlRules,
         IReadOnlyList<ApprovalRecord> approvals,
-        IReadOnlyDictionary<string, PolicyRuleType> tools)
+        IReadOnlyDictionary<string, PolicyRuleType> tools,
+        IReadOnlyList<DispatchRule> dispatch)
     {
         FsRules = fsRules;
         Budget = budget;
@@ -35,6 +37,7 @@ public sealed class PolicyBundle
         HitlRules = hitlRules;
         Approvals = approvals;
         Tools = tools;
+        Dispatch = dispatch;
     }
 
     /// <summary>The user's filesystem rules for the project, verbatim from the policy file.</summary>
@@ -62,4 +65,8 @@ public sealed class PolicyBundle
     /// <summary>The stream's effective tool policy, keyed by tool name.</summary>
     /// <remarks>An absent entry means the tool is denied. Never null.</remarks>
     internal IReadOnlyDictionary<string, PolicyRuleType> Tools { get; }
+
+    /// <summary>The grants naming the instances the instance may dispatch to.</summary>
+    /// <value>Empty when the instance holds none. Never null.</value>
+    internal IReadOnlyList<DispatchRule> Dispatch { get; }
 }

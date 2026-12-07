@@ -371,6 +371,7 @@
   border-top: 1px solid var(--color-hairline);
 }
 
+
 /* The total-budget row sits above the tool rows with a gap below it. */
 .tool-budget-total {
   display: flex;

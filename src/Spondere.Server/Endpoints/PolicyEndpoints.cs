@@ -33,5 +33,21 @@ internal static class PolicyEndpoints
             await store.WriteAsync(id, rules, ct);
             return Results.Ok();
         });
+
+        app.MapGet("/instances/{id}/dispatch-policy", async (string id, HttpContext ctx, CancellationToken ct) =>
+        {
+            string userId = AuthTokenValidator.UserIdOf(ctx);
+            IPolicyStore<DispatchRule> store = registry.GetOrAddDispatch(userId);
+            IReadOnlyList<DispatchRule> rules = await store.ReadAsync(id, ct);
+            return Results.Json(rules);
+        });
+
+        app.MapPut("/instances/{id}/dispatch-policy", async (string id, IReadOnlyList<DispatchRule> rules, HttpContext ctx, CancellationToken ct) =>
+        {
+            string userId = AuthTokenValidator.UserIdOf(ctx);
+            IPolicyStore<DispatchRule> store = registry.GetOrAddDispatch(userId);
+            await store.WriteAsync(id, rules, ct);
+            return Results.Ok();
+        });
     }
 }

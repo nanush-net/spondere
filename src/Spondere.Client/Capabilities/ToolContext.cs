@@ -10,15 +10,21 @@ internal sealed class ToolContext : IToolContext
     /// <inheritdoc/>
     public IReadOnlyDictionary<string, object> ParameterValues { get; }
 
+    /// <inheritdoc/>
+    public string StreamId { get; }
+
     /// <summary>Creates a tool context.</summary>
     /// <param name="parameterValues">Validated argument values keyed by parameter name.</param>
     /// <param name="capabilities">Granted capabilities, keyed by interface.</param>
+    /// <param name="streamId">Id of the stream the tool runs on.</param>
     public ToolContext(
         IReadOnlyDictionary<string, object> parameterValues,
-        IReadOnlyDictionary<Type, object> capabilities)
+        IReadOnlyDictionary<Type, object> capabilities,
+        string streamId)
     {
         ParameterValues = parameterValues;
         _capabilities = capabilities;
+        StreamId = streamId;
     }
 
     /// <inheritdoc/>

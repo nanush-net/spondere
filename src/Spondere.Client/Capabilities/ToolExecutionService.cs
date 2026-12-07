@@ -50,7 +50,7 @@ internal sealed class ToolExecutionService : IToolExecution
         if (!TryGetToolCapabilities(tool, gateResult, out var failed, out var capabilities))
             return failed! with { ToolCallResult = WithUserNote(failed.ToolCallResult, gateResult) };
 
-        ToolContext toolContext = new ToolContext(validatedArgs, capabilities);
+        ToolContext toolContext = new ToolContext(validatedArgs, capabilities, _streamId);
         ToolResult toolResult = await tool.ExecuteAsync(toolContext, cancellationToken);
 
         if (cancellationToken.IsCancellationRequested)

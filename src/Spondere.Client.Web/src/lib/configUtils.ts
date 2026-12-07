@@ -1,4 +1,4 @@
-import type { ConfigDraft, ToolDraft } from "../store/configStore";
+import type { ConfigDraft, DispatchDraft, ToolDraft } from "../store/configStore";
 import type { ConfigEntry, Profile, ToolPolicyRuleType } from "../types/entities";
 import type { StreamConfigDto } from "../types/config";
 
@@ -61,6 +61,20 @@ export function isToolDraftDirty(draft: ToolDraft | undefined): boolean {
   const keys = new Set([...Object.keys(draft.rules), ...Object.keys(draft.baseline)]);
   for (const key of keys) {
     if (draft.rules[key] !== draft.baseline[key]) return true;
+  }
+  return false;
+}
+
+// Whether the dispatch grant buffer differs from the stored policy. An added or
+// removed grant against the baseline is a change.
+export function isDispatchDraftDirty(draft: DispatchDraft | undefined): boolean {
+  if (!draft) return false;
+  const key = (rule: { instanceId: string }) => rule.instanceId;
+  const baseline = new Set(draft.baseline.map(key));
+  const rules = new Set(draft.rules.map(key));
+  if (baseline.size !== rules.size) return true;
+  for (const entry of rules) {
+    if (!baseline.has(entry)) return true;
   }
   return false;
 }
