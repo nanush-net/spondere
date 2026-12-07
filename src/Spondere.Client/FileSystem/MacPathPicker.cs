@@ -39,7 +39,7 @@ public sealed class MacPathPicker : PathPickerBase
         string output = result.StandardOutput.Trim();
 
         if (result.ExitCode == 0 && output.Length > 0)
-            return CanonicalPick(output);
+            return CanonicalPickMany(SplitLines(output));
 
         // AppleScript reports a dismissed dialog on standard error, not on the exit code alone.
         string diagnostic = result.StandardError.Trim();
@@ -53,7 +53,7 @@ public sealed class MacPathPicker : PathPickerBase
                 : "The system location dialog returned nothing. Try again, or type the path by hand.");
     }
 
-    /// <summary>Builds the AppleScript that presents the dialog and prints a POSIX path.</summary>
+    /// <summary>Builds the AppleScript that presents the dialog and prints POSIX paths, one per line.</summary>
     /// <remarks>
     /// The prompt becomes part of a script literal, so its quote characters are escaped for AppleScript's string
     /// syntax rather than for a shell. The script reaches <c>osascript</c> as one argument and no shell parses it.
@@ -61,20 +61,38 @@ public sealed class MacPathPicker : PathPickerBase
     /// <c>default location</c> takes an alias rather than a POSIX file, so the script coerces the starting folder
     /// into one.
     /// </para>
+    /// <para>
+    /// A multi-file pick asks for <c>choose file with multiple selections allowed</c> and prints each chosen
+    /// file's POSIX path on its own line. Anything else prints one line.
+    /// </para>
     /// </remarks>
     /// <param name="request">What to select and how to present the dialog.</param>
     /// <returns>The script, as one <c>-e</c> argument. Never null.</returns>
     private static string BuildScript(PathPickRequest request)
     {
         string prompt = Escape(request.Title);
-        string verb = request.Mode == PickMode.File ? "choose file" : "choose folder";
+        string select = request.Mode == PickMode.File
+            ? request.AllowMultiple
+                ? "choose file with multiple selections allowed"
+                : "choose file"
+            : "choose folder";
 
-        if (string.IsNullOrWhiteSpace(request.StartPath))
-            return $"POSIX path of ({verb} with prompt \"{prompt}\")";
+        string verb = !string.IsNullOrWhiteSpace(request.StartPath)
+            ? $"{select} with prompt \"{prompt}\" default location (POSIX file \"{Escape(request.StartPath)}\" as alias)"
+            : $"{select} with prompt \"{prompt}\"";
 
-        string start = Escape(request.StartPath);
+        if (request.Mode == PickMode.File && request.AllowMultiple)
+        {
+            // One POSIX path per line, so the caller can split the answer without parsing AppleScript lists.
+            return "set chosen to " + verb + "\n"
+                + "set out to \"\"\n"
+                + "repeat with oneFile in chosen\n"
+                + "set out to out & (POSIX path of oneFile) & linefeed\n"
+                + "end repeat\n"
+                + "return out";
+        }
 
-        return $"POSIX path of ({verb} with prompt \"{prompt}\" default location (POSIX file \"{start}\" as alias))";
+        return $"POSIX path of ({verb})";
     }
 
     /// <summary>Escapes a path for use inside an AppleScript string literal.</summary>

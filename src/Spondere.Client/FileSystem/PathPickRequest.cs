@@ -27,14 +27,20 @@ public sealed record PathPickRequest
     /// <summary>What kind of location the dialog asks the user to choose.</summary>
     public PickMode Mode { get; }
 
+    /// <summary>Whether the user may choose more than one file.</summary>
+    /// <remarks>Applies to <see cref="PickMode.File"/> only. Folder picks are always single.</remarks>
+    public bool AllowMultiple { get; }
+
     /// <summary>Creates a pick request.</summary>
     /// <param name="title">The dialog's caption.</param>
     /// <param name="startPath">The directory the dialog opens at, or null to let the platform choose.</param>
     /// <param name="mode">What kind of location to choose. Defaults to <see cref="PickMode.Folder"/>.</param>
-    public PathPickRequest(string title, string? startPath, PickMode mode = PickMode.Folder)
+    /// <param name="allowMultiple">Whether the dialog allows choosing more than one file. Ignored for folder picks.</param>
+    public PathPickRequest(string title, string? startPath, PickMode mode = PickMode.Folder, bool allowMultiple = false)
     {
         Title = title;
         StartPath = startPath;
         Mode = mode;
+        AllowMultiple = allowMultiple;
     }
 }

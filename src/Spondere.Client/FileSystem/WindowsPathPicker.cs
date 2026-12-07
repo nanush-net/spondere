@@ -96,7 +96,7 @@ public sealed class WindowsPathPicker : PathPickerBase
         try
         {
             dialog = (IFileDialog)new FileOpenDialog();
-            dialog.SetOptions((uint)OptionsFor(request.Mode));
+            dialog.SetOptions((uint)OptionsFor(request.Mode, request.AllowMultiple));
             dialog.SetTitle(request.Title);
 
             if (!string.IsNullOrWhiteSpace(request.StartPath) && Directory.Exists(request.StartPath))
@@ -117,6 +117,9 @@ public sealed class WindowsPathPicker : PathPickerBase
                     $"The system location dialog could not open (0x{showResult:X8}). "
                     + "Try again, or type the path by hand.");
             }
+
+            if (request.Mode == PickMode.File && request.AllowMultiple)
+                return ReadPaths((IFileOpenDialog)dialog);
 
             return dialog.GetResult() is { } item
                 ? ReadPath(item)
@@ -140,12 +143,15 @@ public sealed class WindowsPathPicker : PathPickerBase
     /// <summary>The dialog's options: folders or files, filesystem only, and every path must exist.</summary>
     /// <remarks>
     /// The starting folder is applied separately through <c>SetFolder</c>, so the mode only decides whether the
-    /// dialog selects folders.
+    /// dialog selects folders. <see cref="FileOpenOptions.AllowMultiSelect"/> is only added for file picks; it
+    /// requires reading the result through <see cref="IFileOpenDialog.GetResults"/> rather than <c>GetResult</c>.
     /// </remarks>
     /// <param name="mode">What the dialog asks the user to choose.</param>
+    /// <param name="allowMultiple">Whether the dialog may return more than one file.</param>
     /// <returns>The option flags.</returns>
-    private static FileOpenOptions OptionsFor(PickMode mode) =>
+    private static FileOpenOptions OptionsFor(PickMode mode, bool allowMultiple) =>
         (mode == PickMode.Folder ? FileOpenOptions.PickFolders : 0)
+        | (mode == PickMode.File && allowMultiple ? FileOpenOptions.AllowMultiSelect : 0)
         | FileOpenOptions.PathMustExist
         | FileOpenOptions.ForceFileSystem;
 
@@ -170,28 +176,96 @@ public sealed class WindowsPathPicker : PathPickerBase
         }
     }
 
+    /// <summary>Reads every chosen item's filesystem path, in dialog order.</summary>
+    /// <remarks>
+    /// Only valid when the dialog was opened with <see cref="FileOpenOptions.AllowMultiSelect"/>. The whole pick fails
+    /// if any chosen item cannot be read.
+    /// </remarks>
+    /// <param name="dialog">The dialog the user answered.</param>
+    /// <returns>The outcome. Never null.</returns>
+    private static PathPickResult ReadPaths(IFileOpenDialog dialog)
+    {
+        IShellItemArray? items = null;
+
+        try
+        {
+            dialog.GetResults(out items);
+            items.GetCount(out uint count);
+
+            if (count == 0)
+                return PathPickResult.Failed("The system location dialog returned no location.");
+
+            List<string> rawPaths = new((int)count);
+
+            for (uint index = 0; index < count; index++)
+            {
+                items.GetItemAt(index, out IShellItem item);
+
+                try
+                {
+                    string? path = DisplayName(item);
+
+                    if (path is null)
+                        return PathPickResult.Failed("The system location dialog returned no location.");
+
+                    rawPaths.Add(path);
+                }
+                finally
+                {
+                    Marshal.ReleaseComObject(item);
+                }
+            }
+
+            return CanonicalPickMany(rawPaths);
+        }
+        catch (COMException failure)
+        {
+            return PathPickResult.Failed(
+                $"The system location dialog could not read the chosen files (0x{failure.HResult:X8}). "
+                + "Try again, or type the path by hand.");
+        }
+        finally
+        {
+            if (items is not null)
+                Marshal.ReleaseComObject(items);
+        }
+    }
+
     /// <summary>Reads the chosen item's filesystem path.</summary>
     /// <param name="item">The item the dialog returned.</param>
     /// <returns>The outcome. Never null.</returns>
     private static PathPickResult ReadPath(IShellItem item)
+    {
+        try
+        {
+            string? path = DisplayName(item);
+
+            return path is null
+                ? PathPickResult.Failed("The system location dialog returned no location.")
+                : CanonicalPickMany([path]);
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(item);
+        }
+    }
+
+    /// <summary>Reads one item's filesystem path without releasing the item.</summary>
+    /// <param name="item">The item to read.</param>
+    /// <returns>The path, or null when the shell returned none.</returns>
+    private static string? DisplayName(IShellItem item)
     {
         IntPtr buffer = IntPtr.Zero;
 
         try
         {
             item.GetDisplayName(SigdnFileSysPath, out buffer);
-            string? path = Marshal.PtrToStringUni(buffer);
-
-            return path is null
-                ? PathPickResult.Failed("The system location dialog returned no location.")
-                : CanonicalPick(path);
+            return Marshal.PtrToStringUni(buffer);
         }
         finally
         {
             if (buffer != IntPtr.Zero)
                 Marshal.FreeCoTaskMem(buffer);
-
-            Marshal.ReleaseComObject(item);
         }
     }
 
@@ -215,6 +289,9 @@ public sealed class WindowsPathPicker : PathPickerBase
 
         /// <summary>Only filesystem items are shown - no libraries or virtual folders.</summary>
         ForceFileSystem = 0x00000040,
+
+        /// <summary>The user may choose more than one file. Requires reading the result through IFileOpenDialog.</summary>
+        AllowMultiSelect = 0x00000200,
 
         /// <summary>A typed path must resolve to something that exists.</summary>
         PathMustExist = 0x00000800
@@ -364,6 +441,54 @@ public sealed class WindowsPathPicker : PathPickerBase
         /// <summary>Sets the dialog's filter.</summary>
         /// <param name="filter">The filter.</param>
         void SetFilter(IntPtr filter);
+    }
+
+    /// <summary>The open dialog's own interface: the file dialog plus multi-select result access.</summary>
+    /// <remarks>
+    /// <c>GetResults</c> lives on <c>IFileOpenDialog</c>, not on <c>IFileDialog</c>, and is the only way to read a
+    /// multi-selected result; <c>GetResult</c> returns just the focused item. Version 0 of the interface is the one
+    /// the coclass implements.
+    /// </remarks>
+    [ComImport]
+    [Guid("dc1c5a9c-e88a-4dde-a5a1-60f82a20aef7")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IFileOpenDialog : IFileDialog
+    {
+        /// <summary>Reads every item the user chose.</summary>
+        /// <param name="items">The chosen items.</param>
+        void GetResults(out IShellItemArray items);
+
+        /// <summary>Reads the items the user has selected at this moment.</summary>
+        /// <param name="items">The selected items.</param>
+        void GetSelectedItems(out IShellItemArray items);
+    }
+
+    /// <summary>An ordered array of shell items, as returned for a multi-select dialog.</summary>
+    [ComImport]
+    [Guid("b63ea76d-1f85-456f-a19c-48159efa858b")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IShellItemArray
+    {
+        /// <summary>Binds to a handler of every item in the array.</summary>
+        void BindToHandler(IntPtr bindContext, ref Guid handlerId, ref Guid riid, IntPtr ppv);
+
+        /// <summary>Gets a property store for every item in the array.</summary>
+        void GetPropertyStore(IntPtr flags, ref Guid riid, IntPtr ppv);
+
+        /// <summary>Gets a property description list for every item in the array.</summary>
+        void GetPropertyDescriptionList(IntPtr keyType, ref Guid riid, IntPtr ppv);
+
+        /// <summary>Gets the attributes that every item in the array has.</summary>
+        void GetAttributes(uint attribFlags, uint sfgaoMask, out uint psfgaoAttribs);
+
+        /// <summary>The number of items in the array.</summary>
+        /// <param name="count">The number of items.</param>
+        void GetCount(out uint count);
+
+        /// <summary>Reads one item by index.</summary>
+        /// <param name="index">The zero-based index.</param>
+        /// <param name="item">The item.</param>
+        void GetItemAt(uint index, [MarshalAs(UnmanagedType.Interface)] out IShellItem item);
     }
 
     /// <summary>A shell item: one file or folder the shell knows about.</summary>

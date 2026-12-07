@@ -55,20 +55,39 @@ public sealed class LinuxPathPicker : PathPickerBase
             || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
 
     /// <summary>The location dialogs to try, in order of preference.</summary>
+    /// <remarks>
+    /// A multi-file zenity pick takes <c>--multiple --separator</c> with a line feed, so the output splits one
+    /// path per line. A multi-file kdialog pick takes <c>--multiple --separate-output</c>, which prints one
+    /// path per line. Folder picks stay single either way.
+    /// </remarks>
     private static readonly PathDialog[] Dialogs =
     [
         new(
             executable: "zenity",
             arguments: request => request.Mode == PickMode.File
-                ? ["--file-selection", "--title", request.Title, .. StartArgument(request)]
+                ? FileDialogArguments(
+                    request,
+                    single: ["--file-selection", "--title", request.Title, .. StartArgument(request)],
+                    multiple: ["--file-selection", "--multiple", "--separator=\n", "--title", request.Title, .. StartArgument(request)])
                 : ["--file-selection", "--directory", "--title", request.Title, .. StartArgument(request)]),
 
         new(
             executable: "kdialog",
             arguments: request => request.Mode == PickMode.File
-                ? ["--getopenfilename", request.StartPath ?? ".", "--title", request.Title]
+                ? FileDialogArguments(
+                    request,
+                    single: ["--getopenfilename", request.StartPath ?? ".", "--title", request.Title],
+                    multiple: ["--getopenfilename", request.StartPath ?? ".", "--multiple", "--separate-output", "--title", request.Title])
                 : ["--getexistingdirectory", request.StartPath ?? ".", "--title", request.Title])
     ];
+
+    /// <summary>Picks the single- or multi-file argument list for one request.</summary>
+    /// <param name="request">The pick request.</param>
+    /// <param name="single">The arguments for a single-file dialog.</param>
+    /// <param name="multiple">The arguments for a multi-file dialog.</param>
+    /// <returns>The dialog's arguments.</returns>
+    private static string[] FileDialogArguments(PathPickRequest request, string[] single, string[] multiple)
+        => request.AllowMultiple ? multiple : single;
 
     /// <summary>The start-directory argument, when the caller named one.</summary>
     /// <param name="request">The pick request.</param>
@@ -124,7 +143,7 @@ public sealed class LinuxPathPicker : PathPickerBase
             // A tool that printed a path succeeded, whatever it exited with: some desktops report
             // their own bookkeeping on the exit code and still answer.
             if (output.Length > 0)
-                return CanonicalPick(output);
+                return CanonicalPickMany(SplitLines(output));
 
             // Nothing printed, and a diagnostic on standard error: the dialog failed to open
             // rather than being dismissed.

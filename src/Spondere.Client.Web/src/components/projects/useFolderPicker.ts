@@ -24,6 +24,8 @@ export interface FolderPickRequest {
 export interface FolderPicker {
   // Resolves to the chosen location, or null when nothing was chosen.
   pick: (request: FolderPickRequest) => Promise<FolderChoice | null>;
+  // Resolves to every chosen file, or null when nothing was chosen. File picks only.
+  pickMany: (request: PickManyRequest) => Promise<string[] | null>;
   // Whether the in-browser picker is currently answering on the caller's behalf.
   fallbackOpen: boolean;
   // The folder the in-browser picker should open at.
@@ -34,8 +36,17 @@ export interface FolderPicker {
   fallbackKind: 'folder' | 'file';
   // Reports the in-browser picker's choice.
   resolveFallback: (path: string, includeSubfolders: boolean) => void;
+  // Reports the in-browser picker's multi-file choice.
+  resolveFallbackMany: (paths: string[]) => void;
   // Dismisses the in-browser picker without a choice.
   closeFallback: () => void;
+}
+
+export interface PickManyRequest {
+  // The dialog's caption.
+  title: string;
+  // The folder to open at. Omit to let the platform choose.
+  startPath?: string;
 }
 
 // Asks for a location: the machine's own dialog first, the in-browser picker when
@@ -63,6 +74,7 @@ export function useFolderPicker(): FolderPicker {
   // The waiting caller's resolver. A ref, not state: it must not trigger a render,
   // and it is written and read inside one call.
   const pendingRef = useRef<((choice: FolderChoice | null) => void) | null>(null);
+  const pendingManyRef = useRef<((paths: string[] | null) => void) | null>(null);
 
   const pick = useCallback(
     async (request: FolderPickRequest): Promise<FolderChoice | null> => {
@@ -75,8 +87,8 @@ export function useFolderPicker(): FolderPicker {
         request.startPath ?? '',
       );
 
-      if (result.status === 'Picked' && result.path !== null) {
-        return { path: result.path, includeSubfolders };
+      if (result.status === 'Picked' && result.paths.length > 0) {
+        return { path: result.paths[0], includeSubfolders };
       }
 
       // A dismissed dialog and a dialog already open both end the request: there
@@ -96,19 +108,58 @@ export function useFolderPicker(): FolderPicker {
     [filesystem],
   );
 
+  const pickMany = useCallback(
+    async (request: PickManyRequest): Promise<string[] | null> => {
+      const result = await filesystem.invoke<PathPickResult>(
+        'PickClientFile',
+        request.title,
+        request.startPath ?? '',
+        true,
+      );
+
+      if (result.status === 'Picked') return result.paths;
+
+      // A dismissed dialog and a dialog already open both end the request: there
+      // is nothing to fall back from, and nothing was chosen.
+      if (result.status === 'Cancelled' || result.status === 'Busy') return null;
+
+      // Unavailable or Failed: this machine cannot present its own dialog, so the
+      // in-browser picker answers instead. The promise is parked until it does.
+      return await new Promise<string[] | null>((resolve) => {
+        pendingManyRef.current = resolve;
+        setFallbackStartPath(request.startPath);
+        setFallbackIncludeSubfolders(false);
+        setFallbackKind('file');
+        setFallbackOpen(true);
+      });
+    },
+    [filesystem],
+  );
+
   const settle = (choice: FolderChoice | null) => {
     setFallbackOpen(false);
     pendingRef.current?.(choice);
     pendingRef.current = null;
   };
 
+  const settleMany = (paths: string[] | null) => {
+    setFallbackOpen(false);
+    pendingManyRef.current?.(paths);
+    pendingManyRef.current = null;
+  };
+
   return {
     pick,
+    pickMany,
     fallbackOpen,
     fallbackStartPath,
     fallbackIncludeSubfolders,
     fallbackKind,
     resolveFallback: (path, includeSubfolders) => settle({ path, includeSubfolders }),
-    closeFallback: () => settle(null),
+    resolveFallbackMany: (paths) => settleMany(paths),
+    closeFallback: () => {
+      settle(null);
+      settleMany(null);
+    },
   };
 }

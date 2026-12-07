@@ -151,8 +151,8 @@ export function ChatInput({ streamId, controlId, runStatus, onSend, streamTotals
 
   const handleAttach = () => {
     void (async () => {
-      const choice = await picker.pick({ kind: "file", title: "Attach a file" });
-      if (choice) addAttachments([{ path: choice.path }]);
+      const paths = await picker.pickMany({ title: "Attach files" });
+      if (paths) addAttachments(paths.map((path) => ({ path })));
     })();
   };
 
@@ -329,7 +329,7 @@ export function ChatInput({ streamId, controlId, runStatus, onSend, streamTotals
         {canAttach && (
           <IconButton
             icon={Paperclip}
-            tooltip="Attach a file"
+            tooltip="Attach files"
             onClick={handleAttach}
             tooltipSide="top"
             size={36}
@@ -370,10 +370,12 @@ export function ChatInput({ streamId, controlId, runStatus, onSend, streamTotals
       <FileSystemPickerModal
         open={picker.fallbackOpen}
         onClose={picker.closeFallback}
-        title="Attach a file"
+        title="Attach files"
         mode="file"
+        multi
         initialPath={picker.fallbackStartPath}
         onSelect={(path) => picker.resolveFallback(path, false)}
+        onSelectMany={picker.resolveFallbackMany}
       />
     </>
   );

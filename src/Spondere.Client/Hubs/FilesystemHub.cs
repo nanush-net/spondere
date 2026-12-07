@@ -52,8 +52,12 @@ public sealed class FilesystemHub : Hub
     }
 
     /// <summary>Asks this machine for a file, using the operating system's own dialog.</summary>
-    /// <remarks>The dialog belongs to this machine's desktop; a browser on another machine is answered with Unavailable.</remarks>
-    public Task<PathPickResult> PickClientFile(string title, string startPath)
+    /// <remarks>
+    /// The dialog belongs to this machine's desktop; a browser on another machine is answered with Unavailable.
+    /// When <paramref name="allowMultiple"/> is set, the dialog allows choosing more than one file and the result
+    /// carries every chosen path.
+    /// </remarks>
+    public Task<PathPickResult> PickClientFile(string title, string startPath, bool allowMultiple = false)
     {
         if (!IsLocalBrowser())
         {
@@ -64,7 +68,8 @@ public sealed class FilesystemHub : Hub
         PathPickRequest request = new(
             title,
             string.IsNullOrWhiteSpace(startPath) ? null : startPath,
-            PickMode.File);
+            PickMode.File,
+            allowMultiple);
 
         return _pathPicker.PickAsync(request, Context.ConnectionAborted);
     }

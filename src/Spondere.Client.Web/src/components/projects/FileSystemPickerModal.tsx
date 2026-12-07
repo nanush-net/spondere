@@ -19,6 +19,11 @@ interface FileSystemPickerModalProps {
   initialPath?: string;
   // Called with the chosen path and whether the choice covers subfolders.
   onSelect: (path: string, includeSubfolders: boolean) => void;
+  // Multi-select for file mode only: file rows toggle instead of choosing, and
+  // the footer's Attach button commits every selected file. Ignored in folder mode.
+  multi?: boolean;
+  // Called with every selected path, in selection order. Required when multi is set.
+  onSelectMany?: (paths: string[]) => void;
 }
 
 // Browse this machine and pick a location.
@@ -39,11 +44,15 @@ export function FileSystemPickerModal({
   initialIncludeSubfolders = true,
   initialPath,
   onSelect,
+  multi = false,
+  onSelectMany,
 }: FileSystemPickerModalProps) {
   const { filesystem } = useHubs();
   const [listing, setListing] = useState<DirectoryListing | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [includeSubfolders, setIncludeSubfolders] = useState(initialIncludeSubfolders);
+  const [selected, setSelected] = useState<string[]>([]);
+  const multiFile = mode === 'file' && multi;
 
   // Open where the caller asked, or at the user's home directory when it named no
   // start point. An empty path asks the client process for the home directory, so
@@ -52,6 +61,7 @@ export function FileSystemPickerModal({
     if (!open) return;
     setError(null);
     setIncludeSubfolders(initialIncludeSubfolders);
+    setSelected([]);
     void browse(initialPath ?? '');
     // The initial state is read when the modal opens, not on every render: a
     // caller that recomputes it must not reset a checkbox the user just changed.
@@ -72,19 +82,36 @@ export function FileSystemPickerModal({
 
   const currentPath = listing?.path ?? '';
 
-  const buttons =
-    mode === 'file'
-      ? [{ label: 'Cancel', onClick: onClose }]
-      : [
-          { label: 'Cancel', onClick: onClose },
-          {
-            label: 'Select',
-            tone: 'primary' as const,
-            onClick: () => {
-              if (currentPath.length > 0) onSelect(currentPath, includeSubfolders);
-            },
-          },
-        ];
+  const toggleSelected = (path: string) =>
+    setSelected((current) =>
+      current.includes(path) ? current.filter((entry) => entry !== path) : [...current, path],
+    );
+
+  let buttons;
+  if (multiFile) {
+    buttons = [
+      { label: 'Cancel', onClick: onClose },
+      {
+        label: `Attach (${selected.length})`,
+        tone: 'primary' as const,
+        onClick: () => onSelectMany?.(selected),
+        disabled: selected.length === 0,
+      },
+    ];
+  } else if (mode === 'file') {
+    buttons = [{ label: 'Cancel', onClick: onClose }];
+  } else {
+    buttons = [
+      { label: 'Cancel', onClick: onClose },
+      {
+        label: 'Select',
+        tone: 'primary' as const,
+        onClick: () => {
+          if (currentPath.length > 0) onSelect(currentPath, includeSubfolders);
+        },
+      },
+    ];
+  }
 
   return (
     <Modal
@@ -105,22 +132,33 @@ export function FileSystemPickerModal({
               ..
             </button>
           )}
-          {(listing?.entries ?? []).map((entry) => (
-            <button
-              key={entry.fullPath}
-              className="fs-picker-row"
-              onClick={() => {
-                if (entry.isDirectory) {
-                  void browse(entry.fullPath);
-                  return;
-                }
-                if (mode === 'file') onSelect(entry.fullPath, false);
-              }}
-            >
-              {entry.name}
-              {entry.isDirectory ? '/' : ''}
-            </button>
-          ))}
+          {(listing?.entries ?? []).map((entry) => {
+            const selectable = multiFile && !entry.isDirectory;
+            const isSelected = selectable && selected.includes(entry.fullPath);
+
+            return (
+              <button
+                key={entry.fullPath}
+                className={isSelected ? 'fs-picker-row fs-picker-row--selected' : 'fs-picker-row'}
+                aria-pressed={selectable ? isSelected : undefined}
+                onClick={() => {
+                  if (entry.isDirectory) {
+                    void browse(entry.fullPath);
+                    return;
+                  }
+                  if (multiFile) {
+                    toggleSelected(entry.fullPath);
+                    return;
+                  }
+                  if (mode === 'file') onSelect(entry.fullPath, false);
+                }}
+              >
+                {selectable && <span className="fs-picker-check">{isSelected ? '✓' : ''}</span>}
+                {entry.name}
+                {entry.isDirectory ? '/' : ''}
+              </button>
+            );
+          })}
         </div>
 
         {mode === 'folder' && (
