@@ -131,7 +131,7 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
                 if (!TryGetContentInfos(envelope, out IReadOnlyList<ContentInfo> infos))
                     continue;
 
-                List<InferenceContentPart> parts = new(infos.Count);
+                List<InferenceContentPart> parts = new(infos.Count + 1);
                 string? text = null;
 
                 foreach (ContentInfo info in infos)
@@ -141,10 +141,12 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
                         return NodeResult.Fail(
                             $"Content '{info.ContentRef}' not found; the Event Stream references a content entry that is not in the store.");
 
-                    InferenceContentPart part = ToPart(info, content.Value);
-                    if (text is null && part.Entry.Text is { } partText)
-                        text = partText;
-                    parts.Add(part);
+                    foreach (InferenceContentPart part in PartsFor(info, content.Value))
+                    {
+                        if (text is null && part.Entry.Text is { } partText)
+                            text = partText;
+                        parts.Add(part);
+                    }
                 }
 
                 LlmContextItem? item = MapItem(envelope, parts, text);
@@ -166,19 +168,43 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
         return NodeResult.SetOutputPort(Context, new LlmContext { Runs = runs }).Complete();
     }
 
-    /// <summary>Resolves one content entry's bytes to an inference content part.</summary>
-    /// <remarks>Text entries decode the bytes as UTF-8 text; binary entries carry the bytes as-is with the entry's media type and file format.</remarks>
+    /// <summary>Resolves one content entry's bytes to the inference content parts for it.</summary>
+    /// <remarks>
+    /// An entry with a file name is headed by a <c>[File: name]</c> marker so the model can tell which file a
+    /// part came from and where one attachment ends and the next begins; the marker carries the name only,
+    /// never a path. A text entry carries the marker inline ahead of its text; a binary entry is preceded by a
+    /// marker text part. Entries without a file name pass through as one part.
+    /// </remarks>
     /// <param name="info">The content entry's identity and type metadata, as recorded on the envelope.</param>
     /// <param name="bytes">The resolved content bytes.</param>
-    /// <returns>The content part for the entry.</returns>
-    private static InferenceContentPart ToPart(ContentInfo info, ReadOnlyMemory<byte> bytes) =>
-        new()
+    /// <returns>The parts for the entry: one for entries without a file name, two for a binary entry with one.</returns>
+    private static IEnumerable<InferenceContentPart> PartsFor(ContentInfo info, ReadOnlyMemory<byte> bytes)
+    {
+        if (info.MediaType == MediaType.Text)
+        {
+            string decoded = Encoding.UTF8.GetString(bytes.Span);
+            string text = info.FileName is { } fileName ? $"[File: {fileName}]\n{decoded}" : decoded;
+            yield return new InferenceContentPart
+            {
+                Kind = InferencePartKind.Content,
+                Entry = new ContentEntry { ContentInfo = info, Text = text }
+            };
+            yield break;
+        }
+
+        if (info.FileName is { } name)
+            yield return new InferenceContentPart
+            {
+                Kind = InferencePartKind.Content,
+                Entry = ContentEntry.FromText($"[File: {name}]")
+            };
+
+        yield return new InferenceContentPart
         {
             Kind = InferencePartKind.Content,
-            Entry = info.MediaType == MediaType.Text
-                ? new ContentEntry { ContentInfo = info, Text = Encoding.UTF8.GetString(bytes.Span) }
-                : new ContentEntry { ContentInfo = info, Bytes = bytes }
+            Entry = new ContentEntry { ContentInfo = info, Bytes = bytes }
         };
+    }
 
     /// <summary>Maps one content-bearing event to a context item.</summary>
     /// <remarks>

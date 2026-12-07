@@ -1,6 +1,8 @@
 import { memo } from "react";
+import { FileText } from "lucide-react";
 import { useResolveContent } from "../../queries/useResolveContent";
 import { MarkdownContent } from "./MarkdownContent";
+import { Chip } from "../ui/Chip";
 import type { CollectionItem } from "../../types/projections";
 import { readStringField, readContentParts } from "../../types/fieldAccess";
 import type { ContentPart } from "../../types/content";
@@ -47,10 +49,26 @@ export const MessageBubble = memo(function MessageBubble({ item, kind }: Message
   );
 });
 
-// One part of a message's content: text renders as markdown, an image renders
-// inline, anything else as a labelled line. A component of its own because
-// resolution is a hook.
+// One part of a message's content. A text part that carries a file name renders
+// as a static file chip; a text part without one is the typed message and
+// renders as markdown. Images render inline; anything else as a labelled line.
 function ContentPartView({ part }: { part: ContentPart }) {
+  if (part.mediaType === "Text" && part.fileName) {
+    return (
+      <Chip className="chip--inline">
+        <span className="chip-header">
+          <FileText size={14} aria-hidden="true" />
+          <span className="chip-header-content">{part.fileName}</span>
+        </span>
+      </Chip>
+    );
+  }
+  return <ResolvedPartView part={part} />;
+}
+
+// Resolution is a hook, so it lives in its own component rather than behind a
+// conditional in ContentPartView.
+function ResolvedPartView({ part }: { part: ContentPart }) {
   const { data, isError } = useResolveContent(part.contentRef, part.mediaType);
 
   if (isError) {

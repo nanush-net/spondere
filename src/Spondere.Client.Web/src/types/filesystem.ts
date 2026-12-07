@@ -16,3 +16,10 @@ export interface FilePreviewResult {
   preview: FilePreview | null;
   error: string | null;
 }
+
+// The outcome of staging one file's bytes into the client process's temp
+// directory. Path is set on success; Error names why not on failure. Never both.
+export interface StagedAttachmentResult {
+  path: string | null;
+  error: string | null;
+}

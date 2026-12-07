@@ -59,6 +59,18 @@ export function EventRow({ item, nodeNames }: EventRowProps) {
     <CollapsibleChip header={header} className="event-row">
       <div className="event-row-body">
         <EventDataView dataJson={data} />
+        {contentParts.length > 0 && (
+          <dl className="event-data-list">
+            {contentParts.map((part, index) => (
+              <div key={`${part.contentRef}-${index}`} className="event-data-row">
+                <dt className="event-data-key">{part.fileName ?? part.mediaType.toLowerCase()}</dt>
+                <dd className="event-data-value">
+                  <ContentRefValue part={part} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
         <dl className="event-data-list event-row-identity">
           <IdentityRow label="node" value={nodeId} />
           <IdentityRow label="run" value={runId} />

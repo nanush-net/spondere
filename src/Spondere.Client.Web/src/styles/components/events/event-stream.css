@@ -46,7 +46,7 @@
 /* The header is a button, and a button centers its text by default - the browser's
    own rule, which the app's reset does not override. Every cell below inherits
    that, so the alignment is set here, at the element it starts from. */
-.event-row .collapsible-chip-header {
+.event-row .chip-header {
   padding: 0.25rem 0.5rem;
   background: var(--color-bg-2);
   text-align: left;
@@ -54,7 +54,7 @@
 }
 
 /* Hover feedback on the row's face, the same wash the roster rows use. */
-.event-row .collapsible-chip-header:hover {
+.event-row .chip-header:hover {
   background: var(--color-info-wash);
 }
 
@@ -67,7 +67,7 @@
    wider than the type: a name is the author's label and the type is a fixed
    vocabulary, so the name is the one that needs room. */
 .event-table-header,
-.event-row .collapsible-chip-header-content {
+.event-row .chip-header-content {
   display: grid;
   grid-template-columns:
     12px

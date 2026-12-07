@@ -101,9 +101,14 @@ builder.Services.AddAuthorization();
 // string enums are added on top so the browser sees "Embedded"/"Pool", not 0/1.
 // Detailed errors stay off: they send a hub method's exception text and stack trace to the
 // browser, which names internal paths and types to anyone who can provoke a failure.
+// The receive limit covers one max-size attachment as base64 (4/3 inflation) plus hub-invocation
+// envelope headroom, so an over-cap paste reaches the staging code and comes back as a typed rejection
+// instead of dying at this layer as an opaque connection error. Read from the configured cap; never a second literal.
 builder.Services.AddSignalR(options =>
 {
     options.EnableDetailedErrors = false;
+    options.MaximumReceiveMessageSize =
+        (long)Math.Ceiling(settings.MaxAttachmentFileSizeBytes * 4.0 / 3.0) + 4096;
 })
 .AddJsonProtocol(options =>
     options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));

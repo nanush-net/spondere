@@ -5,7 +5,7 @@ import {
 } from "@radix-ui/react-collapsible";
 import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
-import { cx } from "../../lib/cx";
+import { Chip } from "./Chip";
 
 interface CollapsibleChipProps {
   header: ReactNode;
@@ -16,11 +16,11 @@ interface CollapsibleChipProps {
   onOpenChange?: (open: boolean) => void;
 }
 
-// Generic collapsible chip - the shared primitive for any small togglable
-// chat info (thinking traces, tool calls, system messages). Radix Collapsible
-// plus a composed header slot. The caret is owned by the primitive (rotates on
-// data-state); callers supply the header content and the expanded body, so the
-// same primitive is styled and constructed differently per use.
+// The collapsible form of the shared Chip shell. Radix Collapsible supplies the
+// toggle behavior; the Chip supplies the shared box, so the static and
+// collapsible forms cannot drift apart visually. The caret is owned here
+// (it rotates on data-state); callers supply the header content and the
+// expanded body.
 //
 // header must be phrasing content (it lives inside the trigger button) - pass
 // spans and icons, not divs. A tool call header, for example:
@@ -34,19 +34,16 @@ export function CollapsibleChip({
   onOpenChange,
 }: CollapsibleChipProps) {
   return (
-    <Collapsible
-      className={cx("collapsible-chip", className)}
-      defaultOpen={defaultOpen}
-      open={open}
-      onOpenChange={onOpenChange}
-    >
-      <CollapsibleTrigger className="collapsible-chip-header">
-        <ChevronRight className="collapsible-chip-caret" size={12} />
-        <span className="collapsible-chip-header-content">{header}</span>
-      </CollapsibleTrigger>
-      <CollapsibleContent className="collapsible-chip-content">
-        {children}
-      </CollapsibleContent>
+    <Collapsible asChild defaultOpen={defaultOpen} open={open} onOpenChange={onOpenChange}>
+      <Chip className={className}>
+        <CollapsibleTrigger className="chip-header">
+          <ChevronRight className="collapsible-chip-caret" size={12} />
+          <span className="chip-header-content">{header}</span>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="collapsible-chip-content">
+          {children}
+        </CollapsibleContent>
+      </Chip>
     </Collapsible>
   );
 }

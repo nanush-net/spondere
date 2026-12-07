@@ -15,15 +15,18 @@ public sealed class FilesystemHub : Hub
     private readonly FileSystemBrowser _fileSystemBrowser;
     private readonly IPathPicker _pathPicker;
     private readonly FileContentReader _fileContentReader;
+    private readonly AttachmentStager _attachmentStager;
 
     public FilesystemHub(
         FileSystemBrowser fileSystemBrowser,
         IPathPicker pathPicker,
-        FileContentReader fileContentReader)
+        FileContentReader fileContentReader,
+        AttachmentStager attachmentStager)
     {
         _fileSystemBrowser = fileSystemBrowser;
         _pathPicker = pathPicker;
         _fileContentReader = fileContentReader;
+        _attachmentStager = attachmentStager;
     }
 
     /// <summary>Lists a directory on this machine, by name and kind.</summary>
@@ -65,6 +68,19 @@ public sealed class FilesystemHub : Hub
 
         return _pathPicker.PickAsync(request, Context.ConnectionAborted);
     }
+
+    /// <summary>Stages attachment bytes from this browser into this machine's temp directory.</summary>
+    /// <remarks>
+    /// Returns the staged file's absolute path, which the browser treats as an opaque attachment token, the same
+    /// way it treats a path returned by the file picker. The bytes are staged as-is; the attachment pipeline
+    /// re-reads, re-classifies, and re-checks them at send time.
+    /// </remarks>
+    /// <param name="fileName">The suggested file name. Used as a name only; any path portion is discarded.</param>
+    /// <param name="contentType">The declared content type, e.g. "image/png".</param>
+    /// <param name="bytes">The file bytes.</param>
+    /// <returns>The staged path, or the reason staging failed. Never null.</returns>
+    public Task<StagedAttachmentResult> StageAttachment(string fileName, string contentType, byte[] bytes)
+        => _attachmentStager.StageAsync(fileName, contentType, bytes, Context.ConnectionAborted);
 
     /// <summary>Gets a display preview of a file on this machine.</summary>
     /// <remarks>

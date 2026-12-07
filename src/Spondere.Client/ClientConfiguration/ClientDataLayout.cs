@@ -24,6 +24,7 @@ internal sealed class ClientDataLayout
     private const string ServerPinFileName = "server-pin.txt";
     private const string EditorLayoutFileName = "editor-layout.json";
     private const string DumpsFolderName = "dumps";
+    private const string TempFolderName = "temp";
 
     private readonly string _deviceRoot;
 
@@ -76,6 +77,9 @@ internal sealed class ClientDataLayout
 
     /// <summary>Directory holding the projection state cache.</summary>
     internal string CacheRoot => CacheDir;
+
+    /// <summary>Directory holding attachment bytes staged from the browser before send.</summary>
+    internal string TempRoot => Path.Combine(_deviceRoot, TempFolderName);
 
     /// <summary>Directory holding diagnostic request-body dumps.</summary>
     internal string DumpsRoot => Path.Combine(_deviceRoot, DumpsFolderName);

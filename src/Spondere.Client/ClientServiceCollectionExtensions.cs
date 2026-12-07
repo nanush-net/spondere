@@ -197,6 +197,9 @@ internal static class ClientServiceCollectionExtensions
         services.AddSingleton(sp => new FileContentReader(
             sp.GetRequiredService<ClientSettings>(),
             sp.GetRequiredService<ImageOptimizer>()));
+        services.AddSingleton(sp => new AttachmentStager(
+            sp.GetRequiredService<ClientSettings>(),
+            sp.GetRequiredService<ClientDataLayout>()));
 
         services.AddSingleton<Func<Guid?>>(sp => () => sp.GetRequiredService<AuthService>().GetUserId());
     }

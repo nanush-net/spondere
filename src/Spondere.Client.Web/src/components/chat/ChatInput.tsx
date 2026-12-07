@@ -1,6 +1,7 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useRef, useState, type ClipboardEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { FileText, Paperclip, X } from "lucide-react";
 import { useHubs } from "../../connection/HubContext";
+import { stageAttachment } from "../../lib/stageAttachment";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { Tooltip } from "../ui/Tooltip";
@@ -30,8 +31,49 @@ interface ChatInputProps {
 const MIN_INPUT_HEIGHT = 56;
 const MAX_INPUT_VIEWPORT_FRACTION = 0.6;
 
+// An attachment is a path into this machine's filesystem; the client process
+// reads it at send time. Picked files, pasted OS-copied files, and staged
+// byte-only clips (screenshots) are all the same thing once attached.
 interface Attachment {
   path: string;
+}
+
+// Returns the text a paste inserted, given the field's value and selection
+// before the paste and its value after. Null when nothing was inserted.
+function insertedText(
+  before: string,
+  selStart: number,
+  selEnd: number,
+  after: string,
+): string | null {
+  const inserted = after.length - before.length + (selEnd - selStart);
+  if (inserted <= 0) return null;
+  return after.slice(selStart, selStart + inserted);
+}
+
+// Splits a newline-separated list of paths (or file:// URIs, as uri-list
+// carries them) into local absolute paths. Returns null when any line is not
+// a path, so a paste with unexpected content falls back to the old behavior.
+function parsePathList(raw: string): string[] | null {
+  const lines = raw
+    .split(/\r?\n/)
+    .map((line) => line.trim().replace(/^["']|["']$/g, ""))
+    .filter((line) => line.length > 0 && !line.startsWith("#"));
+  if (lines.length === 0) return null;
+  const paths = lines.map((line) => {
+    let value = line;
+    if (/^file:\/\//i.test(value)) {
+      try {
+        value = decodeURIComponent(new URL(value).pathname);
+      } catch {
+        return null;
+      }
+      // A file URI keeps its leading slash on the drive letter on Windows.
+      if (/^\/[A-Za-z]:[\\/]/.test(value)) value = value.slice(1);
+    }
+    return value.startsWith("/") || /^[A-Za-z]:[\\/]/.test(value) ? value : null;
+  });
+  return paths.some((path) => path === null) ? null : (paths as string[]);
 }
 
 // The file name shown on a chip before (or if) the preview resolves. Display
@@ -41,9 +83,9 @@ function displayName(path: string): string {
   return segments[segments.length - 1] || path;
 }
 
-// One picked file, waiting to be sent: its preview thumbnail (or a file glyph
-// for a text file), its name, and a remove button. The preview is built from
-// the same bytes the send path reads.
+// One attachment, waiting to be sent: its preview thumbnail (or a file glyph
+// for a text file), its name, and a remove button. The preview is built by
+// reading the file, the same bytes the send path sends.
 function AttachmentChip({ path, onRemove }: { path: string; onRemove: () => void }) {
   const { data, isError } = useFilePreview(path);
   const preview = data?.preview ?? null;
@@ -86,7 +128,7 @@ function AttachmentChip({ path, onRemove }: { path: string; onRemove: () => void
 // dragging switches to an explicit pixel height, double-clicking the handle
 // restores auto sizing.
 export function ChatInput({ streamId, controlId, runStatus, onSend, streamTotals, controlKind }: ChatInputProps) {
-  const { stream } = useHubs();
+  const { stream, filesystem } = useHubs();
   const [text, setText] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -99,24 +141,79 @@ export function ChatInput({ streamId, controlId, runStatus, onSend, streamTotals
   const canAttach = controlKind === ControlKinds.MultimodalInput;
   const isRunning = runStatus === "Running";
   const canSend =
-    !isRunning &&
-    (text.trim().length > 0 || (canAttach && attachments.length > 0));
+    !isRunning && (text.trim().length > 0 || attachments.length > 0);
+
+  const addAttachments = (entries: Attachment[]) =>
+    setAttachments((current) => {
+      const seen = new Set(current.map((attachment) => attachment.path));
+      return [...current, ...entries.filter((entry) => !seen.has(entry.path))];
+    });
 
   const handleAttach = () => {
     void (async () => {
       const choice = await picker.pick({ kind: "file", title: "Attach a file" });
-      if (choice) {
-        setAttachments((current) =>
-          current.some((attachment) => attachment.path === choice.path)
-            ? current
-            : [...current, { path: choice.path }],
-        );
-      }
+      if (choice) addAttachments([{ path: choice.path }]);
     })();
   };
 
   const removeAttachment = (path: string) =>
     setAttachments((current) => current.filter((attachment) => attachment.path !== path));
+
+  // Stages byte-only clips (e.g. a pasted screenshot) through the client
+  // process, which writes them to its temp directory and answers with the
+  // staged path. The result enters the attachment list like any picked file.
+  const stageFiles = async (files: File[]) => {
+    const staged: Attachment[] = [];
+    const failures: string[] = [];
+    for (const file of files) {
+      const result = await stageAttachment(filesystem, file);
+      if ("path" in result) {
+        staged.push({ path: result.path });
+      } else {
+        failures.push(`${file.name}: ${result.error}`);
+      }
+    }
+    if (staged.length > 0) addAttachments(staged);
+    if (failures.length > 0) setError(failures.join(" "));
+  };
+
+  // The clipboard never exposes a file's path to JS: an OS file copy arrives as
+  // Files bytes with no text, exactly like a screenshot. The one observable
+  // difference is what the browser's default paste does with it - for an OS
+  // file copy it inserts the path text (and JS cannot read it first); for
+  // bytes like a screenshot it inserts nothing. So the default is never
+  // prevented; afterwards the field is compared to its pre-paste value. If the
+  // browser inserted text, it is lifted out of the field and attached as a
+  // path - the client reads the file at send time, no bytes cross. If nothing
+  // was inserted, the clipboard is byte-only data, staged as attachments.
+  const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const files = Array.from(e.clipboardData.files);
+    if (files.length === 0) return;
+    const field = e.currentTarget;
+    const valueBefore = field.value;
+    const selStart = field.selectionStart ?? valueBefore.length;
+    const selEnd = field.selectionEnd ?? valueBefore.length;
+    window.setTimeout(() => {
+      const inserted = insertedText(valueBefore, selStart, selEnd, field.value);
+      if (inserted !== null) {
+        // Without the attachment affordance the path stays in the field as
+        // plain text, as it always did.
+        if (!canAttach) return;
+        const paths = parsePathList(inserted);
+        if (paths !== null) {
+          setText(valueBefore.slice(0, selStart) + valueBefore.slice(selEnd));
+          addAttachments(paths.map((path) => ({ path })));
+        }
+        // Otherwise the browser inserted some other text (plain text paste); keep it.
+        return;
+      }
+      if (!canAttach) {
+        if (files.length > 0) setError("This control cannot attach files.");
+        return;
+      }
+      void stageFiles(files);
+    }, 0);
+  };
 
   const handleSend = async () => {
     if (!canSend) return;
@@ -247,6 +344,7 @@ export function ChatInput({ streamId, controlId, runStatus, onSend, streamTotals
           placeholder="Message"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={handleKeyDown}
+          onPaste={handlePaste}
           rows={1}
         />
         {isRunning ? (

@@ -27,7 +27,7 @@
   width: 100%;
 }
 
-.tool-call-chip .collapsible-chip-header-content {
+.tool-call-chip .chip-header-content {
   flex: 0 1 auto;
 }
 
