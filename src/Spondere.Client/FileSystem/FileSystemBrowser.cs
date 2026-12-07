@@ -1,3 +1,5 @@
+using System.Security;
+
 namespace Spondere.Client.FileSystem;
 
 /// <summary>Lists directories on the machine this process runs on.</summary>
@@ -22,6 +24,45 @@ public sealed class FileSystemBrowser
     /// <returns>The listing. Its entries are empty when the directory holds none. Never null.</returns>
     /// <exception cref="ArgumentException"><paramref name="path"/> is empty, is not an absolute path, or is not canonical.</exception>
     /// <exception cref="DirectoryNotFoundException"><paramref name="path"/> names no directory.</exception>
+    /// <summary>Classifies each path as a file, a directory, or unknown.</summary>
+    /// <remarks>
+    /// Read-only. Each classification is independent: one unclassifiable path never affects the others. A path that
+    /// does not exist, or cannot be checked, comes back as <see cref="PathKind.Unknown"/> with the reason, so the
+    /// caller decides how to surface it. Paths are used as given; they need not be absolute or canonical.
+    /// </remarks>
+    /// <param name="paths">The paths to classify.</param>
+    /// <returns>One classification per input path, in input order. Never null.</returns>
+    public IReadOnlyList<PathClassification> ClassifyPaths(IReadOnlyList<string> paths)
+    {
+        List<PathClassification> results = new(paths.Count);
+        foreach (string path in paths)
+            results.Add(Classify(path));
+        return results;
+    }
+
+    private static PathClassification Classify(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return PathClassification.Unknown(path, "The path is empty.");
+
+        try
+        {
+            if (Directory.Exists(path))
+                return PathClassification.Directory(path);
+            if (File.Exists(path))
+                return PathClassification.File(path);
+            return PathClassification.Unknown(path, $"The path '{path}' does not exist.");
+        }
+        catch (Exception exception) when (exception is IOException
+            or UnauthorizedAccessException
+            or SecurityException
+            or ArgumentException
+            or NotSupportedException)
+        {
+            return PathClassification.Unknown(path, $"The path '{path}' could not be checked: {exception.Message}");
+        }
+    }
+
     public DirectoryListing ListDirectory(string path)
     {
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))

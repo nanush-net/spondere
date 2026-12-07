@@ -1,6 +1,7 @@
 import { useRef, useState, type ClipboardEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { FileText, Paperclip, X } from "lucide-react";
 import { useHubs } from "../../connection/HubContext";
+import type { PathClassification } from "../../types/filesystem";
 import { stageAttachment } from "../../lib/stageAttachment";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
@@ -51,29 +52,23 @@ function insertedText(
   return after.slice(selStart, selStart + inserted);
 }
 
-// Splits a newline-separated list of paths (or file:// URIs, as uri-list
-// carries them) into local absolute paths. Returns null when any line is not
-// a path, so a paste with unexpected content falls back to the old behavior.
-function parsePathList(raw: string): string[] | null {
-  const lines = raw
-    .split(/\r?\n/)
-    .map((line) => line.trim().replace(/^["']|["']$/g, ""))
-    .filter((line) => line.length > 0 && !line.startsWith("#"));
-  if (lines.length === 0) return null;
-  const paths = lines.map((line) => {
-    let value = line;
-    if (/^file:\/\//i.test(value)) {
-      try {
-        value = decodeURIComponent(new URL(value).pathname);
-      } catch {
-        return null;
-      }
-      // A file URI keeps its leading slash on the drive letter on Windows.
-      if (/^\/[A-Za-z]:[\\/]/.test(value)) value = value.slice(1);
+// Parses one pasted line as a path (or file:// URI, as uri-list carries
+// them), or returns null when the line is not a path. A line is a path when
+// it is an absolute POSIX or Windows path; anything else is treated as text.
+function parsePathLine(rawLine: string): string | null {
+  const line = rawLine.trim().replace(/^["']|["']$/g, "");
+  if (line.length === 0 || line.startsWith("#")) return null;
+  let value = line;
+  if (/^file:\/\//i.test(value)) {
+    try {
+      value = decodeURIComponent(new URL(value).pathname);
+    } catch {
+      return null;
     }
-    return value.startsWith("/") || /^[A-Za-z]:[\\/]/.test(value) ? value : null;
-  });
-  return paths.some((path) => path === null) ? null : (paths as string[]);
+    // A file URI keeps its leading slash on the drive letter on Windows.
+    if (/^\/[A-Za-z]:[\\/]/.test(value)) value = value.slice(1);
+  }
+  return value.startsWith("/") || /^[A-Za-z]:[\\/]/.test(value) ? value : null;
 }
 
 // The file name shown on a chip before (or if) the preview resolves. Display
@@ -177,15 +172,68 @@ export function ChatInput({ streamId, controlId, runStatus, onSend, streamTotals
     if (failures.length > 0) setError(failures.join(" "));
   };
 
+  // Asks the client process which pasted paths are files, attaches those as
+  // chips, and leaves folder paths in the field as plain text. A path the
+  // client cannot classify stays in the field as text as well, and its reason
+  // is shown in the error bar. Lines that are not paths at all stay as text.
+  const attachPastedPaths = async (
+    inserted: string,
+    valueBefore: string,
+    selStart: number,
+    selEnd: number,
+  ) => {
+    const lines = inserted.split(/\r?\n/);
+    const parsed = lines.map(parsePathLine);
+    const candidates = parsed.filter((path): path is string => path !== null);
+    if (candidates.length === 0) return; // Plain text paste; keep it all.
+
+    let classifications: PathClassification[];
+    try {
+      classifications = await filesystem.invoke<PathClassification[]>("ClassifyPaths", candidates);
+    } catch {
+      setError("The pasted paths could not be checked, so they were kept as text.");
+      return;
+    }
+
+    const kept: string[] = [];
+    const attach: string[] = [];
+    const errors: string[] = [];
+    let index = 0;
+    for (let i = 0; i < lines.length; i += 1) {
+      const path = parsed[i];
+      if (path === null) {
+        kept.push(lines[i]);
+        continue;
+      }
+      const classification = classifications[index];
+      index += 1;
+      if (classification?.kind === "File") {
+        attach.push(path);
+      } else {
+        kept.push(lines[i]);
+        if (classification?.kind === "Unknown") {
+          errors.push(classification.reason ?? `The path '${path}' could not be checked.`);
+        }
+      }
+    }
+
+    if (attach.length === 0 && errors.length === 0) return; // Only folders: the text stays as pasted.
+
+    setText(valueBefore.slice(0, selStart) + kept.join("\n") + valueBefore.slice(selEnd));
+    if (attach.length > 0) addAttachments(attach.map((path) => ({ path })));
+    if (errors.length > 0) setError(errors.join(" "));
+  };
+
   // The clipboard never exposes a file's path to JS: an OS file copy arrives as
   // Files bytes with no text, exactly like a screenshot. The one observable
   // difference is what the browser's default paste does with it - for an OS
   // file copy it inserts the path text (and JS cannot read it first); for
   // bytes like a screenshot it inserts nothing. So the default is never
   // prevented; afterwards the field is compared to its pre-paste value. If the
-  // browser inserted text, it is lifted out of the field and attached as a
-  // path - the client reads the file at send time, no bytes cross. If nothing
-  // was inserted, the clipboard is byte-only data, staged as attachments.
+  // browser inserted text, its path lines are lifted out of the field and
+  // attached as attachments - folders stay in the field as text - and the
+  // client reads the files at send time, no bytes cross. If nothing was
+  // inserted, the clipboard is byte-only data, staged as attachments.
   const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     const files = Array.from(e.clipboardData.files);
     if (files.length === 0) return;
@@ -199,12 +247,7 @@ export function ChatInput({ streamId, controlId, runStatus, onSend, streamTotals
         // Without the attachment affordance the path stays in the field as
         // plain text, as it always did.
         if (!canAttach) return;
-        const paths = parsePathList(inserted);
-        if (paths !== null) {
-          setText(valueBefore.slice(0, selStart) + valueBefore.slice(selEnd));
-          addAttachments(paths.map((path) => ({ path })));
-        }
-        // Otherwise the browser inserted some other text (plain text paste); keep it.
+        void attachPastedPaths(inserted, valueBefore, selStart, selEnd);
         return;
       }
       if (!canAttach) {

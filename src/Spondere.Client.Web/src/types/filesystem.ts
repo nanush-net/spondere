@@ -23,3 +23,13 @@ export interface StagedAttachmentResult {
   path: string | null;
   error: string | null;
 }
+
+// What a path is when the client process is asked. "Unknown" carries the
+// reason in `reason`; File and Directory carry null.
+export type PathKind = "File" | "Directory" | "Unknown";
+
+export interface PathClassification {
+  path: string;
+  kind: PathKind;
+  reason: string | null;
+}

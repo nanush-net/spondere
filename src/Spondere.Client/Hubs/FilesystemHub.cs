@@ -74,6 +74,14 @@ public sealed class FilesystemHub : Hub
         return _pathPicker.PickAsync(request, Context.ConnectionAborted);
     }
 
+    /// <summary>Classifies each path as a file, a directory, or unknown.</summary>
+    /// <remarks>
+    /// The chat paste handler uses this to keep folder paths as text while attaching files. Never fails: a path that
+    /// cannot be checked comes back as unknown with a reason.
+    /// </remarks>
+    public Task<IReadOnlyList<PathClassification>> ClassifyPaths(IReadOnlyList<string> paths)
+        => Task.FromResult(_fileSystemBrowser.ClassifyPaths(paths));
+
     /// <summary>Stages attachment bytes from this browser into this machine's temp directory.</summary>
     /// <remarks>
     /// Returns the staged file's absolute path, which the browser treats as an opaque attachment token, the same
