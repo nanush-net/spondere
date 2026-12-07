@@ -39,6 +39,10 @@ public sealed record Archetype : ISpondereEntity
     /// <value>Null when the archetype binds no projection input control to a trigger node.</value>
     public ControlTriggerBindings? ControlTriggerBindings { get; }
 
+    /// <summary>The id of the trigger node the dispatcher invokes for the graph's entry payloads.</summary>
+    /// <value>Null when the archetype declares no entry node. One node serves both dispatch and reply.</value>
+    public string? EntryNodeId { get; }
+
     /// <summary>The graph's validation hash.</summary>
     public string ValidationHash { get; }
 
@@ -50,6 +54,7 @@ public sealed record Archetype : ISpondereEntity
     /// <param name="validationHash">Graph validation hash.</param>
     /// <param name="projections">Projection ids the archetype uses, or null when it declares none.</param>
     /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
+    /// <param name="entryNodeId">The entry node's trigger node id, or null when the archetype declares none.</param>
     public Archetype(
         string id,
         string? name,
@@ -57,7 +62,8 @@ public sealed record Archetype : ISpondereEntity
         ConfigPageLayout layout,
         string validationHash,
         IReadOnlyList<string>? projections = null,
-        ControlTriggerBindings? controlTriggerBindings = null)
+        ControlTriggerBindings? controlTriggerBindings = null,
+        string? entryNodeId = null)
     {
         Id = id;
         Name = name;
@@ -66,6 +72,7 @@ public sealed record Archetype : ISpondereEntity
         ValidationHash = validationHash;
         Projections = projections;
         ControlTriggerBindings = controlTriggerBindings;
+        EntryNodeId = entryNodeId;
     }
 }
 

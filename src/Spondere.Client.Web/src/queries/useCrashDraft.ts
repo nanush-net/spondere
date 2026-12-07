@@ -81,6 +81,7 @@ export function useDraftAutosave(editorKey: string): void {
         lastValidatedHash: doc.lastValidatedHash,
         projections: doc.projections,
         controlTriggerBindings: toControlTriggerBindings(doc.controlTriggerBindings),
+        entryNodeId: doc.entryNodeId,
       });
     }, DRAFT_DEBOUNCE_MS);
 

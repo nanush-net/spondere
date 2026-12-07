@@ -14,10 +14,11 @@ interface ExportableDocument {
   layout: ConfigPageLayout;
   projections: string[];
   controlTriggerBindings: ControlTriggerBinding[];
+  entryNodeId: string | null;
 }
 
 // Serialize the editor document to Archetype-shaped JSON and trigger a download.
-// The file carries the whole document, projections and bindings included, so an
+// The file carries the whole document, projections, bindings, and the entry node included, so an
 // exported archetype re-imports as the same archetype. validationHash is empty -
 // the receiving side revalidates. No hub call: the browser already holds the
 // document.

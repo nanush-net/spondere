@@ -25,8 +25,9 @@ internal static class GraphHash
     /// leaves out with every other config value; the declarations are what the graph's meaning turns on.
     /// Projections and bindings are covered because they are what the archetype means alongside its topology:
     /// adding or dropping a projection changes which views the graph feeds, and adding, retargeting, or dropping a
-    /// binding changes which control fires which node. A stored archetype whose bindings changed carries a stale
-    /// fingerprint and is revalidated.
+    /// binding changes which control fires which node. The entry node is covered for the same reason: adding,
+    /// retargeting, or dropping it changes which node the dispatcher invokes. A stored archetype whose bindings
+    /// changed carries a stale fingerprint and is revalidated.
     /// </remarks>
     /// <param name="nodes">The graph's nodes.</param>
     /// <param name="edges">The graph's edges.</param>
@@ -34,6 +35,7 @@ internal static class GraphHash
     /// <param name="variables">The variables the graph declares, or null when it declares none.</param>
     /// <param name="projections">Projection ids the archetype declares, or null when it declares none.</param>
     /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
+    /// <param name="entryNodeId">The entry node's trigger node id, or null when the archetype declares none.</param>
     /// <returns>The lower-case hexadecimal SHA-256 hash of the graph's structure. Never null.</returns>
     internal static string ComputeGraphHash(
         IReadOnlyList<GraphNode> nodes,
@@ -41,7 +43,8 @@ internal static class GraphHash
         Dictionary<string, NodeDescriptor?> nodeDescriptorsByNodeId,
         IReadOnlyList<VariableDeclaration>? variables,
         IReadOnlyList<string>? projections,
-        ControlTriggerBindings? controlTriggerBindings)
+        ControlTriggerBindings? controlTriggerBindings,
+        string? entryNodeId = null)
     {
         Dictionary<string, string> nodeTypeByNodeId = nodes.ToDictionary(n => n.NodeId, n => n.NodeType);
 
@@ -85,6 +88,7 @@ internal static class GraphHash
                 .OrderBy(binding => binding.ControlId)
                 .ThenBy(binding => binding.TriggerNodeId)
                 .Select(binding => new { binding.ControlId, binding.TriggerNodeId }),
+            entryNodeId,
         };
 
         byte[] json = JsonSerializer.SerializeToUtf8Bytes(payload);

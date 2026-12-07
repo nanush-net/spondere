@@ -35,7 +35,8 @@ public sealed record DraftPayloadDto(
     ConfigPageLayout Layout,
     string? LastValidatedHash,
     IReadOnlyList<string>? Projections,
-    ControlTriggerBindings? ControlTriggerBindings);
+    ControlTriggerBindings? ControlTriggerBindings,
+    string? EntryNodeId);
 
 /// <summary>One crash draft's recovery list row on the wire.</summary>
 public sealed record DraftEntryDto(

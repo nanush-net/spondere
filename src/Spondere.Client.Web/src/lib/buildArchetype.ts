@@ -12,6 +12,7 @@ export interface ArchetypeDocumentFields {
   layout: ConfigPageLayout;
   projections: string[];
   controlTriggerBindings: ControlTriggerBinding[];
+  entryNodeId: string | null;
   lastValidatedHash: string | null;
 }
 
@@ -35,5 +36,6 @@ export function buildArchetype(archetypeId: string, doc: ArchetypeDocumentFields
     validationHash: doc.lastValidatedHash ?? "",
     projections: doc.projections.length === 0 ? null : doc.projections,
     controlTriggerBindings: toControlTriggerBindings(doc.controlTriggerBindings),
+    entryNodeId: doc.entryNodeId,
   };
 }

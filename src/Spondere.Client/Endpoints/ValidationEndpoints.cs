@@ -348,7 +348,8 @@ internal static class ValidationEndpoints
             archetype.Graph.Variables ?? [],
             archetype.Projections,
             archetype.ControlTriggerBindings,
-            projectionDefinitionRegistry.GetControlsByProjectionId());
+            projectionDefinitionRegistry.GetControlsByProjectionId(),
+            archetype.EntryNodeId);
 
         if (graph.Graph is null)
             return (graph, null);

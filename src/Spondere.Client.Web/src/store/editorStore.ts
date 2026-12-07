@@ -32,6 +32,8 @@ export interface EditorDocument {
   projections: string[];
   // One binding per projection input control, flat. Empty = nothing bound.
   controlTriggerBindings: ControlTriggerBinding[];
+  // The entry node's trigger node id, or null when no entry node is declared.
+  entryNodeId: string | null;
   isDirty: boolean; // true for new/imported, false after save or clean reopen
   lastValidatedHash: string | null; // null = unvalidated/stale; set by validation
 }
@@ -43,6 +45,7 @@ export function toControlTriggerBindings(
 ): ControlTriggerBindings | null {
   return bindings.length === 0 ? null : { bindings };
 }
+
 
 interface EditorState {
   editors: Record<string, EditorDocument>;
@@ -63,6 +66,7 @@ interface EditorState {
     validationHash: string | null,
     projections: string[] | null,
     controlTriggerBindings: ControlTriggerBindings | null,
+    entryNodeId: string | null,
     dirty: boolean,
   ) => void;
 
@@ -77,6 +81,7 @@ interface EditorState {
     lastValidatedHash: string | null,
     projections: string[] | null,
     controlTriggerBindings: ControlTriggerBindings | null,
+    entryNodeId: string | null,
   ) => void;
 
   // Close an editor (tab close).
@@ -129,6 +134,9 @@ interface EditorState {
 
   // Drop a control's binding, leaving it unbound.
   clearControlBinding: (editorKey: string, controlId: string) => void;
+
+  // Set the entry node, or clear it with null. One node serves dispatch and reply.
+  setEntryNodeId: (editorKey: string, entryNodeId: string | null) => void;
 
   // Declare a variable on the graph and return its minted id. The id is the
   // reference a variable node carries, so it is minted once and never changes.
@@ -195,6 +203,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
     validationHash,
     projections,
     controlTriggerBindings,
+    entryNodeId,
     dirty,
   ) =>
     set((s) => {
@@ -208,6 +217,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
           layout,
           projections: [...(projections ?? [])],
           controlTriggerBindings: [...(controlTriggerBindings?.bindings ?? [])],
+          entryNodeId,
           isDirty: dirty,
           lastValidatedHash: validationHash,
         }),
@@ -223,6 +233,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
     lastValidatedHash,
     projections,
     controlTriggerBindings,
+    entryNodeId,
   ) =>
     set((s) => ({
       editors: withDocument(s.editors, editorKey, {
@@ -233,6 +244,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
         layout,
         projections: [...(projections ?? [])],
         controlTriggerBindings: [...(controlTriggerBindings?.bindings ?? [])],
+        entryNodeId,
         isDirty: true,
         lastValidatedHash,
       }),
@@ -281,9 +293,9 @@ export const useEditorStore = create<EditorState>()((set) => ({
   addNodeWithId: (editorKey, node) =>
     updateDoc(set, editorKey, (doc) => ({ ...doc, nodes: [...doc.nodes, node] })),
 
-  // Removing a node removes every edge that touches it and every control
-  // binding naming it - a dangling edge or binding would be invalid. Undo
-  // restores both through editorHistory.
+  // Removing a node removes every edge that touches it and every control or
+  // entry binding naming it - a dangling edge or binding would be invalid.
+  // Undo restores all three through editorHistory.
   removeNode: (editorKey, nodeId) =>
     updateDoc(set, editorKey, (doc) => {
       const edges = doc.edges.filter(
@@ -296,6 +308,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
         controlTriggerBindings: doc.controlTriggerBindings.filter(
           (b) => b.triggerNodeId !== nodeId,
         ),
+        entryNodeId: doc.entryNodeId === nodeId ? null : doc.entryNodeId,
       };
     }),
 
@@ -438,6 +451,12 @@ export const useEditorStore = create<EditorState>()((set) => ({
       const remaining = doc.controlTriggerBindings.filter((b) => b.controlId !== controlId);
       if (remaining.length === doc.controlTriggerBindings.length) return doc;
       return { ...doc, controlTriggerBindings: remaining };
+    }),
+
+  setEntryNodeId: (editorKey, entryNodeId) =>
+    updateDoc(set, editorKey, (doc) => {
+      if (doc.entryNodeId === entryNodeId) return doc;
+      return { ...doc, entryNodeId };
     }),
 
   // Variables are part of the graph hash, so these three clear the validated

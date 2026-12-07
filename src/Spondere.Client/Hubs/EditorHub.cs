@@ -54,7 +54,8 @@ public sealed class EditorHub : Hub
             archetype.Graph.Variables,
             archetype.Projections,
             archetype.ControlTriggerBindings,
-            _projectionDefinitionRegistry.GetControlsByProjectionId());
+            _projectionDefinitionRegistry.GetControlsByProjectionId(),
+            archetype.EntryNodeId);
 
         if (result.Graph is not null)
             return Task.FromResult(new ValidationResultDto(true, result.Graph.GraphHash, [], result.Graph.BackEdgeKeys));
@@ -78,7 +79,8 @@ public sealed class EditorHub : Hub
             archetype.Graph.Variables,
             archetype.Projections,
             archetype.ControlTriggerBindings,
-            _projectionDefinitionRegistry.GetControlsByProjectionId());
+            _projectionDefinitionRegistry.GetControlsByProjectionId(),
+            archetype.EntryNodeId);
 
         IReadOnlyList<ValidationIssueDto> dtos = issues.Select(ToValidationIssueDto).ToList();
         return Task.FromResult(dtos);
@@ -98,6 +100,7 @@ public sealed class EditorHub : Hub
                 draft.LastValidatedHash,
                 draft.Projections,
                 draft.ControlTriggerBindings,
+                draft.EntryNodeId,
                 DateTime.UtcNow),
             Context.ConnectionAborted);
 
@@ -114,7 +117,8 @@ public sealed class EditorHub : Hub
                 draft.Layout,
                 draft.LastValidatedHash,
                 draft.Projections,
-                draft.ControlTriggerBindings);
+                draft.ControlTriggerBindings,
+                draft.EntryNodeId);
     }
 
     /// <summary>Lists the saved crash drafts.</summary>

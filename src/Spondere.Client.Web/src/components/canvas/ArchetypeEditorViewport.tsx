@@ -80,6 +80,7 @@ export function ArchetypeEditorViewport({ archetypeId }: ArchetypeEditorViewport
         archetype.validationHash || null,
         archetype.projections ?? null,
         archetype.controlTriggerBindings ?? null,
+        archetype.entryNodeId ?? null,
         false,
       );
     }

@@ -38,6 +38,12 @@ internal static class CheckNames
     /// <summary>Checks that no two controls of one projection bind the same node.</summary>
     public const string ControlBindingNodeUnique = "control-binding-node-unique";
 
+    /// <summary>Checks that the entry node exists in the graph and accepts a trigger invocation.</summary>
+    public const string EntryNodeExists = "entry-node-exists";
+
+    /// <summary>Checks that the entry node outputs a string payload.</summary>
+    public const string EntryNodePayloadType = "entry-node-payload-type";
+
     /// <summary>Checks that the graph carries no cycle outside a loop back-edge.</summary>
     public const string LoopCycle = "loop-cycle";
 

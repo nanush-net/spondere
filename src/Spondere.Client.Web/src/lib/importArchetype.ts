@@ -39,6 +39,7 @@ export async function importArchetypeFile(
       null,
       parsed.projections ?? null,
       parsed.controlTriggerBindings ?? null,
+      parsed.entryNodeId ?? null,
       true,
     );
 

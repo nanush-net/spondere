@@ -91,6 +91,10 @@ export interface Archetype {
   // Structural authoring choice: projection input control id -> trigger node id.
   // Absent or null when the archetype binds none.
   controlTriggerBindings?: ControlTriggerBindings | null;
+  // The id of the trigger node the dispatcher invokes to hand the graph its
+  // entry payloads. One node serves dispatch and reply alike. Absent or null
+  // when the archetype declares no entry node.
+  entryNodeId?: string | null;
 }
 
 export interface ControlTriggerBindings {

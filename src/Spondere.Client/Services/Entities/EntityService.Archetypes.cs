@@ -28,6 +28,7 @@ public sealed partial class EntityService // Archetype
     /// <param name="cancellationToken">Cancels the create.</param>
     /// <param name="projections">Projection ids the archetype uses, or null when it declares none.</param>
     /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
+    /// <param name="entryNodeId">The entry node's trigger node id, or null when the archetype declares none.</param>
     /// <returns>The created archetype. Never null.</returns>
     public async Task<Archetype> CreateArchetypeAsync(
         string? name,
@@ -35,7 +36,8 @@ public sealed partial class EntityService // Archetype
         ConfigPageLayout layout,
         CancellationToken cancellationToken,
         IReadOnlyList<string>? projections = null,
-        ControlTriggerBindings? controlTriggerBindings = null)
+        ControlTriggerBindings? controlTriggerBindings = null,
+        string? entryNodeId = null)
     {
         Archetype archetype = new(
             EntityIds.NewId(),
@@ -44,7 +46,8 @@ public sealed partial class EntityService // Archetype
             layout,
             validationHash: graph.GraphHash,
             projections: projections,
-            controlTriggerBindings: controlTriggerBindings);
+            controlTriggerBindings: controlTriggerBindings,
+            entryNodeId: entryNodeId);
 
         archetype = await _archetypes.CreateAsync(archetype, cancellationToken).AsTask();
         OnEntityCreated?.Invoke(archetype);

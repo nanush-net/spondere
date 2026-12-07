@@ -77,6 +77,7 @@ export interface DraftPayloadDto {
   lastValidatedHash: string | null;
   projections: string[] | null;
   controlTriggerBindings: ControlTriggerBindings | null;
+  entryNodeId: string | null;
 }
 
 export interface DraftEntryDto {
