@@ -82,6 +82,10 @@ internal sealed class ToolExecutionService : IToolExecution
 
                     capabilities[capabilityType] = new FileSystemAccess(gateResult.Envelope, _settings.MoveToTrash, _settings.TrashDir);
                 }
+                else if (capabilityType == typeof(IImageOptimizer))
+                {
+                    capabilities[capabilityType] = new ImageOptimizer(_settings);
+                }
             }
         }
 

@@ -9,7 +9,6 @@ using Spondere.Client.FileSystem;
 using Spondere.Abstractions.Gate;
 using Spondere.Client.Gate;
 using Spondere.Client.Hubs;
-using Spondere.Client.Imaging;
 using Spondere.Client.Policy;
 using Spondere.Client.PoolTypes;
 using Spondere.Client.Projections;
@@ -544,6 +543,9 @@ internal static class ClientServiceCollectionExtensions
                 sp.GetRequiredService<ClientSettings>().SearchMatchWindow));
             toolRegistry.Register(new DeleteFileTool());
             toolRegistry.Register(new ReplaceTextTool(sp.GetRequiredService<ClientSettings>().ReplaceTextMaxFileSizeBytes));
+            toolRegistry.Register(new ViewImageTool(sp.GetRequiredService<ClientSettings>().MaxAttachmentFileSizeBytes));
+            toolRegistry.Register(new DotnetBuildTool());
+            toolRegistry.Register(new NpmRunBuildTool());
             return toolRegistry;
         });
     }

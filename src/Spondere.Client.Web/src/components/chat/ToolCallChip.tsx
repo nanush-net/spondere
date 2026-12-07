@@ -1,6 +1,7 @@
 import { CircleCheck, CircleDotDashed, CircleStop, CircleX } from "lucide-react";
 import { CollapsibleChip } from "../ui/CollapsibleChip";
 import { MarkdownContent } from "./MarkdownContent";
+import { ToolCallImageThumb } from "./ToolCallImageThumb";
 import { useResolveContent } from "../../queries/useResolveContent";
 import type { CollectionItem } from "../../types/projections";
 import { readStringField, readContentParts } from "../../types/fieldAccess";
@@ -13,18 +14,22 @@ interface ToolCallChipProps {
 
 // One tool call as a collapsible chip. Collapsed: a status icon plus the
 // humanized tool name. Expanded: the arguments (one bullet per top-level
-// argument, nested values as pretty JSON) and the result rendered as
-// markdown. Arguments and result are read from the request/result content
+// argument, nested values as pretty JSON) and the result - an inline
+// thumbnail for an image result, markdown for a text result, plain
+// otherwise. Arguments and result are read from the request/result content
 // arrays the projection stores - nothing about a specific tool is known here.
 export function ToolCallChip({ item, open, onOpenChange }: ToolCallChipProps) {
   const toolName = readStringField(item, "tool_name") ?? "tool";
   const status = readStringField(item, "status") ?? "Running";
   const outcome = readStringField(item, "outcome") ?? null;
   const requestPart = readContentParts(item, "request_content_infos")[0] ?? null;
-  const resultPart = readContentParts(item, "result_content_infos")[0] ?? null;
+  const resultParts = readContentParts(item, "result_content_infos");
+  const resultPart = resultParts[0] ?? null;
+  const imagePart = resultParts.find((part) => part.mediaType === "Image") ?? null;
+  const textPart = resultPart?.mediaType === "Text" ? resultPart : null;
 
   const { data: requestContent } = useResolveContent(requestPart?.contentRef ?? null, requestPart?.mediaType ?? null);
-  const { data: resultContent } = useResolveContent(resultPart?.contentRef ?? null, resultPart?.mediaType ?? null);
+  const { data: resultContent } = useResolveContent(textPart?.contentRef ?? null, textPart?.mediaType ?? null);
   const requestText = requestContent?.mediaType === "Text" ? requestContent.data : null;
   const resultText = resultContent?.mediaType === "Text" ? resultContent.data : null;
 
@@ -58,7 +63,12 @@ export function ToolCallChip({ item, open, onOpenChange }: ToolCallChipProps) {
         ) : (
           <p className="tool-call-empty">No arguments.</p>
         )}
-        {resultPart != null && resultPart.mediaType !== "Text" && (
+        {imagePart && (
+          <div className="tool-call-result">
+            <ToolCallImageThumb part={imagePart} />
+          </div>
+        )}
+        {!imagePart && resultPart != null && resultPart.mediaType !== "Text" && (
           <div className="tool-call-result">
             <span className="tool-call-empty">
               Binary result ({resultPart.fileFormat ?? resultPart.mediaType.toLowerCase()})

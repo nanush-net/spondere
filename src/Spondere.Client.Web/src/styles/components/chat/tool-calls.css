@@ -105,6 +105,16 @@
   padding-top: 0.5rem;
 }
 
+.tool-call-image {
+  display: block;
+  max-width: 240px;
+  max-height: 180px;
+  object-fit: contain;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  background: var(--color-bg-1);
+}
+
 .tool-call-result-plain {
   margin: 0;
   font-family: var(--font-mono);

@@ -1,6 +1,7 @@
+using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Content;
+using Spondere.Client.Capabilities;
 using Spondere.Client.Configuration;
-using Spondere.Client.Imaging;
 
 namespace Spondere.Client.FileSystem;
 
