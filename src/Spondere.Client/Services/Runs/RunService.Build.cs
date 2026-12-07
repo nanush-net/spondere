@@ -33,8 +33,13 @@ public sealed partial class RunService // Build
             archetype, _nodeRegistry, _graphTypeRegistry, _projectionDefinitionRegistry.GetControlsByProjectionId());
 
         if (hashResult.Graph is null)
+        {
+            string detail = hashResult.Report is { } report && report.Issues.Count > 0
+                ? string.Join("; ", report.Issues.Take(5).Select(issue => $"{issue.Check}: {issue.Problem} ({issue.Resolution})"))
+                : "the graph failed validation after its hash changed";
             return RuntimeProvisionReport.Failed(FailWithLog(
-                LogLevel.Error, $"Graph hash verification failed for archetype {archetype.Id}"));
+                LogLevel.Error, $"Graph hash verification failed for archetype: {archetype.Name} | id: {archetype.Id}: {detail}"));
+        }
 
         IValidatedGraph validatedGraph = hashResult.Graph;
 
@@ -60,6 +65,8 @@ public sealed partial class RunService // Build
 
         try
         {
+            await SeedVariableDefaultsAsync(eventStreamId, validatedGraph, bus, cancellationToken);
+
             BindTriggerNodes(streamRuntime, valuesResult);
         }
         catch

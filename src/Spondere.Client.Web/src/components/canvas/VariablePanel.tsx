@@ -39,7 +39,10 @@ export function variableOptionsFor(
   return {
     declarations: doc.variables.filter((v) => v.typeName === typeName),
     isWriter: writePort != null,
-    createVariable: (name: string) => useEditorStore.getState().addVariable(editorKey, name, typeName),
+    // No default is collected here, so the created variable carries an empty
+    // one and fails the variable-default-required check until the author sets
+    // it on the variable's row in this panel.
+    createVariable: (name: string) => useEditorStore.getState().addVariable(editorKey, name, typeName, ""),
   };
 }
 
@@ -65,6 +68,7 @@ export function VariablePanel({
 }) {
   const [draftName, setDraftName] = useState("");
   const [draftType, setDraftType] = useState("");
+  const [draftDefault, setDraftDefault] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
 
@@ -75,10 +79,24 @@ export function VariablePanel({
 
   const add = () => {
     const name = draftName.trim();
-    if (name.length === 0 || typeInForce.length === 0) return;
+    const defaultValue = draftDefault.trim() || emptyDefaultFor(typeInForce);
+    if (name.length === 0 || typeInForce.length === 0 || defaultValue.length === 0) return;
 
-    useEditorStore.getState().addVariable(editorKey, name, typeInForce);
+    useEditorStore.getState().addVariable(editorKey, name, typeInForce, defaultValue);
     setDraftName("");
+    setDraftDefault(emptyDefaultFor(typeInForce));
+  };
+
+  // Switching the variable's type re-defaults the default so the draft is always
+  // a value of the selected type; a stale default from another type would be
+  // rejected at validation time anyway.
+  const pickType = (typeName: string) => {
+    setDraftType(typeName);
+    setDraftDefault(emptyDefaultFor(typeName));
+  };
+
+  const setRowDefault = (variableId: string, defaultValue: string) => {
+    useEditorStore.getState().setVariableDefault(editorKey, variableId, defaultValue);
   };
 
   const commitRename = (variableId: string) => {
@@ -108,7 +126,7 @@ export function VariablePanel({
             <select
               className="node-inspector__select node-inspector__select--compact"
               value={typeInForce}
-              onChange={(event) => setDraftType(event.target.value)}
+              onChange={(event) => pickType(event.target.value)}
               aria-label="Variable type"
             >
               {variableTypes.map((typeName) => (
@@ -117,6 +135,10 @@ export function VariablePanel({
                 </option>
               ))}
             </select>
+            <label className="variable-row__default">
+              <span className="variable-row__default-label">default:</span>
+              {defaultValueControl(typeInForce, draftDefault, setDraftDefault, "Default value")}
+            </label>
             <Button size="s" variant="ghost" onClick={add}>
               Add
             </Button>
@@ -147,6 +169,16 @@ export function VariablePanel({
               ) : (
                 <span className="variable-row__name">{declaration.name}</span>
               )}
+
+              <label className="variable-row__default">
+                <span className="variable-row__default-label">default:</span>
+                {defaultValueControl(
+                  declaration.typeName,
+                  declaration.defaultValue,
+                  (value) => setRowDefault(declaration.variableId, value),
+                  `Default value of ${declaration.name}`,
+                )}
+              </label>
 
               <div className="variable-row__actions">
                 <Badge tone="detail" tooltip="The graph type this variable holds.">
@@ -180,6 +212,62 @@ export function VariablePanel({
         </ul>
       )}
     </CollapsibleSection>
+  );
+}
+
+// The natural default for a freshly drafted variable of each type: a BoolFlag is
+// false, an IntValue is 0, anything else starts empty for the author to fill in.
+function emptyDefaultFor(typeName: string): string {
+  switch (typeName) {
+    case "BoolFlag":
+      return "false";
+    case "IntValue":
+      return "0";
+    default:
+      return "";
+  }
+}
+
+// The default-value control matching the variable's type: a checkbox for a
+// BoolFlag, a number field for an IntValue, a text field for anything else.
+// The stored value is the type's own serialized text, which is what the seed
+// writes onto the stream and what the typed readers decode.
+function defaultValueControl(
+  typeName: string,
+  value: string,
+  onChange: (value: string) => void,
+  ariaLabel: string,
+) {
+  if (typeName === "BoolFlag") {
+    return (
+      <input
+        type="checkbox"
+        className="variable-row__check"
+        aria-label={ariaLabel}
+        checked={value === "true"}
+        onChange={(event) => onChange(event.target.checked ? "true" : "false")}
+      />
+    );
+  }
+  if (typeName === "IntValue") {
+    return (
+      <input
+        type="number"
+        className="text-input text-input--single variable-row__default-input"
+        aria-label={ariaLabel}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    );
+  }
+  return (
+    <input
+      type="text"
+      className="text-input text-input--single variable-row__default-input"
+      aria-label={ariaLabel}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    />
   );
 }
 

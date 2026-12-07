@@ -368,6 +368,27 @@
   flex: 1;
 }
 
+.variable-row__default {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex: none;
+}
+
+.variable-row__default-label {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-subtle);
+  white-space: nowrap;
+}
+
+.variable-row__default-input {
+  width: 7em;
+}
+
+.variable-row__check {
+  accent-color: var(--color-primary);
+}
+
 /* The name, the type badge, and the actions. The actions use the shared Button
    primitive - this row owns only their arrangement, not their look. */
 .variable-row__actions {

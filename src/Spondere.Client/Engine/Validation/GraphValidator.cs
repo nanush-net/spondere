@@ -121,6 +121,7 @@ internal static class GraphValidator
         issues.AddRange(EntryNodeChecks.CheckEntryNodeExists(entryNodeId, nodeDescriptorsByNodeId, labelsByNodeId));
         issues.AddRange(EntryNodeChecks.CheckEntryNodePayloadType(entryNodeId, nodeDescriptorsByNodeId, labelsByNodeId));
 
+        issues.AddRange(VariableChecks.CheckDeclarationDefaults(variables));
         issues.AddRange(VariableChecks.CheckDeclarationIdsUnique(variables));
         issues.AddRange(VariableChecks.CheckDeclarationNamesUnique(variables));
         issues.AddRange(VariableChecks.CheckReferences(nodes, variables, nodeDescriptorsByNodeId));
@@ -265,6 +266,7 @@ internal static class GraphValidator
             CheckNames.LoopExitCondition             => LoopChecks.CheckLoopExitCondition(nodes, edges),
             CheckNames.LoopExitPairing               => LoopChecks.CheckLoopExitPairing(nodes, LoopBlockStructure.GraphLoopTopologies.ComputeLoopTopologies(nodes, edges)),
             CheckNames.LoopInputStarvation           => LoopChecks.CheckLoopInputStarvation(nodes, edges, nodeDescriptorsByNodeId, LoopBlockStructure.GraphLoopTopologies.ComputeLoopTopologies(nodes, edges)),
+            CheckNames.VariableDefaultRequired       => VariableChecks.CheckDeclarationDefaults(variables),
             CheckNames.VariableIdUnique              => VariableChecks.CheckDeclarationIdsUnique(variables),
             CheckNames.VariableNameUnique            => VariableChecks.CheckDeclarationNamesUnique(variables),
             CheckNames.VariableReference             => VariableChecks.CheckReferences(nodes, variables, nodeDescriptorsByNodeId),

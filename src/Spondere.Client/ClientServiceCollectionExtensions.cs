@@ -449,6 +449,7 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new RequestBuilderNode());
             nodeRegistry.Register(new LoopEntry());
             nodeRegistry.Register(new LoopExit());
+            nodeRegistry.Register(new ConditionNode());
             nodeRegistry.Register(new BoolConstant());
             nodeRegistry.Register(new WriteStringVariable());
             nodeRegistry.Register(new WriteIntVariable());
@@ -637,6 +638,7 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<ProjectionDefinitionRegistry>(),
             sp.GetRequiredService<EventBusRegistry>(),
             sp.GetRequiredService<IEventStreamStore>(),
+            sp.GetRequiredService<IContentStore>(),
             sp.GetRequiredService<NodeRegistry>(),
             sp.GetRequiredService<GraphTypeRegistry>(),
             sp.GetRequiredService<TriggerRouter>(),

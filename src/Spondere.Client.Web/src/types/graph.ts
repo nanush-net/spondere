@@ -13,6 +13,9 @@ export interface VariableDeclaration {
   variableId: string;
   name: string;
   typeName: string; // the graph type the variable holds, e.g. "StringValue"
+  // The text a reader finds before the first write. Serialized in the type's
+  // own encoding ("true"/"false" for BoolFlag, a decimal string for IntValue).
+  defaultValue: string;
 }
 
 export interface GraphNode {

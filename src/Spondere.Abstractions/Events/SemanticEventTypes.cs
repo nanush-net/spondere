@@ -50,6 +50,14 @@ public static class SemanticEventTypes
     /// <summary>Emitted when a tool call completes.</summary>
     public const string ToolCallCompleted = "Spondere.ToolCallCompleted";
 
+    /// <summary>Emitted when a condition node evaluates its flag.</summary>
+    /// <remarks>Carries the flag that was evaluated and whether the activation passed or was blocked.</remarks>
+    public const string ConditionEvaluated = "Spondere.ConditionEvaluated";
+
+    /// <summary>Emitted when a boolean constant emits its flag.</summary>
+    /// <remarks>Carries the flag the constant emitted.</remarks>
+    public const string BoolConstantEmitted = "Spondere.BoolConstantEmitted";
+
     /// <summary>The built-in events' display descriptions, keyed by type name.</summary>
     /// <value>One entry per event this class names. A node's descriptor takes its entry through <see cref="Describe"/>, so an event's name and description have one source. Never null.</value>
     public static IReadOnlyDictionary<string, string> Descriptions { get; } = new Dictionary<string, string>
@@ -65,6 +73,8 @@ public static class SemanticEventTypes
         [VariableRead] = "A named variable was read; carries the write's sequence number and content.",
         [ToolCallRequested] = "A tool call was requested.",
         [ToolCallCompleted] = "A tool call completed.",
+        [ConditionEvaluated] = "A condition node evaluated its flag; the activation passed or was blocked.",
+        [BoolConstantEmitted] = "A boolean constant emitted its flag.",
     };
 
     /// <summary>Builds the descriptor entry for one built-in event.</summary>

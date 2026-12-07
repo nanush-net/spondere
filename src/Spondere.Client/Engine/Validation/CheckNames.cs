@@ -59,6 +59,9 @@ internal static class CheckNames
     /// <summary>Checks that every input port of every node inside a loop block is fed only by sources that re-fire.</summary>
     public const string LoopInputStarvation = "loop-input-starvation";
 
+    /// <summary>Checks that every variable declares a default value.</summary>
+    public const string VariableDefaultRequired = "variable-default-required";
+
     /// <summary>Checks that every variable id is declared once.</summary>
     public const string VariableIdUnique = "variable-id-unique";
 

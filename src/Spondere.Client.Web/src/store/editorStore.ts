@@ -140,11 +140,15 @@ interface EditorState {
 
   // Declare a variable on the graph and return its minted id. The id is the
   // reference a variable node carries, so it is minted once and never changes.
-  addVariable: (editorKey: string, name: string, typeName: string) => string;
+  addVariable: (editorKey: string, name: string, typeName: string, defaultValue: string) => string;
 
   // Rename a declared variable. The label lives on the declaration alone, so this
   // is one write - every node references the id and needs no update.
   renameVariable: (editorKey: string, variableId: string, name: string) => void;
+
+  // Set a declared variable's default value. The default seeds the stream at
+  // first runtime build, so a read before the first write finds a value.
+  setVariableDefault: (editorKey: string, variableId: string, defaultValue: string) => void;
 
   // Delete a declared variable. References to it are left in place so validation
   // reports them; a silent repair would hide the author's deletion from them.
@@ -459,16 +463,29 @@ export const useEditorStore = create<EditorState>()((set) => ({
       return { ...doc, entryNodeId };
     }),
 
-  // Variables are part of the graph hash, so these three clear the validated
+  // Variables are part of the graph hash, so these four clear the validated
   // badge - unlike position, display name, and config.
-  addVariable: (editorKey, name, typeName) => {
+  addVariable: (editorKey, name, typeName, defaultValue) => {
     const variableId = generateNodeId();
     updateDoc(set, editorKey, (doc) => ({
       ...doc,
-      variables: [...doc.variables, { variableId, name, typeName }],
+      variables: [...doc.variables, { variableId, name, typeName, defaultValue }],
     }));
     return variableId;
   },
+
+  setVariableDefault: (editorKey, variableId, defaultValue) =>
+    updateDoc(set, editorKey, (doc) => {
+      const existing = doc.variables.find((v) => v.variableId === variableId);
+      if (!existing || existing.defaultValue === defaultValue) return doc;
+
+      return {
+        ...doc,
+        variables: doc.variables.map((v) =>
+          v.variableId === variableId ? { ...v, defaultValue } : v,
+        ),
+      };
+    }),
 
   renameVariable: (editorKey, variableId, name) =>
     updateDoc(set, editorKey, (doc) => {

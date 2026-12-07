@@ -92,7 +92,7 @@ function VariableSelect({ options, reference, onChange }: MemberProps) {
     !options.declarations.some((v) => v.variableId === reference.variableId);
 
   const listed: VariableDeclaration[] = stale
-    ? [{ variableId: reference.variableId, name: reference.name, typeName: "" }, ...options.declarations]
+    ? [{ variableId: reference.variableId, name: reference.name, typeName: "", defaultValue: "" }, ...options.declarations]
     : options.declarations;
 
   const select = (variableId: string) => {

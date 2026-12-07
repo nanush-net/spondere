@@ -81,7 +81,7 @@ internal static class GraphHash
                 .OrderBy(x => x.NodeType),
             variables = (variables ?? [])
                 .OrderBy(variable => variable.VariableId)
-                .Select(variable => new { variable.VariableId, variable.Name, variable.TypeName }),
+                .Select(variable => new { variable.VariableId, variable.Name, variable.TypeName, variable.DefaultValue }),
             projections = (projections ?? [])
                 .OrderBy(projectionId => projectionId),
             controlTriggerBindings = (controlTriggerBindings?.Bindings ?? [])

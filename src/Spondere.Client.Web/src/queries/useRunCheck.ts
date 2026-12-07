@@ -17,7 +17,8 @@ export type CheckName =
   | "control-binding-control-id-unique"
   | "control-binding-node-exists"
   | "control-binding-payload-type"
-  | "control-binding-node-unique";
+  | "control-binding-node-unique"
+  | "variable-default-required";
 
 // The checks a binding edit fires. The binding checks are set-level, so one
 // control edit can change the answer for another; all four run together.

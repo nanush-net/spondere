@@ -11,6 +11,33 @@ namespace Spondere.Client.Engine.Validation;
 /// </remarks>
 internal static class VariableChecks
 {
+    /// <summary>Checks that every variable declares a non-empty default value.</summary>
+    /// <remarks>
+    /// The default seeds the stream at first runtime build, so a read before the first write finds a value.
+    /// An empty default means the seed cannot be written, and the first read fails the same way it does without one.
+    /// </remarks>
+    /// <param name="variables">The variables the graph declares.</param>
+    /// <returns>One issue per variable with an empty default, or an empty list when every variable has one.</returns>
+    internal static IReadOnlyList<ValidationIssue> CheckDeclarationDefaults(
+        IReadOnlyList<VariableDeclaration> variables)
+    {
+        List<ValidationIssue> issues = [];
+
+        foreach (VariableDeclaration variable in variables)
+        {
+            if (!string.IsNullOrEmpty(variable.DefaultValue))
+                continue;
+
+            issues.Add(new ValidationIssue(
+                CheckNames.VariableDefaultRequired,
+                variable.VariableId,
+                $"variable '{variable.Name}' has no default value; the default seeds the stream so a read before the first write finds a value",
+                "Set a default value on the variable in the graph inspector."));
+        }
+
+        return issues;
+    }
+
     /// <summary>Checks that every variable id is declared once.</summary>
     /// <remarks>
     /// Ids are minted by the editor, so a duplicate id means two declarations claim one identity and a reference

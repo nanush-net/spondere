@@ -5,6 +5,7 @@ using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Projections;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Client.Engine.Validation;
 using Spondere.Client.Projections;
 using Spondere.Client.Services;
@@ -210,7 +211,7 @@ public sealed class EditorHub : Hub
             field.Name,
             field.TypeName,
             typeDefinition,
-            field.Default is null ? null : JsonSerializer.SerializeToElement(field.Default));
+            field.Default is null ? null : JsonSerializer.SerializeToElement(field.Default, SpondereJson.Options));
     }
 
     /// <summary>Maps a node type's declared defaults onto the wire.</summary>
@@ -219,7 +220,7 @@ public sealed class EditorHub : Hub
             ? new Dictionary<string, JsonElement>()
             : defaults.Values.ToDictionary(
                 kvp => kvp.Key,
-                kvp => JsonSerializer.SerializeToElement(kvp.Value));
+                kvp => JsonSerializer.SerializeToElement(kvp.Value, SpondereJson.Options));
 
     /// <summary>Maps a port descriptor onto its wire type.</summary>
     private PortDescriptorDto ToPortDto(PortDescriptor p)

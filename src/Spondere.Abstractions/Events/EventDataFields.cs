@@ -62,9 +62,17 @@ public static class EventDataFields
     /// <summary>The tool name field on a tool call event's payload.</summary>
     public const string ToolName = "tool_name";
 
-    /// <summary>The outcome field on a tool call completed event's payload.</summary>
-    /// <remarks>Carries the ToolCallOutcome enum name as a string (Succeeded, Failed, EndRun).</remarks>
+    /// <summary>The outcome field on events that report the result of a decision.</summary>
+    /// <remarks>On a tool call completed event, carries the ToolCallOutcome enum name as a string (Succeeded, Failed, EndRun). On a condition event, carries <c>passed</c> or <c>blocked</c>.</remarks>
     public const string Outcome = "outcome";
+
+    /// <summary>The condition flag field on a condition event's payload.</summary>
+    /// <remarks>Carries the boolean the condition node evaluated.</remarks>
+    public const string Condition = "condition";
+
+    /// <summary>The flag field on a constant event's payload.</summary>
+    /// <remarks>Carries the boolean a constant node emitted.</remarks>
+    public const string Value = "value";
 
     /// <summary>The restriction field on a tool policy changed event's payload.</summary>
     /// <remarks>Carries the restriction to apply, or null to remove the stream's narrowing for the tool.</remarks>

@@ -217,7 +217,8 @@ Category Spondere.
 
 Emits a fixed boolean flag on activation. A constant true feeds a loop
 exit's condition for a counted loop; a constant of either value forces a
-branch one way.
+branch one way. Emits `Spondere.BoolConstantEmitted` with `value` on every
+emission.
 
 | Ports | Direction | Type | Required |
 | --- | --- | --- | --- |
@@ -228,4 +229,4 @@ Value fields:
 
 | Field | Type | Default |
 | --- | --- | --- |
-| `value` | BoolFlag | `{"Value": true}` |
+| `value` | BoolFlag | `{"value": true}` |

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Spondere.Abstractions.Infrastructure;
 using Spondere.Client.Events;
 using Spondere.Client.Projections;
+using Spondere.Core.Content;
 using Spondere.Core.Events;
 using Spondere.Client.Services.Config;
 using Spondere.Client.Services.Entities;
@@ -32,6 +33,7 @@ public sealed partial class RunService
     private readonly ProjectionDefinitionRegistry _projectionDefinitionRegistry;
     private readonly EventBusRegistry _busRegistry;
     private readonly IEventStreamStore _eventStreamStore;
+    private readonly IContentStore _contentStore;
     private readonly NodeRegistry _nodeRegistry;
     private readonly GraphTypeRegistry _graphTypeRegistry;
     private readonly TriggerRouter _triggerRouter;
@@ -58,6 +60,7 @@ public sealed partial class RunService
         ProjectionDefinitionRegistry projectionDefinitionRegistry,
         EventBusRegistry busRegistry,
         IEventStreamStore eventStreamStore,
+        IContentStore contentStore,
         NodeRegistry nodeRegistry,
         GraphTypeRegistry graphTypeRegistry,
         TriggerRouter triggerRouter,
@@ -70,6 +73,7 @@ public sealed partial class RunService
         _projectionDefinitionRegistry = projectionDefinitionRegistry;
         _busRegistry = busRegistry;
         _eventStreamStore = eventStreamStore;
+        _contentStore = contentStore;
         _nodeRegistry = nodeRegistry;
         _graphTypeRegistry = graphTypeRegistry;
         _triggerRouter = triggerRouter;
