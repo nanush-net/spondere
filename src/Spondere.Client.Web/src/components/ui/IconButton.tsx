@@ -12,6 +12,9 @@ interface IconButtonProps {
   tooltipSide?: "top" | "right" | "bottom" | "left";
   framed?: boolean; // 1px hairline border
   active?: boolean; // toggle state; omit for a plain action
+  // Colours the glyph for actions whose weight the default subtle glyph does
+  // not carry. Omit for the default.
+  tone?: "danger" | "success";
   disabled?: boolean;
   size?: number; // box size, px
   iconSize?: number; // glyph size, px
@@ -30,6 +33,7 @@ export function IconButton({
   tooltipSide = "top",
   framed = false,
   active,
+  tone,
   disabled = false,
   size = 24,
   iconSize = 14,
@@ -48,6 +52,7 @@ export function IconButton({
           "icon-button",
           framed && "icon-button--framed",
           active && "icon-button--active",
+          tone && `icon-button--tone-${tone}`,
           className,
         )}
         style={{ "--icon-button-size": `${size}px` } as CSSProperties}

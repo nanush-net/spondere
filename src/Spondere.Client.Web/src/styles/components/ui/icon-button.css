@@ -32,6 +32,25 @@
   border-color: var(--color-info);
 }
 
+/* Tones: the glyph carries the accent; the hover wash matches it. */
+.icon-button--tone-success {
+  color: var(--color-success);
+}
+
+.icon-button--tone-success:hover:not(:disabled) {
+  color: var(--color-success);
+  background: var(--color-primary-wash);
+}
+
+.icon-button--tone-danger {
+  color: var(--color-danger);
+}
+
+.icon-button--tone-danger:hover:not(:disabled) {
+  color: var(--color-danger);
+  background: var(--color-danger-wash);
+}
+
 /* Active (toggles only): the info wash. An unframed toggle carries the wash
    alone - it has no frame to light, and an accent on one edge reads as a
    different control rather than as this one switched on. */

@@ -396,6 +396,7 @@ export function ChatInput({ streamId, controlId, runStatus, onSend, streamTotals
           tooltipSide="top"
           size={36}
           iconSize={20}
+          tone="success"
         />
         <IconButton
           icon={Square}
@@ -405,6 +406,7 @@ export function ChatInput({ streamId, controlId, runStatus, onSend, streamTotals
           tooltipSide="top"
           size={36}
           iconSize={14}
+          tone="danger"
         />
         {streamTotals && (
           <Tooltip

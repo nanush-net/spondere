@@ -82,19 +82,21 @@ internal sealed class InstanceOrchestrator : IInstanceOrchestrator
         if (managerStream is null)
             return DispatchFailure($"Manager stream '{managerStreamId}' not found.");
 
-        TargetResolution target = await ResolveTargetAsync(managerStream, request, cancellationToken);
+        Instance? managerInstance = await _entityService.GetInstanceAsync(managerStream.InstanceRef, cancellationToken);
+        if (managerInstance is null)
+            return DispatchFailure($"Manager stream '{managerStream.Id}' has no resolvable instance.");
+
+
+        TargetResolution target = await ResolveTargetAsync(managerInstance, managerStream, request, cancellationToken);
         if (target.Stream is null)
             return DispatchFailure(target.Error!);
+
 
         EventStream workerStream = target.Stream;
 
         Archetype? workerArchetype = await ResolveArchetypeAsync(workerStream.Id, cancellationToken);
         if (workerArchetype?.EntryNodeId is not { } entryNodeId)
             return DispatchFailure($"The archetype behind stream '{workerStream.Id}' declares no entry node; it cannot receive a dispatch.");
-
-        Instance? managerInstance = await _entityService.GetInstanceAsync(managerStream.InstanceRef, cancellationToken);
-        if (managerInstance is null)
-            return DispatchFailure($"Manager stream '{managerStream.Id}' has no resolvable instance; the dispatch cannot be stamped.");
 
         Instance? workerInstance = await _entityService.GetInstanceAsync(workerStream.InstanceRef, cancellationToken);
         if (workerInstance is null)
@@ -179,7 +181,7 @@ internal sealed class InstanceOrchestrator : IInstanceOrchestrator
     /// applied, repeated only because the gate does not return which stream it resolved.
     /// An instance target creates a stream named "Task from {manager stream name}" on the manager stream's project.
     /// </remarks>
-    private async Task<TargetResolution> ResolveTargetAsync(EventStream managerStream, DispatchRequest request, CancellationToken cancellationToken)
+    private async Task<TargetResolution> ResolveTargetAsync(Instance managerInstance, EventStream managerStream, DispatchRequest request, CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(request.TargetInstanceId))
         {
@@ -188,7 +190,7 @@ internal sealed class InstanceOrchestrator : IInstanceOrchestrator
                 return TargetResolution.Fail($"Instance '{request.TargetInstanceId}' not found.");
 
             EventStream created = await _entityService.CreateEventStreamAsync(
-                $"Task from {managerStream.Name}",
+                $"Task from {managerInstance.Name} : {managerStream.Name}",
                 instance.Id,
                 managerStream.ProjectRef,
                 cancellationToken);
@@ -199,10 +201,6 @@ internal sealed class InstanceOrchestrator : IInstanceOrchestrator
         EventStream? exact = await _entityService.GetEventStreamAsync(target, cancellationToken);
         if (exact is not null)
             return TargetResolution.Ok(exact);
-
-        Instance? managerInstance = await _entityService.GetInstanceAsync(managerStream.InstanceRef, cancellationToken);
-        if (managerInstance is null)
-            return TargetResolution.Fail($"Instance '{managerStream.InstanceRef}' not found.");
 
         IReadOnlyList<DispatchRule> grants = await _dispatchPolicyStore.ReadAsync(managerInstance.Id, cancellationToken);
         foreach (DispatchRule grant in grants)
