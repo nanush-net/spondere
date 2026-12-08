@@ -78,6 +78,7 @@ public sealed partial class RunService // Build
         }
 
         _logger.LogInformation("Runtime started for stream {EventStreamId}", eventStreamId);
+        ClearStaleRuntime(eventStreamId);
         RuntimeStateChanged?.Invoke(eventStreamId, true);
 
         return RuntimeProvisionReport.Exists;

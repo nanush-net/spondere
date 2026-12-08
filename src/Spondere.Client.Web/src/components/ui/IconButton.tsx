@@ -14,7 +14,7 @@ interface IconButtonProps {
   active?: boolean; // toggle state; omit for a plain action
   // Colours the glyph for actions whose weight the default subtle glyph does
   // not carry. Omit for the default.
-  tone?: "danger" | "success";
+  tone?: "danger" | "success" | "warning";
   disabled?: boolean;
   size?: number; // box size, px
   iconSize?: number; // glyph size, px

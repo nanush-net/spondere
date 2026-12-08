@@ -14,6 +14,13 @@ public sealed class InputPort<T> where T : Types.IGraphType
     public string Name { get; }
 
     /// <summary>Whether the node requires a value on the port.</summary>
+    /// <remarks>
+    /// A required port with no delivered value and no default fails the read. A non-required port with no
+    /// delivered value, no pinned graph value, and no profile value delivers nothing, and the node receives it
+    /// as absent. A node with a non-required port must therefore either declare a default for the port (see
+    /// <see cref="Nodes.NodeDefaults"/>; the reader falls back to it) or handle absence explicitly - a named failure
+    /// or a documented fallback. Dereferencing an absent value is a defect, not an optional-port semantic.
+    /// </remarks>
     /// <value>Set at construction, default true. Enforced when the node reads its inputs: a required port with no value and no default fails the read.</value>
     public bool Required { get; }
 
@@ -31,7 +38,7 @@ public sealed class InputPort<T> where T : Types.IGraphType
 
     /// <summary>Creates an input port handle.</summary>
     /// <param name="name">Port name. Matches the target port name used by graph edges.</param>
-    /// <param name="required">Whether the node requires a value on the port. Default true.</param>
+    /// <param name="required">Whether the node requires a value on the port. Default true. If you set this to false, the connection is optional, and if you don't specify a default value, make sure the node can handle null value</param>
     /// <param name="convergence">Convergence semantics for multiple connected sources. Default <see cref="ConvergenceSemantics.And"/>.</param>
     /// <param name="persistAcrossRuns">Whether the port's buffered value survives a completed run. Default false.</param>
     /// <param name="tooltip">What the port carries, as the canvas shows it on hover. Default empty.</param>

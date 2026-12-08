@@ -111,6 +111,11 @@ export interface PortView {
   canToggle: boolean;
   value: unknown;
   showValue: boolean;
+  // Nothing pinned on the node (and no value arriving by edge). The node's
+  // declared default, when one exists, is what actually applies.
+  unset: boolean;
+  // The node declares a default for this port, so an unset port still delivers a value.
+  hasDefault: boolean;
 }
 
 // The value kind from the type's two booleans. Null when neither is set, and
@@ -186,6 +191,11 @@ export function derivePortView(
     hasValue,
   });
   const valueKind = valueKindOf(typeDefinition);
+  const hasDefault =
+    Object.prototype.hasOwnProperty.call(defaults, port.name) && defaults[port.name] !== undefined;
+  const showValue = typeDefinition != null && valueKind != null && !connected && !isPoolOnly(typeDefinition);
+  // Nothing pinned on the node; only meaningful when the author could pin one.
+  const unset = showValue && !hasValue;
 
   return {
     port,
@@ -206,14 +216,16 @@ export function derivePortView(
     // unregistered type has no widget to render, and a pool-only input is not a
     // graph value at all - its reference is completed by pool validation, so it
     // belongs to the instance profile and the config page.
-    showValue: typeDefinition != null && valueKind != null && !connected && !isPoolOnly(typeDefinition),
+    showValue,
+    unset,
+    hasDefault,
   };
 }
 
 // The badge cluster: value kind, connected, convergence - each optional except
 // convergence. Uses the shared Badge primitive.
 function PortBadges({ view }: { view: PortView }) {
-  const { port, valueKind, kindMeaning, connected } = view;
+  const { port, valueKind, kindMeaning, connected, unset, hasDefault } = view;
   return (
     <div className="node-inspector__badges">
       {valueKind && (
@@ -227,6 +239,23 @@ function PortBadges({ view }: { view: PortView }) {
           tooltip="Wired on the canvas - the value comes from the connected output."
         >
           connected
+        </Badge>
+      )}
+      {unset && (
+        <Badge
+          tone={hasDefault ? "detail" : "warning"}
+          tooltip={
+            hasDefault
+              ? "No value pinned on the node; the node's declared default applies until a value is wired or pinned."
+              : "Nothing wired or pinned here, and the node declares no default: the node receives no value unless a profile supplies one through a surfaced input."
+          }
+        >
+          unset
+        </Badge>
+      )}
+      {unset && !hasDefault && (
+        <Badge tone="detail" tooltip="The node declares no default for this input.">
+          no default
         </Badge>
       )}
       <Badge tone="detail" tooltip={CONVERGENCE_MEANING[port.convergence] ?? port.convergence}>

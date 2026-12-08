@@ -8,6 +8,7 @@ import { EditableName } from '../ui/EditableName';
 import { Badge, type BadgeTone } from '../ui/Badge';
 import { ConfigIssueBadge } from '../ui/ConfigIssueBadge';
 import { RuntimeToggleButton } from '../ui/RuntimeToggleButton';
+import { StaleRuntimeBadge } from './StaleRuntimeBadge';
 
 interface ViewportHeaderProps {
   stream: EventStream;
@@ -58,6 +59,7 @@ export function ViewportHeader({ stream, runStatus }: ViewportHeaderProps) {
       </div>
       <span className="viewport-header-divider" />
       <ConfigIssueBadge issues={configIssues ?? []} />
+      <StaleRuntimeBadge streamId={stream.id} />
       <RuntimeToggleButton streamId={stream.id} />
       <Badge tone={held ? 'danger' : statusTone(runStatus)} shape="pill">
         {held ? 'Held' : runStatus ?? 'Idle'}

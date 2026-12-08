@@ -11,6 +11,8 @@ import { createHub } from "./createHub";
 //     merge the status into the global status map
 //   "RuntimeStateChanged" (streamId, exists) ->
 //     add or drop the stream in the global runtime set
+//   "RuntimeStaleChanged" (streamId, stale) ->
+//     add or drop the stream in the global stale-runtime set
 export function createRunConnection(queryClient: QueryClient): HubConnection {
   const connection = createHub("/hubs/run", queryClient);
 
@@ -31,6 +33,18 @@ export function createRunConnection(queryClient: QueryClient): HubConnection {
     queryClient.setQueryData<string[]>(queryKeys.runtimeStreams(), (old) => {
       const current = old ?? [];
       if (exists) {
+        return current.includes(streamId) ? current : [...current, streamId];
+      }
+      return current.filter((id) => id !== streamId);
+    });
+  });
+
+  // Runtime staleness: the archetype the runtime was built from changed. A
+  // stale stream leaves the set when its runtime is rebuilt or released.
+  connection.on("RuntimeStaleChanged", (streamId: string, stale: boolean) => {
+    queryClient.setQueryData<string[]>(queryKeys.runtimeStaleStreams(), (old) => {
+      const current = old ?? [];
+      if (stale) {
         return current.includes(streamId) ? current : [...current, streamId];
       }
       return current.filter((id) => id !== streamId);

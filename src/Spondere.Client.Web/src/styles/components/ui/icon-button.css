@@ -51,6 +51,15 @@
   background: var(--color-danger-wash);
 }
 
+.icon-button--tone-warning {
+  color: var(--color-warning);
+}
+
+.icon-button--tone-warning:hover:not(:disabled) {
+  color: var(--color-warning);
+  background: var(--color-warning-wash);
+}
+
 /* Active (toggles only): the info wash. An unframed toggle carries the wash
    alone - it has no frame to light, and an accent on one edge reads as a
    different control rather than as this one switched on. */

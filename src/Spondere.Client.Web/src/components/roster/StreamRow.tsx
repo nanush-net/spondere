@@ -3,6 +3,7 @@ import { IconButton } from '../ui/IconButton';
 import { Badge } from '../ui/Badge';
 import { Modal } from '../ui/Modal';
 import { RuntimeToggleButton } from '../ui/RuntimeToggleButton';
+import { StaleRuntimeBadge } from '../viewport/StaleRuntimeBadge';
 import type { EventStream } from '../../types/entities';
 import { useHubs } from '../../connection/HubContext';
 import { useStreamStatus, isActiveStatus, isHeldStatus } from '../../queries/useStreamStatus';
@@ -48,6 +49,7 @@ export function StreamRow({ stream, onOpen }: StreamRowProps) {
         </Badge>
       </div>
       <div className="stream-row-actions">
+        <StaleRuntimeBadge streamId={stream.id} iconOnly />
         <RuntimeToggleButton streamId={stream.id} />
         <IconButton icon={Trash2} tooltip="Archive stream" size={20} iconSize={12} onClick={() => setConfirmArchive(true)} />
       </div>

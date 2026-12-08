@@ -26,6 +26,7 @@ internal sealed class RunNotifier
     {
         _runService.RunStateChanged += OnRunStateChanged;
         _runService.RuntimeStateChanged += OnRuntimeStateChanged;
+        _runService.RuntimeStaleChanged += OnRuntimeStaleChanged;
         _logger.LogInformation("Run notifier started");
     }
 
@@ -47,5 +48,15 @@ internal sealed class RunNotifier
             .SendAsync("RuntimeStateChanged", streamId, exists, CancellationToken.None);
 
         _logger.LogDebug("Pushed runtime state {Exists} for {StreamId}", exists, streamId);
+    }
+
+    /// <summary>Broadcasts a runtime staleness change to every browser.</summary>
+    private void OnRuntimeStaleChanged(string streamId, bool stale)
+    {
+        _ = _hubContext.Clients
+            .All
+            .SendAsync("RuntimeStaleChanged", streamId, stale, CancellationToken.None);
+
+        _logger.LogDebug("Pushed runtime staleness {Stale} for {StreamId}", stale, streamId);
     }
 }

@@ -1,6 +1,6 @@
 import { useConnectionState } from '../../queries/useConnectionState';
 import { useStreamStatuses, isActiveStatus } from '../../queries/useStreamStatus';
-import { useRuntimeStreams } from '../../queries/useRuntimeStreams';
+import { useRuntimeStreams, useStaleStreams } from '../../queries/useRuntimeStreams';
 import { Badge, type BadgeTone } from '../ui/Badge';
 import type { ConnectionState } from '../../types/connection';
 
@@ -17,9 +17,10 @@ import type { ConnectionState } from '../../types/connection';
 export function StatusBar({ appVersion }: { appVersion: string }) {
   const connection = useConnectionState();
   const statuses = useStreamStatuses();
-  // The always-mounted owner of the runtime snapshot, so every row's indicator
-  // reads a cache the status bar keeps filled.
+  // The always-mounted owner of the runtime snapshot and the stale-runtime
+  // snapshot, so every row's indicator reads a cache the status bar keeps filled.
   useRuntimeStreams();
+  useStaleStreams();
 
   const runningCount = Object.values(statuses).filter(isActiveStatus).length;
   const engineRunning = runningCount > 0;

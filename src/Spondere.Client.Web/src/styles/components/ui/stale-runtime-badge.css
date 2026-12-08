@@ -1,0 +1,11 @@
+/* The stale-runtime badge wraps the shared icon button, so only the error
+   anchor lives here. The glyph itself uses IconButton's warning tone. The
+   wrapper (not the button) is the row's direct child, so the roster's
+   hover-reveal rule for icon buttons does not apply: the warning stays
+   visible at rest, like the runtime toggle. */
+
+.stale-runtime-badge-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}

@@ -146,5 +146,6 @@ public sealed partial class RunService // Lifecycle
         streamRuntime.Runtime.Dispose();
 
         _runtimes.Remove(eventStreamId, out _);
+        ClearStaleRuntime(eventStreamId);
     }
 }

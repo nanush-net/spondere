@@ -20,6 +20,7 @@
 @import './components/ui/pane-header.css';
 @import './components/ui/icon-button.css';
 @import './components/ui/runtime-toggle.css';
+@import './components/ui/stale-runtime-badge.css';
 @import './components/ui/button.css';
 @import './components/ui/config-issue-badge.css';
 @import './components/ui/inputs.css';

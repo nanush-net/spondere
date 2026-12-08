@@ -29,3 +29,29 @@ export function useHasRuntime(streamId: string): boolean {
 
   return (data ?? []).includes(streamId);
 }
+
+// Global stale-runtime set. Mirrors useRuntimeStreams: the status bar (always
+// mounted) owns the fetch of the snapshot on connect - RunHub.GetStaleStreams -
+// and the RuntimeStaleChanged push folds new staleness transitions in.
+// Global scope, same as the runtime set.
+export function useStaleStreams(): ReadonlySet<string> {
+  const { run } = useHubs();
+
+  const { data } = useQuery<string[]>({
+    queryKey: queryKeys.runtimeStaleStreams(),
+    queryFn: () => run.invoke("GetStaleStreams"),
+  });
+
+  return new Set(data ?? []);
+}
+
+// Read-only selector for one stream. Owns no subscription - the status bar
+// owner (useStaleStreams) fills the cache; header reads it.
+export function useStaleRuntime(streamId: string): boolean {
+  const { data } = useQuery<string[]>({
+    queryKey: queryKeys.runtimeStaleStreams(),
+    enabled: false,
+  });
+
+  return (data ?? []).includes(streamId);
+}

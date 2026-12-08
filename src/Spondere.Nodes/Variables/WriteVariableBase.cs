@@ -8,7 +8,9 @@ namespace Spondere.Nodes.Variables;
 
 /// <summary>Writes a named, typed value to the Event Stream and continues the chain.</summary>
 /// <remarks>
-/// The value input gates the node: it fires on value arrival alone, with no activation input. The node emits the
+/// The node fires when its inputs have arrived: with an activation wired, both the activation and the value
+/// must arrive; with no activation wired, the value's arrival fires the node. When no value is wired, pinned,
+/// or resolved from the profile, the subclass's declared default applies. The node emits the
 /// value as a content-bearing <see cref="SemanticEventTypes.VariableWritten"/> event and passes one activation on
 /// to the chain.
 /// Variables are scoped per stream and resolve last-write-wins: the latest write of a name is the value, so a
@@ -17,8 +19,12 @@ namespace Spondere.Nodes.Variables;
 /// </remarks>
 public abstract class WriteVariableBase : INode
 {
+    /// <summary>The input port that activates the node.</summary>
+    public static readonly InputPort<ActivationSignal> Activation = new("activation",
+        tooltip: "The activation that makes the node write the variable");
+
     /// <summary>The output port that continues the chain.</summary>
-    public static readonly OutputPort<ActivationSignal> Activation = new("activation",
+    public static readonly OutputPort<ActivationSignal> ActivationOut = new("activation",
         tooltip: "The activation that continues the chain once the variable is written");
 
     /// <summary>The value field carrying the variable's name.</summary>
@@ -30,8 +36,9 @@ public abstract class WriteVariableBase : INode
     public abstract NodeDescriptor Descriptor { get; }
 
     /// <summary>The node author's default values for free-form inputs.</summary>
-    /// <value>Always null. The node's name arrives on its value field.</value>
-    public NodeDefaults? Defaults => null;
+    /// <remarks>The base declares none; each subclass declares the default for its value port, so an unwired, unpinned, unsurfaced value port still delivers a value.</remarks>
+    /// <value>Null in the base. Each write node declares a default for its value port.</value>
+    public virtual NodeDefaults? Defaults => null;
 
     /// <summary>Emits the value as a variable-written event and continues the chain.</summary>
     /// <remarks>
@@ -39,9 +46,9 @@ public abstract class WriteVariableBase : INode
     /// that reference. The node emits no other event; the engine's wrapper emits the node's start and
     /// completion events.
     /// </remarks>
-    /// <param name="context">The node's execution context. Carries the value on its input port and the name on its value field.</param>
+    /// <param name="context">The node's execution context. Carries the activation on its activation port, the value on its value port, and the name on its value field.</param>
     /// <param name="cancellationToken">Cancels the run. Signalled when the run is stopped.</param>
-    /// <returns>A completed result carrying one activation on <see cref="Activation"/>, or a failed result when the variable name is empty or the value cannot be read or serialized.</returns>
+    /// <returns>A completed result carrying one activation on <see cref="ActivationOut"/>, or a failed result when the variable name is empty or the value cannot be read or serialized.</returns>
     /// <exception cref="OperationCanceledException">The run is cancelled before the event is appended.</exception>
     public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
@@ -66,7 +73,7 @@ public abstract class WriteVariableBase : INode
             [entry],
             cancellationToken);
 
-        return NodeResult.SetOutputPort(Activation, new ActivationSignal()).Complete();
+        return NodeResult.SetOutputPort(ActivationOut, new ActivationSignal()).Complete();
     }
 
     /// <summary>Serializes the value the node received on its typed port to text.</summary>

@@ -24,6 +24,10 @@ public sealed class RunHub : Hub
     public Task<IReadOnlyList<string>> GetRuntimeStreams()
         => Task.FromResult(_runService.GetRuntimeStreamIds());
 
+    /// <summary>Gets the streams whose runtime was built from an archetype that changed since.</summary>
+    public Task<IReadOnlyList<string>> GetStaleStreams()
+        => Task.FromResult(_runService.GetStaleStreamIds());
+
     /// <summary>Creates a stream's runtime.</summary>
     public Task<RuntimeProvisionReport> CreateRuntime(string streamId)
         => _runService.CreateRuntimeAsync(streamId, Context.ConnectionAborted);

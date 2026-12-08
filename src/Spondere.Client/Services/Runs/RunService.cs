@@ -83,6 +83,7 @@ public sealed partial class RunService
         _logger = logger;
 
         _entityService.OnEventStreamDeleted += OnEventStreamDeleted;
+        _entityService.OnArchetypeUpdated += OnArchetypeUpdated;
     }
 
     /// <summary>A stream's runtime, the archetype it was built from, and its subscriptions.</summary>

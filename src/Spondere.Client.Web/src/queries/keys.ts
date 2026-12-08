@@ -6,6 +6,9 @@ export const queryKeys = {
   // Pending gate holds, keyed by stream id. Fed by the gate hub's push handlers.
   gateHolds: () => ["gateHolds"] as const,
   runtimeStreams: () => ["runtimeStreams"] as const,
+  // Streams whose runtime was built from an archetype that changed since. Fed
+  // by the RunHub RuntimeStaleChanged push, seeded by GetStaleStreams.
+  runtimeStaleStreams: () => ["runtimeStaleStreams"] as const,
   connection: () => ["connection"] as const,
   stream: (streamId: string) => ["stream", streamId] as const,
   // Projections are keyed per projection, not per stream: one stream runs
