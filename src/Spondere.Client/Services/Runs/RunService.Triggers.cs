@@ -108,10 +108,14 @@ public sealed partial class RunService // Triggers
     /// trigger router: the control owns it, and a second route would fire the same node from two places.
     /// A trigger node with neither binding is left unbound: nothing fires it, and the graph cannot be invoked
     /// through that node.
+    /// Nodes typed <see cref="PreRunCompletedTriggerNode"/> or <see cref="PreRunAbortedTriggerNode"/> are skipped by
+    /// the binding loop and collected instead: they are auto-bound to their system event by type, not to a
+    /// trigger definition.
     /// </remarks>
     /// <param name="streamRuntime">The stream's runtime record: the stream id, the runtime that owns the graph's nodes, and the archetype whose graph is bound.</param>
     /// <param name="streamConfigValuesResult">The stream's resolved config values, and the ids of the nodes a projection input control fires.</param>
-    private void BindTriggerNodes(
+    /// <returns>The ids of the pre-terminal trigger nodes, split by the terminal kind they fire before. Empty sets when the graph has none.</returns>
+    private (IReadOnlySet<string> Completed, IReadOnlySet<string> Aborted) BindTriggerNodes(
         StreamRuntime streamRuntime,
         StreamConfigValuesResult streamConfigValuesResult)
     {
@@ -120,12 +124,26 @@ public sealed partial class RunService // Triggers
         ArchetypeGraph graph = streamRuntime.Archetype.Graph;
         ConfigValues configValues = streamConfigValuesResult.ConfigValues!;
         IReadOnlySet<string> controlBoundNodeIds = streamConfigValuesResult.ControlBoundNodeIds;
+        HashSet<string> preRunCompletedNodeIds = [];
+        HashSet<string> preRunAbortedNodeIds = [];
 
         foreach (GraphNode node in graph.Nodes)
         {
             NodeDescriptor? descriptor = _nodeRegistry.ResolveDescriptor(node.NodeType);
             if (descriptor is null || !descriptor.IsTrigger)
                 continue;
+
+            if (node.NodeType == nameof(PreRunCompletedTriggerNode))
+            {
+                preRunCompletedNodeIds.Add(node.NodeId);
+                continue;
+            }
+
+            if (node.NodeType == nameof(PreRunAbortedTriggerNode))
+            {
+                preRunAbortedNodeIds.Add(node.NodeId);
+                continue;
+            }
 
             if (controlBoundNodeIds.Contains(node.NodeId))
                 continue;
@@ -147,6 +165,8 @@ public sealed partial class RunService // Triggers
                 runtime,
                 node.NodeId);
         }
+
+        return (preRunCompletedNodeIds, preRunAbortedNodeIds);
     }
 
     /// <summary>Resolves the trigger node a control is bound to.</summary>

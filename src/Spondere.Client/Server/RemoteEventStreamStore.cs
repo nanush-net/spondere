@@ -71,4 +71,17 @@ internal sealed class RemoteEventStreamStore : IEventStreamStore
 
         return JsonSerializer.Deserialize<List<string>>(response, SpondereJson.Options)!;
     }
+
+    /// <summary>Reads the last event of a stream.</summary>
+    /// <param name="eventStreamId">Id of the stream to read.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The last serialized event line, or null when the tape is empty or does not exist.</returns>
+    /// <exception cref="System.Net.Http.HttpRequestException">The response reports a failure status.</exception>
+    public async ValueTask<string?> ReadLastAsync(string eventStreamId, CancellationToken cancellationToken)
+    {
+        string path = $"/streams/{eventStreamId}/read-last";
+        string response = await _transport.GetAsync(path, cancellationToken);
+
+        return JsonSerializer.Deserialize<string?>(response, SpondereJson.Options);
+    }
 }

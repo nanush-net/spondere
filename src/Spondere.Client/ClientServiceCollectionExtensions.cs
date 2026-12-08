@@ -79,6 +79,7 @@ internal static class ClientServiceCollectionExtensions
         AddPathPicker(services);
         AddLocalFileServices(services);
         AddTemplateBootstrap(services);
+        AddStuckRunScan(services);
         AddConfigServices(services);
         AddProjectionInfrastructure(services);
         AddInference(services);
@@ -335,6 +336,12 @@ internal static class ClientServiceCollectionExtensions
     private static void AddTemplateBootstrap(IServiceCollection services)
         => services.AddHostedService<TemplateBootstrapper>();
 
+    /// <summary>Registers the stuck-run scan that runs once per sign-in.</summary>
+    /// <remarks>Runs on the sign-in event, after the client is ready to serve requests; the sign-in itself never waits on it.</remarks>
+    /// <param name="services">The service collection to add to.</param>
+    private static void AddStuckRunScan(IServiceCollection services)
+        => services.AddHostedService<StuckRunScanner>();
+
     /// <summary>Registers the config service.</summary>
     /// <remarks>One service owns a stream's config end to end: the instance profile edits, the stream overrides, and the pipeline that resolves them.</remarks>
     /// <param name="services">The service collection to add to.</param>
@@ -457,6 +464,8 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new TriggerNode());
             nodeRegistry.Register(new StringTriggerNode());
             nodeRegistry.Register(new CompoundTriggerNode());
+            nodeRegistry.Register(new PreRunCompletedTriggerNode());
+            nodeRegistry.Register(new PreRunAbortedTriggerNode());
             nodeRegistry.Register(new LlmNode());
             nodeRegistry.Register(new ChatExtractorNode());
             nodeRegistry.Register(new RequestBuilderNode());

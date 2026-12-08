@@ -249,6 +249,20 @@ internal sealed class EventStreamService
         return tapeStore.ReadAllAsync(eventStreamId, cancellationToken);
     }
 
+    /// <summary>Reads the last event of a stream.</summary>
+    /// <param name="userId">Id of the user the stream belongs to.</param>
+    /// <param name="eventStreamId">Id of the stream to read.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The last serialized event line, or null when the tape is empty or does not exist.</returns>
+    internal ValueTask<string?> ReadLastAsync(
+        string userId,
+        string eventStreamId,
+        CancellationToken cancellationToken)
+    {
+        FileEventStreamStore tapeStore = GetOrAddTapeStore(userId, eventStreamId);
+        return tapeStore.ReadLastAsync(eventStreamId, cancellationToken);
+    }
+
     private FileEventStreamStore GetOrAddTapeStore(string userId, string eventStreamId)
     {
         return _tapeStores.GetOrAdd((userId, eventStreamId), key =>

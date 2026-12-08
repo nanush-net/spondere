@@ -125,6 +125,23 @@ internal sealed class FileEventStreamStore : IEventStreamStore
         }
     }
 
+    /// <summary>Reads the last event of the stream.</summary>
+    /// <param name="eventStreamId">Id of the stream to read. Must be the stream this store serves.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The last serialized event line, or null when the tape is empty or does not exist.</returns>
+    /// <exception cref="InvalidOperationException"><paramref name="eventStreamId"/> names a different stream.</exception>
+    public ValueTask<string?> ReadLastAsync(string eventStreamId, CancellationToken cancellationToken)
+    {
+        if (eventStreamId != _eventStreamId)
+            throw new InvalidOperationException($"Store serves event stream '{_eventStreamId}', read targeted '{eventStreamId}'.");
+
+        if (!File.Exists(FilePath))
+            return new((string?)null);
+
+        string[] lines = ReadTailLines(FilePath);
+        return new(lines.Length == 0 ? null : lines[^1]);
+    }
+
     /// <summary>Reads the stream's events after a sequence number.</summary>
     /// <param name="eventStreamId">Id of the stream to read. Must be the stream this store serves.</param>
     /// <param name="seq">Sequence number to read after.</param>
@@ -195,18 +212,7 @@ internal sealed class FileEventStreamStore : IEventStreamStore
     /// <returns>The highest sequence number in the file, or 0 when no line carries one.</returns>
     private static long ReadTailSeq(string filePath)
     {
-        const int TailWindow = 8 * 1024;
-
-        using FileStream file = new(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-        long tailLength = Math.Min(file.Length, TailWindow);
-        if (tailLength == 0)
-            return 0;
-
-        file.Seek(-tailLength, SeekOrigin.End);
-
-        using StreamReader reader = new(file);
-        string tail = reader.ReadToEnd();
-        string[] lines = tail.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        string[] lines = ReadTailLines(filePath);
 
         for (int i = lines.Length - 1; i >= 0; i--)
         {
@@ -215,6 +221,27 @@ internal sealed class FileEventStreamStore : IEventStreamStore
         }
 
         return 0;
+    }
+
+    /// <summary>Reads the non-empty lines of a tape's tail window.</summary>
+    /// <remarks>The tail window bounds the read, so the cost is independent of the tape's length. A torn first line of the window is possible and the caller decides what that means.</remarks>
+    /// <param name="filePath">Path of the tape file.</param>
+    /// <returns>The trimmed, non-empty lines of the window. Empty when the file is empty.</returns>
+    private static string[] ReadTailLines(string filePath)
+    {
+        const int TailWindow = 8 * 1024;
+
+        using FileStream file = new(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        long tailLength = Math.Min(file.Length, TailWindow);
+        if (tailLength == 0)
+            return [];
+
+        file.Seek(-tailLength, SeekOrigin.End);
+
+        using StreamReader reader = new(file);
+        string tail = reader.ReadToEnd();
+
+        return tail.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
     /// <summary>Reads the sequence number from one serialized event line.</summary>

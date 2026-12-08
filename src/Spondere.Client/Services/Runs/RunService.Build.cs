@@ -67,7 +67,9 @@ public sealed partial class RunService // Build
         {
             await SeedVariableDefaultsAsync(eventStreamId, validatedGraph, bus, cancellationToken);
 
-            BindTriggerNodes(streamRuntime, valuesResult);
+            (IReadOnlySet<string> preRunCompletedNodeIds, IReadOnlySet<string> preRunAbortedNodeIds) =
+                BindTriggerNodes(streamRuntime, valuesResult);
+            runtime.RegisterPreTerminalTriggerNodeIds(preRunCompletedNodeIds, preRunAbortedNodeIds);
         }
         catch
         {

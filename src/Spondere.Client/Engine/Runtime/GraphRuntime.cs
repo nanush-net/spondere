@@ -68,6 +68,14 @@ internal sealed class GraphRuntime : IDisposable
     /// </remarks>
     private readonly ConcurrentDictionary<string, int> _loopIterations = [];
 
+    /// <summary>The node ids of the pre-terminal completion triggers.</summary>
+    /// <remarks>Fired after regular work completes and before the completion terminal event; empty when the graph has none.</remarks>
+    private IReadOnlySet<string> _preRunCompletedTriggerNodeIds = new HashSet<string>();
+
+    /// <summary>The node ids of the pre-terminal abort triggers.</summary>
+    /// <remarks>Fired after regular work completes and before the abort terminal event; empty when the graph has none.</remarks>
+    private IReadOnlySet<string> _preRunAbortedTriggerNodeIds = new HashSet<string>();
+
     private Dictionary<string, NodeInputState> _nodeInputStates = [];
     private Dictionary<string, InputBuffer> _buffers = [];
     private Dictionary<string, List<InputBuffer>> _buffersByNode = [];
@@ -85,6 +93,10 @@ internal sealed class GraphRuntime : IDisposable
     /// <remarks>Concurrent for the same reason as <see cref="_triggerPayloads"/>.</remarks>
     private readonly ConcurrentDictionary<string, string?> _triggerKeys = [];
     private NodeCapabilityProviders? _capabilityProviders;
+
+    /// <summary>The ids of the pre-terminal abort trigger nodes, as registered by the owner.</summary>
+    /// <remarks>Empty when the graph has none. The set is owned by the runtime; treat it as read-only.</remarks>
+    internal IReadOnlySet<string> PreRunAbortedTriggerNodeIds => _preRunAbortedTriggerNodeIds;
 
     /// <summary>The task that completes when the current run finishes.</summary>
     /// <value>Null when no run has started.</value>
@@ -167,7 +179,8 @@ internal sealed class GraphRuntime : IDisposable
     /// <param name="nodeId">Id of the trigger node to invoke.</param>
     /// <param name="payload">Payload for the trigger, or null.</param>
     /// <param name="triggerKey">Semantic key of the trigger activation, or null.</param>
-    internal void InvokeTriggerNode(string nodeId, object? payload = null, string? triggerKey = null)
+    /// <param name="suppressPreTerminalTriggers">True to start the run with its pre-terminal phase suppressed. Applies only when this call starts the run; an in-flight run keeps its own suppression.</param>
+    internal void InvokeTriggerNode(string nodeId, object? payload = null, string? triggerKey = null, bool suppressPreTerminalTriggers = false)
     {
         _triggerPayloads[nodeId] = payload;
         _triggerKeys[nodeId] = triggerKey;
@@ -179,14 +192,14 @@ internal sealed class GraphRuntime : IDisposable
         }
 
         if (_run is null)
-            StartRun();
+            StartRun(suppressPreTerminalTriggers);
 
         _nodeInputStates[nodeId].FireTrigger();
     }
 
-    private void StartRun()
+    private void StartRun(bool suppressPreTerminalTriggers = false)
     {
-        GraphRunState run = new(Guid.NewGuid(), _eventStreamId);
+        GraphRunState run = new(Guid.NewGuid(), _eventStreamId, suppressPreTerminalTriggers);
         _capabilityProviders = new NodeCapabilityProviders(run, _nodeBinder);
         _run = run;
         _ = RunUntilCompletedAsync(run);
@@ -206,6 +219,19 @@ internal sealed class GraphRuntime : IDisposable
     /// <summary>Reports whether a run is in flight.</summary>
     /// <value>True between a run starting and its completion event; false when the runtime is idle.</value>
     internal bool HasActiveRun => _run is not null;
+
+    /// <summary>Registers the pre-terminal trigger nodes the runtime fires before the terminal event.</summary>
+    /// <remarks>
+    /// The ids are collected by the caller from the graph's node types; the runtime names no node type. An empty
+    /// set disables the pre-terminal phase for that terminal kind, leaving the lifecycle unchanged.
+    /// </remarks>
+    /// <param name="completedNodeIds">Ids of the nodes to fire before the completion terminal event.</param>
+    /// <param name="abortedNodeIds">Ids of the nodes to fire before the abort terminal event.</param>
+    internal void RegisterPreTerminalTriggerNodeIds(IReadOnlySet<string> completedNodeIds, IReadOnlySet<string> abortedNodeIds)
+    {
+        _preRunCompletedTriggerNodeIds = completedNodeIds;
+        _preRunAbortedTriggerNodeIds = abortedNodeIds;
+    }
 
     /// <summary>Releases the runtime's bound nodes, buffers, and run state.</summary>
     /// <remarks>
@@ -234,6 +260,14 @@ internal sealed class GraphRuntime : IDisposable
         _run = null;
 
         _disposed = true;
+    }
+
+    /// <summary>Invokes every node in the set, synchronously, before the run's work gate is awaited.</summary>
+    /// <remarks>Invocation admits work synchronously, so every pre-terminal node is admitted before any of their tasks is scheduled, exactly like any other trigger firing.</remarks>
+    private void FirePreTerminalTriggers(IReadOnlySet<string> nodeIds)
+    {
+        foreach (string nodeId in nodeIds)
+            InvokeTriggerNode(nodeId);
     }
 
     private void OnNodeSatisfied(string nodeId)
@@ -280,6 +314,26 @@ internal sealed class GraphRuntime : IDisposable
         {
             await EmitRunEventAsync(run.RunId, StructuralEventTypes.RunStarted, run.CancellationToken, new { graph_hash = _graphHash });
             await run.WorkCompleted.Task;
+
+            // Regular work done. Fire the pre-terminal triggers for the terminal kind this run is heading
+            // toward, then wait for their downstream before the terminal event. The nodes emit their own
+            // semantic events; the engine emits none of its own for this phase. A cleanup run skips this
+            // phase, so cleanup cannot trigger more cleanup.
+            if (!run.SuppressPreTerminalTriggers)
+            {
+                if (run.Stopped && _preRunAbortedTriggerNodeIds.Count > 0)
+                {
+                    run.ReArmWorkCompleted();
+                    FirePreTerminalTriggers(_preRunAbortedTriggerNodeIds);
+                    await run.WorkCompleted.Task;
+                }
+                else if (!run.Stopped && _preRunCompletedTriggerNodeIds.Count > 0)
+                {
+                    run.ReArmWorkCompleted();
+                    FirePreTerminalTriggers(_preRunCompletedTriggerNodeIds);
+                    await run.WorkCompleted.Task;
+                }
+            }
 
             run.MarkCompleting();
 
@@ -432,11 +486,15 @@ internal sealed class GraphRuntime : IDisposable
         {
             NodeExecutionWrapper wrapper = new(_eventSink, run.RunId, _loggerFactory);
 
+            // A stop cancels the run token, and the wrapper refuses to start on a cancelled token. The
+            // pre-terminal phase exists to run after that stop, so its nodes run under a token no stop can cancel.
+            CancellationToken nodeToken = run.InPreTerminalPhase ? CancellationToken.None : run.CancellationToken;
+
             NodeResult? result = await wrapper.ExecuteAsync(
                 node,
                 _nodeBinder.GetNodeImplementation(node.NodeId),
                 context,
-                run.CancellationToken,
+                nodeToken,
                 run.WorkCompleted.Task);
 
             context.GetCapability<IContentStream>()?.Close();

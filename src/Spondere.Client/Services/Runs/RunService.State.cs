@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Infrastructure;
+using Spondere.Core.Entities;
 using Spondere.Core.Events;
 
 namespace Spondere.Client.Services.Runs;
@@ -34,11 +35,14 @@ public sealed partial class RunService // State
         await AbortStuckRunAsync(eventStreamId, reason);
     }
 
-    /// <summary>Aborts the stream's stuck run, if its recorded events show one.</summary>
+    /// <summary>Aborts the stream's stuck run, if its recorded events show one, and fires the pre-abort cleanup.</summary>
     /// <remarks>
     /// A stuck run is one whose <c>RunStarted</c> event has no matching <c>RunCompleted</c> or
     /// <c>RunAborted</c> later in the stream. When none exists the stream is genuinely idle and nothing is
-    /// appended.
+    /// appended. The dead run's trigger nodes cannot execute, so after the <c>RunAborted</c> event is appended,
+    /// the pre-abort trigger nodes run in a fresh cleanup run with the pre-terminal phase suppressed, which is
+    /// how the graph's cleanup (variable resets and the like) still executes. The cleanup run gets no further
+    /// pre-terminal phase of its own.
     /// </remarks>
     private async Task AbortStuckRunAsync(string eventStreamId, string? reason)
     {
@@ -97,8 +101,74 @@ public sealed partial class RunService // State
             // Event sink hung during abort; the status update below still records the intent.
         }
 
+        // The dead run cannot host its cleanup, so the pre-abort triggers fire in a fresh cleanup run. The
+        // cleanup is best effort: a runtime that cannot be built (hash drift, validation failure) means the
+        // stream starts with whatever state the crashed run left, which is degradation, not corruption.
+        try
+        {
+            RuntimeProvisionReport built = await CreateRuntimeAsync(eventStreamId, CancellationToken.None);
+            if (built.ProvisionStatus == RuntimeProvisionStatus.Failed)
+            {
+                _logger.LogError(
+                    "Stuck run on stream {EventStreamId} was aborted, but the cleanup runtime could not be built: {Error}",
+                    eventStreamId, built.Error);
+            }
+            else if (TryGetStreamRuntime(eventStreamId, out StreamRuntime? streamRuntime))
+            {
+                foreach (string nodeId in streamRuntime.Runtime.PreRunAbortedTriggerNodeIds)
+                    streamRuntime.Runtime.InvokeTriggerNode(nodeId, suppressPreTerminalTriggers: true);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Stuck run cleanup on stream {EventStreamId} failed; the stream is usable but its cleanup did not run", eventStreamId);
+        }
+
         _streamStatuses[eventStreamId] = "Aborted";
         RunStateChanged?.Invoke(eventStreamId, "Aborted");
+    }
+
+    /// <summary>Scans every stream the user owns for a stuck run and aborts each one found.</summary>
+    /// <remarks>
+    /// Reads only the last line of each tape: a stream whose last event is a terminal event is clean and costs
+    /// one line read. Anything else falls into <see cref="AbortStuckRunAsync"/>, which does the full scan and,
+    /// when a stuck run is found, aborts it and fires the pre-abort cleanup run. Streams whose runtime is
+    /// actively running are skipped: a live run's last event is not terminal, but the run is not stuck.
+    /// One stream failing does not stop the scan; the failure is logged and the scan moves on.
+    /// </remarks>
+    /// <param name="cancellationToken">Cancels the scan.</param>
+    public async Task ScanForStuckRunsAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<EventStream> streams = await _entityService.ListEventStreamsAsync(null, null, cancellationToken);
+
+        foreach (EventStream stream in streams)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            try
+            {
+                if (TryGetStreamRuntime(stream.Id, out StreamRuntime? activeRuntime) && activeRuntime.Runtime.HasActiveRun)
+                    continue;
+
+                string? lastLine = await _eventStreamStore.ReadLastAsync(stream.Id, cancellationToken);
+                if (lastLine is not null)
+                {
+                    EventEnvelope? last = JsonSerializer.Deserialize<EventEnvelope>(lastLine, SpondereJson.Options);
+                    if (last?.Type is StructuralEventTypes.RunCompleted or StructuralEventTypes.RunAborted)
+                        continue;
+                }
+
+                await AbortStuckRunAsync(stream.Id, "stuck run detected on startup");
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Stuck-run scan failed for stream {EventStreamId}", stream.Id);
+            }
+        }
     }
 
     /// <summary>Reports whether a stream's runtime has a run in flight.</summary>

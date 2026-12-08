@@ -12,6 +12,14 @@ public static class SemanticEventTypes
     /// <summary>Emitted when trigger input enters the graph.</summary>
     public const string TriggerInputReceived = "Spondere.TriggerInputReceived";
 
+    /// <summary>Emitted when the run-completion pre-terminal trigger fires.</summary>
+    /// <remarks>The engine fires the pre-terminal trigger nodes just before the completion terminal event; the node emits this as it runs.</remarks>
+    public const string PreRunCompleteTriggered = "Spondere.PreRunCompleteTriggered";
+
+    /// <summary>Emitted when the run-abort pre-terminal trigger fires.</summary>
+    /// <remarks>The engine fires the pre-terminal trigger nodes just before the abort terminal event; the node emits this as it runs.</remarks>
+    public const string PreRunAbortTriggered = "Spondere.PreRunAbortTriggered";
+
     /// <summary>Emitted before inference is dispatched.</summary>
     public const string InferenceStarted = "Spondere.InferenceStarted";
 
@@ -63,6 +71,8 @@ public static class SemanticEventTypes
     public static IReadOnlyDictionary<string, string> Descriptions { get; } = new Dictionary<string, string>
     {
         [TriggerInputReceived] = "Trigger input entered the graph.",
+        [PreRunCompleteTriggered] = "The run is about to complete; the pre-terminal trigger fired.",
+        [PreRunAbortTriggered] = "The run is about to abort; the pre-terminal trigger fired.",
         [InferenceStarted] = "Inference is being dispatched.",
         [InferenceCompleted] = "Inference completed",
         [InferenceContent] = "Inference content completed; carries the response content.",

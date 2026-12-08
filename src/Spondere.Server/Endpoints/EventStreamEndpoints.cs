@@ -29,6 +29,7 @@ internal static class EventStreamEndpoints
         app.MapPost("/streams/{eventStreamId}/append", AppendAsync);
         app.MapGet("/streams/{eventStreamId}/read-after/{seq}", ReadAfterAsync);
         app.MapGet("/streams/{eventStreamId}/read-all", ReadAllAsync);
+        app.MapGet("/streams/{eventStreamId}/read-last", ReadLastAsync);
         app.MapDelete("/streams/{eventStreamId}", ArchiveAsync);
     }
 
@@ -125,6 +126,17 @@ internal static class EventStreamEndpoints
         string userId = AuthTokenValidator.UserIdOf(context);
         IReadOnlyList<string> lines = await service.ReadAllAsync(userId, eventStreamId, cancellationToken);
         return Results.Json(lines);
+    }
+
+    private static async Task<IResult> ReadLastAsync(
+        string eventStreamId,
+        EventStreamService service,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        string userId = AuthTokenValidator.UserIdOf(context);
+        string? line = await service.ReadLastAsync(userId, eventStreamId, cancellationToken);
+        return Results.Json(line);
     }
 
     private static async Task<IResult> ArchiveAsync(

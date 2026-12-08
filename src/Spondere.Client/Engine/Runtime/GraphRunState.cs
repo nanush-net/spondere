@@ -26,7 +26,14 @@ internal sealed record GraphRunState
 
     /// <summary>Resolves when no node is running.</summary>
     /// <value>The lifecycle continuation runs before this resolves, so the terminal event is emitted first.</value>
-    public TaskCompletionSource WorkCompleted { get; }
+    public TaskCompletionSource WorkCompleted { get; internal set; }
+
+    /// <summary>Whether the pre-terminal phase is suppressed for this run.</summary>
+    /// <remarks>
+    /// Set when the run is a cleanup run: it exists to run a stuck run's pre-abort work, so running its own
+    /// pre-terminal phase when it ends would fire the triggers it was started to stand in for.
+    /// </remarks>
+    public bool SuppressPreTerminalTriggers { get; }
 
     /// <summary>The run's lifecycle phase.</summary>
     public RunPhase Phase { get; private set; } = RunPhase.Active;
@@ -42,13 +49,23 @@ internal sealed record GraphRunState
     private CancellationTokenSource? _abortTimeoutCts;
     private readonly object _stateLock = new();
 
+    /// <summary>Whether the re-armed work gate admits work despite a stop request.</summary>
+    /// <remarks>Set by <see cref="ReArmWorkCompleted"/> and cleared by <see cref="MarkCompleting"/>. Lets the pre-terminal phase run after a stop while regular triggers stay rejected.</remarks>
+    private bool _preTerminalAdmission;
+
+    /// <summary>Whether the run is in its pre-terminal phase.</summary>
+    /// <remarks>True from <see cref="ReArmWorkCompleted"/> until <see cref="MarkCompleting"/>. Nodes started in this window run under a token a stop request cannot cancel, because the stop that led here is exactly what the phase exists to outlive.</remarks>
+    internal bool InPreTerminalPhase => _preTerminalAdmission;
+
     /// <summary>Creates the state for a run.</summary>
     /// <param name="runId">The run's id.</param>
     /// <param name="streamId">The stream the run belongs to.</param>
-    public GraphRunState(Guid runId, string streamId)
+    /// <param name="suppressPreTerminalTriggers">True to suppress the pre-terminal phase when this run ends; a cleanup run passes true.</param>
+    public GraphRunState(Guid runId, string streamId, bool suppressPreTerminalTriggers = false)
     {
         RunId = runId;
         StreamId = streamId;
+        SuppressPreTerminalTriggers = suppressPreTerminalTriggers;
         _cancellationSource = new CancellationTokenSource();
         CancellationToken = _cancellationSource.Token;
         Completion = new TaskCompletionSource();
@@ -91,7 +108,7 @@ internal sealed record GraphRunState
     {
         lock (_stateLock)
         {
-            if (Stopped || WorkCompleted.Task.IsCompleted)
+            if ((Stopped && !_preTerminalAdmission) || WorkCompleted.Task.IsCompleted)
                 return false;
 
             ActiveNodeCount++;
@@ -113,6 +130,17 @@ internal sealed record GraphRunState
     /// <summary>Signals that no node is running.</summary>
     internal void MarkWorkCompleted() => WorkCompleted.TrySetResult();
 
+    /// <summary>Replaces <see cref="WorkCompleted"/> with a fresh source, re-opening work admission for the pre-terminal phase.</summary>
+    /// <remarks>Called by the runtime before the pre-terminal trigger nodes are fired; the run accepts work again until the new source resolves.</remarks>
+    internal void ReArmWorkCompleted()
+    {
+        lock (_stateLock)
+        {
+            _preTerminalAdmission = true;
+            WorkCompleted = new TaskCompletionSource();
+        }
+    }
+
     /// <summary>Releases the abort timeout timer, if any.</summary>
     internal void Dispose()
     {
@@ -122,7 +150,14 @@ internal sealed record GraphRunState
 
     /// <summary>Moves the run into its completing phase.</summary>
     /// <remarks>No node is running, the terminal event is being emitted, and no further work is admitted.</remarks>
-    internal void MarkCompleting() => Phase = RunPhase.Completing;
+    internal void MarkCompleting()
+    {
+        lock (_stateLock)
+        {
+            _preTerminalAdmission = false;
+            Phase = RunPhase.Completing;
+        }
+    }
 
     /// <summary>Signals that the run is fully finished.</summary>
     internal void ResolveCompletion() => Completion.TrySetResult();

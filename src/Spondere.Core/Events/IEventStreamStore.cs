@@ -25,4 +25,11 @@ public interface IEventStreamStore
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The stream's serialized events, in append order. Empty when the stream holds no event. Never null.</returns>
     ValueTask<IReadOnlyList<string>> ReadAllAsync(string eventStreamId, CancellationToken cancellationToken);
+
+    /// <summary>Reads the last line of a stream.</summary>
+    /// <remarks>Reads only the tail of the tape, so the cost is independent of the stream's length.</remarks>
+    /// <param name="eventStreamId">Id of the stream to read.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The last serialized event line, or null when the tape is empty or does not exist.</returns>
+    ValueTask<string?> ReadLastAsync(string eventStreamId, CancellationToken cancellationToken);
 }
