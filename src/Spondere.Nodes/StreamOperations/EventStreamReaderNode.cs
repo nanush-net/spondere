@@ -4,7 +4,7 @@ using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 
-namespace Spondere.Nodes;
+namespace Spondere.Nodes.StreamOperations;
 
 /// <summary>Reads the run's Event Stream and hands the matching events to its subclass.</summary>
 /// <remarks>

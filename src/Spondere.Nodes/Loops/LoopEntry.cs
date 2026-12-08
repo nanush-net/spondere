@@ -1,10 +1,9 @@
-using System.Runtime.CompilerServices;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes;
+namespace Spondere.Nodes.Loops;
 
 /// <summary>Starts one pass of a loop body when activation arrives on its input.</summary>
 /// <remarks>

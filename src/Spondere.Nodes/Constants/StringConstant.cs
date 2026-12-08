@@ -2,7 +2,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes;
+namespace Spondere.Nodes.Constants;
 
 /// <summary>Emits a fixed string on activation.</summary>
 /// <remarks>
@@ -32,7 +32,7 @@ public sealed class StringConstant : INode
     /// <value>Declares one input port, one output port, and one value field. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Spondere",
+        Category: "Constants",
         Description: "Emits a fixed string on activation.",
         InputPorts: [Activation.ToDescriptor()],
         OutputPorts: [Text.ToDescriptor()],

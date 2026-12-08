@@ -3,7 +3,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes;
+namespace Spondere.Nodes.Triggers;
 
 /// <summary>Starts a run when its trigger definition fires.</summary>
 /// <remarks>

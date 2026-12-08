@@ -2,6 +2,7 @@ using Spondere.Abstractions.Projections;
 using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
 using Spondere.Nodes;
+using Spondere.Nodes.Triggers;
 
 namespace Spondere.Client.Services.Projections;
 

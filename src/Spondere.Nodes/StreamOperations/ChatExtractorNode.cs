@@ -10,7 +10,7 @@ using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Triggers;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes;
+namespace Spondere.Nodes.StreamOperations;
 
 /// <summary>Reads the Event Stream and produces the conversation's Llm Context window.</summary>
 /// <remarks>
@@ -44,7 +44,7 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
     /// <value>Declares three input ports, one output port, and the stream-access capability. Never null.</value>
     public override NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Spondere",
+        Category: "Stream Operations",
         Description: "Reads the Event Stream and produces the Llm Context window.",
         InputPorts: [Activation.ToDescriptor(), IncludeThinking.ToDescriptor(), IncludeToolCalls.ToDescriptor()],
         OutputPorts: [Context.ToDescriptor()],

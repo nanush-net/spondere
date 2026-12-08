@@ -9,7 +9,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes;
+namespace Spondere.Nodes.Inference;
 
 /// <summary>Dispatches an inference request and streams the response.</summary>
 /// <remarks>
@@ -36,7 +36,7 @@ public sealed class LlmNode : INode
     /// <value>Declares one input port, one output port, the inference and content-stream capabilities, and the events on its surface. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Spondere",
+        Category: "Inference",
         Description: "Dispatches an inference request and streams the response.",
         InputPorts: [InferenceRequest.ToDescriptor()],
         OutputPorts: [InferenceResult.ToDescriptor()],

@@ -4,10 +4,9 @@ using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Tools;
-using Spondere.Abstractions.Types;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes;
+namespace Spondere.Nodes.Inference;
 
 /// <summary>Combines the context window with the inference inputs into a request.</summary>
 /// <remarks>
@@ -46,7 +45,7 @@ public sealed class RequestBuilderNode : INode
     /// <value>Declares four input ports, one output port, and the tool list provider capability. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Spondere",
+        Category: "Inference",
         Description: "Combines the LlmContext with model, system prompt and parameters into an LlmInferenceRequest.",
         InputPorts: [Context.ToDescriptor(), Model.ToDescriptor(), SystemPrompt.ToDescriptor(), Parameters.ToDescriptor()],
         OutputPorts: [Request.ToDescriptor()],

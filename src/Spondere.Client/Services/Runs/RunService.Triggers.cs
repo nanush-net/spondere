@@ -6,6 +6,7 @@ using Spondere.Client.Engine.Runtime;
 using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
 using Spondere.Nodes;
+using Spondere.Nodes.Triggers;
 
 namespace Spondere.Client.Services.Runs;
 

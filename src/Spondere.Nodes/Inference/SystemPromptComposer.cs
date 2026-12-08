@@ -2,7 +2,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes;
+namespace Spondere.Nodes.Inference;
 
 /// <summary>Composes text parts into a system prompt.</summary>
 /// <remarks>
@@ -27,7 +27,7 @@ public sealed class SystemPromptComposer : INode
     /// <value>Declares one input port and one output port. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Spondere",
+        Category: "Inference",
         Description: "Composes text parts into a system prompt.",
         InputPorts: [TextParts.ToDescriptor()],
         OutputPorts: [SystemPromptOut.ToDescriptor()]);

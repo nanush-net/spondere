@@ -3,7 +3,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes;
+namespace Spondere.Nodes.Constants;
 
 /// <summary>Emits a fixed boolean flag on activation.</summary>
 /// <remarks>
@@ -34,7 +34,7 @@ public sealed class BoolConstant : INode
     /// <value>Declares one input port, one output port, one value field, and the emitted event. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Spondere",
+        Category: "Constants",
         Description: "Emits a fixed boolean flag on activation.",
         InputPorts: [Activation.ToDescriptor()],
         OutputPorts: [BoolOut.ToDescriptor()],

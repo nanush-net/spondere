@@ -3,7 +3,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes;
+namespace Spondere.Nodes.Logic;
 
 /// <summary>Emits the boolean OR of its two inputs, after applying the configured negations, and an activation when the result is true.</summary>
 /// <remarks>

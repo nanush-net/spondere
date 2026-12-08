@@ -5,8 +5,9 @@ using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
+using Spondere.Nodes.StreamOperations;
 
-namespace Spondere.Nodes.VariableNodes;
+namespace Spondere.Nodes.Variables;
 
 /// <summary>Reads a named, typed variable from the Event Stream.</summary>
 /// <remarks>

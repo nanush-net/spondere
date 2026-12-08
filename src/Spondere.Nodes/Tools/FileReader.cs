@@ -6,10 +6,9 @@ using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
-using Spondere.Abstractions.Tools;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes;
+namespace Spondere.Nodes.Tools;
 
 /// <summary>Reads a text file through the read_text_file tool and emits its contents.</summary>
 /// <remarks>
@@ -45,7 +44,7 @@ public sealed class FileReader : INode
     /// <value>Declares one input port, one output port, two value fields, and the tool execution capability. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Spondere",
+        Category: "Tools",
         Description: "Reads a text file through the read_text_file tool and emits its contents.",
         InputPorts: [Activation.ToDescriptor()],
         OutputPorts: [Text.ToDescriptor()],

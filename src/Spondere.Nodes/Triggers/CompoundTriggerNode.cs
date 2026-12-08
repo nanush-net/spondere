@@ -4,7 +4,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes;
+namespace Spondere.Nodes.Triggers;
 
 /// <summary>A trigger that receives a message and its attachments as one event.</summary>
 /// <remarks>

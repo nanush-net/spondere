@@ -3,7 +3,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes;
+namespace Spondere.Nodes.Loops;
 
 /// <summary>Routes one loop pass back to the loop entry or out to the continuation.</summary>
 /// <remarks>

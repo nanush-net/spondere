@@ -4,7 +4,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes.VariableNodes;
+namespace Spondere.Nodes.Variables;
 
 /// <summary>Writes a named, typed value to the Event Stream and continues the chain.</summary>
 /// <remarks>

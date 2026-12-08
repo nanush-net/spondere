@@ -3,7 +3,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes;
+namespace Spondere.Nodes.Logic;
 
 /// <summary>Emits the condition flag (after an optional negation) on its bool output, and an activation when it is true.</summary>
 /// <remarks>

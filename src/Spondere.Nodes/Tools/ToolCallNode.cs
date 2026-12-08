@@ -1,15 +1,14 @@
 using Spondere.Abstractions.Capabilities;
-using Spondere.Abstractions.Capabilities.ToolCalls;
 using Spondere.Abstractions.Capabilities.Interfaces;
+using Spondere.Abstractions.Capabilities.ToolCalls;
 using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
-using Spondere.Abstractions.Tools;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes;
+namespace Spondere.Nodes.Tools;
 
 public sealed class ToolCallNode : INode
 {
@@ -19,7 +18,7 @@ public sealed class ToolCallNode : INode
     public NodeDescriptor Descriptor { get; } =
         new(
             NodeVersion: 1,
-            Category: "Spondere",
+            Category: "Tools",
             Description: "Tool calling node, parses and pass tool calls to the gate for execution",
             InputPorts: [InferenceResult.ToDescriptor()],
             OutputPorts: [HasToolCalls.ToDescriptor()],
