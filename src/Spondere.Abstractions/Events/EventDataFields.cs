@@ -63,8 +63,12 @@ public static class EventDataFields
     public const string ToolName = "tool_name";
 
     /// <summary>The outcome field on events that report the result of a decision.</summary>
-    /// <remarks>On a tool call completed event, carries the ToolCallOutcome enum name as a string (Succeeded, Failed, EndRun). On a condition event, carries <c>passed</c> or <c>blocked</c>.</remarks>
+    /// <remarks>On a tool call completed event, carries the ToolCallOutcome enum name as a string (Succeeded, Failed, EndRun). On a condition event, carries <c>passed</c> or <c>blocked</c> for the activation gate, or <c>true</c>/<c>false</c> for a boolean logic node.</remarks>
     public const string Outcome = "outcome";
+
+    /// <summary>The statement field on a boolean logic node's condition event.</summary>
+    /// <remarks>Carries the statement as it was evaluated, with negations marked inline, e.g. <c>!true || false</c>.</remarks>
+    public const string Statement = "statement";
 
     /// <summary>The condition flag field on a condition event's payload.</summary>
     /// <remarks>Carries the boolean the condition node evaluated.</remarks>

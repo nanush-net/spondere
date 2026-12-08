@@ -149,30 +149,6 @@
   color: var(--color-text-subtle);
 }
 
-/* Chat's send/stop use the shared Button primitive - the input owns only their
-   placement in the row. */
-.chat-input-button-legacy {
-  padding: 0.4rem 0.9rem;
-  border-radius: var(--radius-m);
-  border: 1px solid var(--color-primary);
-  background: var(--color-primary-wash);
-  color: var(--color-primary);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xxs);
-  letter-spacing: var(--letter-spacing-m);
-}
-
-.chat-input-button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.chat-input-button--stop {
-  border-color: var(--color-danger);
-  background: var(--color-danger-wash);
-  color: var(--color-danger);
-}
-
 /* Stream totals across the whole conversation. Wraps to its own full-width
    row below the input row, set off by a hairline. */
 .chat-stream-usage {

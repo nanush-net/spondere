@@ -50,8 +50,8 @@ public static class SemanticEventTypes
     /// <summary>Emitted when a tool call completes.</summary>
     public const string ToolCallCompleted = "Spondere.ToolCallCompleted";
 
-    /// <summary>Emitted when a condition node evaluates its flag.</summary>
-    /// <remarks>Carries the flag that was evaluated and whether the activation passed or was blocked.</remarks>
+    /// <summary>Emitted when a node evaluates a boolean condition.</summary>
+    /// <remarks>The activation gate carries the flag that was evaluated and whether the activation passed or was blocked; boolean logic nodes carry the statement as evaluated and the boolean outcome.</remarks>
     public const string ConditionEvaluated = "Spondere.ConditionEvaluated";
 
     /// <summary>Emitted when a boolean constant emits its flag.</summary>
@@ -73,7 +73,7 @@ public static class SemanticEventTypes
         [VariableRead] = "A named variable was read; carries the write's sequence number and content.",
         [ToolCallRequested] = "A tool call was requested.",
         [ToolCallCompleted] = "A tool call completed.",
-        [ConditionEvaluated] = "A condition node evaluated its flag; the activation passed or was blocked.",
+        [ConditionEvaluated] = "A boolean condition was evaluated; the activation gate passed or blocked, a boolean logic node carries the outcome.",
         [BoolConstantEmitted] = "A boolean constant emitted its flag.",
     };
 

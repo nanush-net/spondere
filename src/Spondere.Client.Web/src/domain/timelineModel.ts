@@ -132,28 +132,49 @@ export type RunBlock =
   | { kind: "user"; item: CollectionItem }
   | { kind: "assistant"; steps: AssistantStep[] };
 
-// Interleaves a run's user messages with its assistant steps by seq.
+// Interleaves a run's user messages with its assistant steps. The steps keep
+// the order composeAssistantMessages produced (thinking, content, tool calls
+// per iteration): item seqs are not an order within an iteration (a content
+// item carries its InferenceStarted seq, a thinking item carries its first
+// chunk's seq, and a rebuilt thinking item may carry none). A user message
+// splices in before the first step whose known seq exceeds its own; steps
+// without a seq never trigger a splice early.
 export function runBlocks(run: RunTimeline): RunBlock[] {
-  type Atom =
-    | { seq: number; kind: "user"; item: CollectionItem }
-    | { seq: number; kind: "step"; step: AssistantStep };
-  const atoms: Atom[] = [
-    ...run.userMessages.map((item): Atom => ({ seq: seqOf(item), kind: "user", item })),
-    ...run.assistant.steps.map((step): Atom => ({ seq: seqOf(step.item), kind: "step", step })),
-  ];
-  // Stable sort keeps user messages ahead of steps on a seq tie.
-  atoms.sort((a, b) => a.seq - b.seq);
+  const stepSeq = (step: AssistantStep): number => {
+    const raw = step.item.fields["seq"];
+    const parsed = typeof raw === "number" ? raw : Number(raw);
+    return raw === undefined || raw === null || raw === "" || !Number.isFinite(parsed)
+      ? Number.POSITIVE_INFINITY
+      : parsed;
+  };
+
+  const users = [...run.userMessages].sort((a, b) => seqOf(a) - seqOf(b));
 
   const blocks: RunBlock[] = [];
-  for (const atom of atoms) {
-    if (atom.kind === "user") {
-      blocks.push({ kind: "user", item: atom.item });
-      continue;
+  let assistant: AssistantStep[] = [];
+  const flushAssistant = () => {
+    if (assistant.length > 0) {
+      blocks.push({ kind: "assistant", steps: assistant });
+      assistant = [];
     }
-    const last = blocks[blocks.length - 1];
-    if (last?.kind === "assistant") last.steps.push(atom.step);
-    else blocks.push({ kind: "assistant", steps: [atom.step] });
+  };
+
+  let ui = 0;
+  for (const step of run.assistant.steps) {
+    const threshold = stepSeq(step);
+    while (ui < users.length && seqOf(users[ui]) <= threshold) {
+      flushAssistant();
+      blocks.push({ kind: "user", item: users[ui] });
+      ui += 1;
+    }
+    assistant.push(step);
   }
+  while (ui < users.length) {
+    flushAssistant();
+    blocks.push({ kind: "user", item: users[ui] });
+    ui += 1;
+  }
+  flushAssistant();
   return blocks;
 }
 

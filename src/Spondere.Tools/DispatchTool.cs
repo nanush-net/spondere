@@ -18,7 +18,7 @@ public class DispatchTool : ITool
     public ToolDescriptor Descriptor { get; } = new(
         ToolName: "dispatch",
         DisplayName: "Dispatch",
-        Description: "Send a message or work to another agent(instance) or session(stream), call the tool with no parameters to discover the available agents(instances).",
+        Description: "Dispatch work to another agent (instance) or session (stream). Dispatch is fire-and-forget: the reply arrives later as a new message in this conversation, not as the tool result. Call with no parameters to list the available agents.",
         Parameters:
         [
             new ToolParameterDeclaration(
@@ -84,7 +84,7 @@ public class DispatchTool : ITool
             cancellationToken);
 
         return result.Status == DispatchStatus.Dispatched
-            ? ToolResult.Success($"Dispatched successfully to Instance: `{result.InstanceName}` ({result.InstanceId}), Stream: `{result.StreamName}` ({result.StreamId}), results will be sent back automatically.")
+            ? ToolResult.Success($"Dispatched to `{result.InstanceName}` (`{result.InstanceId}`), stream `{result.StreamName}` (`{result.StreamId}`). The reply will arrive as a new message - do not dispatch again to this stream. If you have other work that does not depend on the reply, continue it now; otherwise, end your turn and wait.")
             : ToolResult.Fail(result.Error ?? "The dispatch failed.");
     }
 

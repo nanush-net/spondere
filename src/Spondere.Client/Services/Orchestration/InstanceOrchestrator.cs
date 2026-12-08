@@ -113,7 +113,7 @@ internal sealed class InstanceOrchestrator : IInstanceOrchestrator
         if (!_cycles.TryAdd(workerStream.Id, cycle))
         {
             subscription.Dispose();
-            return DispatchFailure($"Worker stream '{ShortId(workerStream.Id)}' already has a dispatch in flight; wait for its reply or target a different stream.", workerInstance);
+            return DispatchFailure($"Worker stream '{ShortId(workerStream.Id)}' already has a dispatch in flight. Its reply will arrive as a new message - do not retry. If you have other work that does not depend on the reply, continue it now; otherwise, end your turn and wait.", workerInstance);
         }
 
         TriggerInvokeReport invoke = await _runService.InvokeTriggerNodeAsync(workerStream.Id, entryNodeId, stampedWork, cancellationToken, TriggerKeys.InstanceMessage);

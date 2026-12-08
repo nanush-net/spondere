@@ -1,9 +1,8 @@
 import { useRef, useState, type ClipboardEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { FileText, Paperclip, X } from "lucide-react";
+import { FileText, Paperclip, SendHorizontal, Square, X } from "lucide-react";
 import { useHubs } from "../../connection/HubContext";
 import type { PathClassification } from "../../types/filesystem";
 import { stageAttachment } from "../../lib/stageAttachment";
-import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { Tooltip } from "../ui/Tooltip";
 import { FileSystemPickerModal } from "../projects/FileSystemPickerModal";
@@ -114,10 +113,10 @@ function AttachmentChip({ path, onRemove }: { path: string; onRemove: () => void
 // trigger node and builds the runtime on demand, so the browser sends no node id
 // and needs no start call. A control bound to a compound trigger adds an
 // attachment button: the picked files ride the fire as paths and are read,
-// classified, and stored by the client process, never by the browser. Stop is
-// shown while a run is active. Send is disabled while a run is in flight, or
-// when there is nothing to send, or when the last send reported a failure the
-// author has to fix. The drag handle sizes the textarea the way the pane
+// classified, and stored by the client process, never by the browser. Send and
+// Stop are separate buttons side by side: Send stays enabled while a run is
+// active and is disabled only when there is nothing to send; Stop is disabled
+// when there is no run. The drag handle sizes the textarea the way the pane
 // splitters size panes: a 1px hairline with a wide hit area, drag up to grow.
 // A null height means the textarea auto-sizes to its content (the default);
 // dragging switches to an explicit pixel height, double-clicking the handle
@@ -135,8 +134,7 @@ export function ChatInput({ streamId, controlId, runStatus, onSend, streamTotals
 
   const canAttach = controlKind === ControlKinds.MultimodalInput;
   const isRunning = runStatus === "Running";
-  const canSend =
-    !isRunning && (text.trim().length > 0 || attachments.length > 0);
+  const canSend = text.trim().length > 0 || attachments.length > 0;
 
   const addAttachments = (entries: Attachment[]) =>
     setAttachments((current) => {
@@ -390,15 +388,24 @@ export function ChatInput({ streamId, controlId, runStatus, onSend, streamTotals
           onPaste={handlePaste}
           rows={1}
         />
-        {isRunning ? (
-          <Button variant="ghost" tone="danger" onClick={handleStop}>
-            Stop
-          </Button>
-        ) : (
-          <Button variant="solid" tone="primary" disabled={!canSend} onClick={handleSend}>
-            Send
-          </Button>
-        )}
+        <IconButton
+          icon={SendHorizontal}
+          tooltip="Send"
+          onClick={() => void handleSend()}
+          disabled={!canSend}
+          tooltipSide="top"
+          size={36}
+          iconSize={20}
+        />
+        <IconButton
+          icon={Square}
+          tooltip="Stop"
+          onClick={() => void handleStop()}
+          disabled={!isRunning}
+          tooltipSide="top"
+          size={36}
+          iconSize={14}
+        />
         {streamTotals && (
           <Tooltip
             content="Context Window is the conversation size after the last call: its prompt plus its output. Total In is all input tokens sent, minus those served from cache. Total Out is all output tokens generated. Total Cache Hits is the input tokens the provider served from its prefix cache."
