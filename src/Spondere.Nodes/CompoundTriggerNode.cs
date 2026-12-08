@@ -8,8 +8,9 @@ namespace Spondere.Nodes;
 
 /// <summary>A trigger that receives a message and its attachments as one event.</summary>
 /// <remarks>
-/// The payload arrives resolved: message text plus already-decoded attachment content. The node builds one
-/// content entry per part — the message text first, then one entry per attachment in order — and emits them on
+/// The payload arrives resolved: message text plus already-decoded attachment content. A plain string payload is
+/// accepted as the message text with no attachments. The node builds one content entry per part — the message text
+/// first, then one entry per attachment in order — and emits them on
 /// <see cref="SemanticEventTypes.TriggerInputReceived"/>. The attachments travel on the event's content, not on
 /// the output port; the port carries the message text.
 /// The payload is built at the intake boundary, so this node reads no files.
@@ -42,16 +43,34 @@ public sealed class CompoundTriggerNode : INode
     public NodeDefaults? Defaults => null;
 
     /// <summary>Emits the message and its attachments as one multi-part event.</summary>
-    /// <remarks>Emits no text entry when the message text is empty; attachments still emit.</remarks>
-    /// <param name="context">The node's execution context. Carries the compound payload the intake boundary built.</param>
+    /// <remarks>
+    /// A plain string payload is treated as the message text with no attachments.
+    /// Emits no text entry when the message text is empty; attachments still emit.
+    /// </remarks>
+    /// <param name="context">The node's execution context. Carries the compound payload the intake boundary built, or a plain string message.</param>
     /// <param name="cancellationToken">Cancels the run.</param>
-    /// <returns>A completed result carrying the message text on <see cref="StringOut"/>, or a failed result when the payload is missing or carries neither text nor attachments.</returns>
+    /// <returns>A completed result carrying the message text on <see cref="StringOut"/>, or a failed result when the payload is missing, of an unsupported type, or carries neither text nor attachments.</returns>
     /// <exception cref="InvalidOperationException">An attachment payload carries no text for a text media type, or no bytes for a binary media type.</exception>
     /// <exception cref="OperationCanceledException">The run is cancelled before the node emits.</exception>
     public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
-        if (context.TriggerPayload is not CompoundTriggerPayload payload)
+        CompoundTriggerPayload payload;
+        if (context.TriggerPayload is CompoundTriggerPayload compound)
+        {
+            payload = compound;
+        }
+        else if (context.TriggerPayload is string message)
+        {
+            payload = new CompoundTriggerPayload
+            {
+                MessageText = string.IsNullOrWhiteSpace(message) ? null : message,
+                Attachments = [],
+            };
+        }
+        else
+        {
             return NodeResult.Fail("The compound trigger requires a compound payload.");
+        }
 
         List<ContentEntry> entries = [];
 

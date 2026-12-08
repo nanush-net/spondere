@@ -124,6 +124,39 @@ export interface RunTimeline {
   assistant: ComposedAssistantMessage;
 }
 
+// One ordered block within a run's body: a user message, or a run of
+// assistant steps between two user messages. A message that enters a run
+// mid-flight (an agent reply re-entering the manager's run) renders where it
+// happened, not above the run's assistant output.
+export type RunBlock =
+  | { kind: "user"; item: CollectionItem }
+  | { kind: "assistant"; steps: AssistantStep[] };
+
+// Interleaves a run's user messages with its assistant steps by seq.
+export function runBlocks(run: RunTimeline): RunBlock[] {
+  type Atom =
+    | { seq: number; kind: "user"; item: CollectionItem }
+    | { seq: number; kind: "step"; step: AssistantStep };
+  const atoms: Atom[] = [
+    ...run.userMessages.map((item): Atom => ({ seq: seqOf(item), kind: "user", item })),
+    ...run.assistant.steps.map((step): Atom => ({ seq: seqOf(step.item), kind: "step", step })),
+  ];
+  // Stable sort keeps user messages ahead of steps on a seq tie.
+  atoms.sort((a, b) => a.seq - b.seq);
+
+  const blocks: RunBlock[] = [];
+  for (const atom of atoms) {
+    if (atom.kind === "user") {
+      blocks.push({ kind: "user", item: atom.item });
+      continue;
+    }
+    const last = blocks[blocks.length - 1];
+    if (last?.kind === "assistant") last.steps.push(atom.step);
+    else blocks.push({ kind: "assistant", steps: [atom.step] });
+  }
+  return blocks;
+}
+
 // --- item field helpers (shared with the timeline patch layer) ---
 
 export function seqOf(item: CollectionItem): number {

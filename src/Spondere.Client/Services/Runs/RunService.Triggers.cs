@@ -67,12 +67,14 @@ public sealed partial class RunService // Triggers
     /// <param name="triggerNodeId">Id of the trigger node to invoke.</param>
     /// <param name="payload">Payload for the trigger, or null.</param>
     /// <param name="cancellationToken">Cancels the runtime ensure.</param>
+    /// <param name="triggerKey">Semantic key of the trigger activation, or null for an unkeyed firing.</param>
     /// <returns>Invoked when the payload reached the node; Failed with the reason otherwise. Never null.</returns>
     public async Task<TriggerInvokeReport> InvokeTriggerNodeAsync(
         string eventStreamId,
         string triggerNodeId,
         object? payload,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? triggerKey = null)
     {
         RuntimeProvisionReport built = await CreateRuntimeAsync(eventStreamId, cancellationToken);
         if (built.ProvisionStatus == RuntimeProvisionStatus.Failed)
@@ -84,7 +86,7 @@ public sealed partial class RunService // Triggers
 
         try
         {
-            streamRuntime.Runtime.InvokeTriggerNode(triggerNodeId, payload);
+            streamRuntime.Runtime.InvokeTriggerNode(triggerNodeId, payload, triggerKey);
         }
         catch (KeyNotFoundException)
         {

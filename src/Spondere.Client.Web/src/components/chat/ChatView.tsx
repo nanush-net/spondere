@@ -12,7 +12,7 @@ import { ChatInput } from "./ChatInput";
 import { IconButton } from "../ui/IconButton";
 import { Tooltip } from "../ui/Tooltip";
 import { useChatScroll } from "./useChatScroll";
-import { timestampOf, seqOf, aggregateStreamTotals, computeInputDeltas, itemUsage, type AssistantStep } from "../../domain/timelineModel";
+import { timestampOf, seqOf, aggregateStreamTotals, computeInputDeltas, itemUsage, runBlocks, type AssistantStep } from "../../domain/timelineModel";
 import { formatDelta, formatUsage, formatTurnUsage } from "../../lib/formatTokens";
 import type { CollectionItem } from "../../types/projections";
 import { cx } from "../../lib/cx";
@@ -80,6 +80,44 @@ function iterationUsageLabel(
   return formatUsage(usage, delta === null ? {} : { inputDisplay: formatDelta(delta) });
 }
 
+// One consecutive run of assistant steps between user messages. Rendered as an
+// assistant message region with its own title, so a user message arriving
+// mid-run splits the run into two blocks in event order.
+function AssistantStepsBlock({
+  steps,
+  assistantName,
+  inputDeltas,
+}: {
+  steps: AssistantStep[];
+  assistantName: string;
+  inputDeltas: Map<CollectionItem, number | null>;
+}) {
+  return (
+    <div className="chat-message chat-message--assistant">
+      <MessageTitle name={assistantName} timestamp={timestampOf(steps[0].item)} />
+      <MessageRegion>
+        {groupIterations(steps).map((iteration) => {
+          const usageLabel = iterationUsageLabel(iteration, inputDeltas);
+          return (
+            <div key={`${seqOf(iteration[0].item)}-${iteration[0].kind}`} className="chat-iteration">
+              {groupToolCalls(iteration).map((group) =>
+                group.kind === "tool_calls" ? (
+                  <ToolCallChipGroup key={`tool-calls-${seqOf(group.items[0])}`} items={group.items} />
+                ) : group.step.kind === "thinking" ? (
+                  <ThinkingTrace key={`thinking-${seqOf(group.step.item)}`} item={group.step.item} />
+                ) : (
+                  <MessageBubble key={`content-${seqOf(group.step.item)}`} item={group.step.item} kind="assistant" />
+                ),
+              )}
+              {usageLabel && <span className="chat-message-usage">{usageLabel}</span>}
+            </div>
+          );
+        })}
+      </MessageRegion>
+    </div>
+  );
+}
+
 interface ChatViewProps {
   streamId: string;
   projectionId: string;
@@ -127,48 +165,32 @@ export function ChatView({ streamId, projectionId, assistantName }: ChatViewProp
                 )}
                 data-run-id={run.runId}
               >
-                {run.userMessages.map((item) => (
-                  <div className="chat-message chat-message--user" key={`user-${seqOf(item)}`}>
-                    <MessageTitle name="You" timestamp={timestampOf(item)} />
-                    <MessageRegion>
-                      <MessageBubble item={item} kind="user" />
-                    </MessageRegion>
-                  </div>
-                ))}
-
-                {run.assistant.steps.length > 0 && (
-                  <div className="chat-message chat-message--assistant">
-                    <MessageTitle name={assistantName} timestamp={timestampOf(run.assistant.steps[0].item)}/>
-                    <MessageRegion>
-                      {groupIterations(run.assistant.steps).map((iteration) => {
-                        const usageLabel = iterationUsageLabel(iteration, inputDeltas);
-                        return (
-                          <div key={`${seqOf(iteration[0].item)}-${iteration[0].kind}`} className="chat-iteration">
-                            {groupToolCalls(iteration).map((group) =>
-                              group.kind === "tool_calls" ? (
-                                <ToolCallChipGroup key={`tool-calls-${seqOf(group.items[0])}`} items={group.items} />
-                              ) : group.step.kind === "thinking" ? (
-                                <ThinkingTrace key={`thinking-${seqOf(group.step.item)}`} item={group.step.item} />
-                              ) : (
-                                <MessageBubble key={`content-${seqOf(group.step.item)}`} item={group.step.item} kind="assistant" />
-                              ),
-                            )}
-                            {usageLabel && <span className="chat-message-usage">{usageLabel}</span>}
-                          </div>
-                        );
-                      })}
-                    </MessageRegion>
-                    {run.assistant.usage && (
-                      <Tooltip
-                        content="In is the last iteration prompt size. Out is the total output tokens this turn produced. Cache hits is the amount of tokens that used the provider's prefix cache."
-                        side="top"
-                      >
-                        <div className="chat-usage-footer" tabIndex={0}>
-                          {formatTurnUsage(run.assistant.usage)}
-                        </div>
-                      </Tooltip>
-                    )}
-                  </div>
+                {runBlocks(run).map((block) =>
+                  block.kind === "user" ? (
+                    <div className="chat-message chat-message--user" key={`user-${seqOf(block.item)}`}>
+                      <MessageTitle name="You" timestamp={timestampOf(block.item)} />
+                      <MessageRegion>
+                        <MessageBubble item={block.item} kind="user" />
+                      </MessageRegion>
+                    </div>
+                  ) : (
+                    <AssistantStepsBlock
+                      key={`assistant-${seqOf(block.steps[0].item)}`}
+                      steps={block.steps}
+                      assistantName={assistantName}
+                      inputDeltas={inputDeltas}
+                    />
+                  ),
+                )}
+                {run.assistant.usage && (
+                  <Tooltip
+                    content="In is the last iteration prompt size. Out is the total output tokens this turn produced. Cache hits is the amount of tokens that used the provider's prefix cache."
+                    side="top"
+                  >
+                    <div className="chat-usage-footer" tabIndex={0}>
+                      {formatTurnUsage(run.assistant.usage)}
+                    </div>
+                  </Tooltip>
                 )}
               </div>
               {runIndex < timeline.length - 1 && (

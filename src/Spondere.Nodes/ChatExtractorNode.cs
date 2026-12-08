@@ -7,6 +7,7 @@ using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
+using Spondere.Abstractions.Triggers;
 using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Nodes;
@@ -21,9 +22,6 @@ namespace Spondere.Nodes;
 /// </remarks>
 public sealed class ChatExtractorNode : EventStreamReaderNode
 {
-    /// <summary>The trigger key the chat projection's message input carries.</summary>
-    private const string MessageInputTriggerKey = "message-input";
-
     /// <summary>The input port that activates the node.</summary>
     public static readonly InputPort<ActivationSignal> Activation = new("activation",
         tooltip: "The activation that starts the read of the Event Stream");
@@ -296,8 +294,8 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
 
     /// <summary>Resolves the conventional item type for a content-bearing event.</summary>
     /// <remarks>
-    /// A trigger event contributes only when its trigger key names the chat projection's message input; a
-    /// trigger from any other control or source contributes nothing.
+    /// A trigger event contributes only when its trigger key names the chat projection's message input or an
+    /// agent instance message; a trigger from any other control or source contributes nothing.
     /// </remarks>
     /// <param name="envelope">The event to resolve.</param>
     /// <returns>The conventional item type, or null when the event contributes nothing to the context window.</returns>
@@ -316,11 +314,11 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
         _ => null
     };
 
-    /// <summary>Resolves the item type for a trigger event from the key its control carried.</summary>
+    /// <summary>Resolves the item type for a trigger event from the key its control or caller carried.</summary>
     /// <param name="envelope">The trigger event to resolve.</param>
-    /// <returns>The user input item type when the key names the message input; null otherwise.</returns>
+    /// <returns>The user input item type when the key names the message input or an agent instance message; null otherwise.</returns>
     private static string? UserInputTypeFor(EventEnvelope envelope) =>
-        ReadEnvelopeDataField(envelope, EventDataFields.TriggerKey) == MessageInputTriggerKey
+        ReadEnvelopeDataField(envelope, EventDataFields.TriggerKey) is TriggerKeys.MessageInput or TriggerKeys.InstanceMessage
             ? LlmContextItemTypes.UserInput
             : null;
 }

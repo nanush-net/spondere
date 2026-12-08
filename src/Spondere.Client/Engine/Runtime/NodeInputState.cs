@@ -22,7 +22,7 @@ internal sealed class NodeInputState
     }
 
     /// <summary>Records that one input port is satisfied.</summary>
-    /// <remarks>The node fires when every input port is satisfied. A node already satisfied in this round does not fire again.</remarks>
+    /// <remarks>The node fires when every connected input port is satisfied. A node already satisfied in this round does not fire again.</remarks>
     /// <param name="portName">Name of the satisfied port.</param>
     internal void OnBufferSatisfied(string portName)
     {

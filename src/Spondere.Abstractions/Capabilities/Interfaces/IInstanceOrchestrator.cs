@@ -6,7 +6,7 @@ namespace Spondere.Abstractions.Capabilities.Interfaces;
 /// The calling tool passes its stream id per call.
 /// A dispatch opens one cycle. The cycle closes when the worker's run completes or aborts.
 /// A dispatch to a stream with a cycle in flight fails; the worker handles one cycle at a time.
-/// The dispatched work is stamped "[Message from {id}, {name}]"; the worker's reply is stamped "[Reply from {id}, {name}]".
+/// The dispatched work is stamped "[Message from {instance} ID: {id}, stream: {name}, stream ID: {id}]"; the worker's reply is stamped "[Reply from ...]" the same way. Both carry the `instance-message` trigger key.
 /// A worker run that produces no reply content, or aborts, delivers a failure reply to the manager.
 /// The gate authorizes the dispatch; the orchestrator does not re-check policy.
 /// </remarks>
@@ -53,6 +53,12 @@ public sealed record DispatchResult
 {
     /// <summary>The outcome's status.</summary>
     public required DispatchStatus Status { get; init; }
+
+    /// <summary>The worker instance's display name (its instance name, or its id when no name is set). Set when the worker instance could be resolved.</summary>
+    public string? InstanceName { get; init; }
+
+    /// <summary>The worker instance's id, untruncated. Set when the worker instance could be resolved.</summary>
+    public string? InstanceId { get; init; }
 
     /// <summary>The worker stream's id, truncated to 6 characters. Set when <see cref="Status"/> is <see cref="DispatchStatus.Dispatched"/>.</summary>
     public string? StreamId { get; init; }

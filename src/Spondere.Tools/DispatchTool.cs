@@ -84,7 +84,7 @@ public class DispatchTool : ITool
             cancellationToken);
 
         return result.Status == DispatchStatus.Dispatched
-            ? ToolResult.Success($"Dispatched to {result.StreamName} ({result.StreamId}).")
+            ? ToolResult.Success($"Dispatched successfully to Instance: `{result.InstanceName}` ({result.InstanceId}), Stream: `{result.StreamName}` ({result.StreamId}), results will be sent back automatically.")
             : ToolResult.Fail(result.Error ?? "The dispatch failed.");
     }
 
