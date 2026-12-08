@@ -27,7 +27,7 @@ public interface IInstanceOrchestrator : IToolCapability
     Task<DispatchResult> DispatchAsync(string managerStreamId, DispatchRequest request, CancellationToken cancellationToken);
 
     /// <summary>Lists the instances the manager may dispatch to.</summary>
-    /// <remarks>Reads the manager instance's dispatch grants. Instances that no longer resolve are omitted.</remarks>
+    /// <remarks>Reads the manager instance's dispatch grants. Instances that no longer resolve are omitted. Each target carries the instance's description when one is set.</remarks>
     /// <param name="managerStreamId">Id of the stream the grants are read for.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The dispatch targets, one per granted instance. Empty when the manager holds no grant. Never null.</returns>
@@ -82,4 +82,7 @@ public sealed record DispatchTarget
 
     /// <summary>The instance's display name.</summary>
     public required string Name { get; init; }
+
+    /// <summary>The instance's author-set description, so the caller can tell the agents apart. Null when the author set none.</summary>
+    public string? Description { get; init; }
 }

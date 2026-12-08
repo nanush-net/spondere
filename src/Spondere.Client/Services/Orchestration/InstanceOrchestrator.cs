@@ -149,7 +149,7 @@ internal sealed class InstanceOrchestrator : IInstanceOrchestrator
                 continue;
             }
 
-            targets.Add(new DispatchTarget { InstanceId = granted.Id, Name = granted.Name ?? granted.Id });
+            targets.Add(new DispatchTarget { InstanceId = granted.Id, Name = granted.Name ?? granted.Id, Description = granted.Description });
         }
 
         return targets;

@@ -527,7 +527,8 @@ internal static class ClientServiceCollectionExtensions
                 sp.GetRequiredService<ToolRegistry>(),
                 run.StreamId,
                 run.RunId.ToString(),
-                sp.GetRequiredService<ClientSettings>()));
+                sp.GetRequiredService<ClientSettings>(),
+                sp.GetRequiredService<IInstanceOrchestrator>()));
 
             return nodeCapabilityRegistry;
         });
@@ -553,6 +554,7 @@ internal static class ClientServiceCollectionExtensions
             toolRegistry.Register(new ViewImageTool(sp.GetRequiredService<ClientSettings>().MaxAttachmentFileSizeBytes));
             toolRegistry.Register(new DotnetBuildTool());
             toolRegistry.Register(new NpmRunBuildTool());
+            toolRegistry.Register(new DispatchTool());
             return toolRegistry;
         });
     }

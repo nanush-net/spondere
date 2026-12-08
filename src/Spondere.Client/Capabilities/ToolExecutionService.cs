@@ -18,14 +18,16 @@ internal sealed class ToolExecutionService : IToolExecution
     private readonly string _streamId;
     private readonly string _runId;
     private readonly ClientSettings _settings;
+    private readonly IInstanceOrchestrator _orchestrator;
 
-    internal ToolExecutionService(GateCore gateCore, ToolRegistry toolRegistry, string streamId, string runId, ClientSettings settings)
+    internal ToolExecutionService(GateCore gateCore, ToolRegistry toolRegistry, string streamId, string runId, ClientSettings settings, IInstanceOrchestrator orchestrator)
     {
         _gateCore = gateCore;
         _toolRegistry = toolRegistry;
         _streamId = streamId;
         _runId = runId;
         _settings = settings;
+        _orchestrator = orchestrator;
     }
 
     public async Task<ToolCallGateResult> RequestToolCallAsync(ToolCallGateRequest request, IEventEmitter eventEmitter, CancellationToken cancellationToken)
@@ -85,6 +87,10 @@ internal sealed class ToolExecutionService : IToolExecution
                 else if (capabilityType == typeof(IImageOptimizer))
                 {
                     capabilities[capabilityType] = new ImageOptimizer(_settings);
+                }
+                else if (capabilityType == typeof(IInstanceOrchestrator))
+                {
+                    capabilities[capabilityType] = _orchestrator;
                 }
             }
         }

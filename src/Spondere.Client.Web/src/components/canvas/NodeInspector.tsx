@@ -18,6 +18,7 @@ import { humanizeName } from "../../lib/humanize";
 import { VariableOptionsContext } from "../config/VariableNameInput";
 import { CollapsibleSection } from "../ui/CollapsibleSection";
 import { VariablePanel, variableOptionsFor } from "./VariablePanel";
+import { EntryPointPanel } from "./EntryPointPanel";
 import type { NodeConfig } from "../../types/graph";
 import type { NodeDescriptorDto, ValidationIssueDto, ValueFieldDto } from "../../types/editor";
 import type { ProjectionDto } from "../../types/projections";
@@ -123,6 +124,11 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
                 descriptors={descriptors ?? []}
               />
               <AssociationPanel editorKey={editorKey} doc={editorDoc} />
+              <EntryPointPanel
+                editorKey={editorKey}
+                doc={editorDoc}
+                descriptors={descriptors ?? []}
+              />
             </>
           )}
         </div>
