@@ -638,10 +638,14 @@ export const useEditorStore = create<EditorState>()((set) => ({
     updateDoc(
       set,
       editorKey,
-      (doc) => ({
-        ...doc,
-        notes: doc.notes.map((n) => (n.id === noteId ? { ...n, text } : n)),
-      }),
+      (doc) => {
+        const existing = doc.notes.find((n) => n.id === noteId);
+        if (!existing || existing.text === text) return doc;
+        return {
+          ...doc,
+          notes: doc.notes.map((n) => (n.id === noteId ? { ...n, text } : n)),
+        };
+      },
       { preserveValidated: true },
     ),
 

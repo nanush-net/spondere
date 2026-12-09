@@ -178,3 +178,22 @@
   -webkit-appearance: none;
   margin: 0;
 }
+
+/* Shared hover-reveal edit button (node header, note frame). Floats at the
+   top-right corner of its positioned parent, out of the layout flow. The
+   parent reveals it on hover; keyboard focus always reveals it. Parent sets
+   any corner-specific background. Sized by the caller's IconButton. */
+.canvas-edit-button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s, background 0.12s;
+}
+
+.canvas-edit-button:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}

@@ -1,18 +1,24 @@
+import { useContext, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   Handle,
   Position,
   useConnection,
   useNodeConnections,
+  useStore,
   type ConnectionState,
   type InternalNode,
   type Node,
   type NodeConnection,
   type NodeProps,
 } from "@xyflow/react";
+import { Pencil } from "lucide-react";
 import { ACTIVATION_SIGNAL_TYPE, type SpondereNodeData } from "../../lib/graphTranslate";
 import { humanizeName, titleCaseName } from "../../lib/humanize";
 import type { PortDescriptorDto } from "../../types/editor";
+import { editorHistory } from "../../lib/editorHistory";
 import { Tooltip } from "../ui/Tooltip";
+import { IconButton } from "../ui/IconButton";
+import { CanvasEditorContext } from "./CanvasEditorContext";
 
 // Ports carry no per-type color. Many types are planned, user-authored types
 // arrive with them, and the distinguishable-color space is small - a hue per
@@ -115,10 +121,65 @@ function handleClassName(compatible: boolean, connected: boolean): string {
 // (falling back to the type name when no display name is set), and its declared
 // ports as handles - inputs on the left (target), outputs on the right (source).
 // An unregistered node type renders as a bare label with no ports.
-export function SpondereNode({ data }: NodeProps<Node<SpondereNodeData>>) {
+// Hovering the header reveals a pencil that renames the node in place; the
+// inspector rename is unchanged.
+export function SpondereNode({ id, data }: NodeProps<Node<SpondereNodeData>>) {
   const descriptor = data.descriptor;
   const inputPorts = descriptor?.inputPorts ?? [];
   const outputPorts = descriptor?.outputPorts ?? [];
+
+  const editorKey = useContext(CanvasEditorContext);
+  const editable = useStore((s) => s.nodesDraggable) && editorKey !== null;
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const editingRef = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Focus with the text selected so typing replaces the name wholesale.
+  useEffect(() => {
+    if (!editing) return;
+    const input = inputRef.current;
+    if (input) {
+      input.focus();
+      input.select();
+    }
+  }, [editing]);
+
+  const beginRename = () => {
+    setDraft(data.displayName ?? "");
+    editingRef.current = true;
+    setEditing(true);
+  };
+
+  const commitRename = () => {
+    if (!editingRef.current) return;
+    editingRef.current = false;
+    const trimmed = draft.trim();
+    if (editorKey) {
+      // Empty reverts the display name to the node type, same as the inspector.
+      editorHistory.renameNode(editorKey, id, trimmed.length === 0 ? null : trimmed);
+    }
+    setEditing(false);
+  };
+
+  const cancelRename = () => {
+    editingRef.current = false;
+    setEditing(false);
+  };
+
+  const onNameKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      event.stopPropagation();
+      commitRename();
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      cancelRename();
+    }
+  };
 
   const highlight = useConnection<Node<SpondereNodeData>, ConnectionHighlight>(selectHighlight);
 
@@ -132,19 +193,46 @@ export function SpondereNode({ data }: NodeProps<Node<SpondereNodeData>>) {
   return (
     <div className="spondere-node">
       <div className="spondere-node__header">
-        {/* The description rides the identity block alone. Wrapping the whole
-            header would put this trigger around the issue badge's own, and a
-            hover over the badge would answer with two hints at once. */}
-        <Tooltip
-          content={descriptor?.description}
-          side="top"
-          contentClassName="spondere-node__header-tooltip"
-        >
+        {editable && !editing && (
+          <IconButton
+            icon={Pencil}
+            tooltip="Rename node"
+            tooltipSide="top"
+            size={18}
+            iconSize={12}
+            className="canvas-edit-button nodrag"
+            onClick={beginRename}
+          />
+        )}
+        {editing ? (
           <div className="spondere-node__identity">
-            <span className="spondere-node__label">{data.displayName ?? data.nodeType}</span>
+            <input
+              ref={inputRef}
+              className="spondere-node__name-input nodrag nopan"
+              value={draft}
+              aria-label="Node name"
+              spellCheck={false}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={onNameKeyDown}
+              onBlur={commitRename}
+            />
             <span className="spondere-node__type">{data.nodeType}</span>
           </div>
-        </Tooltip>
+        ) : (
+          /* The description rides the identity block alone. Wrapping the whole
+             header would put this trigger around the issue badge's own, and a
+             hover over the badge would answer with two hints at once. */
+          <Tooltip
+            content={descriptor?.description}
+            side="top"
+            contentClassName="spondere-node__header-tooltip"
+          >
+            <div className="spondere-node__identity">
+              <span className="spondere-node__label">{data.displayName ?? data.nodeType}</span>
+              <span className="spondere-node__type">{data.nodeType}</span>
+            </div>
+          </Tooltip>
+        )}
         {issues.length > 0 && (
           <Tooltip
             content={issues.map((issue, index) => (

@@ -7,6 +7,7 @@
    one selection language.
 */
 .note-node {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -15,6 +16,10 @@
   border: 1px solid var(--color-hairline-strong);
   border-radius: var(--radius-s);
   transition: border-color 0.12s;
+}
+
+.note-node--editing {
+  border-color: var(--color-info);
 }
 
 .graph-canvas .react-flow__node:hover .note-node {
@@ -35,6 +40,32 @@
   font-size: var(--font-size-xs);
   line-height: 1.5;
   color: var(--color-text);
+}
+
+/* Hover-reveal edit affordance (shared .canvas-edit-button). nodrag is set on
+   the element so a press never drags the note. */
+.note-node:hover .canvas-edit-button {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* The inline editor fills the frame. Inherits the note's font metrics from
+   .note-node__body's context via shared padding; no border of its own, the
+   frame (and its editing border) carries the affordance. */
+.note-node__editor {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: var(--space-s) var(--space-m);
+  border: none;
+  border-radius: calc(var(--radius-s) - 1px);
+  background: transparent;
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  resize: none;
+  outline: none;
 }
 
 .note-node__body .markdown-content p {

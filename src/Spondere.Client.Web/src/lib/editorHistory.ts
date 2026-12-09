@@ -254,7 +254,8 @@ export const editorHistory = {
 
   setNoteText(editorKey: string, noteId: string, text: string): void {
     const old = doc(editorKey)?.notes.find((n) => n.id === noteId)?.text;
-    if (old === undefined) return;
+    // Committing an unchanged note (e.g. blur with no edits) records nothing.
+    if (old === undefined || old === text) return;
 
     useEditorStore.getState().setNoteText(editorKey, noteId, text);
 
@@ -284,6 +285,18 @@ export function useEditorHistory(editorKey: string): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey)) return;
+      // Leave native text undo alone: inside an editable element, Ctrl/Cmd+Z
+      // belongs to the field, not to the graph.
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable ||
+          target.closest("[contenteditable]"))
+      ) {
+        return;
+      }
       const key = event.key.toLowerCase();
 
       if (key === "z" && !event.shiftKey) {

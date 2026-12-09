@@ -53,6 +53,44 @@
   text-overflow: ellipsis;
 }
 
+/* Hover-reveal rename affordance. Floats over the header's top-right corner
+   (shared .canvas-edit-button), above whatever sits there (including the issue
+   badge). The scrim is the backdrop while the header is hovered - it is not
+   the button's own hover state. The button's hover keeps the IconButton wash. */
+.spondere-node__header {
+  position: relative;
+}
+
+.spondere-node__header:hover .canvas-edit-button,
+.canvas-edit-button:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+  background: var(--color-scrim);
+}
+
+.spondere-node__header .canvas-edit-button:hover:not(:disabled) {
+  background: var(--color-info-wash);
+  color: var(--color-text);
+}
+
+/* Inline name edit. Matches the label's type so the swap doesn't shift the
+   node's rhythm; border lights up like every other editing surface. */
+.spondere-node__name-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-node-label);
+  font-weight: 700;
+  letter-spacing: var(--letter-spacing-s);
+  color: var(--color-text);
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-info);
+  border-radius: var(--radius-s);
+  padding: 0 var(--space-xs);
+  outline: none;
+}
+
 /* Two columns: inputs left, outputs right, each starting at the top. */
 .spondere-node__ports {
   display: flex;

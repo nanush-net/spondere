@@ -31,7 +31,8 @@ import { useEditorStore } from "../../store/editorStore";
 import { useValidationStore } from "../../store/validationStore";
 import { editorHistory } from "../../lib/editorHistory";
 import { SpondereNode } from "./SpondereNode";
-import { NoteNode, NoteEditorContext } from "./NoteNode";
+import { NoteNode } from "./NoteNode";
+import { CanvasEditorContext } from "./CanvasEditorContext";
 import { EdgeWithWaypoints } from "./EdgeWithWaypoints";
 
 const nodeTypes: NodeTypes = { spondere: SpondereNode, note: NoteNode };
@@ -368,7 +369,7 @@ function GraphCanvasInner(props: GraphCanvasProps) {
 
   return (
     <div className="graph-canvas">
-      <NoteEditorContext.Provider value={editorKey ?? null}>
+      <CanvasEditorContext.Provider value={editorKey ?? null}>
       <ReactFlow
         id={canvasId}
         nodes={rfNodes}
@@ -421,7 +422,7 @@ function GraphCanvasInner(props: GraphCanvasProps) {
         <Controls showInteractive={false} />
         <MiniMap />
       </ReactFlow>
-      </NoteEditorContext.Provider>
+      </CanvasEditorContext.Provider>
     </div>
   );
 }

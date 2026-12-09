@@ -61,11 +61,13 @@ export const MarkdownContent = memo(function MarkdownContent({
   streaming?: boolean;
 }) {
   // Stable component identity per streaming state so react-markdown doesn't
-  // remount the tree on every token.
+  // remount the tree on every token. Links open in a new tab: following one
+  // must never navigate the app away from an unsaved draft.
   const components = useMemo(
     () => ({
       code: (props: CodeProps) => <Code {...props} streaming={streaming} />,
       pre: ({ children }: { children?: ReactNode }) => <>{children}</>,
+      a: (props: ComponentProps<"a">) => <a {...props} target="_blank" rel="noopener noreferrer" />,
     }),
     [streaming],
   );
