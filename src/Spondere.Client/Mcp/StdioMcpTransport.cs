@@ -5,6 +5,7 @@ using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Tools;
+using Spondere.Client.Capabilities;
 using Spondere.Client.Configuration;
 
 namespace Spondere.Client.Mcp;
@@ -15,17 +16,20 @@ internal sealed class StdioMcpTransport : IMcpTransport
     private readonly string _startupConfig;
     private readonly ClientSettings _settings;
     private readonly ILogger<StdioMcpTransport> _logger;
+    private readonly ImageOptimizer _imageOptimizer;
     private McpClient? _client;
 
     /// <summary>Creates a stdio transport.</summary>
     /// <param name="startupConfig">The raw JSON launch configuration in the MCP standard command-and-arguments format.</param>
     /// <param name="settings">The client settings, used for the tool call timeout.</param>
     /// <param name="logger">The logger for the transport.</param>
-    public StdioMcpTransport(string startupConfig, ClientSettings settings, ILogger<StdioMcpTransport> logger)
+    /// <param name="imageOptimizer">The optimizer applied to images in tool results.</param>
+    public StdioMcpTransport(string startupConfig, ClientSettings settings, ILogger<StdioMcpTransport> logger, ImageOptimizer imageOptimizer)
     {
         _startupConfig = startupConfig;
         _settings = settings;
         _logger = logger;
+        _imageOptimizer = imageOptimizer;
     }
 
     /// <inheritdoc />
@@ -170,9 +174,9 @@ internal sealed class StdioMcpTransport : IMcpTransport
                 "Verify the server is running and reachable.");
         }
 
-        IReadOnlyList<ContentPayload> content = McpContentExtractor.Extract(result, toolName);
-        bool isError = result.IsError ?? false;
-        return McpTransportResult<McpToolCallResult>.Ok(new McpToolCallResult(content, isError));
+        McpContentExtraction extraction = McpContentExtractor.Extract(result, toolName, _imageOptimizer);
+        bool isError = extraction.Failure is not null || (result.IsError ?? false);
+        return McpTransportResult<McpToolCallResult>.Ok(new McpToolCallResult(extraction.Parts, isError));
     }
 
     /// <inheritdoc />

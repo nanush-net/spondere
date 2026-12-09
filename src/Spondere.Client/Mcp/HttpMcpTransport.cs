@@ -4,6 +4,7 @@ using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Tools;
+using Spondere.Client.Capabilities;
 using Spondere.Client.Configuration;
 using Spondere.Client.Services;
 using Spondere.Core.Entities;
@@ -19,6 +20,7 @@ internal sealed class HttpMcpTransport : IMcpTransport
     private readonly ClientSettings _settings;
     private readonly ILogger<HttpMcpTransport> _logger;
     private readonly ILoggerFactory _loggerFactory;
+    private readonly ImageOptimizer _imageOptimizer;
     private McpClient? _client;
 
     /// <summary>Creates an HTTP transport.</summary>
@@ -28,13 +30,15 @@ internal sealed class HttpMcpTransport : IMcpTransport
     /// <param name="settings">The client settings, used for the tool call timeout.</param>
     /// <param name="loggerFactory">The factory used to create loggers for the transport and the token handler.</param>
     /// <param name="logger">The logger for the transport.</param>
+    /// <param name="imageOptimizer">The optimizer applied to images in tool results.</param>
     public HttpMcpTransport(
         string serverUrl,
         McpHttpAuthConfig authConfig,
         SecretService secretService,
         ClientSettings settings,
         ILoggerFactory loggerFactory,
-        ILogger<HttpMcpTransport> logger)
+        ILogger<HttpMcpTransport> logger,
+        ImageOptimizer imageOptimizer)
     {
         _serverUrl = serverUrl;
         _authConfig = authConfig;
@@ -42,6 +46,7 @@ internal sealed class HttpMcpTransport : IMcpTransport
         _settings = settings;
         _loggerFactory = loggerFactory;
         _logger = logger;
+        _imageOptimizer = imageOptimizer;
     }
 
     /// <inheritdoc />
@@ -194,9 +199,9 @@ internal sealed class HttpMcpTransport : IMcpTransport
                 "Verify the server is running and reachable.");
         }
 
-        IReadOnlyList<ContentPayload> content = McpContentExtractor.Extract(result, toolName);
-        bool isError = result.IsError ?? false;
-        return McpTransportResult<McpToolCallResult>.Ok(new McpToolCallResult(content, isError));
+        McpContentExtraction extraction = McpContentExtractor.Extract(result, toolName, _imageOptimizer);
+        bool isError = extraction.Failure is not null || (result.IsError ?? false);
+        return McpTransportResult<McpToolCallResult>.Ok(new McpToolCallResult(extraction.Parts, isError));
     }
 
     /// <inheritdoc />

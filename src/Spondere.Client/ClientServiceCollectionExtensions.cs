@@ -632,6 +632,7 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<ToolRegistry>(),
             sp.GetRequiredService<SecretService>(),
             sp.GetRequiredService<ClientSettings>(),
+            sp.GetRequiredService<ImageOptimizer>(),
             sp.GetRequiredService<ILoggerFactory>(),
             sp.GetRequiredService<ILogger<McpClientManager>>()));
         services.AddHostedService<McpClientManager>(sp => sp.GetRequiredService<McpClientManager>());

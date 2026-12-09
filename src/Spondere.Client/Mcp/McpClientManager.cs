@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Hosting;
 using Spondere.Abstractions.Infrastructure;
 using Spondere.Client.Auth;
+using Spondere.Client.Capabilities;
 using Spondere.Client.Configuration;
 using Spondere.Client.Registries;
 using Spondere.Client.Services;
@@ -18,6 +19,7 @@ public sealed class McpClientManager : IHostedService
     private readonly ToolRegistry _toolRegistry;
     private readonly SecretService _secretService;
     private readonly ClientSettings _settings;
+    private readonly ImageOptimizer _imageOptimizer;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<McpClientManager> _logger;
     private readonly Dictionary<string, IMcpTransport> _transports = new();
@@ -31,6 +33,7 @@ public sealed class McpClientManager : IHostedService
     /// <param name="toolRegistry">The registry the discovered tools are registered in.</param>
     /// <param name="secretService">The credential service the raw credential JSON is read from.</param>
     /// <param name="settings">The client settings, passed to the transports.</param>
+    /// <param name="imageOptimizer">The optimizer applied to images in MCP tool results.</param>
     /// <param name="loggerFactory">The factory used to create loggers for the transports.</param>
     /// <param name="logger">The logger for the manager.</param>
     internal McpClientManager(
@@ -40,6 +43,7 @@ public sealed class McpClientManager : IHostedService
         ToolRegistry toolRegistry,
         SecretService secretService,
         ClientSettings settings,
+        ImageOptimizer imageOptimizer,
         ILoggerFactory loggerFactory,
         ILogger<McpClientManager> logger)
     {
@@ -49,6 +53,7 @@ public sealed class McpClientManager : IHostedService
         _toolRegistry = toolRegistry;
         _secretService = secretService;
         _settings = settings;
+        _imageOptimizer = imageOptimizer;
         _loggerFactory = loggerFactory;
         _logger = logger;
     }
@@ -279,13 +284,13 @@ public sealed class McpClientManager : IHostedService
 
     private IMcpTransport CreateTransport(McpServerDefinition definition) => definition.Transport switch
     {
-        McpTransportType.Stdio => new StdioMcpTransport(definition.StartupConfig!, _settings, _loggerFactory.CreateLogger<StdioMcpTransport>()),
+        McpTransportType.Stdio => new StdioMcpTransport(definition.StartupConfig!, _settings, _loggerFactory.CreateLogger<StdioMcpTransport>(), _imageOptimizer),
         McpTransportType.Http => CreateHttpTransport(definition),
         _ => throw new InvalidOperationException($"Unsupported MCP transport type: {definition.Transport}"),
     };
 
     private HttpMcpTransport CreateHttpTransport(McpServerDefinition definition)
-        => new(definition.ServerUrl!, definition.AuthConfig!, _secretService, _settings, _loggerFactory, _loggerFactory.CreateLogger<HttpMcpTransport>());
+        => new(definition.ServerUrl!, definition.AuthConfig!, _secretService, _settings, _loggerFactory, _loggerFactory.CreateLogger<HttpMcpTransport>(), _imageOptimizer);
 
     private async Task<McpTransportResult> StartAndRegisterAsync(string serverId, CancellationToken cancellationToken)
     {

@@ -81,11 +81,12 @@ export function useFolderPicker(): FolderPicker {
       const kind = request.kind ?? 'folder';
       const includeSubfolders = kind === 'file' ? false : (request.includeSubfolders ?? true);
 
-      const result = await filesystem.invoke<PathPickResult>(
-        kind === 'file' ? 'PickClientFile' : 'PickClientFolder',
-        request.title,
-        request.startPath ?? '',
-      );
+      // PickClientFile takes an explicit allowMultiple flag - SignalR binds positionally
+      // and does not apply a C# default value for an omitted argument.
+      const startPath = request.startPath ?? '';
+      const result = kind === 'file'
+        ? await filesystem.invoke<PathPickResult>('PickClientFile', request.title, startPath, false)
+        : await filesystem.invoke<PathPickResult>('PickClientFolder', request.title, startPath);
 
       if (result.status === 'Picked' && result.paths.length > 0) {
         return { path: result.paths[0], includeSubfolders };
