@@ -82,6 +82,7 @@ export function useDraftAutosave(editorKey: string): void {
         projections: doc.projections,
         controlTriggerBindings: toControlTriggerBindings(doc.controlTriggerBindings),
         entryNodeId: doc.entryNodeId,
+        notes: doc.notes,
       });
     }, DRAFT_DEBOUNCE_MS);
 

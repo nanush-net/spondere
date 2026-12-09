@@ -1,5 +1,6 @@
 import type { Edge, Node } from "@xyflow/react";
 import type { EdgeWaypoint, GraphEdge, GraphNode, NodeConfig } from "../types/graph";
+import type { ArchetypeNote } from "../types/entities";
 import type { NodeDescriptorDto, ValidationIssueDto } from "../types/editor";
 
 // The seam between Spondere's graph model (GraphNode, GraphEdge) and React
@@ -16,6 +17,18 @@ export interface SpondereNodeData {
   issues: ValidationIssueDto[]; // validation issues anchored to this node
   [key: string]: unknown; // RF requires an index signature
 }
+
+// React Flow node data payload for a note node. Notes carry no descriptor,
+// config, or issues - just the markdown to render and the size to render it at.
+// Width/height ride on the node itself (RF width/height), not in the payload.
+export interface NoteNodeData {
+  text: string;
+  [key: string]: unknown; // RF requires an index signature
+}
+
+// The two node kinds the canvas renders. Graph nodes carry SpondereNodeData;
+// notes carry NoteNodeData.
+export type CanvasNode = Node<SpondereNodeData> | Node<NoteNodeData>;
 
 // Shared empty issue list. Every derive builds a fresh node payload, so a node
 // with no issues must not get a fresh array here - it would read as a content
@@ -37,6 +50,10 @@ export interface EdgeView {
 // ports to RF handles so React Flow can route and validate connections.
 // selectedNodeId drives RF selection styling from the viewport, so programmatic
 // selection (context menu, inspector) stays consistent with canvas clicks.
+// notes, when given, are emitted as note RF nodes in the same array - one
+// derive pass, no parallel note path. Notes carry zIndex -1 so graph nodes
+// always render above them. selectedNoteId drives note selection styling, the
+// note counterpart to selectedNodeId.
 export function toReactFlow(
   nodes: GraphNode[],
   edges: GraphEdge[],
@@ -44,20 +61,37 @@ export function toReactFlow(
   selectedNodeId?: string | null,
   issuesByNodeId?: Map<string, ValidationIssueDto[]>,
   edgeView?: EdgeView,
-): { rfNodes: Node<SpondereNodeData>[]; rfEdges: Edge[] } {
-  const rfNodes: Node<SpondereNodeData>[] = nodes.map((node) => ({
-    id: node.nodeId,
-    type: "spondere",
-    position: { x: node.x, y: node.y },
-    selected: node.nodeId === selectedNodeId,
-    data: {
-      nodeType: node.nodeType,
-      displayName: node.displayName ?? null,
-      descriptor: descriptors.get(node.nodeType) ?? null,
-      config: node.config,
-      issues: issuesByNodeId?.get(node.nodeId) ?? NO_ISSUES,
-    },
+  notes?: ArchetypeNote[],
+  selectedNoteId?: string | null,
+): { rfNodes: CanvasNode[]; rfEdges: Edge[] } {
+  const noteNodes: Node<NoteNodeData>[] = (notes ?? []).map((note) => ({
+    id: note.id,
+    type: "note",
+    position: { x: note.x, y: note.y },
+    width: note.width,
+    height: note.height,
+    zIndex: -1,
+    connectable: false,
+    selected: note.id === selectedNoteId,
+    data: { text: note.text },
   }));
+
+  const rfNodes: CanvasNode[] = [
+    ...noteNodes,
+    ...nodes.map((node): Node<SpondereNodeData> => ({
+      id: node.nodeId,
+      type: "spondere",
+      position: { x: node.x, y: node.y },
+      selected: node.nodeId === selectedNodeId,
+      data: {
+        nodeType: node.nodeType,
+        displayName: node.displayName ?? null,
+        descriptor: descriptors.get(node.nodeType) ?? null,
+        config: node.config,
+        issues: issuesByNodeId?.get(node.nodeId) ?? NO_ISSUES,
+      },
+    })),
+  ];
 
   // An order badge is meaningful only where the buffer has a delivery order to
   // state: an AND-convergent input port fed by more than one edge. Count edges
@@ -104,25 +138,40 @@ export function toReactFlow(
   return { rfNodes, rfEdges };
 }
 
+const isNoteNode = (node: CanvasNode): node is Node<NoteNodeData> => node.type === "note";
+const isGraphNode = (node: CanvasNode): node is Node<SpondereNodeData> => node.type === "spondere";
+
 // Whether two derived nodes carry the same content. A node whose content did not
 // change can keep its previous object, so React Flow's identity check keeps the
 // internals it measured. Compared by value where the derive always builds a
 // fresh value (position, data), by reference where the source is already stable
-// (descriptor, config, issues).
-function sameNodeContent(
-  a: Node<SpondereNodeData>,
-  b: Node<SpondereNodeData>,
-): boolean {
+// (descriptor, config, issues). Notes carry no reference-stable fields, so
+// every field is compared by value.
+function sameNodeContent(a: CanvasNode, b: CanvasNode): boolean {
+  if (isNoteNode(a) && isNoteNode(b)) return sameNoteContent(a, b);
+  if (isGraphNode(a) && isGraphNode(b)) {
+    return (
+      a.selected === b.selected &&
+      a.position.x === b.position.x &&
+      a.position.y === b.position.y &&
+      a.data.nodeType === b.data.nodeType &&
+      a.data.displayName === b.data.displayName &&
+      a.data.descriptor === b.data.descriptor &&
+      a.data.config === b.data.config &&
+      a.data.issues === b.data.issues
+    );
+  }
+  return false;
+}
+
+function sameNoteContent(a: Node<NoteNodeData>, b: Node<NoteNodeData>): boolean {
   return (
-    a.type === b.type &&
     a.selected === b.selected &&
     a.position.x === b.position.x &&
     a.position.y === b.position.y &&
-    a.data.nodeType === b.data.nodeType &&
-    a.data.displayName === b.data.displayName &&
-    a.data.descriptor === b.data.descriptor &&
-    a.data.config === b.data.config &&
-    a.data.issues === b.data.issues
+    a.width === b.width &&
+    a.height === b.height &&
+    a.data.text === b.data.text
   );
 }
 
@@ -135,9 +184,9 @@ function sameNodeContent(
 // onto a changed node keeps the node visible until it is re-measured. Order
 // follows the derived list; a node it no longer names drops out.
 export function reconcileNodes(
-  previous: Node<SpondereNodeData>[],
-  derived: Node<SpondereNodeData>[],
-): Node<SpondereNodeData>[] {
+  previous: CanvasNode[],
+  derived: CanvasNode[],
+): CanvasNode[] {
   const previousById = new Map(previous.map((node) => [node.id, node]));
 
   return derived.map((next) => {

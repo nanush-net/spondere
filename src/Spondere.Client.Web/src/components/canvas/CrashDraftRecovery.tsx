@@ -42,6 +42,7 @@ export function CrashDraftRecovery({
         draft.projections,
         draft.controlTriggerBindings,
         draft.entryNodeId,
+        draft.notes ?? null,
       );
     // The undo stack holds closures over the document just replaced, so an undo
     // after recovery would write against the wrong copy.

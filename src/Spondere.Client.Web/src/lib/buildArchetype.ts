@@ -1,4 +1,4 @@
-import type { Archetype, ConfigPageLayout, ControlTriggerBinding } from "../types/entities";
+import type { Archetype, ArchetypeNote, ConfigPageLayout, ControlTriggerBinding } from "../types/entities";
 import type { GraphEdge, GraphNode, VariableDeclaration } from "../types/graph";
 import { toControlTriggerBindings } from "../store/editorStore";
 
@@ -13,6 +13,7 @@ export interface ArchetypeDocumentFields {
   projections: string[];
   controlTriggerBindings: ControlTriggerBinding[];
   entryNodeId: string | null;
+  notes: ArchetypeNote[];
   lastValidatedHash: string | null;
 }
 
@@ -37,5 +38,6 @@ export function buildArchetype(archetypeId: string, doc: ArchetypeDocumentFields
     projections: doc.projections.length === 0 ? null : doc.projections,
     controlTriggerBindings: toControlTriggerBindings(doc.controlTriggerBindings),
     entryNodeId: doc.entryNodeId,
+    notes: doc.notes.length === 0 ? null : doc.notes,
   };
 }

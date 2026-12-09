@@ -23,5 +23,5 @@ export function LiveCanvasPane({ instanceRef }: { instanceRef: string | null }) 
     return <div className="pane-placeholder">Loading…</div>;
   }
 
-  return <GraphCanvas readOnly graph={archetype.graph} />;
+  return <GraphCanvas readOnly graph={archetype.graph} notes={archetype.notes ?? null} />;
 }

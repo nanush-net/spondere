@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, type DragEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, type DragEvent, type MouseEvent as ReactMouseEvent } from "react";
 import {
   Background,
   Controls,
@@ -11,13 +11,13 @@ import {
   type Connection,
   type Edge,
   type EdgeTypes,
-  type Node,
   type NodeTypes,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import type { ArchetypeGraph, EdgeWaypoint, GraphEdge, GraphNode } from "../../types/graph";
+import type { ArchetypeNote } from "../../types/entities";
 import type { NodeDescriptorDto, ValidationIssueDto } from "../../types/editor";
-import type { EdgeView, SpondereNodeData } from "../../lib/graphTranslate";
+import type { CanvasNode, EdgeView } from "../../lib/graphTranslate";
 import {
   canConnect,
   groupIssuesByNode,
@@ -31,33 +31,49 @@ import { useEditorStore } from "../../store/editorStore";
 import { useValidationStore } from "../../store/validationStore";
 import { editorHistory } from "../../lib/editorHistory";
 import { SpondereNode } from "./SpondereNode";
+import { NoteNode, NoteEditorContext } from "./NoteNode";
 import { EdgeWithWaypoints } from "./EdgeWithWaypoints";
 
-const nodeTypes: NodeTypes = { spondere: SpondereNode };
+const nodeTypes: NodeTypes = { spondere: SpondereNode, note: NoteNode };
 const edgeTypes: EdgeTypes = { spondere: EdgeWithWaypoints };
 
 const EMPTY_NODES: GraphNode[] = [];
 const EMPTY_EDGES: GraphEdge[] = [];
+const EMPTY_NOTES: ArchetypeNote[] = [];
 const EMPTY_ISSUES: ValidationIssueDto[] = [];
 const EMPTY_KEYS: string[] = [];
 
+// What a pane right-click reports: screen coordinates for placing the context
+// menu, flow coordinates for creating the note at the pointer.
+export interface PaneContextMenuInfo {
+  x: number;
+  y: number;
+  flowX: number;
+  flowY: number;
+}
+
 // Edit mode: the canvas reads from and writes to the edit store (single writer),
 // keyed by editorKey. draggedNodeType is the type the palette last
-// reported as in flight, used by the drop target.
+// reported as in flight, used by the drop target. Notes render from the editor
+// document; selectedNoteId mirrors selectedNodeId for the note selection.
 export interface GraphCanvasEditProps {
   editorKey: string;
   draggedNodeType?: string | null;
   selectedNodeId?: string | null;
   onNodeSelect?: (nodeId: string | null) => void;
   onNodeContextMenu?: (nodeId: string, x: number, y: number) => void;
+  selectedNoteId?: string | null;
+  onNoteSelect?: (noteId: string | null) => void;
+  onPaneContextMenu?: (info: PaneContextMenuInfo) => void;
   readOnly?: false;
 }
 
 // Read-only mode: the canvas renders a graph passed in (the live canvas reads
-// the archetype's graph). No store, no editing.
+// the archetype's graph). No store, no editing. Notes render read-only.
 export interface GraphCanvasReadOnlyProps {
   graph: ArchetypeGraph;
   readOnly: true;
+  notes?: ArchetypeNote[] | null;
 }
 
 export type GraphCanvasProps = GraphCanvasEditProps | GraphCanvasReadOnlyProps;
@@ -82,8 +98,11 @@ function GraphCanvasInner(props: GraphCanvasProps) {
   const editorKey = props.readOnly === true ? undefined : props.editorKey;
   const draggedNodeType = props.readOnly === true ? null : (props.draggedNodeType ?? null);
   const selectedNodeId = props.readOnly === true ? null : (props.selectedNodeId ?? null);
+  const selectedNoteId = props.readOnly === true ? null : (props.selectedNoteId ?? null);
   const onNodeSelect = props.readOnly === true ? undefined : props.onNodeSelect;
   const onNodeContextMenu = props.readOnly === true ? undefined : props.onNodeContextMenu;
+  const onNoteSelect = props.readOnly === true ? undefined : props.onNoteSelect;
+  const onPaneContextMenu = props.readOnly === true ? undefined : props.onPaneContextMenu;
 
   // React Flow derives its SVG defs ids (background pattern, edge markers) from
   // this id, defaulting to "1". Two canvases without distinct ids both emit
@@ -119,6 +138,10 @@ function GraphCanvasInner(props: GraphCanvasProps) {
     props.readOnly === true ? props.graph.nodes : (editorDocument?.nodes ?? EMPTY_NODES);
   const sourceEdges =
     props.readOnly === true ? props.graph.edges : (editorDocument?.edges ?? EMPTY_EDGES);
+  const sourceNotes =
+    props.readOnly === true
+      ? (props.notes ?? EMPTY_NOTES)
+      : (editorDocument?.notes ?? EMPTY_NOTES);
 
   // In edit mode the document is seeded from the fetched archetype after mount.
   // Mounting the canvas before it exists makes React Flow fit to an empty graph
@@ -174,7 +197,7 @@ function GraphCanvasInner(props: GraphCanvasProps) {
 
   // Visual layer. React Flow renders these; during a drag they lead so the node
   // follows the cursor smoothly. The store is synced on drag stop.
-  const [rfNodes, setRfNodes, onNodesChange] = useNodesState<Node<SpondereNodeData>>([]);
+  const [rfNodes, setRfNodes, onNodesChange] = useNodesState<CanvasNode>([]);
   const [rfEdges, setRfEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const draggingRef = useRef(false);
 
@@ -197,14 +220,18 @@ function GraphCanvasInner(props: GraphCanvasProps) {
       selectedNodeId,
       issuesByNodeId,
       edgeView,
+      sourceNotes,
+      selectedNoteId,
     );
     setRfNodes((previous) => reconcileNodes(previous, nextNodes));
     setRfEdges(nextEdges);
   }, [
     sourceNodes,
     sourceEdges,
+    sourceNotes,
     descriptorMap,
     selectedNodeId,
+    selectedNoteId,
     issuesByNodeId,
     edgeView,
     setRfNodes,
@@ -220,12 +247,17 @@ function GraphCanvasInner(props: GraphCanvasProps) {
   // node per gesture, not one per frame. React Flow passes every dragged node
   // (a multi-selection moves as a group), so all of them are synced; syncing
   // only the grabbed node would let the rest snap back when the store re-derives.
+  // Notes route to the note mutations; a mixed selection moves both.
   const onNodeDragStop = useCallback(
-    (_event: unknown, _node: Node<SpondereNodeData>, nodes: Node<SpondereNodeData>[]) => {
+    (_event: unknown, _node: CanvasNode, nodes: CanvasNode[]) => {
       draggingRef.current = false;
       if (!editorKey) return;
       for (const dragged of nodes) {
-        editorHistory.moveNode(editorKey, dragged.id, dragged.position.x, dragged.position.y);
+        if (dragged.type === "note") {
+          editorHistory.moveNote(editorKey, dragged.id, dragged.position.x, dragged.position.y);
+        } else {
+          editorHistory.moveNode(editorKey, dragged.id, dragged.position.x, dragged.position.y);
+        }
       }
       editorHistory.commitTransaction(editorKey);
     },
@@ -261,12 +293,27 @@ function GraphCanvasInner(props: GraphCanvasProps) {
     [editorKey, sourceNodes, descriptorMap],
   );
 
+  // Delete applies to both graph nodes and notes. Routing by type, and clearing
+  // the selection on whichever side was deleted, so a stale selection can never
+  // point at a node or note that no longer exists.
   const onNodesDelete = useCallback(
-    (deleted: Node<SpondereNodeData>[]) => {
+    (deleted: CanvasNode[]) => {
       if (!editorKey) return;
-      for (const node of deleted) editorHistory.removeNode(editorKey, node.id);
+      let deletedNode = false;
+      let deletedNote = false;
+      for (const node of deleted) {
+        if (node.type === "note") {
+          editorHistory.removeNote(editorKey, node.id);
+          if (node.id === selectedNoteId) deletedNote = true;
+        } else {
+          editorHistory.removeNode(editorKey, node.id);
+          if (node.id === selectedNodeId) deletedNode = true;
+        }
+      }
+      if (deletedNode) onNodeSelect?.(null);
+      if (deletedNote) onNoteSelect?.(null);
     },
-    [editorKey],
+    [editorKey, selectedNodeId, selectedNoteId, onNodeSelect, onNoteSelect],
   );
 
   const onEdgesDelete = useCallback(
@@ -309,8 +356,19 @@ function GraphCanvasInner(props: GraphCanvasProps) {
     return <div className="graph-canvas" />;
   }
 
+  // Right-click on empty canvas: report screen coordinates for the menu and
+  // flow coordinates for where the note would land. Node right-clicks keep
+  // their own menu; note right-clicks do nothing (notes have no menu yet).
+  const onPaneContextMenuHandler = (event: ReactMouseEvent | MouseEvent) => {
+    if (readOnly || !onPaneContextMenu) return;
+    event.preventDefault();
+    const flow = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    onPaneContextMenu({ x: event.clientX, y: event.clientY, flowX: flow.x, flowY: flow.y });
+  };
+
   return (
     <div className="graph-canvas">
+      <NoteEditorContext.Provider value={editorKey ?? null}>
       <ReactFlow
         id={canvasId}
         nodes={rfNodes}
@@ -320,12 +378,23 @@ function GraphCanvasInner(props: GraphCanvasProps) {
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
-        onNodeClick={readOnly ? undefined : (_event, node) => onNodeSelect?.(node.id)}
-        onPaneClick={readOnly ? undefined : () => onNodeSelect?.(null)}
+        onNodeClick={
+          readOnly ? undefined : (_event, node) => (node.type === "note" ? onNoteSelect : onNodeSelect)?.(node.id)
+        }
+        onPaneClick={
+          readOnly
+            ? undefined
+            : () => {
+                onNodeSelect?.(null);
+                onNoteSelect?.(null);
+              }
+        }
+        onPaneContextMenu={readOnly ? undefined : onPaneContextMenuHandler}
         onNodeContextMenu={
           readOnly
             ? undefined
             : (event, node) => {
+                if (node.type === "note") return;
                 event.preventDefault();
                 onNodeContextMenu?.(node.id, event.clientX, event.clientY);
               }
@@ -352,6 +421,7 @@ function GraphCanvasInner(props: GraphCanvasProps) {
         <Controls showInteractive={false} />
         <MiniMap />
       </ReactFlow>
+      </NoteEditorContext.Provider>
     </div>
   );
 }

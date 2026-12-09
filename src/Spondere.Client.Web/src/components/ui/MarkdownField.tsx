@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button } from "../ui/Button";
+import { Button } from "./Button";
 import { MarkdownContent } from "../chat/MarkdownContent";
 
 interface MarkdownFieldProps {

@@ -135,6 +135,7 @@ public sealed class CrashDraftService
 /// <param name="Projections">Projection ids the archetype uses, or null when it declares none.</param>
 /// <param name="ControlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
 /// <param name="EntryNodeId">The entry node's trigger node id, or null when the archetype declares none.</param>
+/// <param name="Notes">Author-placed canvas notes, or null when the draft predates notes. Optional so old drafts still load.</param>
 /// <param name="SavedAt">Time the service stamped the draft on write.</param>
 public sealed record CrashDraft(
     string ArchetypeId,
@@ -145,4 +146,5 @@ public sealed record CrashDraft(
     IReadOnlyList<string>? Projections,
     ControlTriggerBindings? ControlTriggerBindings,
     string? EntryNodeId,
-    DateTime SavedAt);
+    DateTime SavedAt,
+    IReadOnlyList<ArchetypeNote>? Notes = null);

@@ -9,6 +9,7 @@ import { Badge, type BadgeTone } from '../ui/Badge';
 import { ConfigIssueBadge } from '../ui/ConfigIssueBadge';
 import { RuntimeToggleButton } from '../ui/RuntimeToggleButton';
 import { StaleRuntimeBadge } from './StaleRuntimeBadge';
+import { StreamIdButton } from './StreamIdButton';
 
 interface ViewportHeaderProps {
   stream: EventStream;
@@ -46,6 +47,11 @@ export function ViewportHeader({ stream, runStatus }: ViewportHeaderProps) {
           onCommit={(next) => entity.invoke('RenameStream', stream.id, next)}
           className="viewport-header-name"
         />
+      </div>
+      <span className="viewport-header-divider" />
+      <div className="viewport-header-field">
+        <span className="viewport-header-field-label">Stream ID:</span>
+        <StreamIdButton streamId={stream.id} />
       </div>
       <span className="viewport-header-divider" />
       <div className="viewport-header-field">

@@ -49,6 +49,7 @@
 @import './components/catalog/pools.css';
 @import './components/canvas/canvas.css';
 @import './components/canvas/node.css';
+@import './components/canvas/note.css';
 @import './components/canvas/archetype-editor.css';
 @import './components/canvas/node-palette.css';
 @import './components/canvas/node-inspector.css';

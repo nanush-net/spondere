@@ -86,12 +86,28 @@ export interface ArchiveProjectResult {
   runningStreamNames: string[];
 }
 
+// An author's note on the archetype canvas. Annotation, not graph data: it
+// never reaches the engine, the graph hash, or validation. Position and size
+// are canvas pixels; both are persisted (a note does not auto-height). Text is
+// markdown, rendered read-only on the canvas.
+export interface ArchetypeNote {
+  id: string; // crypto.randomUUID(), same convention as graph nodes
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  text: string;
+}
+
 export interface Archetype {
   id: string;
   name: string | null;
   graph: ArchetypeGraph;
   layout: ConfigPageLayout;
   validationHash: string;
+  // Author-placed canvas notes. Absent or null when the archetype carries
+  // none; old archetype files load unchanged.
+  notes?: ArchetypeNote[] | null;
   // Projection IDs the archetype uses. Absent or null = no projection panes.
   projections?: string[] | null;
   // Structural authoring choice: projection input control id -> trigger node id.

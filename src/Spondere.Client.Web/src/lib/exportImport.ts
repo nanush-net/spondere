@@ -1,4 +1,4 @@
-import type { Archetype, ConfigPageLayout, ControlTriggerBinding } from "../types/entities";
+import type { Archetype, ArchetypeNote, ConfigPageLayout, ControlTriggerBinding } from "../types/entities";
 import type { ArchetypeGraph } from "../types/graph";
 import { buildArchetype } from "./buildArchetype";
 
@@ -15,6 +15,7 @@ interface ExportableDocument {
   projections: string[];
   controlTriggerBindings: ControlTriggerBinding[];
   entryNodeId: string | null;
+  notes: ArchetypeNote[];
 }
 
 // Serialize the editor document to Archetype-shaped JSON and trigger a download.

@@ -102,7 +102,8 @@ public sealed class EditorHub : Hub
                 draft.Projections,
                 draft.ControlTriggerBindings,
                 draft.EntryNodeId,
-                DateTime.UtcNow),
+                DateTime.UtcNow,
+                draft.Notes),
             Context.ConnectionAborted);
 
     /// <summary>Loads an archetype's crash draft.</summary>
@@ -119,7 +120,8 @@ public sealed class EditorHub : Hub
                 draft.LastValidatedHash,
                 draft.Projections,
                 draft.ControlTriggerBindings,
-                draft.EntryNodeId);
+                draft.EntryNodeId,
+                draft.Notes);
     }
 
     /// <summary>Lists the saved crash drafts.</summary>

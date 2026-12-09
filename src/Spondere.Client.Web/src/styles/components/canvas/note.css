@@ -1,0 +1,59 @@
+/* Spondere UI - Canvas Note Styles (sticky notes) */
+
+/*
+   A note is annotation, not graph data: a washed-info framed card that sits
+   behind the nodes (zIndex -1). Same border ladder as graph nodes - neutral
+   at rest, info-deep on hover, info when selected - so notes and nodes are
+   one selection language.
+*/
+.note-node {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--color-info-wash-solid);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  transition: border-color 0.12s;
+}
+
+.graph-canvas .react-flow__node:hover .note-node {
+  border-color: var(--color-info-deep);
+}
+
+.graph-canvas .react-flow__node.selected .note-node {
+  border-color: var(--color-info);
+}
+
+/* The body scrolls; the frame keeps the persisted size and never auto-grows. */
+.note-node__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-s) var(--space-m);
+  border-radius: calc(var(--radius-s) - 1px);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  color: var(--color-text);
+}
+
+.note-node__body .markdown-content p {
+  margin-bottom: 0.4rem;
+}
+
+.note-node__body .markdown-content h1,
+.note-node__body .markdown-content h2 {
+  font-size: var(--font-size-s);
+}
+
+.note-node__body .markdown-content h3,
+.note-node__body .markdown-content h4,
+.note-node__body .markdown-content h5,
+.note-node__body .markdown-content h6 {
+  font-size: var(--font-size-xs);
+}
+
+.note-node__empty {
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-xs);
+}

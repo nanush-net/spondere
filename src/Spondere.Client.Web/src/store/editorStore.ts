@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { ConfigPageLayout, ControlTriggerBinding, ControlTriggerBindings } from "../types/entities";
+import type { ArchetypeNote, ConfigPageLayout, ControlTriggerBinding, ControlTriggerBindings } from "../types/entities";
 import type {
   ArchetypeGraph,
   EdgeWaypoint,
@@ -14,6 +14,10 @@ import {
   VARIABLE_NAME_MEMBER,
   readVariableReference,
 } from "../lib/variableReference";
+
+// Default size of a freshly created note.
+const DEFAULT_NOTE_WIDTH = 220;
+const DEFAULT_NOTE_HEIGHT = 140;
 
 // The editing copy of an archetype - one document per open editor, keyed by
 // editorKey (the archetype ID). This is the single writer of the editing copy:
@@ -34,6 +38,9 @@ export interface EditorDocument {
   controlTriggerBindings: ControlTriggerBinding[];
   // The entry node's trigger node id, or null when no entry node is declared.
   entryNodeId: string | null;
+  // Author-placed canvas notes. Annotation, not graph data: invisible to the
+  // graph hash and to validation, so note edits never clear the validated badge.
+  notes: ArchetypeNote[];
   isDirty: boolean; // true for new/imported, false after save or clean reopen
   lastValidatedHash: string | null; // null = unvalidated/stale; set by validation
 }
@@ -68,6 +75,7 @@ interface EditorState {
     controlTriggerBindings: ControlTriggerBindings | null,
     entryNodeId: string | null,
     dirty: boolean,
+    notes: ArchetypeNote[] | null,
   ) => void;
 
   // Overwrite an editor document from a recovered crash draft. openEditor no-ops
@@ -82,6 +90,7 @@ interface EditorState {
     projections: string[] | null,
     controlTriggerBindings: ControlTriggerBindings | null,
     entryNodeId: string | null,
+    notes: ArchetypeNote[] | null,
   ) => void;
 
   // Close an editor (tab close).
@@ -153,6 +162,38 @@ interface EditorState {
   // Delete a declared variable. References to it are left in place so validation
   // reports them; a silent repair would hide the author's deletion from them.
   removeVariable: (editorKey: string, variableId: string) => void;
+
+  // Notes: author-placed canvas annotations. Not graph data, so every note
+  // mutation keeps the validated badge (preserveValidated: true) - note edits
+  // cannot affect the graph hash.
+  // Add a note at the given canvas position with the default size and empty
+  // text. Returns the minted id.
+  addNote: (editorKey: string, x: number, y: number) => string;
+
+  // Re-insert a full note record under its original id. The undo path after a
+  // removeNote uses this to restore the exact record.
+  addNoteWithId: (editorKey: string, note: ArchetypeNote) => void;
+
+  // Move a note to a new canvas position.
+  moveNote: (editorKey: string, noteId: string, x: number, y: number) => void;
+
+  // Resize a note. x/y travel with the size because a top/left-edge resize
+  // moves the origin; one call is one gesture, so one undo unit. Both dimensions
+  // are persisted; a note never auto-heights.
+  resizeNote: (
+    editorKey: string,
+    noteId: string,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ) => void;
+
+  // Set a note's markdown text.
+  setNoteText: (editorKey: string, noteId: string, text: string) => void;
+
+  // Remove a note.
+  removeNote: (editorKey: string, noteId: string) => void;
 }
 
 // Replace one editor document, leaving the others untouched.
@@ -209,6 +250,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
     controlTriggerBindings,
     entryNodeId,
     dirty,
+    notes,
   ) =>
     set((s) => {
       if (s.editors[editorKey]) return s;
@@ -222,6 +264,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
           projections: [...(projections ?? [])],
           controlTriggerBindings: [...(controlTriggerBindings?.bindings ?? [])],
           entryNodeId,
+          notes: notes ? [...notes] : [],
           isDirty: dirty,
           lastValidatedHash: validationHash,
         }),
@@ -238,6 +281,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
     projections,
     controlTriggerBindings,
     entryNodeId,
+    notes,
   ) =>
     set((s) => ({
       editors: withDocument(s.editors, editorKey, {
@@ -249,6 +293,7 @@ export const useEditorStore = create<EditorState>()((set) => ({
         projections: [...(projections ?? [])],
         controlTriggerBindings: [...(controlTriggerBindings?.bindings ?? [])],
         entryNodeId,
+        notes: notes ? [...notes] : [],
         isDirty: true,
         lastValidatedHash,
       }),
@@ -530,4 +575,81 @@ export const useEditorStore = create<EditorState>()((set) => ({
       if (remaining.length === doc.variables.length) return doc;
       return { ...doc, variables: remaining };
     }),
+
+  // Notes are not part of the graph hash, so every note mutation preserves the
+  // validated badge.
+  addNote: (editorKey, x, y) => {
+    const noteId = generateNodeId();
+    updateDoc(
+      set,
+      editorKey,
+      (doc) => {
+        const note: ArchetypeNote = {
+          id: noteId,
+          x,
+          y,
+          width: DEFAULT_NOTE_WIDTH,
+          height: DEFAULT_NOTE_HEIGHT,
+          text: "",
+        };
+        return { ...doc, notes: [...doc.notes, note] };
+      },
+      { preserveValidated: true },
+    );
+    return noteId;
+  },
+
+  // Re-add a note under its original id and full state. The undo path after a
+  // removeNote restores the exact record.
+  addNoteWithId: (editorKey, note) =>
+    updateDoc(
+      set,
+      editorKey,
+      (doc) => {
+        if (doc.notes.some((n) => n.id === note.id)) return doc;
+        return { ...doc, notes: [...doc.notes, note] };
+      },
+      { preserveValidated: true },
+    ),
+
+  moveNote: (editorKey, noteId, x, y) =>
+    updateDoc(
+      set,
+      editorKey,
+      (doc) => ({
+        ...doc,
+        notes: doc.notes.map((n) => (n.id === noteId ? { ...n, x, y } : n)),
+      }),
+      { preserveValidated: true },
+    ),
+
+  resizeNote: (editorKey, noteId, x, y, width, height) =>
+    updateDoc(
+      set,
+      editorKey,
+      (doc) => ({
+        ...doc,
+        notes: doc.notes.map((n) => (n.id === noteId ? { ...n, x, y, width, height } : n)),
+      }),
+      { preserveValidated: true },
+    ),
+
+  setNoteText: (editorKey, noteId, text) =>
+    updateDoc(
+      set,
+      editorKey,
+      (doc) => ({
+        ...doc,
+        notes: doc.notes.map((n) => (n.id === noteId ? { ...n, text } : n)),
+      }),
+      { preserveValidated: true },
+    ),
+
+  removeNote: (editorKey, noteId) =>
+    updateDoc(
+      set,
+      editorKey,
+      (doc) => ({ ...doc, notes: doc.notes.filter((n) => n.id !== noteId) }),
+      { preserveValidated: true },
+    ),
 }));

@@ -41,6 +41,7 @@ export async function importArchetypeFile(
       parsed.controlTriggerBindings ?? null,
       parsed.entryNodeId ?? null,
       true,
+      parsed.notes ?? null,
     );
 
   void validateEditor(editor, created.id).then((passed) => {

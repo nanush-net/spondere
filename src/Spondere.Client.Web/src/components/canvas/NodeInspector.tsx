@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { X } from "lucide-react";
 import { useEditorStore, type EditorDocument } from "../../store/editorStore";
 import { useValidationStore } from "../../store/validationStore";
@@ -19,6 +18,7 @@ import { VariableOptionsContext } from "../config/VariableNameInput";
 import { CollapsibleSection } from "../ui/CollapsibleSection";
 import { VariablePanel, variableOptionsFor } from "./VariablePanel";
 import { EntryPointPanel } from "./EntryPointPanel";
+import { useInspectorWidth } from "./useInspectorWidth";
 import type { NodeConfig } from "../../types/graph";
 import type { NodeDescriptorDto, ValidationIssueDto, ValueFieldDto } from "../../types/editor";
 import type { ProjectionDto } from "../../types/projections";
@@ -74,35 +74,11 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
 
   const displayName = node?.displayName ?? null;
 
-  const [width, setWidth] = useState(INSPECTOR_DEFAULT_WIDTH);
-  const resizeCleanupRef = useRef<(() => void) | null>(null);
-
-  // Remove any in-flight resize listeners on unmount (tab switch mid-drag).
-  useEffect(() => {
-    return () => {
-      resizeCleanupRef.current?.();
-    };
-  }, []);
-
-  // Drag the left edge to resize. Width grows as the pointer moves left, so the
-  // delta is the negated horizontal travel; clamped to the pane's bounds.
-  const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    const startX = event.clientX;
-    const startWidth = width;
-    const onMove = (move: PointerEvent) => {
-      const next = startWidth - (move.clientX - startX);
-      setWidth(Math.min(INSPECTOR_MAX_WIDTH, Math.max(INSPECTOR_MIN_WIDTH, next)));
-    };
-    const onUp = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      resizeCleanupRef.current = null;
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    resizeCleanupRef.current = onUp;
-  };
+  const { width, startResize } = useInspectorWidth(
+    INSPECTOR_DEFAULT_WIDTH,
+    INSPECTOR_MIN_WIDTH,
+    INSPECTOR_MAX_WIDTH,
+  );
 
   if (!node) {
     return (

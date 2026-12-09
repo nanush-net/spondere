@@ -2,7 +2,7 @@
 // crash drafts, and the saved editor layout.
 
 import type { ArchetypeGraph } from "./graph";
-import type { ConfigPageLayout, ControlTriggerBindings } from "./entities";
+import type { ArchetypeNote, ConfigPageLayout, ControlTriggerBindings } from "./entities";
 import type { TypeDefinitionDto } from "./config";
 
 // --- Node descriptors (EditorHub.GetNodeDescriptors) ---
@@ -78,6 +78,8 @@ export interface DraftPayloadDto {
   projections: string[] | null;
   controlTriggerBindings: ControlTriggerBindings | null;
   entryNodeId: string | null;
+  // Absent or null on drafts written before notes existed.
+  notes?: ArchetypeNote[] | null;
 }
 
 export interface DraftEntryDto {

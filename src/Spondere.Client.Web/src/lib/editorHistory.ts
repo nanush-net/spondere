@@ -195,6 +195,75 @@ export const editorHistory = {
     });
   },
 
+  // Note commands. Same capture-inverse-then-apply shape as the node commands;
+  // drag and resize ride the same gesture transactions (begin/commitTransaction).
+  addNote(editorKey: string, x: number, y: number): string {
+    const noteId = useEditorStore.getState().addNote(editorKey, x, y);
+    const note = doc(editorKey)?.notes.find((n) => n.id === noteId);
+    if (note) {
+      record(editorKey, {
+        undo: () => useEditorStore.getState().removeNote(editorKey, noteId),
+        redo: () => useEditorStore.getState().addNoteWithId(editorKey, note),
+      });
+    }
+    return noteId;
+  },
+
+  // Removing a note restores the full record on undo.
+  removeNote(editorKey: string, noteId: string): void {
+    const note = doc(editorKey)?.notes.find((n) => n.id === noteId);
+    useEditorStore.getState().removeNote(editorKey, noteId);
+
+    if (note) {
+      record(editorKey, {
+        undo: () => useEditorStore.getState().addNoteWithId(editorKey, note),
+        redo: () => useEditorStore.getState().removeNote(editorKey, noteId),
+      });
+    }
+  },
+
+  moveNote(editorKey: string, noteId: string, x: number, y: number): void {
+    const note = doc(editorKey)?.notes.find((n) => n.id === noteId);
+    if (!note) return;
+
+    const oldX = note.x;
+    const oldY = note.y;
+    useEditorStore.getState().moveNote(editorKey, noteId, x, y);
+
+    record(editorKey, {
+      undo: () => useEditorStore.getState().moveNote(editorKey, noteId, oldX, oldY),
+      redo: () => useEditorStore.getState().moveNote(editorKey, noteId, x, y),
+    });
+  },
+
+  resizeNote(editorKey: string, noteId: string, x: number, y: number, width: number, height: number): void {
+    const note = doc(editorKey)?.notes.find((n) => n.id === noteId);
+    if (!note) return;
+
+    const oldX = note.x;
+    const oldY = note.y;
+    const oldWidth = note.width;
+    const oldHeight = note.height;
+    useEditorStore.getState().resizeNote(editorKey, noteId, x, y, width, height);
+
+    record(editorKey, {
+      undo: () => useEditorStore.getState().resizeNote(editorKey, noteId, oldX, oldY, oldWidth, oldHeight),
+      redo: () => useEditorStore.getState().resizeNote(editorKey, noteId, x, y, width, height),
+    });
+  },
+
+  setNoteText(editorKey: string, noteId: string, text: string): void {
+    const old = doc(editorKey)?.notes.find((n) => n.id === noteId)?.text;
+    if (old === undefined) return;
+
+    useEditorStore.getState().setNoteText(editorKey, noteId, text);
+
+    record(editorKey, {
+      undo: () => useEditorStore.getState().setNoteText(editorKey, noteId, old),
+      redo: () => useEditorStore.getState().setNoteText(editorKey, noteId, text),
+    });
+  },
+
   // Open a gesture: mutations until commit coalesce into one unit.
   beginTransaction(editorKey: string): void {
     openTransactions.add(editorKey);

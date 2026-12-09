@@ -46,6 +46,10 @@
   --color-info: #6D96AF;
   --color-info-deep: #436880;
   --color-info-wash: rgba(109, 150, 175, 0.14);    /* #246D96AF */
+  /* --color-info-wash flattened onto --color-bg-0 (0.14 * #6D96AF + 0.86 * #080808).
+     Same muted tone, no alpha - use where the wash would otherwise stack on an
+     unknown or solid backdrop. Recompute if either source token changes. */
+  --color-info-wash-solid: #161C1F;
 
   /* -----------------------------------------------------------------------
      Color - Detail (orchid, the mineral)

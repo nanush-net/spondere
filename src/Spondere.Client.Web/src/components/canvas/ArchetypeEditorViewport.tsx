@@ -8,8 +8,10 @@ import { useHistoryStore } from "../../store/historyStore";
 import { editorHistory, useEditorHistory } from "../../lib/editorHistory";
 import { ArchetypeEditorHeader } from "./ArchetypeEditorHeader";
 import { NodePalette } from "./NodePalette";
-import { GraphCanvas } from "./GraphCanvas";
+import { GraphCanvas, type PaneContextMenuInfo } from "./GraphCanvas";
 import { NodeInspector } from "./NodeInspector";
+import { NoteInspector } from "./NoteInspector";
+import { PaneContextMenu } from "./PaneContextMenu";
 import { NodeContextMenu } from "./NodeContextMenu";
 import { ValidationReportPanel } from "./ValidationReportPanel";
 import { useNavigation } from "../shell/NavigationContext";
@@ -35,12 +37,14 @@ export function ArchetypeEditorViewport({ archetypeId }: ArchetypeEditorViewport
   const validationResizeCleanupRef = useRef<(() => void) | null>(null);
   const [draggedType, setDraggedType] = useState<string | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
   const [renameFocusToken, setRenameFocusToken] = useState(0);
   const [contextMenu, setContextMenu] = useState<{
     nodeId: string;
     x: number;
     y: number;
   } | null>(null);
+  const [paneMenu, setPaneMenu] = useState<PaneContextMenuInfo | null>(null);
 
   const openEditor = useEditorStore((s) => s.openEditor);
 
@@ -82,24 +86,45 @@ export function ArchetypeEditorViewport({ archetypeId }: ArchetypeEditorViewport
         archetype.controlTriggerBindings ?? null,
         archetype.entryNodeId ?? null,
         false,
+        archetype.notes ?? null,
       );
     }
   }, [archetypeId, archetype, openEditor]);
 
-  const handleRename = (nodeId: string) => {
+  // Node and note selection are mutually exclusive: selecting one clears the
+  // other. Every path that selects a node goes through here.
+  const handleNodeSelect = (nodeId: string | null) => {
     setSelectedNodeId(nodeId);
+    setSelectedNoteId(null);
+  };
+  const handleNoteSelect = (noteId: string | null) => {
+    setSelectedNoteId(noteId);
+    setSelectedNodeId(null);
+  };
+
+  const handleAddNote = () => {
+    if (!paneMenu) return;
+    const noteId = editorHistory.addNote(archetypeId, paneMenu.flowX, paneMenu.flowY);
+    setPaneMenu(null);
+    setSelectedNodeId(null);
+    setSelectedNoteId(noteId);
+    setInspectorVisible(true);
+  };
+
+  const handleRename = (nodeId: string) => {
+    handleNodeSelect(nodeId);
     setInspectorVisible(true);
     setRenameFocusToken((token) => token + 1);
   };
 
   const handleDuplicate = (nodeId: string) => {
     const newId = editorHistory.duplicateNode(archetypeId, nodeId);
-    if (newId) setSelectedNodeId(newId);
+    if (newId) handleNodeSelect(newId);
   };
 
   const handleDelete = (nodeId: string) => {
     editorHistory.removeNode(archetypeId, nodeId);
-    setSelectedNodeId(null);
+    handleNodeSelect(null);
   };
 
   // Remove any in-flight resize listeners on unmount (tab switch mid-drag).
@@ -141,16 +166,22 @@ export function ArchetypeEditorViewport({ archetypeId }: ArchetypeEditorViewport
           editorKey={archetypeId}
           draggedNodeType={draggedType}
           selectedNodeId={selectedNodeId}
-          onNodeSelect={setSelectedNodeId}
+          onNodeSelect={handleNodeSelect}
           onNodeContextMenu={(nodeId, x, y) => setContextMenu({ nodeId, x, y })}
+          selectedNoteId={selectedNoteId}
+          onNoteSelect={handleNoteSelect}
+          onPaneContextMenu={setPaneMenu}
         />
-        {inspectorVisible && (
-          <NodeInspector
-            editorKey={archetypeId}
-            nodeId={selectedNodeId}
-            renameFocusToken={renameFocusToken}
-          />
-        )}
+        {inspectorVisible &&
+          (selectedNoteId !== null ? (
+            <NoteInspector editorKey={archetypeId} noteId={selectedNoteId} />
+          ) : (
+            <NodeInspector
+              editorKey={archetypeId}
+              nodeId={selectedNodeId}
+              renameFocusToken={renameFocusToken}
+            />
+          ))}
       </div>
       <div
         className="archetype-editor__validation"
@@ -166,7 +197,7 @@ export function ArchetypeEditorViewport({ archetypeId }: ArchetypeEditorViewport
         <ValidationReportPanel
           editorKey={archetypeId}
           onSelectNode={(nodeId) => {
-            setSelectedNodeId(nodeId);
+            handleNodeSelect(nodeId);
             setInspectorVisible(true);
           }}
         />
@@ -180,6 +211,14 @@ export function ArchetypeEditorViewport({ archetypeId }: ArchetypeEditorViewport
           onDuplicate={handleDuplicate}
           onDelete={handleDelete}
           onClose={() => setContextMenu(null)}
+        />
+      )}
+      {paneMenu && (
+        <PaneContextMenu
+          x={paneMenu.x}
+          y={paneMenu.y}
+          onAddNote={handleAddNote}
+          onClose={() => setPaneMenu(null)}
         />
       )}
     </div>

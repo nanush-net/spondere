@@ -232,6 +232,7 @@ function CatalogArchetypeRow({
       projections: archetype.projections ?? [],
       controlTriggerBindings: archetype.controlTriggerBindings?.bindings ?? [],
       entryNodeId: archetype.entryNodeId ?? null,
+      notes: archetype.notes ?? [],
     });
   };
 

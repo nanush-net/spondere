@@ -27,7 +27,7 @@ public sealed record ValidationResultDto(
     IReadOnlyList<string> BackEdges);
 
 /// <summary>A crash draft's payload on the wire.</summary>
-/// <remarks>Carries the editing document and the hash of its last valid state.</remarks>
+/// <remarks>Carries the editing document and the hash of its last valid state. Notes are optional so drafts written before they existed still load.</remarks>
 public sealed record DraftPayloadDto(
     string ArchetypeId,
     string Name,
@@ -36,7 +36,8 @@ public sealed record DraftPayloadDto(
     string? LastValidatedHash,
     IReadOnlyList<string>? Projections,
     ControlTriggerBindings? ControlTriggerBindings,
-    string? EntryNodeId);
+    string? EntryNodeId,
+    IReadOnlyList<ArchetypeNote>? Notes = null);
 
 /// <summary>One crash draft's recovery list row on the wire.</summary>
 public sealed record DraftEntryDto(

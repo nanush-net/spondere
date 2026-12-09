@@ -43,6 +43,10 @@ public sealed record Archetype : ISpondereEntity
     /// <value>Null when the archetype declares no entry node. One node serves both dispatch and reply.</value>
     public string? EntryNodeId { get; }
 
+    /// <summary>Author-placed notes on the canvas. Not part of the graph; validation and the engine ignore them.</summary>
+    /// <value>Null when the archetype carries no notes.</value>
+    public IReadOnlyList<ArchetypeNote>? Notes { get; }
+
     /// <summary>The graph's validation hash.</summary>
     public string ValidationHash { get; }
 
@@ -55,6 +59,7 @@ public sealed record Archetype : ISpondereEntity
     /// <param name="projections">Projection ids the archetype uses, or null when it declares none.</param>
     /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
     /// <param name="entryNodeId">The entry node's trigger node id, or null when the archetype declares none.</param>
+    /// <param name="notes">Author-placed canvas notes, or null when the archetype carries none.</param>
     public Archetype(
         string id,
         string? name,
@@ -63,7 +68,8 @@ public sealed record Archetype : ISpondereEntity
         string validationHash,
         IReadOnlyList<string>? projections = null,
         ControlTriggerBindings? controlTriggerBindings = null,
-        string? entryNodeId = null)
+        string? entryNodeId = null,
+        IReadOnlyList<ArchetypeNote>? notes = null)
     {
         Id = id;
         Name = name;
@@ -73,6 +79,7 @@ public sealed record Archetype : ISpondereEntity
         Projections = projections;
         ControlTriggerBindings = controlTriggerBindings;
         EntryNodeId = entryNodeId;
+        Notes = notes;
     }
 }
 
