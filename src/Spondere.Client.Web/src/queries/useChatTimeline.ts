@@ -5,11 +5,12 @@ import type { RunTimeline } from "../domain/timelineModel";
 // Chat timeline, maintained in the TanStack cache by the ProjectionStateChanged
 // push handler (streamHub.ts): full rebuild on change.isFull, incremental patch
 // otherwise (O(changed), not O(all runs)). This hook only reads that cache - it
-// never fetches.
+// never fetches. The entry is kept indefinitely: it is derived from projection
+// state and must survive the pane being unmounted, or deltas have nothing to
+// patch against.
 //
-// SubscribeProjection always emits an initial full change (the engine's own
-// activate push, or the service's re-emit when the engine is already active),
-// so the cache is populated on viewport open and on refresh.
+// SubscribeProjection seeds the timeline from its response, so the cache is
+// populated on viewport open and on refresh even without waiting for the push.
 export function useChatTimeline(
   streamId: string | null,
   projectionId: string,
@@ -18,6 +19,7 @@ export function useChatTimeline(
     queryKey:
       streamId ? queryKeys.timeline(streamId, projectionId) : ["timeline", "none"],
     enabled: false,
+    gcTime: Infinity,
   });
 
   return data ?? [];

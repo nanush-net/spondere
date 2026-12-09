@@ -36,6 +36,10 @@ public sealed partial class ProjectionService
     private readonly ILogger<ProjectionService> _logger;
     private readonly Dictionary<string, StreamEntry> _streams = [];
 
+    /// <summary>The content streams still open in this process.</summary>
+    /// <remarks>Guarded by <see cref="_streamsLock"/>. Entries are dropped once a stream finishes.</remarks>
+    private readonly List<OpenStreamRegistration> _openStreams = [];
+
     /// <summary>Guards <see cref="_streams"/> and every entry's reference count.</summary>
     /// <remarks>
     /// Held only for lookups, insertions, removals, and integer arithmetic: no await and no I/O run under it.
@@ -109,6 +113,8 @@ public sealed partial class ProjectionService
                 return;
             }
 
+            List<ProjectionEngine> createdEngines = [];
+
             foreach (string projectionId in projectionIds)
             {
                 if (entry.Engines.TryGetValue(projectionId, out ProjectionEngine? existing))
@@ -134,12 +140,15 @@ public sealed partial class ProjectionService
                     StateChanged?.Invoke(eventStreamId, projectionId, state, change);
 
                 entry.Engines[projectionId] = engine;
+                createdEngines.Add(engine);
 
                 _logger.LogInformation(
                     "Activating projection {ProjectionId} for stream {EventStreamId}",
                     projectionId, eventStreamId);
                 await engine.ActivateAsync(cancellationToken);
             }
+
+            ReconnectOpenStreams(eventStreamId, createdEngines);
         }
         finally
         {
@@ -245,6 +254,9 @@ public sealed partial class ProjectionService
         StreamEntry? entry;
         lock (_streamsLock)
         {
+            PruneClosedStreams();
+            _openStreams.Add(new OpenStreamRegistration(eventStreamId, contentStream, loopContext));
+
             if (!_streams.TryGetValue(eventStreamId, out entry))
                 return;
         }
@@ -252,6 +264,31 @@ public sealed partial class ProjectionService
         foreach (ProjectionEngine engine in entry.Engines.Values)
             engine.OnContentStreamCreated(contentStream, loopContext);
     }
+
+    /// <summary>Re-binds freshly created engines to the streams still open for the event stream.</summary>
+    /// <remarks>
+    /// Streams that finished since registration are pruned and never re-bound.
+    /// Engines that stayed alive keep their bindings and are not re-bound.
+    /// </remarks>
+    private void ReconnectOpenStreams(string eventStreamId, List<ProjectionEngine> engines)
+    {
+        if (engines.Count == 0)
+            return;
+
+        List<OpenStreamRegistration> open;
+        lock (_streamsLock)
+        {
+            PruneClosedStreams();
+            open = _openStreams.Where(registration => registration.EventStreamId == eventStreamId).ToList();
+        }
+
+        foreach (ProjectionEngine engine in engines)
+            foreach (OpenStreamRegistration registration in open)
+                engine.OnContentStreamCreated(registration.Stream, registration.LoopContext);
+    }
+
+    /// <summary>Drops the registrations whose stream has closed. Caller holds <see cref="_streamsLock"/>.</summary>
+    private void PruneClosedStreams() => _openStreams.RemoveAll(registration => registration.Stream.IsClosed);
 
     /// <summary>Resolves the archetype a stream runs.</summary>
     /// <remarks>
@@ -288,6 +325,12 @@ public sealed partial class ProjectionService
         string eventStreamId,
         CancellationToken cancellationToken)
         => (await ResolveArchetypeAsync(eventStreamId, cancellationToken))?.Projections ?? [];
+
+    /// <summary>An open content stream that newly activated engines can re-bind to.</summary>
+    /// <param name="EventStreamId">Id of the stream the content stream belongs to.</param>
+    /// <param name="Stream">The open content stream.</param>
+    /// <param name="LoopContext">The loop iterations the stream's node runs in, or null outside a loop.</param>
+    private sealed record OpenStreamRegistration(string EventStreamId, IContentStream Stream, IReadOnlyList<LoopContextEntry>? LoopContext);
 
     /// <summary>Per-stream lifecycle state: the engine map, the viewers watching it, and the guard around the engine work.</summary>
     private sealed class StreamEntry

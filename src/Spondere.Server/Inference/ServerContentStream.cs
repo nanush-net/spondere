@@ -14,7 +14,7 @@ internal sealed class ServerContentStream : IContentStream
     private readonly List<string> _buffer = [];
     private readonly object _sync = new();
     private readonly Dictionary<string, ServerContentChannel> _channels = [];
-    private bool _completed;
+    private volatile bool _completed;
 
     internal ServerContentStream(string requestId)
     {
@@ -54,6 +54,10 @@ internal sealed class ServerContentStream : IContentStream
             return channel;
         }
     }
+
+    /// <summary>The stream's finished state.</summary>
+    /// <value>True once <see cref="MarkCompleted"/> has run. <see cref="Close"/> is a no-op; the buffer outlives it.</value>
+    public bool IsClosed => _completed;
 
     /// <summary>Does nothing; the buffer lives until the session is cleaned up.</summary>
     public void Close()

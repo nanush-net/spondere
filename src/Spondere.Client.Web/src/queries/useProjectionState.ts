@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useHubs } from "../connection/HubContext";
 import { queryKeys } from "./keys";
+import { buildTimeline } from "./chatTimeline";
 import type { ProjectionState } from "../types/projections";
 
 // On mount / enabled: invokes StreamHub.SubscribeProjection(streamId).
@@ -41,10 +42,16 @@ export function useProjectionState(streamId: string | null) {
   // The subscribe result carries every projection at once; the readers are
   // keyed per projection. Seed each one so a projection read before its first
   // push already has its state, and both paths write the same cache entries.
+  // The chat timeline is derived from the same state, so it is seeded here too:
+  // the push handler is not the only path that may need to rebuild it.
   useEffect(() => {
     if (!streamId || !query.data) return;
     for (const [projectionId, state] of Object.entries(query.data)) {
       queryClient.setQueryData(queryKeys.projection(streamId, projectionId), state);
+      queryClient.setQueryData(
+        queryKeys.timeline(streamId, projectionId),
+        buildTimeline(state, projectionId),
+      );
     }
   }, [streamId, query.data, queryClient]);
 

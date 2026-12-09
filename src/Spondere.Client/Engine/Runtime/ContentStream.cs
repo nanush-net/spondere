@@ -12,6 +12,8 @@ internal sealed class ContentStream : IContentStream
 {
     private readonly Dictionary<string, ContentChannel> _channels = [];
 
+    private volatile bool _isClosed;
+
     internal ContentStream(string nodeId, string nodeType, Guid runId)
     {
         Id = Guid.NewGuid().ToString();
@@ -19,6 +21,9 @@ internal sealed class ContentStream : IContentStream
         NodeType = nodeType;
         RunId = runId;
     }
+
+    /// <inheritdoc />
+    public bool IsClosed => _isClosed;
 
     /// <summary>The stream's identity.</summary>
     public string Id { get; }
@@ -49,6 +54,7 @@ internal sealed class ContentStream : IContentStream
     /// <summary>Closes every channel on the stream.</summary>
     public void Close()
     {
+        _isClosed = true;
         foreach (ContentChannel channel in _channels.Values)
             channel.Close();
     }

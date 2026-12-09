@@ -55,13 +55,19 @@ export function createStreamConnection(
       // sequence number proves the push is behind the cache.
       if (change.lastSeq < prevState.lastSeq) return;
 
-      queryClient.setQueryData(projectionKey, applyProjectionChange(prevState, change));
+      const nextState = applyProjectionChange(prevState, change);
+      queryClient.setQueryData(projectionKey, nextState);
 
       // Derived timeline: patch only the runs named by the delta (O(changed)).
-      // A cold timeline cache is dropped for the same reason as cold state.
+      // A cold timeline cache is rebuilt from the state just applied, so the
+      // chat pane recovers on the next delta instead of staying blank until
+      // the next full push.
       const timelineKey = queryKeys.timeline(streamId, projectionId);
       const prevTimeline = queryClient.getQueryData<RunTimeline[]>(timelineKey);
-      if (!prevTimeline) return;
+      if (!prevTimeline) {
+        queryClient.setQueryData(timelineKey, buildTimeline(nextState, projectionId));
+        return;
+      }
 
       queryClient.setQueryData(timelineKey, patchTimeline(prevTimeline, change, projectionId));
     },

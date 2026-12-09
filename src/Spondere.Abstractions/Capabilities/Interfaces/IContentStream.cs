@@ -30,6 +30,10 @@ public interface IContentStream : INodeCapability
     /// <value>Set by the engine at node start.</value>
     Guid RunId { get; }
 
+    /// <summary>The stream's finished state.</summary>
+    /// <value>True once the stream can never write again: <see cref="Close"/> has run, or the implementation completed. Channel content is final from then on.</value>
+    bool IsClosed { get; }
+
     /// <summary>Gets a channel by kind, creating it when it does not exist.</summary>
     /// <param name="kind">Channel kind. A stream holds one channel per kind.</param>
     /// <returns>The channel for the kind. Never null; a channel with no written tokens reports empty content.</returns>

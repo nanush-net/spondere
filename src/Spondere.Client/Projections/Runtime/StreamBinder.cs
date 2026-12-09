@@ -19,7 +19,7 @@ internal sealed class StreamBinder
     private readonly ProjectionState _state;
     private readonly Action<ProjectionChange> _onStateChanged;
     private readonly Lock _stateLock;
-    private readonly List<(IContentChannel Channel, Action<string> TokenHandler, Action ClosedHandler)> _channelBindings = [];
+    private readonly List<(StreamBinding Binding, IContentChannel Channel, Action<string> TokenHandler, Action ClosedHandler)> _channelBindings = [];
 
     internal StreamBinder(ProjectionDefinition definition, ProjectionState state, Action<ProjectionChange> onStateChanged, Lock stateLock)
     {
@@ -41,7 +41,7 @@ internal sealed class StreamBinder
     {
         int? loopIteration = loopContext.GetLoopIteration();
 
-        List<(IContentChannel Channel, Action<string> TokenHandler, Action ClosedHandler)> newBindings = [];
+        List<(StreamBinding Binding, IContentChannel Channel, Action<string> TokenHandler, Action ClosedHandler)> newBindings = [];
         foreach (StreamBinding binding in _definition.StreamBindings)
         {
             if (binding.NodeTypeFilter is not null && binding.NodeTypeFilter != contentStream.NodeType)
@@ -54,22 +54,29 @@ internal sealed class StreamBinder
             closedHandler = () => UnbindClosedChannel(channel, tokenHandler, closedHandler!);
 
             channel.TokenWritten += tokenHandler;
-            newBindings.Add((channel, tokenHandler, closedHandler));
+            newBindings.Add((binding, channel, tokenHandler, closedHandler));
         }
+
+        List<ProjectionChange.CollectionChange>? resynced;
 
         lock (_stateLock)
         {
             _channelBindings.AddRange(newBindings);
 
-            foreach ((IContentChannel channel, Action<string> _, Action closedHandler) in newBindings)
+            foreach ((StreamBinding _, IContentChannel channel, Action<string> tokenHandler, Action closedHandler) in newBindings)
                 channel.Closed += closedHandler;
+
+            resynced = ResyncBindings(newBindings, contentStream.NodeId, contentStream.RunId, loopIteration);
         }
+
+        if (resynced is { Count: > 0 })
+            _onStateChanged(new ProjectionChange([], resynced, _state.LastSeq));
     }
 
     /// <summary>Unsubscribes from every bound channel. Caller must hold the engine lock.</summary>
     internal void UnbindAll()
     {
-        foreach ((IContentChannel channel, Action<string> tokenHandler, Action closedHandler) in _channelBindings)
+        foreach ((StreamBinding _, IContentChannel channel, Action<string> tokenHandler, Action closedHandler) in _channelBindings)
         {
             channel.TokenWritten -= tokenHandler;
             channel.Closed -= closedHandler;
@@ -90,12 +97,100 @@ internal sealed class StreamBinder
     {
         lock (_stateLock)
         {
-            if (!_channelBindings.Remove((channel, tokenHandler, closedHandler)))
-                return;
+            foreach (var binding in _channelBindings)
+            {
+                if (binding.Channel == channel && ReferenceEquals(binding.TokenHandler, tokenHandler) && ReferenceEquals(binding.ClosedHandler, closedHandler))
+                {
+                    _channelBindings.Remove(binding);
+                    break;
+                }
+            }
 
             channel.TokenWritten -= tokenHandler;
             channel.Closed -= closedHandler;
         }
+    }
+
+    /// <summary>Sets each re-attached channel's target item to the channel's accumulated content.</summary>
+    /// <remarks>
+    /// A re-attach happens when the engine was rebuilt while the stream kept writing without a binding.
+    /// The item's content field is set, not appended to, so content is never doubled.
+    /// An item that is not Streaming is left alone, matching the token path.
+    /// A missing item is created only when the channel holds content; otherwise the first token creates it.
+    /// The caller holds the engine lock and fires the change notification after the lock is released.
+    /// </remarks>
+    /// <param name="bindings">The bindings just attached.</param>
+    /// <param name="nodeId">The stream's node id.</param>
+    /// <param name="runId">The stream's run id.</param>
+    /// <param name="loopIteration">The loop iteration the stream's node runs in, or null outside a loop.</param>
+    /// <returns>The per-slot collection changes the re-sync produced, or null when nothing changed.</returns>
+    private List<ProjectionChange.CollectionChange>? ResyncBindings(
+        List<(StreamBinding Binding, IContentChannel Channel, Action<string> TokenHandler, Action ClosedHandler)> bindings,
+        string nodeId,
+        Guid runId,
+        int? loopIteration)
+    {
+        Dictionary<string, (List<CollectionItem> Added, List<CollectionItem> Updated)> bySlot = [];
+
+        foreach ((StreamBinding binding, IContentChannel channel, Action<string> _, Action _) in bindings)
+        {
+            if (!_state.CollectionSlots.TryGetValue(binding.TargetSlot, out List<CollectionItem>? collection))
+                continue;
+
+            string content = channel.Content;
+
+            CollectionItem? match = null;
+            foreach (CollectionItem item in collection)
+            {
+                if (FieldValueExtractor.MatchesItem(binding.MatchConditions, item, eventStreamId: null, envelope: null, streamNodeId: nodeId, streamRunId: runId, streamSeq: _state.LastSeq, loopIteration))
+                {
+                    match = item;
+                    break;
+                }
+            }
+
+            if (match is null)
+            {
+                if (content.Length == 0)
+                    continue;
+
+                CollectionItem created = new();
+                foreach (FieldMapping field in binding.CreateFields)
+                {
+                    object? value = FieldValueExtractor.ExtractValue(field, eventStreamId: null, envelope: null, streamNodeId: nodeId, streamRunId: runId, streamSeq: _state.LastSeq, loopIteration);
+                    created.SetField(field.TargetItemFieldName, value);
+                }
+
+                created.SetField(binding.ContentItemField, content);
+                collection.Add(created);
+                Entry(bySlot, binding.TargetSlot).Added.Add(created);
+                continue;
+            }
+
+            if (match.GetField("status") is string status && status != "Streaming")
+                continue;
+
+            if (string.Equals(match.GetField(binding.ContentItemField) as string ?? string.Empty, content, StringComparison.Ordinal))
+                continue;
+
+            match.SetField(binding.ContentItemField, content);
+            Entry(bySlot, binding.TargetSlot).Updated.Add(match);
+        }
+
+        if (bySlot.Count == 0)
+            return null;
+
+        List<ProjectionChange.CollectionChange> changes = [];
+        foreach (KeyValuePair<string, (List<CollectionItem> Added, List<CollectionItem> Updated)> entry in bySlot)
+            changes.Add(new ProjectionChange.CollectionChange(entry.Key, entry.Value.Added, entry.Value.Updated, []));
+
+        return changes;
+
+        static (List<CollectionItem> Added, List<CollectionItem> Updated) Entry(
+            Dictionary<string, (List<CollectionItem> Added, List<CollectionItem> Updated)> map, string slot) =>
+            map.TryGetValue(slot, out (List<CollectionItem> Added, List<CollectionItem> Updated) value)
+                ? value
+                : map[slot] = ([], []);
     }
 
     /// <summary>Appends one live token to the item the binding targets.</summary>
