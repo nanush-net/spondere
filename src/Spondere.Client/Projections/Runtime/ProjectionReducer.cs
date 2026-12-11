@@ -254,6 +254,10 @@ internal sealed class ProjectionReducer
             created.SetField(mapping.TargetItemFieldName, value);
         }
 
+        // An upsert-created item gets no seq from its mappings, and the timeline orders runs by it. Stamp the envelope's seq, as an appended item would carry it, but never overwrite one a mapping set.
+        if (created.GetField("seq") is null && envelope.Seq is not null)
+            created.SetField("seq", envelope.Seq.Value.ToString());
+
         collection.Add(created);
 
         return (action.TargetSlot, [created], [], TrimToMaxItems(action.TargetSlot, collection));

@@ -481,7 +481,7 @@ internal static class ChatProjectionDefinition
         return new ProjectionDefinition(
             id: ProjectionId,
             displayName: DisplayName,
-            configHash: "chat-projection-v6",
+            configHash: "chat-projection-v7",
             eventStreamIds: [eventStreamId],
             stateShape: shape,
             rules: rules,
