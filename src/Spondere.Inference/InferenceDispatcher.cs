@@ -57,7 +57,7 @@ public sealed class InferenceDispatcher : IInferenceDispatcher
     /// <param name="cancellationToken">Cancels the dispatch.</param>
     /// <returns>The provider's result. The result carries the response content and, when the provider supplies it, reasoning content and a finish reason.</returns>
     /// <exception cref="InvalidOperationException">The model reference carries no endpoint, or the endpoint's adapter key is not registered.</exception>
-    /// <exception cref="HttpRequestException">The provider returns a non-success status code, or the connection fails.</exception>
+    /// <exception cref="HttpRequestException">The provider returns a non-success status code (the message carries the provider's response body), or the connection fails.</exception>
     /// <exception cref="System.Text.Json.JsonException">A chunk of the provider's stream is not valid JSON.</exception>
     /// <exception cref="OperationCanceledException">The dispatch is cancelled.</exception>
     public async Task<InferenceResult> InvokeAsync(LlmInferenceRequest request, IContentStream? contentStream, CancellationToken cancellationToken)
@@ -93,7 +93,20 @@ public sealed class InferenceDispatcher : IInferenceDispatcher
             HttpCompletionOption.ResponseHeadersRead,
             cancellationToken);
 
-        response.EnsureSuccessStatusCode();
+        if (!response.IsSuccessStatusCode)
+        {
+            // The provider explains the refusal in the body (e.g. which limit was hit), so read it before
+            // throwing - EnsureSuccessStatusCode would drop it.
+            string detail = await response.Content.ReadAsStringAsync(cancellationToken);
+            string reason = detail.Trim();
+            if (reason.Length == 0)
+                reason = response.ReasonPhrase ?? "the provider returned no response body";
+
+            throw new HttpRequestException(
+                $"Inference request failed ({(int)response.StatusCode} {response.ReasonPhrase}): {reason}",
+                inner: null,
+                response.StatusCode);
+        }
 
         using Stream responseStream = await response.Content.ReadAsStreamAsync(cancellationToken);
         using StreamReader reader = new(responseStream);
