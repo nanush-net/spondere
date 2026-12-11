@@ -81,7 +81,7 @@ public abstract class EventStreamReaderNode : INode
     /// <param name="envelope">The event to read.</param>
     /// <param name="fieldName">The payload field to read, from <see cref="EventDataFields"/>.</param>
     /// <returns>The field's value, or null when the payload carries no string under the field name.</returns>
-    protected static string? ReadEnvelopeDataField(EventEnvelope envelope, string fieldName) =>
+    internal static string? ReadEnvelopeDataField(EventEnvelope envelope, string fieldName) =>
         envelope.Data is JsonElement { ValueKind: JsonValueKind.Object } data
             && data.TryGetProperty(fieldName, out JsonElement element)
             && element.ValueKind == JsonValueKind.String

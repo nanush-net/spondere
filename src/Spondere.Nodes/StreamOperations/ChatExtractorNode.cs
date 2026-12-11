@@ -19,6 +19,9 @@ namespace Spondere.Nodes.StreamOperations;
 /// on the activation port, which carries activation only.
 /// Tool call and tool result items carry their structured fields in the item's properties bag, so an
 /// adapter can rebuild the provider's tool-calling shape.
+/// ContentSuperseded events are applied as commands during the walk; the walk itself is <see cref="SupersedeWalk"/>.
+/// A supersede operation the walk cannot apply is skipped and recorded on the tape as a
+/// <see cref="SemanticEventTypes.ContextExtractionIssue"/> event; the walk continues.
 /// </remarks>
 public sealed class ChatExtractorNode : EventStreamReaderNode
 {
@@ -59,7 +62,7 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
 
     /// <summary>Selects the event types to read from the conversation.</summary>
     /// <remarks>
-    /// Always reads user input, settled response content, and partial inference. Thinking events are added when
+    /// Always reads user input, settled response content, partial inference, and ContentSuperseded. Thinking events are added when
     /// the thinking flag is set; tool call and tool result events are added when the tool flag is set.
     /// </remarks>
     /// <param name="context">The node's execution context. Carries the inclusion flags.</param>
@@ -81,7 +84,8 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
         [
             SemanticEventTypes.TriggerInputReceived,
             SemanticEventTypes.InferenceContent,
-            SemanticEventTypes.InferencePartial
+            SemanticEventTypes.InferencePartial,
+            SemanticEventTypes.ContentSuperseded
         ];
 
         if (includeThinking.Value)
@@ -100,10 +104,11 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
         return null;
     }
 
-    /// <summary>Resolves each content-bearing event's payload and groups the events into runs.</summary>
+    /// <summary>Walks the events in seq order, applies ContentSuperseded events, and builds the context window.</summary>
     /// <remarks>
-    /// One run per run id, with items ordered by sequence. Runs keep first-appearance order, and a run with
-    /// no mapped item is dropped.
+    /// Content-bearing events are mapped to items and added to the working set keyed by seq. A ContentSuperseded
+    /// event applies its operations against the working set as left by all prior events. The working set at the
+    /// end of the walk becomes the runs of the context window.
     /// A content reference that does not resolve is a defect: content is content-addressed and append-only,
     /// so a dangling reference means the store lost content. The node fails rather than skipping it.
     /// </remarks>
@@ -118,52 +123,63 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
         IEventStreamAccess access,
         CancellationToken cancellationToken)
     {
-        List<LlmContextRun> runs = [];
+        SupersedeWalk walk = new(context.EventEmitter);
 
-        foreach (IGrouping<Guid?, EventEnvelope> group in events.GroupBy(e => e.RunId))
+        foreach (EventEnvelope envelope in events)
         {
-            List<LlmContextItem> items = [];
-
-            foreach (EventEnvelope envelope in group.OrderBy(e => e.Seq ?? 0))
+            if (envelope.Type == SemanticEventTypes.ContentSuperseded)
             {
-                if (!TryGetContentInfos(envelope, out IReadOnlyList<ContentInfo> infos))
-                    continue;
-
-                List<InferenceContentPart> parts = new(infos.Count + 1);
-                string? text = null;
-
-                foreach (ContentInfo info in infos)
-                {
-                    ReadOnlyMemory<byte>? content = await access.GetContentAsync(info.ContentRef, cancellationToken);
-                    if (content is null)
-                        return NodeResult.Fail(
-                            $"Content '{info.ContentRef}' not found; the Event Stream references a content entry that is not in the store.");
-
-                    foreach (InferenceContentPart part in PartsFor(info, content.Value))
-                    {
-                        if (text is null && part.Entry.Text is { } partText)
-                            text = partText;
-                        parts.Add(part);
-                    }
-                }
-
-                LlmContextItem? item = MapItem(envelope, parts, text);
-                if (item is not null)
-                    items.Add(item);
+                await walk.ApplySupersedeAsync(envelope, access, cancellationToken);
+                continue;
             }
 
-            if (items.Count == 0)
+            (LlmContextItem? item, NodeResult? mapFailure) = await TryMapEventAsync(envelope, access, cancellationToken);
+            if (mapFailure is not null)
+                return mapFailure;
+            if (item is null)
                 continue;
 
-            runs.Add(new LlmContextRun
-            {
-                RunId = group.Key?.ToString() ?? string.Empty,
-                StartSeq = items[0].Seq,
-                Items = items
-            });
+            walk.Add(envelope, item);
         }
 
-        return NodeResult.SetOutputPort(Context, new LlmContext { Runs = runs }).Complete();
+        return NodeResult.SetOutputPort(Context, new LlmContext { Runs = walk.BuildRuns() }).Complete();
+    }
+
+    /// <summary>Resolves one content-bearing event's payload to a context item.</summary>
+    /// <remarks>
+    /// An event carrying no content resolves to no item. A content reference that does not resolve fails the node.
+    /// </remarks>
+    /// <param name="envelope">The event to map.</param>
+    /// <param name="access">The stream access the node read with, for resolving content.</param>
+    /// <param name="cancellationToken">Cancels the content reads.</param>
+    /// <returns>The mapped item and no failure, or a failed result naming the content reference that did not resolve.</returns>
+    private async Task<(LlmContextItem? Item, NodeResult? Failure)> TryMapEventAsync(
+        EventEnvelope envelope,
+        IEventStreamAccess access,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetContentInfos(envelope, out IReadOnlyList<ContentInfo> infos))
+            return (null, null);
+
+        List<InferenceContentPart> parts = new(infos.Count + 1);
+        string? text = null;
+
+        foreach (ContentInfo info in infos)
+        {
+            ReadOnlyMemory<byte>? content = await access.GetContentAsync(info.ContentRef, cancellationToken);
+            if (content is null)
+                return (null, NodeResult.Fail(
+                    $"Content '{info.ContentRef}' not found; the Event Stream references a content entry that is not in the store."));
+
+            foreach (InferenceContentPart part in PartsFor(info, content.Value))
+            {
+                if (text is null && part.Entry.Text is { } partText)
+                    text = partText;
+                parts.Add(part);
+            }
+        }
+
+        return (MapItem(envelope, parts, text), null);
     }
 
     /// <summary>Resolves one content entry's bytes to the inference content parts for it.</summary>

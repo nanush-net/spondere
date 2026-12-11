@@ -54,6 +54,10 @@ public static class SemanticEventTypes
     /// <remarks>Carries the content reference of the inserted prompt.</remarks>
     public const string SummaryPromptInserted = "Spondere.SummaryPromptInserted";
 
+    /// <summary>Emitted when the context extractor skips an operation it cannot apply.</summary>
+    /// <remarks>Carries the reason as content; a walk that skips an operation records the issue and continues.</remarks>
+    public const string ContextExtractionIssue = "Spondere.ContextExtractionIssue";
+
     /// <summary>Emitted when the gate completes the evaluation of a tool call request.</summary>
     public const string GateCompleted = "Spondere.GateCompleted";
 
@@ -91,6 +95,7 @@ public static class SemanticEventTypes
         [VariableRead] = "A named variable was read; carries the write's sequence number and content.",
         [ContentSuperseded] = "Content was superseded in the context window; carries the replacements, removals, cleanups, and errors of the operation.",
         [SummaryPromptInserted] = "The summary prompt was inserted ahead of an inference.",
+        [ContextExtractionIssue] = "The context extractor skipped an operation it could not apply; carries the reason as content.",
         [ToolCallRequested] = "A tool call was requested.",
         [ToolCallCompleted] = "A tool call completed.",
         [ConditionEvaluated] = "A boolean condition was evaluated; the activation gate passed or blocked, a boolean logic node carries the outcome.",

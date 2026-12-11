@@ -93,4 +93,8 @@ public static class EventDataFields
     /// <summary>The cached input token count field on an inference completed event's payload.</summary>
     /// <remarks>Null when the provider returns no usage data or reports no cached tokens.</remarks>
     public const string CachedInputTokens = "cached_input_tokens";
+
+    /// <summary>The kind field on a context extraction issue event's payload.</summary>
+    /// <remarks>Names the failed operation, e.g. <c>invalid_range</c>, <c>content_not_found</c>, <c>missing_content_ref</c>, or <c>unreadable_payload</c>.</remarks>
+    public const string IssueKind = "issue_kind";
 }
