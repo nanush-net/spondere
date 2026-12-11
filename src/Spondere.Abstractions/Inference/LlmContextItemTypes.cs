@@ -21,4 +21,7 @@ public static class LlmContextItemTypes
 
     /// <summary>The type for a tool call's result.</summary>
     public const string ToolResult = "tool_result";
+
+    /// <summary>The type for a replacement produced by superseding prior context.</summary>
+    public const string SupersededContext = "superseded_context";
 }

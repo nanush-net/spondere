@@ -46,6 +46,14 @@ public static class SemanticEventTypes
     /// <remarks>Carries the variable name, the sequence number of the write that was read, and the content reference that was read.</remarks>
     public const string VariableRead = "Spondere.VariableRead";
 
+    /// <summary>Emitted when content is superseded in the context window.</summary>
+    /// <remarks>Carries the replacements, removals, cleanups, and errors of one compaction run. The tape is unchanged; the extractor applies the operations while walking.</remarks>
+    public const string ContentSuperseded = "Spondere.ContentSuperseded";
+
+    /// <summary>Emitted when the summary prompt is inserted ahead of an inference.</summary>
+    /// <remarks>Carries the content reference of the inserted prompt.</remarks>
+    public const string SummaryPromptInserted = "Spondere.SummaryPromptInserted";
+
     /// <summary>Emitted when the gate completes the evaluation of a tool call request.</summary>
     public const string GateCompleted = "Spondere.GateCompleted";
 
@@ -81,6 +89,8 @@ public static class SemanticEventTypes
         [ThinkingPartial] = "Thinking content that streamed before an abort or a failure.",
         [VariableWritten] = "A named variable was written; carries the value's content.",
         [VariableRead] = "A named variable was read; carries the write's sequence number and content.",
+        [ContentSuperseded] = "Content was superseded in the context window; carries the replacements, removals, cleanups, and errors of the operation.",
+        [SummaryPromptInserted] = "The summary prompt was inserted ahead of an inference.",
         [ToolCallRequested] = "A tool call was requested.",
         [ToolCallCompleted] = "A tool call completed.",
         [ConditionEvaluated] = "A boolean condition was evaluated; the activation gate passed or blocked, a boolean logic node carries the outcome.",

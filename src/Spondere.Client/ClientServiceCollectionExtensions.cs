@@ -497,6 +497,7 @@ internal static class ClientServiceCollectionExtensions
             graphTypeRegistry.Register<UserMessage>();
             graphTypeRegistry.Register<InferenceResult>();
             graphTypeRegistry.Register<LlmContext>();
+            graphTypeRegistry.Register<SupersedeTargetingDirective>();
             graphTypeRegistry.Register<LlmInferenceRequest>();
             graphTypeRegistry.Register<InferenceParameters>();
             graphTypeRegistry.Register<BoolFlag>();
@@ -537,7 +538,7 @@ internal static class ClientServiceCollectionExtensions
             IPolicyProvider policyProvider = sp.GetRequiredService<IPolicyProvider>();
             ToolRegistry toolRegistry = sp.GetRequiredService<ToolRegistry>();
             nodeCapabilityRegistry.RegisterRun<IToolListProvider>(
-                run => new ToolListProvider(run.StreamId, policyProvider, toolRegistry));
+                run => new ToolListProvider(run.StreamId, policyProvider, toolRegistry, run.ProvidedTools));
 
             nodeCapabilityRegistry.RegisterRun<IToolExecution>(run => new ToolExecutionService(
                 sp.GetRequiredService<GateCore>(),

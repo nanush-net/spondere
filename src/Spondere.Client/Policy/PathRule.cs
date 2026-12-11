@@ -1,5 +1,4 @@
-using Spondere.Core.Content;
-using Spondere.Core.Policy;
+using Spondere.Abstractions.Policy;
 
 namespace Spondere.Client.Policy;
 

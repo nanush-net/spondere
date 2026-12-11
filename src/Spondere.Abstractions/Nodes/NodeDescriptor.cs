@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Ports;
+using Spondere.Abstractions.Tools;
 
 namespace Spondere.Abstractions.Nodes;
 
@@ -18,6 +19,7 @@ namespace Spondere.Abstractions.Nodes;
 /// <param name="IsTrigger">Whether the node is a trigger. Default false.</param>
 /// <param name="ValueFields">The node's value fields, or null when it declares none.</param>
 /// <param name="EmittedEvents">The events the node declares on its event surface, or null when it declares none.</param>
+/// <param name="ProvidedTools">The tools the node provides by its presence in the graph, or null when it provides none.</param>
 public sealed record NodeDescriptor(
     int NodeVersion,
     string Category,
@@ -27,4 +29,5 @@ public sealed record NodeDescriptor(
     [property: JsonIgnore] IReadOnlyList<Type>? Capabilities = null,
     bool IsTrigger = false,
     IReadOnlyList<ValueFieldDescriptor>? ValueFields = null,
-    IReadOnlyList<NodeEventDescriptor>? EmittedEvents = null);
+    IReadOnlyList<NodeEventDescriptor>? EmittedEvents = null,
+    IReadOnlyList<ProvidedToolDeclaration>? ProvidedTools = null);

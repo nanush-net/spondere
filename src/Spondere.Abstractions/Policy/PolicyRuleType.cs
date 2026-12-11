@@ -1,4 +1,4 @@
-namespace Spondere.Core.Policy;
+namespace Spondere.Abstractions.Policy;
 
 /// <summary>A policy permission level. Allow, HITL, Deny</summary>
 public enum PolicyRuleType
