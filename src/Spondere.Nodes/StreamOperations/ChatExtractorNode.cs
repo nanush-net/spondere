@@ -22,6 +22,8 @@ namespace Spondere.Nodes.StreamOperations;
 /// ContentSuperseded events are applied as commands during the walk; the walk itself is <see cref="SupersedeWalk"/>.
 /// A supersede operation the walk cannot apply is skipped and recorded on the tape as a
 /// <see cref="SemanticEventTypes.ContextExtractionIssue"/> event; the walk continues.
+/// When a truncation config is wired, the built window is trimmed after the walk as a view-time filter:
+/// nothing is written to the tape. See <see cref="TruncationTrimmer"/>.
 /// </remarks>
 public sealed class ChatExtractorNode : EventStreamReaderNode
 {
@@ -39,17 +41,22 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
         required: false,
         tooltip: "Whether the conversation's tool call and tool result items enter the context window; defaults to true");
 
+    /// <summary>The input port carrying the truncation settings applied to the built context window.</summary>
+    public static readonly InputPort<TruncationConfig> TruncationConfig = new("truncation_config",
+        required: false,
+        tooltip: "remove old content and images from the context window. When unset, no truncation is applied");
+
     /// <summary>The output port carrying the produced context window.</summary>
     public static readonly OutputPort<LlmContext> Context = new("context",
         tooltip: "The conversation's Llm Context window, grouped into runs and ordered by sequence");
 
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares three input ports, one output port, and the stream-access capability. Never null.</value>
+    /// <value>Declares four input ports, one output port, and the stream-access capability. Never null.</value>
     public override NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Stream Operations",
         Description: "Reads the Event Stream and produces the Llm Context window.",
-        InputPorts: [Activation.ToDescriptor(), IncludeThinking.ToDescriptor(), IncludeToolCalls.ToDescriptor()],
+        InputPorts: [Activation.ToDescriptor(), IncludeThinking.ToDescriptor(), IncludeToolCalls.ToDescriptor(), TruncationConfig.ToDescriptor()],
         OutputPorts: [Context.ToDescriptor()],
         Capabilities: Capability.Use<IEventStreamAccess>());
 
@@ -62,8 +69,9 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
 
     /// <summary>Selects the event types to read from the conversation.</summary>
     /// <remarks>
-    /// Always reads user input, settled response content, partial inference, and ContentSuperseded. Thinking events are added when
-    /// the thinking flag is set; tool call and tool result events are added when the tool flag is set.
+    /// Always reads user input, settled response content, partial inference, ContentSuperseded, and InferenceCompleted. Thinking events are added when
+    /// the thinking flag is set; tool call and tool result events are added when the tool flag is set. InferenceCompleted
+    /// feeds per-run token estimation for truncation; it maps to no context item.
     /// </remarks>
     /// <param name="context">The node's execution context. Carries the inclusion flags.</param>
     /// <param name="filter">The populated filter.</param>
@@ -85,7 +93,8 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
             SemanticEventTypes.TriggerInputReceived,
             SemanticEventTypes.InferenceContent,
             SemanticEventTypes.InferencePartial,
-            SemanticEventTypes.ContentSuperseded
+            SemanticEventTypes.ContentSuperseded,
+            SemanticEventTypes.InferenceCompleted
         ];
 
         if (includeThinking.Value)
@@ -108,25 +117,39 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
     /// <remarks>
     /// Content-bearing events are mapped to items and added to the working set keyed by seq. A ContentSuperseded
     /// event applies its operations against the working set as left by all prior events. The working set at the
-    /// end of the walk becomes the runs of the context window.
+    /// end of the walk becomes the runs of the context window. When a truncation config is wired, the runs are
+    /// trimmed after the walk as a view-time filter; nothing is written to the tape.
     /// A content reference that does not resolve is a defect: content is content-addressed and append-only,
     /// so a dangling reference means the store lost content. The node fails rather than skipping it.
     /// </remarks>
-    /// <param name="context">The node's execution context. The extractor reads no config here.</param>
+    /// <param name="context">The node's execution context. Carries the optional truncation config.</param>
     /// <param name="events">The events the filter matched, in append order.</param>
     /// <param name="access">The stream access the node read with, for resolving content.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>A completed result carrying the context window, or a failed result naming the content reference that did not resolve.</returns>
+    /// <returns>A completed result carrying the context window, or a failed result naming the content reference that did not resolve or whose inputs are unreadable.</returns>
     protected override async Task<NodeResult> BuildResultAsync(
         INodeContext context,
         IReadOnlyList<EventEnvelope> events,
         IEventStreamAccess access,
         CancellationToken cancellationToken)
     {
+        InputReader inputReader = this.ReadInputs(context)
+            .GetFirst(TruncationConfig, out TruncationConfig? truncation);
+
+        if (inputReader.Fail is { } fail)
+            return fail;
+
         SupersedeWalk walk = new(context.EventEmitter);
+        List<EventEnvelope> inferenceCompleted = [];
 
         foreach (EventEnvelope envelope in events)
         {
+            if (envelope.Type == SemanticEventTypes.InferenceCompleted)
+            {
+                inferenceCompleted.Add(envelope);
+                continue;
+            }
+
             if (envelope.Type == SemanticEventTypes.ContentSuperseded)
             {
                 await walk.ApplySupersedeAsync(envelope, access, cancellationToken);
@@ -142,7 +165,11 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
             walk.Add(envelope, item);
         }
 
-        return NodeResult.SetOutputPort(Context, new LlmContext { Runs = walk.BuildRuns() }).Complete();
+        IReadOnlyList<LlmContextRun> runs = walk.BuildRuns();
+        if (truncation is not null)
+            runs = TruncationTrimmer.Apply(runs, inferenceCompleted, truncation);
+
+        return NodeResult.SetOutputPort(Context, new LlmContext { Runs = runs }).Complete();
     }
 
     /// <summary>Resolves one content-bearing event's payload to a context item.</summary>

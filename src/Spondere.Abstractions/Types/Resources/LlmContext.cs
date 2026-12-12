@@ -33,6 +33,7 @@ public sealed record LlmContextRun
     public required string RunId { get; init; }
 
     /// <summary>The sequence number where the run starts.</summary>
+    /// <value>The sequence of the run's first remaining item; recomputed when trimming removes leading items.</value>
     public required int StartSeq { get; init; }
 
     /// <summary>The run's items, ordered by sequence.</summary>
