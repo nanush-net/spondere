@@ -268,7 +268,7 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
         return new LlmContextItem
         {
             Type = itemType,
-            Seq = (int)(envelope.Seq ?? 0),
+            Seq = envelope.Seq is null ? null : (int)envelope.Seq,
             Content = parts,
             LoopIteration = envelope.LoopContext.GetLoopIteration(),
             Properties = ToolProperties(envelope, itemType, text)

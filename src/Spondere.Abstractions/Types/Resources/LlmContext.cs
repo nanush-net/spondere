@@ -33,8 +33,8 @@ public sealed record LlmContextRun
     public required string RunId { get; init; }
 
     /// <summary>The sequence number where the run starts.</summary>
-    /// <value>The sequence of the run's first remaining item; recomputed when trimming removes leading items.</value>
-    public required int StartSeq { get; init; }
+    /// <value>The sequence of the run's first remaining item; recomputed when trimming removes leading items. Null for a run not built from tape events.</value>
+    public required int? StartSeq { get; init; }
 
     /// <summary>The run's items, ordered by sequence.</summary>
     /// <value>Never empty; a run with no mapped item is dropped.</value>
@@ -53,7 +53,8 @@ public sealed record LlmContextItem
     public required string Type { get; init; }
 
     /// <summary>The item's position on the stream.</summary>
-    public required int Seq { get; init; }
+    /// <value>The tape sequence, or null when the item is not on the tape (for example, a turn appended into the context window by a node).</value>
+    public required int? Seq { get; init; }
 
     /// <summary>The item's content.</summary>
     public required IReadOnlyList<InferenceContentPart> Content { get; init; }

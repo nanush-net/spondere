@@ -29,6 +29,11 @@ internal static class TruncationTrimmer
     /// <summary>The byte count of one megabyte, the unit of <see cref="TruncationConfig.ImageMbThreshold"/>.</summary>
     private const decimal BytesPerMegabyte = 1_048_576m;
 
+    /// <summary>Reads an item's seq, failing loud when it carries none.</summary>
+    /// <remarks>The trimmer operates on windows the extractor built, whose items all carry tape seqs. An item without one is a defect, not data to tolerate.</remarks>
+    private static int SeqOf(LlmContextItem item) =>
+        item.Seq ?? throw new InvalidOperationException("A window item carries no seq; the extractor builds windows from tape items only.");
+
     /// <summary>Applies the configured truncations to the runs, in order: token trim, then image trim.</summary>
     /// <remarks>
     /// Does nothing when both toggles are off, so an unconfigured extractor produces the untrimmed window.
@@ -88,7 +93,7 @@ internal static class TruncationTrimmer
 
     /// <summary>Reads an item's cost, falling back to the text-length estimate when the map carries nothing.</summary>
     private static long CostOf(IReadOnlyDictionary<int, long> costs, LlmContextItem item) =>
-        costs.TryGetValue(item.Seq, out long cost) ? cost : FallbackItemCost(item);
+        costs.TryGetValue(SeqOf(item), out long cost) ? cost : FallbackItemCost(item);
 
     /// <summary>Attributes an estimated token cost to each item, keyed by the item's seq.</summary>
     /// <remarks>
@@ -112,7 +117,7 @@ internal static class TruncationTrimmer
         Dictionary<int, long> costs = new(items.Count);
 
         List<(long Seq, long Tokens)> spans = inferenceCompleted
-            .Select(envelope => (Seq: envelope.Seq ?? long.MaxValue, Tokens: ReadInputTokens(envelope)))
+            .Select(envelope => (Seq: envelope.Seq ?? long.MaxValue, Tokens: InferenceUsage.ReadInputTokens(envelope)))
             .Where(entry => entry.Tokens.HasValue)
             .Select(entry => (entry.Seq, entry.Tokens!.Value))
             .OrderBy(entry => entry.Seq)
@@ -121,7 +126,7 @@ internal static class TruncationTrimmer
         if (spans.Count == 0)
         {
             foreach (LlmContextItem item in items)
-                costs[item.Seq] = FallbackItemCost(item);
+                costs[SeqOf(item)] = FallbackItemCost(item);
             return costs;
         }
 
@@ -132,7 +137,7 @@ internal static class TruncationTrimmer
         {
             long delta = Math.Max(0, tokens - previousTokens);
             int spanStart = itemIndex;
-            while (itemIndex < items.Count && items[itemIndex].Seq <= spanSeq)
+            while (itemIndex < items.Count && items[itemIndex].Seq is int itemSeq && itemSeq <= spanSeq)
                 itemIndex++;
 
             AssignSpan(costs, items, spanStart, itemIndex - spanStart, delta);
@@ -140,7 +145,7 @@ internal static class TruncationTrimmer
         }
 
         for (; itemIndex < items.Count; itemIndex++)
-            costs[items[itemIndex].Seq] = FallbackItemCost(items[itemIndex]);
+            costs[SeqOf(items[itemIndex])] = FallbackItemCost(items[itemIndex]);
 
         return costs;
     }
@@ -159,7 +164,7 @@ internal static class TruncationTrimmer
         if (delta == 0)
         {
             for (int i = start; i < start + count; i++)
-                costs[items[i].Seq] = FallbackItemCost(items[i]);
+                costs[SeqOf(items[i])] = FallbackItemCost(items[i]);
             return;
         }
 
@@ -168,7 +173,7 @@ internal static class TruncationTrimmer
             totalWeight += ItemWeight(items[i]);
 
         for (int i = start; i < start + count; i++)
-            costs[items[i].Seq] = delta * ItemWeight(items[i]) / totalWeight;
+            costs[SeqOf(items[i])] = delta * ItemWeight(items[i]) / totalWeight;
     }
 
     /// <summary>The weight an item carries in span distribution: its text length, plus one unit per non-text part.</summary>
@@ -194,18 +199,6 @@ internal static class TruncationTrimmer
     /// <returns>The estimated cost.</returns>
     private static long FallbackItemCost(LlmContextItem item) =>
         ItemTextLength(item) / 4;
-
-    /// <summary>Reads the <c>input_tokens</c> field off an InferenceCompleted payload.</summary>
-    /// <param name="envelope">The InferenceCompleted event.</param>
-    /// <returns>The token count, or null when the field is absent or not a number.</returns>
-    private static long? ReadInputTokens(EventEnvelope envelope)
-    {
-        if (envelope.Data is not JsonElement { ValueKind: JsonValueKind.Object } data)
-            return null;
-        if (!data.TryGetProperty(EventDataFields.InputTokens, out JsonElement tokens))
-            return null;
-        return tokens.ValueKind == JsonValueKind.Number && tokens.TryGetInt64(out long value) ? value : null;
-    }
 
     /// <summary>Drops items from the front until the estimated total is at most the target.</summary>
     /// <remarks>
@@ -237,11 +230,11 @@ internal static class TruncationTrimmer
         for (int i = 0; i < flat.Count && remaining > tokenTarget; i++)
         {
             LlmContextItem item = flat[i];
-            if (dropped.Contains(item.Seq))
+            if (dropped.Contains(SeqOf(item)))
                 continue;
 
             List<LlmContextItem> group = [item];
-            if (pairIndex.TryGetValue(item.Seq, out int partnerSeq)
+            if (pairIndex.TryGetValue(SeqOf(item), out int partnerSeq)
                 && indexBySeq.TryGetValue(partnerSeq, out int partnerIndex)
                 && partnerIndex >= i
                 && !dropped.Contains(partnerSeq))
@@ -254,7 +247,7 @@ internal static class TruncationTrimmer
 
             foreach (LlmContextItem member in group)
             {
-                dropped.Add(member.Seq);
+                dropped.Add(SeqOf(member));
                 remaining -= CostOf(costs, member);
             }
             remainingItems -= group.Count;
@@ -308,26 +301,27 @@ internal static class TruncationTrimmer
             if (imageCount <= imageCountTarget)
                 break;
 
-            if (droppedItems.Contains(item.Seq))
+            int itemSeq = SeqOf(item);
+            if (droppedItems.Contains(itemSeq))
                 continue;
 
             bool isImageToolResult = item.Type == LlmContextItemTypes.ToolResult && item.Content.Any(IsImagePart);
             if (isImageToolResult)
             {
-                int pairSize = 1 + (pairIndex.TryGetValue(item.Seq, out int partnerSeq) && !droppedItems.Contains(partnerSeq) ? 1 : 0);
+                int pairSize = 1 + (pairIndex.TryGetValue(itemSeq, out int partnerSeq) && !droppedItems.Contains(partnerSeq) ? 1 : 0);
                 if (itemCount - pairSize < MinimumRecentItems)
                     break;
 
-                droppedItems.Add(item.Seq);
+                droppedItems.Add(itemSeq);
                 itemCount -= 1;
                 imageCount -= item.Content.Count(IsImagePart);
 
-                if (pairIndex.TryGetValue(item.Seq, out int resultPartner)
+                if (pairIndex.TryGetValue(itemSeq, out int resultPartner)
                     && indexBySeq.TryGetValue(resultPartner, out int partnerIndex)
                     && !droppedItems.Contains(resultPartner))
                 {
                     LlmContextItem partner = flat[partnerIndex];
-                    droppedItems.Add(partner.Seq);
+                    droppedItems.Add(SeqOf(partner));
                     itemCount -= 1;
                     imageCount -= partner.Content.Count(IsImagePart);
                 }
@@ -354,12 +348,12 @@ internal static class TruncationTrimmer
                 imageCount -= removed;
                 if (kept.Count == 0)
                 {
-                    droppedItems.Add(item.Seq);
+                    droppedItems.Add(itemSeq);
                     itemCount -= 1;
                 }
                 else
                 {
-                    rewritten[item.Seq] = new LlmContextItem
+                    rewritten[itemSeq] = new LlmContextItem
                     {
                         Type = item.Type,
                         Seq = item.Seq,
@@ -386,9 +380,9 @@ internal static class TruncationTrimmer
             List<LlmContextItem> items = [];
             foreach (LlmContextItem item in run.Items)
             {
-                if (droppedSeqs.Contains(item.Seq))
+                if (droppedSeqs.Contains(SeqOf(item)))
                     continue;
-                items.Add(rewritten.TryGetValue(item.Seq, out LlmContextItem? replacement) ? replacement : item);
+                items.Add(rewritten.TryGetValue(SeqOf(item), out LlmContextItem? replacement) ? replacement : item);
             }
             itemsByRun.Add(items);
         }
@@ -436,7 +430,7 @@ internal static class TruncationTrimmer
     {
         Dictionary<int, int> index = new(flat.Count);
         for (int i = 0; i < flat.Count; i++)
-            index[flat[i].Seq] = i;
+            index[SeqOf(flat[i])] = i;
         return index;
     }
 
@@ -457,9 +451,9 @@ internal static class TruncationTrimmer
                 continue;
 
             if (item.Type == LlmContextItemTypes.ToolCall)
-                callSeqs[callId] = item.Seq;
+                callSeqs[callId] = SeqOf(item);
             else if (item.Type == LlmContextItemTypes.ToolResult)
-                resultSeqs[callId] = item.Seq;
+                resultSeqs[callId] = SeqOf(item);
         }
 
         Dictionary<int, int> pairs = [];

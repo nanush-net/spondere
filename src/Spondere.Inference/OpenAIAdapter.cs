@@ -103,7 +103,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
                 toolsArray.Add(SerializeTool(tool));
 
             root["tools"] = toolsArray;
-            root["tool_choice"] = "auto";
+            root["tool_choice"] = request.ToolChoice?.Value ?? "auto";
         }
 
         _logger.LogDebug(

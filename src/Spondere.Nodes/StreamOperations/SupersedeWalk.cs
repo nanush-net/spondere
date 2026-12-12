@@ -33,12 +33,16 @@ internal sealed class SupersedeWalk
     }
 
     /// <summary>Adds a mapped item to the working set and records its tool-call pairing, if any.</summary>
+    /// <remarks>Items built from tape events carry a seq. An item without one is a defect, not data to tolerate, so the walk fails rather than placing it.</remarks>
     /// <param name="envelope">The event the item was mapped from.</param>
     /// <param name="item">The mapped item.</param>
+    /// <exception cref="InvalidOperationException">The item carries no seq.</exception>
     public void Add(EventEnvelope envelope, LlmContextItem item)
     {
-        _workingSet[item.Seq] = new WorkingItem(item, envelope.RunId);
-        IndexToolCall(envelope, item.Seq);
+        int seq = item.Seq ?? throw new InvalidOperationException(
+            $"Item built from {envelope.Type} at tape position {envelope.Seq?.ToString() ?? "unknown"} carries no seq.");
+        _workingSet[seq] = new WorkingItem(item, envelope.RunId);
+        IndexToolCall(envelope, seq);
     }
 
     /// <summary>Builds the runs from the working set, ordered by sequence, preserving first-appearance run order.</summary>
@@ -112,7 +116,7 @@ internal sealed class SupersedeWalk
     /// </remarks>
     /// <param name="envelope">The ContentSuperseded event to read.</param>
     /// <returns>The payload, or null when the event carries none.</returns>
-    private static ContentSupersededData? ReadContentSuperseded(EventEnvelope envelope)
+    internal static ContentSupersededData? ReadContentSuperseded(EventEnvelope envelope)
     {
         if (envelope.Data is not JsonElement element)
             return null;

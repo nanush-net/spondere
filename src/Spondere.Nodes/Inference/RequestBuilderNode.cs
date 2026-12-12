@@ -10,8 +10,8 @@ namespace Spondere.Nodes.Inference;
 
 /// <summary>Combines the context window with the inference inputs into a request.</summary>
 /// <remarks>
-/// Takes the context window and the config-surfaced inputs for model, system prompt, and parameters, and
-/// produces the request the inference node dispatches.
+/// Takes the context window and the config-surfaced inputs for model, system prompt, parameters, and
+/// tool choice, and produces the request the inference node dispatches.
 /// A processing node: it transforms content that already exists, so it writes no content to the Event
 /// Stream and emits no event.
 /// </remarks>
@@ -33,21 +33,26 @@ public sealed class RequestBuilderNode : INode
     public static readonly InputPort<InferenceParameters> Parameters = new("parameters",
         tooltip: "The sampling parameters the request is dispatched with");
 
+    /// <summary>The input port carrying the tool choice for the dispatched request.</summary>
+    public static readonly InputPort<ToolChoice> ToolChoice = new("tool_choice",
+        required: false,
+        tooltip: "\"auto\" lets the model decide whether to call a tool; \"none\" forbids tool calls. When unset, the provider default applies");
+
     /// <summary>The output port carrying the composed request.</summary>
     public static readonly OutputPort<LlmInferenceRequest> Request = new("request",
         tooltip: "The composed request, ready for the Llm Node to dispatch");
 
     /// <summary>The node author's default values for free-form inputs.</summary>
-    /// <value>Always null. The node takes no free-form inputs; its inputs arrive on its ports.</value>
+    /// <value>Always null. The node takes no free-form inputs; its inputs arrive on its ports. An unset tool_choice leaves the provider default.</value>
     public NodeDefaults? Defaults => null;
 
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares four input ports, one output port, and the tool list provider capability. Never null.</value>
+    /// <value>Declares five input ports, one output port, and the tool list provider capability. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Inference",
-        Description: "Combines the LlmContext with model, system prompt and parameters into an LlmInferenceRequest.",
-        InputPorts: [Context.ToDescriptor(), Model.ToDescriptor(), SystemPrompt.ToDescriptor(), Parameters.ToDescriptor()],
+        Description: "Combines the LlmContext with model, system prompt, parameters and tool choice into an LlmInferenceRequest.",
+        InputPorts: [Context.ToDescriptor(), Model.ToDescriptor(), SystemPrompt.ToDescriptor(), Parameters.ToDescriptor(), ToolChoice.ToDescriptor()],
         OutputPorts: [Request.ToDescriptor()],
         Capabilities: Capability.Use<IToolListProvider>());
 
@@ -66,7 +71,8 @@ public sealed class RequestBuilderNode : INode
             .GetFirst(Context, out LlmContext llmContext)
             .GetFirst(Model, out ModelRef model)
             .GetFirst(SystemPrompt, out SystemPrompt systemPrompt)
-            .GetFirst(Parameters, out InferenceParameters parameters);
+            .GetFirst(Parameters, out InferenceParameters parameters)
+            .GetFirst(ToolChoice, out ToolChoice? toolChoice);
 
         if (inputReader.Fail is { } fail) return fail;
 
@@ -81,7 +87,8 @@ public sealed class RequestBuilderNode : INode
             SystemPrompt = systemPrompt.Text,
             Parameters = parameters,
             LlmContext = llmContext,
-            Tools = tools
+            Tools = tools,
+            ToolChoice = toolChoice
         };
 
         return NodeResult.SetOutputPort(Request, request).Complete();

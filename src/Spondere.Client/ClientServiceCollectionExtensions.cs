@@ -468,6 +468,8 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new PreRunAbortedTriggerNode());
             nodeRegistry.Register(new LlmNode());
             nodeRegistry.Register(new ChatExtractorNode());
+            nodeRegistry.Register(new SupersedeTargetingNode());
+            nodeRegistry.Register(new SummaryPromptNode());
             nodeRegistry.Register(new RequestBuilderNode());
             nodeRegistry.Register(new LoopEntry());
             nodeRegistry.Register(new LoopExit());
@@ -503,6 +505,7 @@ internal static class ClientServiceCollectionExtensions
             graphTypeRegistry.Register<BoolFlag>();
             graphTypeRegistry.Register<TriggerRef>();
             graphTypeRegistry.Register<StringValue>();
+            graphTypeRegistry.Register<ToolChoice>();
             graphTypeRegistry.Register<FilePathRef>();
             graphTypeRegistry.Register<IntValue>();
             graphTypeRegistry.Register<ActivationSignal>();

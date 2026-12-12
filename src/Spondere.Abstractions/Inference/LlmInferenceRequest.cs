@@ -23,6 +23,10 @@ public sealed record LlmInferenceRequest : IGraphType
     /// <value>Null when the request offers no tool.</value>
     public IReadOnlyList<ToolDescriptor>? Tools { get; init; }
 
+    /// <summary>Whether the model may call tools.</summary>
+    /// <value>Null leaves the choice to the provider (sent as "auto" when tools are present). "auto" lets the model decide; "none" forbids tool calls while still presenting the tools.</value>
+    public ToolChoice? ToolChoice { get; init; }
+
     /// <summary>The sampling parameters.</summary>
     /// <value>Null when the request carries none.</value>
     public InferenceParameters? Parameters { get; init; }

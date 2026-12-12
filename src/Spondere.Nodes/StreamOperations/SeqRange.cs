@@ -1,15 +1,62 @@
 using System.Globalization;
+using System.Text;
 
 namespace Spondere.Nodes.StreamOperations;
 
-/// <summary>Parses compact seq range strings into their individual seqs.</summary>
+/// <summary>Parses and formats compact seq range strings.</summary>
 /// <remarks>
 /// The format is a comma-separated list of items, where each item is either a single seq or an inclusive
-/// range written with a dash, for example "1-20,35,182-190". Used by the extractor and the emit node to read
-/// the target format the supersede events carry.
+/// range written with a dash, for example "1-20,35,182-190". <see cref="Parse"/> reads the target format the
+/// supersede events carry; <see cref="Format"/> produces it, for the node that writes those targets.
 /// </remarks>
 public static class SeqRange
 {
+    /// <summary>Formats seqs as a compact range string.</summary>
+    /// <remarks>
+    /// Round-trips with <see cref="Parse"/>: consecutive runs of seqs collapse into inclusive ranges, joined with
+    /// commas, for example "1-3,7,9-11". Seqs are taken in ascending order; duplicates are dropped.
+    /// An empty input formats as an empty string.
+    /// </remarks>
+    /// <param name="seqs">The seqs to format. Any order; duplicates are dropped.</param>
+    /// <returns>The compact range string.</returns>
+    public static string Format(IEnumerable<int> seqs)
+    {
+        ArgumentNullException.ThrowIfNull(seqs);
+
+        List<int> sorted = seqs.Distinct().OrderBy(seq => seq).ToList();
+        if (sorted.Count == 0)
+            return string.Empty;
+
+        StringBuilder builder = new();
+        int rangeStart = sorted[0];
+        int rangeEnd = sorted[0];
+
+        for (int i = 1; i < sorted.Count; i++)
+        {
+            int current = sorted[i];
+            if (current == rangeEnd + 1)
+            {
+                rangeEnd = current;
+                continue;
+            }
+
+            AppendRange(builder, rangeStart, rangeEnd);
+            rangeStart = rangeEnd = current;
+        }
+
+        AppendRange(builder, rangeStart, rangeEnd);
+        return builder.ToString();
+    }
+
+    private static void AppendRange(StringBuilder builder, int from, int to)
+    {
+        if (builder.Length > 0)
+            builder.Append(',');
+        builder.Append(from);
+        if (to != from)
+            builder.Append('-').Append(to);
+    }
+
     /// <summary>Parses a compact range string into its seqs.</summary>
     /// <param name="value">The compact range string to parse.</param>
     /// <returns>The seqs the string names, in the order they appear in the string. Duplicates are kept.</returns>
