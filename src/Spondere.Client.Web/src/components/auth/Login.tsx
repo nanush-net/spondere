@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useAuthStore } from "../../store/authStore";
+import { AuthBrand } from "./AuthBrand";
 
 // Sign-in for a user that already exists. Two fields: the email is the login
 // identifier, the password unlocks both the server session and this client's
@@ -42,9 +43,10 @@ export function Login() {
 
   return (
     <div className="auth-gate">
+      <AuthBrand />
       <form className="auth-card" onSubmit={submit}>
         <div>
-          <div className="auth-card-title">Spondere</div>
+          <div className="auth-card-title">Login</div>
           <div className="auth-card-subtitle">Sign in to continue.</div>
         </div>
 

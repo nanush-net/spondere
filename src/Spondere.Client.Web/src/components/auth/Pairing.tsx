@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { AuthBrand } from "./AuthBrand";
 
 // The pairing screen. A client that has never trusted a remote server cannot
 // sign in: every request would fail the certificate check before reaching a
@@ -44,6 +45,7 @@ export function Pairing({ onPaired }: { onPaired: () => void }) {
 
   return (
     <div className="auth-gate">
+      <AuthBrand />
       <form className="auth-card" onSubmit={submit}>
         <div>
           <div className="auth-card-title">Pair this client</div>

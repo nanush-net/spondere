@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useAuthStore } from "../../store/authStore";
+import { AuthBrand } from "./AuthBrand";
 
 // First-run onboarding: the user sets a username, an email, and a password.
 // The client derives the encryption key from the password and the server stores
@@ -44,9 +45,10 @@ export function Onboarding() {
 
   return (
     <div className="auth-gate">
+      <AuthBrand />
       <form className="auth-card" onSubmit={submit}>
         <div>
-          <div className="auth-card-title">Welcome to Spondere</div>
+          <div className="auth-card-title">Sign-up</div>
           <div className="auth-card-subtitle">
             Set up the account that owns this installation.
           </div>

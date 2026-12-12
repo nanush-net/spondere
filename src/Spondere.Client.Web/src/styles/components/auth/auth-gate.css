@@ -6,11 +6,37 @@
 
 .auth-gate {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: var(--space-5xl);
   height: 100%;
   width: 100%;
   background: var(--color-bg-0);
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4xl);
+  width: 384px;
+}
+
+.auth-brand-mark {
+  width: 48px;
+  height: 48px;
+  display: block;
+  flex: none;
+}
+
+.auth-brand-name {
+  font-family: var(--font-display);
+  font-size: var(--font-size-xxl);
+  font-weight: 400;
+  letter-spacing: 8px;
+  text-transform: uppercase;
+  color: var(--color-text);
 }
 
 .auth-card {
