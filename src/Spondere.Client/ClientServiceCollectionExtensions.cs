@@ -496,6 +496,7 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new ReadIntVariable());
             nodeRegistry.Register(new ReadBoolVariable());
             nodeRegistry.Register(new ToolCallNode());
+            nodeRegistry.Register(new SupersedeToolNode());
             nodeRegistry.Register(new StringConstant());
             nodeRegistry.Register(new FileReader());
             nodeRegistry.Register(new SystemPromptComposer());
@@ -589,6 +590,7 @@ internal static class ClientServiceCollectionExtensions
             toolRegistry.Register(new DotnetBuildTool());
             toolRegistry.Register(new NpmRunBuildTool());
             toolRegistry.Register(new DispatchTool());
+            toolRegistry.Register(new SupersedeContextTool());
             return toolRegistry;
         });
     }

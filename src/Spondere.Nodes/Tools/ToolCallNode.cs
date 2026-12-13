@@ -6,6 +6,7 @@ using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
+using Spondere.Abstractions.Tools;
 using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Nodes.Tools;
@@ -42,7 +43,10 @@ public sealed class ToolCallNode : INode
         IToolExecution? toolExecutionGate = context.GetCapability<IToolExecution>();
         if (toolExecutionGate == null) return NodeResult.Fail("Could not get the `Tool Execution Gate` capability");
 
-        var toolCallRequests = inferenceResult.Parts.Where(p => p.Kind == InferencePartKind.ToolCall).Cast<ToolCall>().ToList();
+        // supersede_context calls are dispatched by SupersedeToolNode so we ignore them here
+        var toolCallRequests = inferenceResult.Parts.Where(p => p.Kind == InferencePartKind.ToolCall).Cast<ToolCall>()
+            .Where(call => call.Name != ToolNames.SupersedeContext)
+            .ToList();
 
         bool hasCalls = toolCallRequests.Count > 0;
 
@@ -58,7 +62,7 @@ public sealed class ToolCallNode : INode
             ToolCallGateResult callResult =
                 await toolExecutionGate.RequestToolCallAsync(gateRequest, context.EventEmitter, cancellationToken);
 
-            List<ContentEntry> entries = ToContentEntries(callResult.ToolCallResult);
+            List<ContentEntry> entries = ToolCallContent.ToContentEntries(callResult.ToolCallResult);
 
             await context.EventEmitter.EmitAsync(
                 SemanticEventTypes.ToolCallCompleted,
@@ -79,16 +83,5 @@ public sealed class ToolCallNode : INode
         }
 
         return NodeResult.SetOutputPort(HasToolCalls, new BoolFlag { Value = hasCalls }).Complete();
-    }
-
-    /// <summary>Converts tool result content parts into content entries for emission.</summary>
-    /// <remarks>A binary part without bytes is a defect in the tool and throws.</remarks>
-    private static List<ContentEntry> ToContentEntries(IReadOnlyList<ContentPayload> parts)
-    {
-        List<ContentEntry> entries = new(parts.Count);
-        foreach (ContentPayload part in parts)
-            entries.Add(ContentEntry.FromPayload(part));
-
-        return entries;
     }
 }

@@ -14,6 +14,8 @@ namespace Spondere.Nodes.StreamOperations;
 
 /// <summary>Reads the Event Stream and produces the conversation's Llm Context window.</summary>
 /// <remarks>
+/// When the <c>stamp_seqs</c> flag is set, each item's content text carries a <c>[seq: N]</c> prefix so the model
+/// can target items by seq.
 /// Maps the conversation's content-bearing events onto the conventional item types an adapter understands:
 /// user_input, assistant_response, and thinking. The node reads the Event Stream and ignores the content
 /// on the activation port, which carries activation only.
@@ -46,25 +48,31 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
         required: false,
         tooltip: "remove old content and images from the context window. When unset, no truncation is applied");
 
+    /// <summary>The input port controlling whether each item's content text carries a seq marker.</summary>
+    public static readonly InputPort<BoolFlag> StampSeqs = new("stamp_seqs",
+        required: false,
+        tooltip: "Prepend a [seq: N] marker to each item's content text, used for agent managed compaction and when the model needs to know the event seq");
+
     /// <summary>The output port carrying the produced context window.</summary>
     public static readonly OutputPort<LlmContext> Context = new("context",
         tooltip: "The conversation's Llm Context window, grouped into runs and ordered by sequence");
 
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares four input ports, one output port, and the stream-access capability. Never null.</value>
+    /// <value>Declares five input ports, one output port, and the stream-access capability. Never null.</value>
     public override NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Stream Operations",
         Description: "Reads the Event Stream and produces the Llm Context window.",
-        InputPorts: [Activation.ToDescriptor(), IncludeThinking.ToDescriptor(), IncludeToolCalls.ToDescriptor(), TruncationConfig.ToDescriptor()],
+        InputPorts: [Activation.ToDescriptor(), IncludeThinking.ToDescriptor(), IncludeToolCalls.ToDescriptor(), TruncationConfig.ToDescriptor(), StampSeqs.ToDescriptor()],
         OutputPorts: [Context.ToDescriptor()],
         Capabilities: Capability.Use<IEventStreamAccess>());
 
-    /// <summary>The node author's default values for the inclusion flags.</summary>
-    /// <value>Both flags default to true, so an unset flag keeps its item type. The input reader applies the defaults; the node never passes them.</value>
+    /// <summary>The node author's default values for the inclusion flags and the stamp flag.</summary>
+    /// <value>The inclusion flags default to true, so an unset flag keeps its item type; the stamp flag defaults to false, so items carry no marker unless asked. The input reader applies the defaults; the node never passes them.</value>
     public override NodeDefaults? Defaults { get; } = NodeDefaults.Create()
         .SetDefault(IncludeThinking, new BoolFlag { Value = true })
         .SetDefault(IncludeToolCalls, new BoolFlag { Value = true })
+        .SetDefault(StampSeqs, new BoolFlag { Value = false })
         .Build();
 
     /// <summary>Selects the event types to read from the conversation.</summary>
@@ -134,7 +142,8 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
         CancellationToken cancellationToken)
     {
         InputReader inputReader = this.ReadInputs(context)
-            .GetFirst(TruncationConfig, out TruncationConfig? truncation);
+            .GetFirst(TruncationConfig, out TruncationConfig? truncation)
+            .GetFirst(StampSeqs, out BoolFlag stampSeqs);
 
         if (inputReader.Fail is { } fail)
             return fail;
@@ -166,6 +175,8 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
         }
 
         IReadOnlyList<LlmContextRun> runs = walk.BuildRuns();
+        if (stampSeqs.Value)
+            runs = StampAll(runs);
         if (truncation is not null)
             runs = TruncationTrimmer.Apply(runs, inferenceCompleted, truncation);
 
@@ -364,4 +375,54 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
         ReadEnvelopeDataField(envelope, EventDataFields.TriggerKey) is TriggerKeys.MessageInput or TriggerKeys.InstanceMessage
             ? LlmContextItemTypes.UserInput
             : null;
+
+    /// <summary>Prepends the seq marker to every item's content text across all runs.</summary>
+    /// <remarks>Runs after the walk so the replacement items the walk builds for superseded ranges are stamped too.</remarks>
+    /// <param name="runs">The built runs.</param>
+    /// <returns>The runs with stamped items.</returns>
+    private static IReadOnlyList<LlmContextRun> StampAll(IReadOnlyList<LlmContextRun> runs)
+        => [.. runs.Select(run => run with
+        {
+            Items = run.Items.Select(item => item.Seq is null ? item : StampSeq(item)).ToList()
+        })];
+
+    /// <summary>Prepends the seq marker to the item's content text.</summary>
+    /// <remarks>
+    /// The marker is the outermost prefix, ahead of any file marker, so the model sees the item's identity first.
+    /// The first text-bearing part is stamped; an item with no text part gets a marker text part inserted at the
+    /// front. Stamping builds a fresh entry for the stamped part, so the entry's reference matches its bytes.
+    /// </remarks>
+    /// <param name="item">The item to stamp. The item carries its own seq.</param>
+    /// <returns>The stamped item.</returns>
+    private static LlmContextItem StampSeq(LlmContextItem item)
+    {
+        string marker = $"[seq: {item.Seq}]";
+        List<InferenceContentPart> parts = new(item.Content.Count + 1);
+        bool stamped = false;
+
+        foreach (InferenceContentPart part in item.Content)
+        {
+            if (!stamped && part.Entry.Text is { } text)
+            {
+                string stampedText = $"{marker} {text}";
+                parts.Add(part with
+                {
+                    Entry = ContentEntry.FromText(stampedText, part.Entry.ContentInfo.FileName)
+                });
+                stamped = true;
+                continue;
+            }
+
+            parts.Add(part);
+        }
+
+        if (!stamped)
+            parts.Insert(0, new InferenceContentPart
+            {
+                Kind = InferencePartKind.Content,
+                Entry = ContentEntry.FromText(marker)
+            });
+
+        return item with { Content = parts };
+    }
 }
