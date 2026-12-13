@@ -8,11 +8,11 @@ namespace Spondere.Abstractions.Tools;
 /// collects the declarations at build time, and the tool list the model sees is the union of the policy-approved
 /// user tools and the provided tools. The tool is looked up in the registry by <see cref="ToolName"/>; it appears
 /// in the list only when the graph carries the providing node.
-/// Only <see cref="ToolName"/> is consumed today. <see cref="DefaultRule"/> and <see cref="UserOverridable"/>
-/// are carried for the node-declared tool rules feature and are not yet implemented: policy still decides
-/// tool access by category, and graph-category tools are excluded from the policy surface.
+/// At instance creation the provided tools are seeded into the instance's tool policy store with <see cref="DefaultRule"/>,
+/// so they participate in the same policy system as user tools. Tools whose <see cref="UserOverridable"/> is false
+/// are hidden from the policy surface; the rule stays in the store.
 /// </remarks>
 /// <param name="ToolName">The tool's registered name.</param>
-/// <param name="DefaultRule">The rule the node declares as the tool's starting point. Not yet implemented.</param>
-/// <param name="UserOverridable">Whether the user can change the rule. Not yet implemented.</param>
-public sealed record ProvidedToolDeclaration(string ToolName, PolicyRuleType DefaultRule, bool UserOverridable);
+/// <param name="DefaultRule">The rule the node declares as the tool's starting point, seeded at instance creation.</param>
+/// <param name="UserOverridable">Whether the user can change the rule in the policy surface.</param>
+public sealed record NodeProvidedToolDeclaration(string ToolName, PolicyRuleType DefaultRule, bool UserOverridable);

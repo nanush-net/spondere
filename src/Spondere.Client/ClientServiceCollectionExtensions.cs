@@ -125,6 +125,10 @@ internal static class ClientServiceCollectionExtensions
             IEntityStore<Instance> instances = new RemoteEntityStore<Instance>(transport, "instances", i => i.Id);
             IEntityStore<Promoted> promoted = new RemoteEntityStore<Promoted>(transport, "promoted", p => p.Id);
             IEntityStore<Project> projects = new RemoteEntityStore<Project>(transport, "projects", p => p.Id);
+            services.AddSingleton(archetypes);
+            services.AddSingleton(instances);
+            services.AddSingleton(promoted);
+            services.AddSingleton(projects);
             RemoteEventStreamService eventStreamService = new(transport);
 
             return new EntityService(
@@ -133,7 +137,8 @@ internal static class ClientServiceCollectionExtensions
                 promoted,
                 projects,
                 eventStreamService,
-                () => sp.GetRequiredService<AuthService>().GetUserId());
+                () => sp.GetRequiredService<AuthService>().GetUserId(),
+                sp.GetRequiredService<NodeProvidedToolPolicy>());
         });
     }
 
@@ -199,6 +204,12 @@ internal static class ClientServiceCollectionExtensions
 
         services.AddSingleton<IPolicyStore<ToolRule>>(sp => new RemoteToolPolicyStore(
             sp.GetRequiredService<ServerTransport>()));
+
+        services.AddSingleton(sp => new NodeProvidedToolPolicy(
+            sp.GetRequiredService<IEntityStore<Instance>>(),
+            sp.GetRequiredService<IEntityStore<Archetype>>(),
+            sp.GetRequiredService<NodeRegistry>(),
+            sp.GetRequiredService<IPolicyStore<ToolRule>>()));
 
         services.AddSingleton<IPolicyStore<DispatchRule>>(sp => new RemoteDispatchPolicyStore(
             sp.GetRequiredService<ServerTransport>()));
@@ -469,6 +480,8 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new LlmNode());
             nodeRegistry.Register(new ChatExtractorNode());
             nodeRegistry.Register(new SupersedeTargetingNode());
+            nodeRegistry.Register(new DirectiveAssembler());
+            nodeRegistry.Register(new SupersedeEmitNode());
             nodeRegistry.Register(new SummaryPromptNode());
             nodeRegistry.Register(new RequestBuilderNode());
             nodeRegistry.Register(new LoopEntry());
@@ -541,7 +554,7 @@ internal static class ClientServiceCollectionExtensions
             IPolicyProvider policyProvider = sp.GetRequiredService<IPolicyProvider>();
             ToolRegistry toolRegistry = sp.GetRequiredService<ToolRegistry>();
             nodeCapabilityRegistry.RegisterRun<IToolListProvider>(
-                run => new ToolListProvider(run.StreamId, policyProvider, toolRegistry, run.ProvidedTools));
+                run => new ToolListProvider(run.StreamId, policyProvider, toolRegistry));
 
             nodeCapabilityRegistry.RegisterRun<IToolExecution>(run => new ToolExecutionService(
                 sp.GetRequiredService<GateCore>(),

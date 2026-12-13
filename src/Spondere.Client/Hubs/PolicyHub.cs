@@ -27,17 +27,20 @@ public sealed class PolicyHub : Hub
     private readonly IPolicyStore<ToolRule> _toolPolicyStore;
     private readonly IPolicyStore<DispatchRule> _dispatchPolicyStore;
     private readonly IPolicyProvider _policyProvider;
+    private readonly NodeProvidedToolPolicy _nodeProvidedToolPolicy;
 
     public PolicyHub(
         IPolicyStore<PathRule> pathPolicyStore,
         IPolicyStore<ToolRule> toolPolicyStore,
         IPolicyStore<DispatchRule> dispatchPolicyStore,
-        IPolicyProvider policyProvider)
+        IPolicyProvider policyProvider,
+        NodeProvidedToolPolicy nodeProvidedToolPolicy)
     {
         _pathPolicyStore = pathPolicyStore;
         _toolPolicyStore = toolPolicyStore;
         _dispatchPolicyStore = dispatchPolicyStore;
         _policyProvider = policyProvider;
+        _nodeProvidedToolPolicy = nodeProvidedToolPolicy;
     }
 
     /// <summary>Reads a project's filesystem rules from the policy folder.</summary>
@@ -50,11 +53,16 @@ public sealed class PolicyHub : Hub
 
     /// <summary>Reads an instance's tool policy: every registered tool with its current rule and descriptor.</summary>
     /// <param name="instanceId">Id of the instance.</param>
-    /// <returns>One entry per registered tool. Tools with no saved rule carry Deny. Never null.</returns>
+    /// <returns>One entry per registered tool. Tools with no saved rule carry Deny. <see cref="ToolPolicyDto.UserOverridable"/> is false for provided tools the user may not edit. Never null.</returns>
     public async Task<IReadOnlyList<ToolPolicyDto>> GetInstanceToolPolicy(string instanceId)
     {
         (IReadOnlyList<ToolRule> rules, IReadOnlyList<ToolDescriptor> descriptors) =
             await _policyProvider.GatherInstanceToolsPolicyAsync(instanceId, Context.ConnectionAborted);
+
+        IReadOnlyList<NodeProvidedToolDeclaration> provided =
+            await _nodeProvidedToolPolicy.GetProvidedToolsForInstanceAsync(instanceId, Context.ConnectionAborted);
+        Dictionary<string, bool> userOverridable = provided
+            .ToDictionary(p => p.ToolName, p => p.UserOverridable, StringComparer.Ordinal);
 
         Dictionary<string, ToolDescriptor> byName = descriptors.ToDictionary(d => d.ToolName, StringComparer.Ordinal);
 
@@ -67,7 +75,8 @@ public sealed class PolicyHub : Hub
                     d?.DisplayName ?? r.ToolName,
                     d?.Description ?? string.Empty,
                     d?.Category ?? "Uncategorized",
-                    r.PolicyRule);
+                    r.PolicyRule,
+                    UserOverridable: userOverridable.GetValueOrDefault(r.ToolName, true));
             })
             .ToList();
     }
@@ -99,8 +108,43 @@ public sealed class PolicyHub : Hub
     }
 
     /// <summary>Replaces an instance's tool rules as one atomic write.</summary>
-    public Task WriteInstanceToolRules(string instanceId, IReadOnlyList<ToolRule> rules)
-        => _toolPolicyStore.WriteAsync(instanceId, rules, Context.ConnectionAborted);
+    /// <exception cref="HubException">A rule for a tool the graph provides with overrides disabled differs from the stored rule.</exception>
+    public async Task WriteInstanceToolRules(string instanceId, IReadOnlyList<ToolRule> rules)
+    {
+        await RejectLockedRuleChangesAsync(instanceId, rules, Context.ConnectionAborted);
+        await _toolPolicyStore.WriteAsync(instanceId, rules, Context.ConnectionAborted);
+    }
+
+    /// <summary>Rejects a rule write that would change a tool the graph provides with overrides disabled.</summary>
+    /// <remarks>
+    /// The config surface round-trips the full rule set on every save, so an unchanged rule for a locked tool
+    /// passes; only a difference from the stored rule is rejected. A locked tool with no stored rule compares
+    /// against Deny.
+    /// </remarks>
+    private async Task RejectLockedRuleChangesAsync(string instanceId, IReadOnlyList<ToolRule> rules, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<NodeProvidedToolDeclaration> provided =
+            await _nodeProvidedToolPolicy.GetProvidedToolsForInstanceAsync(instanceId, cancellationToken);
+        HashSet<string> locked = provided
+            .Where(p => !p.UserOverridable)
+            .Select(p => p.ToolName)
+            .ToHashSet(StringComparer.Ordinal);
+        if (locked.Count == 0)
+            return;
+
+        Dictionary<string, PolicyRuleType> stored = (await _toolPolicyStore.ReadAsync(instanceId, cancellationToken))
+            .Where(rule => locked.Contains(rule.ToolName))
+            .ToDictionary(rule => rule.ToolName, rule => rule.PolicyRule, StringComparer.Ordinal);
+
+        List<string> changed = rules
+            .Where(rule => locked.Contains(rule.ToolName)
+                && stored.GetValueOrDefault(rule.ToolName, PolicyRuleType.Deny) != rule.PolicyRule)
+            .Select(rule => rule.ToolName)
+            .ToList();
+
+        if (changed.Count > 0)
+            throw new HubException($"The graph provides these tools and they cannot be changed: {string.Join(", ", changed)}");
+    }
 
     /// <summary>Records a tool policy override on the stream's tape.</summary>
     /// <param name="streamId">Id of the stream.</param>

@@ -10,6 +10,9 @@ internal sealed record NodeContext : INodeContext
     public string NodeId { get; }
 
     /// <inheritdoc/>
+    public Guid RunId { get; }
+
+    /// <inheritdoc/>
     public string StreamId { get; }
 
     /// <inheritdoc/>
@@ -34,6 +37,7 @@ internal sealed record NodeContext : INodeContext
 
     /// <summary>Creates a node context.</summary>
     /// <param name="nodeId">Id of the node being executed.</param>
+    /// <param name="runId">Id of the run the node executes in.</param>
     /// <param name="streamId">The ID of the stream the node is running in</param>
     /// <param name="inputs">Inputs keyed by port name.</param>
     /// <param name="valueFields">Value fields keyed by field name.</param>
@@ -44,6 +48,7 @@ internal sealed record NodeContext : INodeContext
     /// <param name="capabilities">Granted capabilities, keyed by interface.</param>
     public NodeContext(
         string nodeId,
+        Guid runId,
         string streamId,
         IReadOnlyDictionary<string, IReadOnlyList<object?>> inputs,
         IReadOnlyDictionary<string, object> valueFields,
@@ -54,6 +59,7 @@ internal sealed record NodeContext : INodeContext
         IReadOnlyDictionary<Type, object> capabilities)
     {
         NodeId = nodeId;
+        RunId = runId;
         StreamId = streamId;
         Inputs = inputs;
         ValueFields = valueFields;

@@ -30,4 +30,4 @@ public sealed record NodeDescriptor(
     bool IsTrigger = false,
     IReadOnlyList<ValueFieldDescriptor>? ValueFields = null,
     IReadOnlyList<NodeEventDescriptor>? EmittedEvents = null,
-    IReadOnlyList<ProvidedToolDeclaration>? ProvidedTools = null);
+    IReadOnlyList<NodeProvidedToolDeclaration>? ProvidedTools = null);

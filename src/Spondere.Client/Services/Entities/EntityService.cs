@@ -1,3 +1,4 @@
+using Spondere.Client.Policy;
 using Spondere.Client.Server;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
@@ -17,6 +18,7 @@ public sealed partial class EntityService
     private readonly IEntityStore<Project> _projects;
     private readonly RemoteEventStreamService _eventStreamService;
     private readonly Func<Guid?> _userIdProvider;
+    private readonly NodeProvidedToolPolicy _nodeProvidedTools;
 
     /// <summary>Raised after an entity is created.</summary>
     public event Action<ISpondereEntity>? OnEntityCreated;
@@ -48,7 +50,8 @@ public sealed partial class EntityService
         IEntityStore<Promoted> promoted,
         IEntityStore<Project> projects,
         RemoteEventStreamService eventStreamService,
-        Func<Guid?> userIdProvider)
+        Func<Guid?> userIdProvider,
+        NodeProvidedToolPolicy nodeProvidedTools)
     {
         _archetypes = archetypes;
         _instances = instances;
@@ -56,5 +59,6 @@ public sealed partial class EntityService
         _projects = projects;
         _eventStreamService = eventStreamService;
         _userIdProvider = userIdProvider;
+        _nodeProvidedTools = nodeProvidedTools;
     }
 }

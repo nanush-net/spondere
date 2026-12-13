@@ -485,11 +485,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
 
         foreach (ToolParameterDeclaration declaration in declarations)
         {
-            properties[declaration.ParameterName] = new JsonObject
-            {
-                ["type"] = JsonSchemaType(Type.GetType(declaration.ValueType, throwOnError: true)!),
-                ["description"] = declaration.Description
-            };
+            properties[declaration.ParameterName] = SerializeParameter(declaration);
 
             if (declaration.Required)
                 required.Add(declaration.ParameterName);
@@ -500,6 +496,34 @@ public sealed class OpenAIAdapter : IInferenceAdapter
             ["type"] = "object",
             ["properties"] = properties,
             ["required"] = required
+        };
+    }
+
+    /// <summary>Serializes one parameter declaration as its schema object.</summary>
+    /// <remarks>
+    /// An <c>"array"</c>-valued declaration emits <c>type: array</c> with an <c>items</c> object schema built
+    /// from its children: <c>type: object</c>, one property per child, and a required list of the children that
+    /// are required. Any other declaration maps its CLR value type through <see cref="JsonSchemaType"/>.
+    /// A scalar declaration whose value type cannot be mapped throws.
+    /// </remarks>
+    /// <param name="declaration">The parameter to serialize.</param>
+    /// <returns>The parameter's JSON schema object. Never null.</returns>
+    private static JsonObject SerializeParameter(ToolParameterDeclaration declaration)
+    {
+        if (string.Equals(declaration.ValueType, "array", StringComparison.Ordinal))
+        {
+            return new JsonObject
+            {
+                ["type"] = "array",
+                ["description"] = declaration.Description,
+                ["items"] = SerializeParameterSchema(declaration.Children ?? [])
+            };
+        }
+
+        return new JsonObject
+        {
+            ["type"] = JsonSchemaType(Type.GetType(declaration.ValueType, throwOnError: true)!),
+            ["description"] = declaration.Description
         };
     }
 

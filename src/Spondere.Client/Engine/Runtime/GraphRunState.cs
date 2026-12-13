@@ -1,5 +1,3 @@
-using Spondere.Abstractions.Tools;
-
 namespace Spondere.Client.Engine.Runtime;
 
 /// <summary>The state of one run.</summary>
@@ -37,10 +35,6 @@ internal sealed record GraphRunState
     /// </remarks>
     public bool SuppressPreTerminalTriggers { get; }
 
-    /// <summary>The tools the graph's nodes provide by their presence, collected at runtime build.</summary>
-    /// <value>Empty when no node in the graph declares a provided tool.</value>
-    public IReadOnlyList<ProvidedToolDeclaration> ProvidedTools { get; }
-
     /// <summary>The run's lifecycle phase.</summary>
     public RunPhase Phase { get; private set; } = RunPhase.Active;
 
@@ -67,12 +61,10 @@ internal sealed record GraphRunState
     /// <param name="runId">The run's id.</param>
     /// <param name="streamId">The stream the run belongs to.</param>
     /// <param name="suppressPreTerminalTriggers">True to suppress the pre-terminal phase when this run ends; a cleanup run passes true.</param>
-    /// <param name="providedTools">The tools the graph's nodes declare, collected at runtime build. Null means none.</param>
-    public GraphRunState(Guid runId, string streamId, bool suppressPreTerminalTriggers = false, IReadOnlyList<ProvidedToolDeclaration>? providedTools = null)
+    public GraphRunState(Guid runId, string streamId, bool suppressPreTerminalTriggers = false)
     {
         RunId = runId;
         StreamId = streamId;
-        ProvidedTools = providedTools ?? [];
         SuppressPreTerminalTriggers = suppressPreTerminalTriggers;
         _cancellationSource = new CancellationTokenSource();
         CancellationToken = _cancellationSource.Token;

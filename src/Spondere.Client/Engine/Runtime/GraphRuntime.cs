@@ -4,7 +4,6 @@ using Spondere.Abstractions;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
-using Spondere.Abstractions.Tools;
 using Spondere.Client.Config;
 using Spondere.Core;
 using Spondere.Core.Content;
@@ -200,19 +199,11 @@ internal sealed class GraphRuntime : IDisposable
 
     private void StartRun(bool suppressPreTerminalTriggers = false)
     {
-        GraphRunState run = new(Guid.NewGuid(), _eventStreamId, suppressPreTerminalTriggers, CollectProvidedTools());
+        GraphRunState run = new(Guid.NewGuid(), _eventStreamId, suppressPreTerminalTriggers);
         _capabilityProviders = new NodeCapabilityProviders(run, _nodeBinder);
         _run = run;
         _ = RunUntilCompletedAsync(run);
     }
-
-    /// <summary>Collects the tool declarations the graph's nodes provide.</summary>
-    /// <remarks>A node provides a tool by presence in the graph; the runtime collects the declarations once per run. Duplicate declarations of the same tool name are kept; the tool list provider resolves them by name.</remarks>
-    private IReadOnlyList<ProvidedToolDeclaration> CollectProvidedTools() =>
-        _nodeBinder.DescriptorsByNode.Values
-            .Where(descriptor => descriptor.ProvidedTools is { Count: > 0 })
-            .SelectMany(descriptor => descriptor.ProvidedTools!)
-            .ToList();
 
     /// <summary>Stops the current run.</summary>
     /// <param name="reason">Reason for the stop, or null.</param>
@@ -454,6 +445,7 @@ internal sealed class GraphRuntime : IDisposable
 
         return new NodeContext(
             node.NodeId,
+            run.RunId,
             _eventStreamId,
             inputs,
             valueFields,

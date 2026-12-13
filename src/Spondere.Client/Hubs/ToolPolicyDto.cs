@@ -8,6 +8,7 @@ namespace Spondere.Client.Hubs;
 /// <remarks>
 /// The instance surface sets InstancePolicyRule only. The stream surface sets all fields:
 /// StreamOverride is null when the stream has no override for the tool. StreamEffective is the strictest of the instance base and the stream override.
+/// UserOverridable is false for tools provided by a node in the instance's archetype graph whose declaration opts out of editing; the config surface hides those rows.
 /// </remarks>
 public sealed record ToolPolicyDto(
     string ToolName,
@@ -16,4 +17,5 @@ public sealed record ToolPolicyDto(
     string Category,
     PolicyRuleType InstancePolicyRule,
     PolicyRuleType? StreamOverride = null,
-    PolicyRuleType? StreamEffective = null);
+    PolicyRuleType? StreamEffective = null,
+    bool UserOverridable = true);

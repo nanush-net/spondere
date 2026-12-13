@@ -15,6 +15,9 @@ public interface INodeContext
     /// <summary>The id of the node being executed.</summary>
     string NodeId { get; }
 
+    /// <summary>The id of the run the node executes in.</summary>
+    Guid RunId { get; }
+
     /// <summary>The ID of the stream the node is running in</summary>
     string StreamId { get; }
 

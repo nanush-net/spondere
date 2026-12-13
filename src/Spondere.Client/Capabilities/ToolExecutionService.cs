@@ -176,7 +176,7 @@ internal sealed class ToolExecutionService : IToolExecution
                 return false;
             }
 
-            if (!TryDeserializeValue(arg.Value, param.ValueType, arg.Key, out object? deserialized, out var result))
+            if (!TryDeserializeValue(arg.Value, param, arg.Key, out object? deserialized, out var result))
             {
                 toolCallGateResult = result!;
                 return false;
@@ -194,13 +194,16 @@ internal sealed class ToolExecutionService : IToolExecution
         return true;
     }
 
-    private static bool TryDeserializeValue(object value, string valueType, string argName, out object? deserialized, out ToolCallGateResult? result)
+    private static bool TryDeserializeValue(object value, ToolParameterDeclaration declaration, string argName, out object? deserialized, out ToolCallGateResult? result)
     {
-        Type? expectedType = Type.GetType(valueType);
+        if (string.Equals(declaration.ValueType, ArrayValueType, StringComparison.Ordinal))
+            return TryDeserializeArrayValue(value, declaration, argName, out deserialized, out result);
+
+        Type? expectedType = Type.GetType(declaration.ValueType);
         if (expectedType is null)
         {
             deserialized = null;
-            result = ToolCallGateResult.Failed($"'{argName}' has an unknown parameter type '{valueType}'");
+            result = ToolCallGateResult.Failed($"'{argName}' has an unknown parameter type '{declaration.ValueType}'");
             return false;
         }
 
@@ -221,6 +224,64 @@ internal sealed class ToolExecutionService : IToolExecution
         }
 
         deserialized = value;
+        result = null;
+        return true;
+    }
+
+    /// <summary>The value type an array-typed parameter declares. Not a CLR type name; array parameters carry their element shape in <see cref="ToolParameterDeclaration.Children"/>.</summary>
+    private const string ArrayValueType = "array";
+
+    /// <summary>Validates an array-typed parameter and passes the raw JSON element through.</summary>
+    /// <remarks>
+    /// The value must be a JSON array. Each element must be a JSON object carrying every required child field
+    /// declared in <see cref="ToolParameterDeclaration.Children"/>. The raw element passes through in
+    /// <paramref name="deserialized"/>; the tool reads it internally. On failure, <paramref name="result"/>
+    /// names the parameter, the element index, and the missing field.
+    /// </remarks>
+    /// <param name="value">The argument value as parsed from the call's JSON.</param>
+    /// <param name="declaration">The array parameter's declaration, carrying the child declarations.</param>
+    /// <param name="argName">The parameter's name, for the failure message.</param>
+    /// <param name="deserialized">The raw JSON element, passed through to the tool on success.</param>
+    /// <param name="result">The failure, or null on success.</param>
+    /// <returns>True when the value validates; otherwise false and <paramref name="result"/> carries the failure.</returns>
+    private static bool TryDeserializeArrayValue(object value, ToolParameterDeclaration declaration, string argName, out object? deserialized, out ToolCallGateResult? result)
+    {
+        if (value is not JsonElement element || element.ValueKind != JsonValueKind.Array)
+        {
+            deserialized = null;
+            result = ToolCallGateResult.Failed($"'{argName}' must be a JSON array.");
+            return false;
+        }
+
+        IReadOnlyList<ToolParameterDeclaration> children = declaration.Children ?? [];
+
+        int index = 0;
+        foreach (JsonElement item in element.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+            {
+                deserialized = null;
+                result = ToolCallGateResult.Failed($"'{argName}[{index}]' must be an object.");
+                return false;
+            }
+
+            foreach (ToolParameterDeclaration child in children)
+            {
+                if (!child.Required)
+                    continue;
+
+                if (!item.TryGetProperty(child.ParameterName, out JsonElement childValue) || childValue.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+                {
+                    deserialized = null;
+                    result = ToolCallGateResult.Failed($"'{argName}[{index}]' is missing the required field '{child.ParameterName}'.");
+                    return false;
+                }
+            }
+
+            index++;
+        }
+
+        deserialized = element;
         result = null;
         return true;
     }

@@ -19,6 +19,9 @@ interface InstanceToolPolicySectionProps {
 // and rides the same Save.
 export function InstanceToolPolicySection({ instanceId }: InstanceToolPolicySectionProps) {
   const { data: tools, isLoading } = useInstanceToolPolicy(instanceId);
+  // Tools the graph provides without user override do not render as editable rows.
+  // The draft still seeds from the full list so hidden rows round-trip their rules on save.
+  const visibleTools = tools?.filter((tool) => tool.userOverridable !== false);
   const initToolDraft = useConfigStore((s) => s.initInstanceToolDraft);
   const setToolRule = useConfigStore((s) => s.setToolRule);
   const toolDraft = useConfigStore((s) => s.instanceToolDrafts[instanceId]);
@@ -33,12 +36,12 @@ export function InstanceToolPolicySection({ instanceId }: InstanceToolPolicySect
     );
   }, [tools, instanceId, initToolDraft]);
 
-  const groupedTools = tools ? [...groupBy(tools, (tool) => tool.category).entries()] : [];
+  const groupedTools = visibleTools ? [...groupBy(visibleTools, (tool) => tool.category).entries()] : [];
 
   const shownRule = (toolName: string, stored: ToolPolicyRuleType) =>
     toolDraft?.rules[toolName] ?? stored;
 
-  const allowedCount = tools?.filter(
+  const allowedCount = visibleTools?.filter(
     (tool) => shownRule(tool.toolName, tool.instancePolicyRule) !== "Deny",
   ).length;
 
@@ -55,7 +58,7 @@ export function InstanceToolPolicySection({ instanceId }: InstanceToolPolicySect
         <p className="project-section-empty">No tools registered.</p>
       )}
 
-      {tools && tools.length > 0 && (
+      {visibleTools && visibleTools.length > 0 && (
         <div className="tool-policy">
           <div className="tool-budget-total">
             <span className="tool-policy-text">

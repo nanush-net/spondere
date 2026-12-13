@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Globalization;
 using Spondere.Abstractions.Capabilities.ToolCalls;
 using Spondere.Abstractions.Gate;
@@ -116,23 +117,46 @@ internal sealed class GateCore : IGate, IGateHoldResolver
 
         foreach (ToolParameterDeclaration declared in declarations)
         {
-            // The Tool evaluator runs unconditionally; a Tool declaration in a tool definition is a defect.
-            if (declared.Resource is null or ResourceTypes.Tool)
-                continue;
-
-            if (!groups.TryGetValue(declared.Resource, out List<ToolParameterDeclaration>? group))
+            foreach (ToolParameterDeclaration leaf in CollectLeafDeclarations(declared))
             {
-                group = [];
-                groups[declared.Resource] = group;
-            }
+                // The Tool evaluator runs unconditionally; a Tool declaration in a tool definition is a defect.
+                if (leaf.Resource is null or ResourceTypes.Tool)
+                    continue;
 
-            group.Add(declared);
+                if (!groups.TryGetValue(leaf.Resource, out List<ToolParameterDeclaration>? group))
+                {
+                    group = [];
+                    groups[leaf.Resource] = group;
+                }
+
+                group.Add(leaf);
+            }
         }
 
         return groups.ToDictionary(
             group => group.Key,
             group => (IReadOnlyList<ToolParameterDeclaration>)group.Value,
             StringComparer.Ordinal);
+    }
+
+    /// <summary>Expands a parameter declaration into its leaf declarations.</summary>
+    /// <remarks>
+    /// A declaration with children expands to its children, recursively. A declaration without children is a
+    /// leaf. The gate evaluates leaves only; an array parameter carries no resource of its own.
+    /// </remarks>
+    /// <param name="declaration">The declaration to expand.</param>
+    /// <returns>The leaf declarations, in declaration order.</returns>
+    private static IEnumerable<ToolParameterDeclaration> CollectLeafDeclarations(ToolParameterDeclaration declaration)
+    {
+        if (declaration.Children is not { Count: > 0 } children)
+        {
+            yield return declaration;
+            yield break;
+        }
+
+        foreach (ToolParameterDeclaration child in children)
+            foreach (ToolParameterDeclaration leaf in CollectLeafDeclarations(child))
+                yield return leaf;
     }
 
     /// <summary>Gets the compiled path envelope produced by a Path Evaluator from the results.</summary>

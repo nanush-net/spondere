@@ -99,8 +99,11 @@ public sealed class LlmNode : INode
             return NodeResult.Fail($"Inference failed: {ex.Message}");
         }
 
-        // Emitting event in the order they happened in inference
+        // Emitting event in the order they happened in inference. Tool calls are stamped with the
+        // content reference of the bytes that were stored, so the result on the port and the tape event
+        // point at the same content-addressed entry.
         string llmModel = request.Model.ToString();
+        List<IInferencePart> parts = new(result.Parts.Count);
 
         foreach (var part in result.Parts)
         {
@@ -108,15 +111,19 @@ public sealed class LlmNode : INode
             {
                 case InferencePartKind.Content :
                     await EmitContentPartEvent(SemanticEventTypes.InferenceContent, context, ((InferenceContentPart)part).Entry.Text!, llmModel, cancellationToken);
+                    parts.Add(part);
                     break;
                 case InferencePartKind.Reasoning :
                     await EmitContentPartEvent(SemanticEventTypes.ThinkingContent, context, ((InferenceContentPart)part).Entry.Text!, llmModel, cancellationToken);
+                    parts.Add(part);
                     break;
                 case InferencePartKind.ToolCall :
-                    await EmitToolCallEvent(context, (ToolCall)part, llmModel, cancellationToken);
+                    parts.Add(await EmitToolCallEvent(context, (ToolCall)part, llmModel, cancellationToken));
                     break;
             }
         }
+
+        result = result with { Parts = parts };
 
         await context.EventEmitter.EmitAsync(
             SemanticEventTypes.InferenceCompleted,
@@ -147,7 +154,13 @@ public sealed class LlmNode : INode
             cancellationToken);
     }
 
-    private static async Task EmitToolCallEvent(INodeContext context, ToolCall toolCall, string model, CancellationToken cancellationToken)
+    /// <summary>Emits the tool call event and returns the call stamped with the event's content reference.</summary>
+    /// <remarks>
+    /// The call is serialized and stored before the stamp, so the stored bytes carry no content reference;
+    /// the reference is the hash of those bytes. The call on the returned part carries the same reference,
+    /// which is what lets consumers match the port's parts to the tape events they produced.
+    /// </remarks>
+    private static async Task<ToolCall> EmitToolCallEvent(INodeContext context, ToolCall toolCall, string model, CancellationToken cancellationToken)
     {
         string content = JsonSerializer.Serialize(toolCall, SpondereJson.Options);
         ContentEntry entry = ContentEntry.FromText(content);
@@ -162,6 +175,8 @@ public sealed class LlmNode : INode
             },
             [entry],
             cancellationToken);
+
+        return toolCall with { ContentRef = entry.ContentInfo.ContentRef };
     }
 
     /// <summary>Persists content that streamed on an aborted or a failed inference.</summary>
