@@ -123,6 +123,9 @@ See the [Docs](https://nanush-net.github.io/spondere/) for detailed installation
 - Pools for parameters and resources access control 
 - Every agent action passes through a hard gate that denies by default unless you define it as allowed
 - Guardrails, access rules, and budgets per user, team, and agent, with policy authored centrally and enforced structurally
+- Agent to agent messages & sub-agents dispatching.
+- Vision models support
+- MCP - stdio & HTTP with OAuth 2.0 flow
 
 ---
 

@@ -2,6 +2,54 @@
 
 All notable changes to Spondere are recorded here.
 
+## [0.2.0] - 2026-12-14
+
+### Added
+
+- Dispatch tool. An instance sends work to another instance or stream, and an
+  empty call lists the agents it may dispatch to.
+- Dispatch policy. Each instance controls which instances and streams it may
+  dispatch to, set from the instance settings page.
+- Instance orchestrator. A dispatched worker runs as its own stream, and its
+  reply returns to the dispatcher.
+- Archetype entry point binding, with validation that an archetype names one
+  entry node.
+- Pre-run termination triggers. `PreRunCompletedTriggerNode` and
+  `PreRunAbortedTriggerNode` fire just before a run completes or aborts, so a
+  graph can clean up and reset state.
+- Stuck-run cleanup. A scan at startup finds runs left behind by a crash and
+  cleans them up.
+- Stale runtime detection, with a restart button in the viewport.
+- Note node for the canvas, and inline editing of node notes and names.
+- `BoolOrNode`.
+- Variable defaults, seeded onto the tape when a stream is created.
+- Activation input and value default on the write variable nodes.
+- Copy stream ID button in the viewport header.
+
+### Changed
+
+- `ConditionNode` is renamed to `ActivationGateNode`. An archetype that uses
+  the old node type must be updated.
+- `LlmNode` port names changed.
+- Nodes are organized into folders, namespaces, and categories.
+- Dispatched messages and replies carry the instance and stream they came from,
+  and agent messages read as user input in the receiving graph.
+- Mid-run user messages interleave with assistant steps in the chat timeline,
+  ordered by sequence.
+- Chat send and stop are separate buttons instead of one button that changes.
+
+### Fixed
+
+- Chat timeline disappearing after a refresh or a cache eviction. Live content
+  is rebuilt by re-binding reactivated projections to open content streams.
+- Chat timeline run order, now stamped with a sequence on upsert-created items.
+- A reused stream leaking its previous reply into a new dispatch.
+- `CompoundTriggerNode` not accepting a string payload.
+- File reference pool entry browser button not opening the file browser.
+- MCP image tools sending images too large for the model. They now route
+  through the image optimizer.
+- Inference failure messages now include the provider response body.
+
 ## [0.1.5] - 2026-12-07
 
 ### Added
