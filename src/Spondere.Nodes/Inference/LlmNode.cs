@@ -28,18 +28,22 @@ public sealed class LlmNode : INode
     /// <summary>The output port carrying the inference response.</summary>
     public static readonly OutputPort<InferenceResult> InferenceResult = new("result", tooltip: "The inference result, in Spodenere's Llm Inference Response format");
 
+    /// <summary>The output port carrying the input token count the provider reported for the request.</summary>
+    /// <remarks>Set only when the provider reports usage. Absent otherwise; never written as zero when usage is missing.</remarks>
+    public static readonly OutputPort<IntValue> ContextTokens = new("context_tokens", tooltip: "The number of input tokens the provider reported for the request - the size of the context window the model saw");
+
     /// <summary>The node author's default values for free-form inputs.</summary>
     /// <value>Always null. The node takes no free-form inputs.</value>
     public NodeDefaults? Defaults => null;
 
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares one input port, one output port, the inference and content-stream capabilities, and the events on its surface. Never null.</value>
+    /// <value>Declares one input port, two output ports, the inference and content-stream capabilities, and the events on its surface. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Inference",
         Description: "Dispatches an inference request and streams the response.",
         InputPorts: [InferenceRequest.ToDescriptor()],
-        OutputPorts: [InferenceResult.ToDescriptor()],
+        OutputPorts: [InferenceResult.ToDescriptor(), ContextTokens.ToDescriptor()],
         Capabilities: Capability.Use<IInferenceDispatcher, IContentStream>(),
         EmittedEvents:
         [
@@ -61,7 +65,7 @@ public sealed class LlmNode : INode
     /// On cancellation or inference failure no completion event fires. The node persists whatever streamed
     /// to the response and thinking channels, so partial content survives a restart.
     /// </remarks>
-    /// <returns>A completed result carrying the response on <see cref="InferenceResult"/>, or a failed result when a required input is missing, the inference capability is not granted, or inference fails.</returns>
+    /// <returns>A completed result carrying the response on <see cref="InferenceResult"/> and, when the provider reports usage, the input token count on <see cref="ContextTokens"/>; or a failed result when a required input is missing, the inference capability is not granted, or inference fails.</returns>
     /// <exception cref="OperationCanceledException">The run is cancelled while inference is in flight. Partial content is persisted before the exception leaves the node.</exception>
     public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
@@ -138,7 +142,11 @@ public sealed class LlmNode : INode
             null,
             cancellationToken);
 
-        return NodeResult.SetOutputPort(InferenceResult, result).Complete();
+        OutputBuilder outputs = NodeResult.SetOutputPort(InferenceResult, result);
+        if (result.Usage is { } usage)
+            outputs.Set(ContextTokens, new IntValue { Value = usage.InputTokens });
+
+        return outputs.Complete();
     }
 
     private static async Task EmitContentPartEvent(string semanticEvent, INodeContext context, string content, string model, CancellationToken cancellationToken)

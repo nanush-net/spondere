@@ -24,8 +24,9 @@ namespace Spondere.Nodes.StreamOperations;
 /// ContentSuperseded events are applied as commands during the walk; the walk itself is <see cref="SupersedeWalk"/>.
 /// A supersede operation the walk cannot apply is skipped and recorded on the tape as a
 /// <see cref="SemanticEventTypes.ContextExtractionIssue"/> event; the walk continues.
-/// When a truncation config is wired, the built window is trimmed after the walk as a view-time filter:
-/// nothing is written to the tape. See <see cref="TruncationTrimmer"/>.
+/// When a truncation config is wired, the built window is trimmed after the walk as a view-time filter;
+/// the trim writes no content to the tape, only an optional <see cref="SemanticEventTypes.ContextTruncated"/>
+/// event carrying what was dropped. See <see cref="TruncationTrimmer"/>.
 /// </remarks>
 public sealed class ChatExtractorNode : EventStreamReaderNode
 {
@@ -65,7 +66,12 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
         Description: "Reads the Event Stream and produces the Llm Context window.",
         InputPorts: [Activation.ToDescriptor(), IncludeThinking.ToDescriptor(), IncludeToolCalls.ToDescriptor(), TruncationConfig.ToDescriptor(), StampSeqs.ToDescriptor()],
         OutputPorts: [Context.ToDescriptor()],
-        Capabilities: Capability.Use<IEventStreamAccess>());
+        Capabilities: Capability.Use<IEventStreamAccess>(),
+        EmittedEvents:
+        [
+            SemanticEventTypes.Describe(SemanticEventTypes.ContextExtractionIssue),
+            SemanticEventTypes.Describe(SemanticEventTypes.ContextTruncated)
+        ]);
 
     /// <summary>The node author's default values for the inclusion flags and the stamp flag.</summary>
     /// <value>The inclusion flags default to true, so an unset flag keeps its item type; the stamp flag defaults to false, so items carry no marker unless asked. The input reader applies the defaults; the node never passes them.</value>
@@ -178,9 +184,38 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
         if (stampSeqs.Value)
             runs = StampAll(runs);
         if (truncation is not null)
-            runs = TruncationTrimmer.Apply(runs, inferenceCompleted, truncation);
+        {
+            TruncationTrimmer.TruncationOutcome outcome = TruncationTrimmer.Apply(runs, inferenceCompleted, truncation);
+            runs = outcome.Runs;
+            if (outcome.Triggered)
+                await EmitTruncationAsync(context, outcome, cancellationToken);
+        }
 
         return NodeResult.SetOutputPort(Context, new LlmContext { Runs = runs }).Complete();
+    }
+
+    /// <summary>Emits the context truncated event for a trim that fired.</summary>
+    /// <remarks>The event is the only trace of the trim on the tape: truncation is a view-time filter and writes no other events. The payload carries what dropped and how full the window is estimated to be, before and after.</remarks>
+    /// <param name="context">The node's execution context, the source of the emitter.</param>
+    /// <param name="outcome">The trim outcome to report.</param>
+    /// <param name="cancellationToken">Cancels the emission.</param>
+    private static async Task EmitTruncationAsync(
+        INodeContext context,
+        TruncationTrimmer.TruncationOutcome outcome,
+        CancellationToken cancellationToken)
+    {
+        Dictionary<string, object?> data = new()
+        {
+            [EventDataFields.TruncationTrigger] = outcome.TriggerName,
+            [EventDataFields.ItemsDropped] = outcome.ItemsDropped,
+            [EventDataFields.ImagesDropped] = outcome.ImagesDropped,
+            [EventDataFields.TokensBefore] = outcome.TokensBefore,
+            [EventDataFields.TokensAfter] = outcome.TokensAfter,
+            [EventDataFields.FloorReached] = outcome.FloorReached,
+            [EventDataFields.Range] = outcome.Range,
+        };
+
+        await context.EventEmitter.EmitAsync(SemanticEventTypes.ContextTruncated, data, null, cancellationToken);
     }
 
     /// <summary>Resolves one content-bearing event's payload to a context item.</summary>

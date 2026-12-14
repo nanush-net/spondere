@@ -58,6 +58,10 @@ public static class SemanticEventTypes
     /// <remarks>Carries the reason as content; a walk that skips an operation records the issue and continues.</remarks>
     public const string ContextExtractionIssue = "Spondere.ContextExtractionIssue";
 
+    /// <summary>Emitted when the context window is truncated to fit the configured budget.</summary>
+    /// <remarks>Carries the trigger, what was dropped (items and images), the estimated size before and after, whether the item floor vetoed a drop, and the seq range of the dropped items.</remarks>
+    public const string ContextTruncated = "Spondere.ContextTruncated";
+
     /// <summary>Emitted when the gate completes the evaluation of a tool call request.</summary>
     public const string GateCompleted = "Spondere.GateCompleted";
 
@@ -96,6 +100,7 @@ public static class SemanticEventTypes
         [ContentSuperseded] = "Content was superseded in the context window; carries the replacements, removals, cleanups, and errors of the operation.",
         [SummaryPromptInserted] = "The summary prompt was inserted ahead of an inference.",
         [ContextExtractionIssue] = "The context extractor skipped an operation it could not apply; carries the reason as content.",
+        [ContextTruncated] = "The context window was truncated to fit the configured budget; carries the trigger, the drops, and the estimate before and after.",
         [ToolCallRequested] = "A tool call was requested.",
         [ToolCallCompleted] = "A tool call completed.",
         [ConditionEvaluated] = "A boolean condition was evaluated; the activation gate passed or blocked, a boolean logic node carries the outcome.",

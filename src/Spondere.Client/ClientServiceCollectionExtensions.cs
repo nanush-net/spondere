@@ -118,24 +118,25 @@ internal static class ClientServiceCollectionExtensions
     /// <param name="services">The service collection to add to.</param>
     private static void AddEntityStores(IServiceCollection services)
     {
+        services.AddSingleton<IEntityStore<Archetype>>(sp =>
+            new RemoteEntityStore<Archetype>(sp.GetRequiredService<ServerTransport>(), "archetypes", a => a.Id));
+        services.AddSingleton<IEntityStore<Instance>>(sp =>
+            new RemoteEntityStore<Instance>(sp.GetRequiredService<ServerTransport>(), "instances", i => i.Id));
+        services.AddSingleton<IEntityStore<Promoted>>(sp =>
+            new RemoteEntityStore<Promoted>(sp.GetRequiredService<ServerTransport>(), "promoted", p => p.Id));
+        services.AddSingleton<IEntityStore<Project>>(sp =>
+            new RemoteEntityStore<Project>(sp.GetRequiredService<ServerTransport>(), "projects", p => p.Id));
+
         services.AddSingleton(sp =>
         {
             ServerTransport transport = sp.GetRequiredService<ServerTransport>();
-            IEntityStore<Archetype> archetypes = new RemoteEntityStore<Archetype>(transport, "archetypes", a => a.Id);
-            IEntityStore<Instance> instances = new RemoteEntityStore<Instance>(transport, "instances", i => i.Id);
-            IEntityStore<Promoted> promoted = new RemoteEntityStore<Promoted>(transport, "promoted", p => p.Id);
-            IEntityStore<Project> projects = new RemoteEntityStore<Project>(transport, "projects", p => p.Id);
-            services.AddSingleton(archetypes);
-            services.AddSingleton(instances);
-            services.AddSingleton(promoted);
-            services.AddSingleton(projects);
             RemoteEventStreamService eventStreamService = new(transport);
 
             return new EntityService(
-                archetypes,
-                instances,
-                promoted,
-                projects,
+                sp.GetRequiredService<IEntityStore<Archetype>>(),
+                sp.GetRequiredService<IEntityStore<Instance>>(),
+                sp.GetRequiredService<IEntityStore<Promoted>>(),
+                sp.GetRequiredService<IEntityStore<Project>>(),
                 eventStreamService,
                 () => sp.GetRequiredService<AuthService>().GetUserId(),
                 sp.GetRequiredService<NodeProvidedToolPolicy>());
@@ -524,6 +525,7 @@ internal static class ClientServiceCollectionExtensions
             graphTypeRegistry.Register<IntValue>();
             graphTypeRegistry.Register<ActivationSignal>();
             graphTypeRegistry.Register<VariableName>();
+            graphTypeRegistry.Register<TruncationConfig>();
 
             graphTypeRegistry.RegisterValidator<ModelRef>(new ModelPoolTypeDefinition());
             graphTypeRegistry.RegisterValidator<EndpointRef>(new EndpointPoolTypeDefinition());

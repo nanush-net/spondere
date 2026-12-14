@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ArrowRight, Download, Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import { ArrowRight, Copy, Download, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
 import { Badge } from '../ui/Badge';
@@ -11,6 +11,8 @@ import { useArchetypes } from '../../queries/useArchetypes';
 import { useCreateArchetype } from '../../queries/useCreateArchetype';
 import { useSaveArchetype } from '../../queries/useSaveArchetype';
 import { useDeleteArchetype } from '../../queries/useDeleteArchetype';
+import { validateEditor } from '../../queries/useValidateGraph';
+import { useEditorStore } from '../../store/editorStore';
 import { useInstances } from '../../queries/useInstances';
 import { exportArchetypeDocument } from '../../lib/exportImport';
 import { importArchetypeFile } from '../../lib/importArchetype';
@@ -197,6 +199,9 @@ function CatalogArchetypeRow({
   const validated = archetype.validationHash.length > 0;
 
   const deleteArchetype = useDeleteArchetype();
+  const createArchetype = useCreateArchetype();
+  const saveArchetype = useSaveArchetype();
+  const { editor } = useHubs();
   // The confirmation is open, and the outcome of a refused delete. A refusal is
   // not a dialog failure: the archetype is still there and the user has to act
   // on the instances first, so it reports in place of the confirmation body.
@@ -204,6 +209,33 @@ function CatalogArchetypeRow({
   const [refusal, setRefusal] = useState<string[] | null>(null);
 
   const openEditor = () => onOpenArchetypeEditor(archetype.id, displayName);
+
+  // Duplicate is a file-free import: create the entity, seed a fresh editor
+  // from this archetype, then validate and save the copy - the copy's badge
+  // reflects its own validation, not the source's.
+  const handleDuplicate = async () => {
+    const name = `${displayName} copy`;
+    const created = await createArchetype.mutateAsync(name);
+
+    useEditorStore.getState().openEditor(
+      created.id,
+      name,
+      archetype.graph,
+      archetype.layout,
+      null,
+      archetype.projections ?? null,
+      archetype.controlTriggerBindings ?? null,
+      archetype.entryNodeId ?? null,
+      true,
+      archetype.notes ?? null,
+    );
+
+    void validateEditor(editor, created.id).then((passed) => {
+      if (passed) saveArchetype.mutate(created.id);
+    });
+
+    onOpenArchetypeEditor(created.id, name);
+  };
   const openInstances = () => onShowInstancesOfArchetype(archetype.id);
 
   const closeConfirm = () => {
@@ -290,6 +322,14 @@ function CatalogArchetypeRow({
       <div className="archetype-row-actions" onClick={stopRowClick}>
         <IconButton icon={Plus} tooltip="New instance" size={22} iconSize={13} onClick={openInstances} />
         <IconButton icon={Pencil} tooltip="Edit graph" size={22} iconSize={13} onClick={openEditor} />
+        <IconButton
+          icon={Copy}
+          tooltip="Duplicate archetype"
+          size={22}
+          iconSize={13}
+          disabled={createArchetype.isPending}
+          onClick={() => void handleDuplicate()}
+        />
         <IconButton icon={Upload} tooltip="Export JSON" size={22} iconSize={13} onClick={handleExport} />
         <IconButton
           icon={Trash2}

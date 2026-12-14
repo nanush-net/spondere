@@ -97,4 +97,26 @@ public static class EventDataFields
     /// <summary>The kind field on a context extraction issue event's payload.</summary>
     /// <remarks>Names the failed operation, e.g. <c>invalid_range</c>, <c>content_not_found</c>, <c>missing_content_ref</c>, or <c>unreadable_payload</c>.</remarks>
     public const string IssueKind = "issue_kind";
+
+    /// <summary>The trigger field on a context truncated event's payload.</summary>
+    /// <remarks>Names which threshold fired: <c>token</c>, <c>image</c>, or <c>token+image</c>.</remarks>
+    public const string TruncationTrigger = "truncation_trigger";
+
+    /// <summary>The number of context items dropped by the truncation.</summary>
+    public const string ItemsDropped = "items_dropped";
+
+    /// <summary>The number of image parts dropped from the context window by the truncation.</summary>
+    public const string ImagesDropped = "images_dropped";
+
+    /// <summary>The estimated token size of the window before truncation.</summary>
+    public const string TokensBefore = "tokens_before";
+
+    /// <summary>The estimated token size of the window after truncation.</summary>
+    public const string TokensAfter = "tokens_after";
+
+    /// <summary>Whether the minimum-recent-items floor vetoed at least one drop.</summary>
+    public const string FloorReached = "floor_reached";
+
+    /// <summary>The compact seq range of the dropped items, in the format the supersede events carry (for example "12,40-47,150"). Empty when no item was dropped.</summary>
+    public const string Range = "range";
 }

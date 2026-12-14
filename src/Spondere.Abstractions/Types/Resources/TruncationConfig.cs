@@ -4,8 +4,9 @@ namespace Spondere.Abstractions.Types.Resources;
 /// <remarks>
 /// A view-time filter, not a tape event: the extractor applies these settings after the forward walk and
 /// drops content from the context window without writing anything to the stream. Token truncation drops
-/// whole runs from the front once the estimated token total exceeds <see cref="TokenThreshold"/>, down to
-/// <see cref="TokenTarget"/>. Image truncation drops the oldest images (message image parts and tool-call
+/// items from the front once the estimated token total exceeds <see cref="TokenThreshold"/>, down to
+/// <see cref="TokenTarget"/>, stopping at the newest user message and never splitting a tool call pair.
+/// Image truncation drops the oldest images (message image parts and tool-call
 /// pairs with image results) until the image count is at <see cref="ImageCountTarget"/>. Two image triggers
 /// exist — <see cref="ImageCountThreshold"/> and <see cref="ImageMbThreshold"/> — and either one fires image
 /// truncation. Each mechanism has its own toggle; <see cref="TruncateTogether"/> couples them so any single
