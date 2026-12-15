@@ -15,7 +15,7 @@ namespace Spondere.Nodes.StreamOperations;
 /// the baseline size. The estimate adds the per-item cost of the items that arrived after that event — so a window
 /// that grew since the last inference (a fresh tool call and result) is counted. When the tape carries no usable
 /// baseline, falls back to estimating from the context items directly. When <see cref="HeuristicMode"/>
-/// is on, the tape is not read at all. When both <see cref="TokenTruncate"/> and <see cref="ImageTruncate"/> are
+/// is on, the tape is not read at all. When both <see cref="EnableTokenThreshold"/> and <see cref="EnableImageThreshold"/> are
 /// off, both outputs are false and neither the tape nor the context items are examined.
 /// The two outputs are independent signals; the graph author wires them to the truncation targeting node and,
 /// optionally, through an OR logic node to the compaction flow.
@@ -47,11 +47,11 @@ public sealed class ContextThresholdsNode : INode
         new BoolFlag { Value = false });
 
     /// <summary>Whether token truncation is enabled. When false, <see cref="TruncateTokens"/> is always false.</summary>
-    public static readonly ValueField<BoolFlag> TokenTruncate = new("token_truncate",
+    public static readonly ValueField<BoolFlag> EnableTokenThreshold = new("token_truncate",
         new BoolFlag { Value = false });
 
     /// <summary>Whether image truncation is enabled. When false, <see cref="TruncateImages"/> is always false.</summary>
-    public static readonly ValueField<BoolFlag> ImageTruncate = new("image_truncate",
+    public static readonly ValueField<BoolFlag> EnableImageThreshold = new("image_truncate",
         new BoolFlag { Value = false });
 
     /// <summary>The number of most recent <see cref="SemanticEventTypes.InferenceCompleted"/> events scanned for a usable <c>input_tokens</c>.</summary>
@@ -65,7 +65,7 @@ public sealed class ContextThresholdsNode : INode
         Description: "Checks whether the context window has grown too large. Outputs two signals - one for token size, one for image count - that you wire to the truncation node and optionally to the compaction flow. Use an OR logic node to combine the signals when you want both truncation and compaction to fire together (single cache invalidation).",
         InputPorts: [Context.ToDescriptor(), TokenThreshold.ToDescriptor(), ImageCountThreshold.ToDescriptor()],
         OutputPorts: [TruncateTokens.ToDescriptor(), TruncateImages.ToDescriptor()],
-        ValueFields: [HeuristicMode.ToDescriptor(), TokenTruncate.ToDescriptor(), ImageTruncate.ToDescriptor()],
+        ValueFields: [HeuristicMode.ToDescriptor(), EnableTokenThreshold.ToDescriptor(), EnableImageThreshold.ToDescriptor()],
         Capabilities: Capability.Use<IEventStreamAccess>());
 
     /// <summary>The node author's default values for free-form inputs.</summary>
@@ -74,7 +74,7 @@ public sealed class ContextThresholdsNode : INode
 
     /// <summary>Evaluates the thresholds and emits the two truncation signals.</summary>
     /// <remarks>
-    /// Short-circuit: when both <see cref="TokenTruncate"/> and <see cref="ImageTruncate"/> are off, the node
+    /// Short-circuit: when both <see cref="EnableTokenThreshold"/> and <see cref="EnableImageThreshold"/> are off, the node
     /// outputs false for both signals without reading the tape or the context items.
     /// </remarks>
     /// <param name="context">The node's execution context. Carries the context window, the threshold ports, the toggles, and the stream-access capability.</param>
@@ -85,8 +85,8 @@ public sealed class ContextThresholdsNode : INode
         cancellationToken.ThrowIfCancellationRequested();
 
         bool heuristic = ((BoolFlag)context.ValueFields[HeuristicMode.Name]).Value;
-        bool tokenTruncate = ((BoolFlag)context.ValueFields[TokenTruncate.Name]).Value;
-        bool imageTruncate = ((BoolFlag)context.ValueFields[ImageTruncate.Name]).Value;
+        bool tokenTruncate = ((BoolFlag)context.ValueFields[EnableTokenThreshold.Name]).Value;
+        bool imageTruncate = ((BoolFlag)context.ValueFields[EnableImageThreshold.Name]).Value;
 
         if (!tokenTruncate && !imageTruncate)
             return NodeResult.SetOutputPort(TruncateTokens, new BoolFlag { Value = false })
