@@ -40,6 +40,16 @@ public sealed record NodeResult
             Outputs = EmptyOutputs
         };
 
+    /// <summary>Creates a completed result with no outputs.</summary>
+    /// <remarks>For a node whose outputs are all conditional; the engine delivers nothing, and edges waiting on those ports stay unsatisfied.</remarks>
+    /// <returns>A completed result with no outputs. Never null.</returns>
+    public static NodeResult Complete() =>
+        new()
+        {
+            Status = NodeStatus.Completed,
+            Outputs = EmptyOutputs
+        };
+
     private static readonly IReadOnlyDictionary<string, object?> EmptyOutputs =
         new Dictionary<string, object?>();
 }

@@ -19,7 +19,9 @@ namespace Spondere.Nodes.StreamOperations;
 public sealed class SupersedeEmitNode : EventStreamReaderNode
 {
     /// <summary>The input port carrying the complete directive to validate and emit.</summary>
+    /// <remarks>Converges under first-wins semantics: when both a truncation directive and a compaction directive are wired to the same instance, the first to arrive is emitted. Each emit node instance has one source in practice.</remarks>
     public static readonly InputPort<SupersedeTargetingDirective> Directive = new("directive",
+        convergence: ConvergenceSemantics.Or,
         tooltip: "The supersede directive that needs to be validated and written as one ContentSuperseded event");
 
     /// <summary>The output port carrying the activation that fires after the supersede event is written.</summary>
@@ -178,7 +180,7 @@ public sealed class SupersedeEmitNode : EventStreamReaderNode
     }
 
     /// <summary>Builds the event payload from the validated directive and the resolved cleanup seqs.</summary>
-    /// <remarks>Removals are compact range strings already; cleanups are one range string, omitted when empty.</remarks>
+    /// <remarks>Removals are compact range strings already; cleanups are one range string, omitted when empty. Part-removals pass through untouched — the emit node has no walk state and validates them nowhere; the walk reports unresolvable ones at application time.</remarks>
     /// <param name="validated">The validated directive.</param>
     /// <param name="cleanupSeqs">The self-clean seqs, distinct and ascending.</param>
     /// <returns>The payload for the ContentSuperseded event.</returns>
@@ -187,6 +189,7 @@ public sealed class SupersedeEmitNode : EventStreamReaderNode
         {
             Replacements = validated.Replacements,
             Removals = validated.Removals,
+            PartRemovals = validated.PartRemovals,
             Cleanups = cleanupSeqs.Count > 0 ? [SeqRange.Format(cleanupSeqs)] : [],
             Errors = validated.Errors
         };

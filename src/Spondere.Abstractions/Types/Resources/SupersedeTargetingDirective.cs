@@ -17,6 +17,9 @@ public sealed record SupersedeTargetingDirective : IGraphType
     /// <summary>The seqs to remove, in compact range format. Explicit removal targets from the directive.</summary>
     public required IReadOnlyList<string> Removals { get; init; }
 
+    /// <summary>The part-level removals to apply to surviving items. Each entry strips the listed content parts from the item at the entry's seq.</summary>
+    public required IReadOnlyList<SupersedePartRemoval> PartRemovals { get; init; }
+
     /// <summary>The content references whose tape events the emit node resolves to seqs for removal.</summary>
     public required IReadOnlyList<string> CleanRefs { get; init; }
 

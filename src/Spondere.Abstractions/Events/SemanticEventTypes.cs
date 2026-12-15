@@ -47,7 +47,7 @@ public static class SemanticEventTypes
     public const string VariableRead = "Spondere.VariableRead";
 
     /// <summary>Emitted when content is superseded in the context window.</summary>
-    /// <remarks>Carries the replacements, removals, cleanups, and errors of one compaction run. The tape is unchanged; the extractor applies the operations while walking.</remarks>
+    /// <remarks>Carries the replacements, removals, part-removals, cleanups, and errors of one supersede operation. The tape is unchanged; the extractor applies the operations while walking.</remarks>
     public const string ContentSuperseded = "Spondere.ContentSuperseded";
 
     /// <summary>Emitted when the summary prompt is inserted ahead of an inference.</summary>
@@ -97,7 +97,7 @@ public static class SemanticEventTypes
         [ThinkingPartial] = "Thinking content that streamed before an abort or a failure.",
         [VariableWritten] = "A named variable was written; carries the value's content.",
         [VariableRead] = "A named variable was read; carries the write's sequence number and content.",
-        [ContentSuperseded] = "Content was superseded in the context window; carries the replacements, removals, cleanups, and errors of the operation.",
+        [ContentSuperseded] = "Content was superseded in the context window; carries the replacements, removals, part-removals, cleanups, and errors of the operation.",
         [SummaryPromptInserted] = "The summary prompt was inserted ahead of an inference.",
         [ContextExtractionIssue] = "The context extractor skipped an operation it could not apply; carries the reason as content.",
         [ContextTruncated] = "The context window was truncated to fit the configured budget; carries the trigger, the drops, and the estimate before and after.",

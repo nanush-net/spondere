@@ -481,6 +481,9 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new LlmNode());
             nodeRegistry.Register(new ChatExtractorNode());
             nodeRegistry.Register(new SupersedeTargetingNode());
+            nodeRegistry.Register(new TruncationConfigNode());
+            nodeRegistry.Register(new ContextThresholdsNode());
+            nodeRegistry.Register(new TruncationTargetingNode());
             nodeRegistry.Register(new DirectiveAssembler());
             nodeRegistry.Register(new SupersedeEmitNode());
             nodeRegistry.Register(new SummaryPromptNode());
@@ -525,7 +528,6 @@ internal static class ClientServiceCollectionExtensions
             graphTypeRegistry.Register<IntValue>();
             graphTypeRegistry.Register<ActivationSignal>();
             graphTypeRegistry.Register<VariableName>();
-            graphTypeRegistry.Register<TruncationConfig>();
 
             graphTypeRegistry.RegisterValidator<ModelRef>(new ModelPoolTypeDefinition());
             graphTypeRegistry.RegisterValidator<EndpointRef>(new EndpointPoolTypeDefinition());

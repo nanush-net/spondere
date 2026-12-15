@@ -10,6 +10,11 @@ public sealed record SupersedeReplacement(string Targets, string? ContentRef);
 /// <param name="Reason">Why the target was rejected.</param>
 public sealed record SupersedeError(string Targets, string Reason);
 
+/// <summary>One part-level removal within a supersede operation: strip specific content parts from a surviving item.</summary>
+/// <param name="Seq">The seq of the item whose parts are removed.</param>
+/// <param name="ContentRefs">The content references of the parts to remove from the item at <paramref name="Seq"/>.</param>
+public sealed record SupersedePartRemoval(int Seq, IReadOnlyList<string> ContentRefs);
+
 /// <summary>The payload of the ContentSuperseded event.</summary>
 /// <remarks>
 /// One record carries every operation from one compaction run. The event replaces nothing on the tape;
@@ -22,6 +27,9 @@ public sealed record ContentSupersededData
 
     /// <summary>The seqs to remove, in compact range format. Explicit removal targets from the directive.</summary>
     public required IReadOnlyList<string> Removals { get; init; }
+
+    /// <summary>The part-level removals to apply to surviving items. Each entry strips the listed content parts from the item at the entry's seq.</summary>
+    public required IReadOnlyList<SupersedePartRemoval> PartRemovals { get; init; }
 
     /// <summary>The seqs to remove that belong to the run that wrote the event. Separate from <see cref="Removals"/> for traceability.</summary>
     public required IReadOnlyList<string> Cleanups { get; init; }

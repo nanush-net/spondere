@@ -1,9 +1,11 @@
 namespace Spondere.Client.Engine.Runtime;
 
-/// <summary>Tracks when one node has received every input it needs to start.</summary>
+/// <summary>Tracks when one node has received every connected input it needs to start.</summary>
 /// <remarks>
-/// A node starts once every one of its input ports is satisfied, or immediately when it has no input port. A
-/// node is satisfied once per start: after it fires, the state waits for the next round.
+/// The state is built from the graph's edges, so only connected input ports are tracked. The node starts once
+/// every connected input port is satisfied. A node with no connected input ports never becomes satisfied on
+/// its own; only a trigger starts it. A satisfied node is satisfied once per start; after it fires, the state
+/// waits for the next round.
 /// </remarks>
 internal sealed class NodeInputState
 {

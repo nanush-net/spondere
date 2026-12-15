@@ -13,8 +13,8 @@ namespace Spondere.Nodes.StreamOperations;
 /// <remarks>
 /// The walk owns the mutable state of one pass over a tape: the working set of live items, the tool-call pair
 /// index, and the pending calls. Content-producing event mapping stays with the caller; this type only receives
-/// mapped items and applies supersede events to them. Operations apply in order — removals, cleanups,
-/// replacements — each against the working set as left by the ones before it. An operation that cannot be parsed
+/// mapped items and applies supersede events to them. Operations apply in order — removals, part-removals,
+/// cleanups, replacements — each against the working set as left by the ones before it. An operation that cannot be parsed
 /// or applied is skipped and recorded on the tape as a <see cref="SemanticEventTypes.ContextExtractionIssue"/>
 /// event; the walk continues.
 /// </remarks>
@@ -69,7 +69,7 @@ internal sealed class SupersedeWalk
 
     /// <summary>Applies one ContentSuperseded event to the working set.</summary>
     /// <remarks>
-    /// Operations apply in order: removals, then cleanups, then replacements. Every operation resolves against
+    /// Operations apply in order: removals, then part-removals, then cleanups, then replacements. Every operation resolves against
     /// the working set as left by the operations before it. A seq that is not in the working set is a no-op.
     /// The errors field of the payload is reported data and is not applied. An operation that cannot be parsed
     /// or applied is skipped and recorded on the tape as a context extraction issue; the walk continues.
@@ -97,6 +97,8 @@ internal sealed class SupersedeWalk
             if (seqs is not null)
                 ApplyRemovals(seqs);
         }
+
+        await ApplyPartRemovals(data.PartRemovals, envelope, cancellationToken);
 
         foreach (string compact in data.Cleanups)
         {
@@ -184,6 +186,69 @@ internal sealed class SupersedeWalk
 
         int partner = pair.CallSeq == seq ? pair.ResultSeq : pair.CallSeq;
         _workingSet.Remove(partner);
+    }
+
+    /// <summary>Strips the listed content parts from each surviving item at the listed seqs.</summary>
+    /// <remarks>
+    /// Runs after removals, so a part-removal only applies to items still in the working set. When an item has
+    /// no parts left after stripping, the item is dropped entirely. A seq that is not in the working set, or a
+    /// content ref that matches no part on the item, is reported as a context extraction issue and skipped; the
+    /// walk continues. Part-removals never touch an item's seq or pairing — a tool call whose image part was
+    /// stripped keeps its place in the pair index.
+    /// </remarks>
+    /// <param name="partRemovals">The part-level removals to apply, in payload order.</param>
+    /// <param name="envelope">The ContentSuperseded event the part-removals came from, for the recorded issues.</param>
+    /// <param name="cancellationToken">Cancels the issue emission.</param>
+    private async Task ApplyPartRemovals(
+        IReadOnlyList<SupersedePartRemoval> partRemovals,
+        EventEnvelope envelope,
+        CancellationToken cancellationToken)
+    {
+        foreach (SupersedePartRemoval removal in partRemovals)
+        {
+            if (!_workingSet.TryGetValue(removal.Seq, out WorkingItem? working))
+            {
+                await ReportIssueAsync("part_removal_seq_not_found",
+                    $"ContentSuperseded at seq {envelope.Seq}: part-removal targets seq {removal.Seq}, which is not in the working set; the entry was skipped.",
+                    cancellationToken);
+                continue;
+            }
+
+            HashSet<string> unmatched = new(removal.ContentRefs, StringComparer.Ordinal);
+            List<InferenceContentPart> kept = [];
+            int removed = 0;
+
+            foreach (InferenceContentPart part in working.Item.Content)
+            {
+                if (unmatched.Contains(part.Entry.ContentInfo.ContentRef))
+                {
+                    unmatched.Remove(part.Entry.ContentInfo.ContentRef);
+                    removed++;
+                    continue;
+                }
+
+                kept.Add(part);
+            }
+
+            if (unmatched.Count > 0)
+                await ReportIssueAsync("part_removal_content_ref_not_found",
+                    $"ContentSuperseded at seq {envelope.Seq}: part-removal on seq {removal.Seq} names content reference(s) {string.Join(", ", unmatched)}, which match no part on the item; the unmatched reference(s) were skipped.",
+                    cancellationToken);
+
+            if (removed == 0)
+                continue;
+
+            if (kept.Count == 0)
+            {
+                _workingSet.Remove(removal.Seq);
+                continue;
+            }
+
+            _workingSet[removal.Seq] = working with
+            {
+                Item = working.Item with { Content = kept }
+            };
+        }
     }
 
     /// <summary>Applies one replacement entry: removes the resolved range and inserts the replacement item at the tail seq.</summary>

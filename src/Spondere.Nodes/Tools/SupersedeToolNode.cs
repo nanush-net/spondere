@@ -222,6 +222,7 @@ public sealed class SupersedeToolNode : INode
         {
             Replacements = replacements,
             Removals = removals,
+            PartRemovals = [],
             CleanRefs = [],
             Errors = errors
         };
