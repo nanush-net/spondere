@@ -55,7 +55,7 @@ public sealed class TruncationTargetingNode : INode
 
     /// <summary>The output port carrying the trimmed (or unchanged) context window.</summary>
     public static readonly OutputPort<LlmContext> ContextOut = new("context",
-        tooltip: "The context window after trimming; the input unchanged when no trigger fired");
+        tooltip: "The context window after trimming, outputs the input context unchanged when no limit has reached");
 
     /// <summary>The output port carrying the directive that records the drop.</summary>
     public static readonly OutputPort<SupersedeTargetingDirective> Directive = new("directive",
