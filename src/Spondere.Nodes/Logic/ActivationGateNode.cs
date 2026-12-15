@@ -17,7 +17,7 @@ namespace Spondere.Nodes.Logic;
 public sealed class ActivationGateNode : INode
 {
     /// <summary>The input port carrying the gate flag.</summary>
-    /// <value>Converges under And semantics, so every connected source must deliver before the node fires.</value>
+    /// <value>Converges under Or semantics (the default): the node fires when a flag arrives and does not wait for other connected sources. When several sources deliver into one batch, the first in edge order is the flag that is evaluated. Connected sources are not combined - each batch is one evaluation, negation applied per evaluation.</value>
     public static readonly InputPort<BoolFlag> Condition = new("condition",
         tooltip: "The condition flag; negated before evaluation when negate is set");
 

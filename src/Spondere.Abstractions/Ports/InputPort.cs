@@ -25,7 +25,7 @@ public sealed class InputPort<T> where T : Types.IGraphType
     public bool Required { get; }
 
     /// <summary>How the port converges values from multiple connected sources.</summary>
-    /// <value>Set at construction, default <see cref="ConvergenceSemantics.And"/>. Under And the node starts once every connected source has delivered; under Or the node starts on the first delivery.</value>
+    /// <value>Set at construction, default <see cref="ConvergenceSemantics.Or"/>. Under Or the node starts on the first delivery; under And the node starts once every connected source has delivered.</value>
     public ConvergenceSemantics Convergence { get; }
 
     /// <summary>Whether the port's buffered value survives a completed run.</summary>
@@ -39,11 +39,11 @@ public sealed class InputPort<T> where T : Types.IGraphType
     /// <summary>Creates an input port handle.</summary>
     /// <param name="name">Port name. Matches the target port name used by graph edges.</param>
     /// <param name="required">Whether the node requires a value on the port. Default true. If you set this to false, the connection is optional, and if you don't specify a default value, make sure the node can handle null value</param>
-    /// <param name="convergence">Convergence semantics for multiple connected sources. Default <see cref="ConvergenceSemantics.And"/>.</param>
+    /// <param name="convergence">Convergence semantics for multiple connected sources. Default <see cref="ConvergenceSemantics.Or"/>.</param>
     /// <param name="persistAcrossRuns">Whether the port's buffered value survives a completed run. Default false.</param>
     /// <param name="tooltip">What the port carries, as the canvas shows it on hover. Default empty.</param>
     public InputPort(string name, bool required = true,
-        ConvergenceSemantics convergence = ConvergenceSemantics.And,
+        ConvergenceSemantics convergence = ConvergenceSemantics.Or,
         bool persistAcrossRuns = false,
         string tooltip = "")
     {

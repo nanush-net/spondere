@@ -25,7 +25,6 @@ public sealed class LoopExit : INode
     /// <summary>The input port carrying the loop's continue condition.</summary>
     /// <value>Converges under Or semantics, so the node fires on whichever branch delivers.</value>
     public static readonly InputPort<BoolFlag> Condition = new(LoopNodeNames.ExitConditionPort,
-        convergence: ConvergenceSemantics.Or,
         tooltip: "The pass's continue condition; true runs another pass, false leaves the loop");
 
     /// <summary>The input port carrying the loop's declared maximum.</summary>

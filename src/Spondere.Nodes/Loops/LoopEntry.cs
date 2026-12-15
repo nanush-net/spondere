@@ -24,7 +24,6 @@ public sealed class LoopEntry : INode
     /// <summary>The input port that activates the node.</summary>
     /// <value>Converges under Or semantics, so the node fires on whichever source delivers.</value>
     public static readonly InputPort<ActivationSignal> Input = new(LoopNodeNames.EntryInputPort,
-        convergence: ConvergenceSemantics.Or,
         tooltip: "The activation that starts a pass of the loop body, from the chain before the loop or from the back-edge");
 
     /// <summary>The output port that starts the loop body.</summary>

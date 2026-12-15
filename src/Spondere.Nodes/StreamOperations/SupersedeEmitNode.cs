@@ -21,7 +21,6 @@ public sealed class SupersedeEmitNode : EventStreamReaderNode
     /// <summary>The input port carrying the complete directive to validate and emit.</summary>
     /// <remarks>Converges under first-wins semantics: when both a truncation directive and a compaction directive are wired to the same instance, the first to arrive is emitted. Each emit node instance has one source in practice.</remarks>
     public static readonly InputPort<SupersedeTargetingDirective> Directive = new("directive",
-        convergence: ConvergenceSemantics.Or,
         tooltip: "The supersede directive that needs to be validated and written as one ContentSuperseded event");
 
     /// <summary>The output port carrying the activation that fires after the supersede event is written.</summary>

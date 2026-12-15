@@ -13,7 +13,7 @@ public sealed class SystemPromptComposer : INode
 {
     /// <summary>The input port carrying the text parts to compose.</summary>
     public static readonly InputPort<StringValue> TextParts = new("text_parts",
-        tooltip: "Text parts to compose into a system prompt, ordered by edge order");
+        tooltip: "Text parts to compose into a system prompt, ordered by edge order", convergence: ConvergenceSemantics.And);
 
     /// <summary>The output port carrying the composed prompt.</summary>
     public static readonly OutputPort<SystemPrompt> SystemPromptOut = new("system_prompt",

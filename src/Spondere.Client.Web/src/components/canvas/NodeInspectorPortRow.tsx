@@ -41,8 +41,8 @@ const VALUE_KIND_MEANING: Record<ValueKind, string> = {
 // Convergence semantics: how an input fires when several producers
 // feed it. Descriptor metadata - read-only in the inspector.
 const CONVERGENCE_MEANING: Record<string, string> = {
-  And: "AND (default) - fires once after all connected producers have delivered.",
-  Or: "OR - fires on the first arrival, once per batch of arrivals.",
+  And: "AND - fires once after all connected producers have delivered.",
+  Or: "OR (default) - fires on the first arrival, once per batch of arrivals.",
 };
 
 // One graph-author edit to a node's config. Surface starts clean (drops any

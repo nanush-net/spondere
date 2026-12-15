@@ -18,7 +18,6 @@ public sealed class DirectiveAssembler : INode
     /// <summary>The input port carrying the directive to complete.</summary>
     /// <value>Converges under Or semantics: the node assembles whichever directive arrives first.</value>
     public static readonly InputPort<SupersedeTargetingDirective> Directive = new("directive",
-        convergence: ConvergenceSemantics.Or,
         tooltip: "The supersede directive to complete, from the targeting node or the supersede tool");
 
     /// <summary>The input port carrying the inference result the directive's null references are filled from.</summary>
