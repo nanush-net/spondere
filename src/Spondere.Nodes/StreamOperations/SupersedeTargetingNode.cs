@@ -17,9 +17,16 @@ namespace Spondere.Nodes.StreamOperations;
 /// completes with no outputs — downstream consumers waiting on the directive stay dormant.
 /// The directive it outputs carries a null content reference on its replacement entry; the directive assembler
 /// fills it from the summary inference result.
+/// The optional <see cref="Activation"/> input gates firing when wired: the node runs only when an activation
+/// arrives and its other inputs are satisfied. When unwired, the node fires on its other inputs alone.
 /// </remarks>
 public sealed class SupersedeTargetingNode : INode
 {
+    /// <summary>The input port carrying the activation that gates firing, when wired.</summary>
+    public static readonly InputPort<ActivationSignal> Activation = new("activation",
+        required: false,
+        tooltip: "Optional gate. When wired, the node fires only when an activation arrives and its other inputs are satisfied; when unwired, it fires on its other inputs alone");
+
     /// <summary>The input port carrying the current context window.</summary>
     public static readonly InputPort<LlmContext> Context = new("context",
         tooltip: "The current context window, from the compaction chat extractor. Contains only live items");
@@ -38,12 +45,12 @@ public sealed class SupersedeTargetingNode : INode
         tooltip: "The targeting directive: which seqs to replace with the summary. Emitted only when the window is over the target; omitted when there is nothing to supersede. Wire it on to the directive assembler");
 
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares three input ports and one output port. Never null.</value>
+    /// <value>Declares four input ports and one output port. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Stream Operations",
         Description: "Decides which parts of the conversation to replace with a summary. Reads the context window from the chat extractor and determines the replacement range based on the current size and your target. Outputs a directive that the assembler fills with the summary content.",
-        InputPorts: [Context.ToDescriptor(), InputTokens.ToDescriptor(), TargetTokens.ToDescriptor()],
+        InputPorts: [Activation.ToDescriptor(), Context.ToDescriptor(), InputTokens.ToDescriptor(), TargetTokens.ToDescriptor()],
         OutputPorts: [Directive.ToDescriptor()]);
 
     /// <summary>The node author's default values for free-form inputs.</summary>

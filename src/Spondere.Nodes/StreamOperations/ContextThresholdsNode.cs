@@ -15,10 +15,13 @@ namespace Spondere.Nodes.StreamOperations;
 /// the baseline size. The estimate adds the per-item cost of the items that arrived after that event — so a window
 /// that grew since the last inference (a fresh tool call and result) is counted. When the tape carries no usable
 /// baseline, falls back to estimating from the context items directly. When <see cref="HeuristicMode"/>
-/// is on, the tape is not read at all. When both <see cref="EnableTokenThreshold"/> and <see cref="EnableImageThreshold"/> are
-/// off, both outputs are false and neither the tape nor the context items are examined.
-/// The two outputs are independent signals; the graph author wires them to the truncation targeting node and,
-/// optionally, through an OR logic node to the compaction flow.
+/// is on, the tape is not read at all.
+/// The two signal outputs are independent; the graph author wires them to the truncation targeting node and,
+/// optionally, through an OR logic node to the compaction flow. Those toggles gate only the signals: the
+/// <see cref="ContextTokens"/> output always carries the estimate the token check used, so the compaction flow
+/// can consume it whether or not token truncation itself is enabled. The <see cref="ContextTokens"/> output
+/// carries the exact estimate the token check used, for wiring to the compaction targeting node's
+/// <c>input_tokens</c> input so both nodes decide from the same number.
 /// </remarks>
 public sealed class ContextThresholdsNode : INode
 {
@@ -34,37 +37,41 @@ public sealed class ContextThresholdsNode : INode
     public static readonly InputPort<IntValue> ImageCountThreshold = new("image_count_threshold",
         tooltip: "The image count at which image truncation applies");
 
-    /// <summary>The output port carrying the token truncation signal.</summary>
-    public static readonly OutputPort<BoolFlag> TruncateTokens = new("truncate_tokens",
+    /// <summary>The output port carrying the token limit signal.</summary>
+    public static readonly OutputPort<BoolFlag> TokenLimitReached = new("token_limit_reached",
         tooltip: "True when the estimated context size exceeds the token threshold and token truncation is enabled");
 
-    /// <summary>The output port carrying the image truncation signal.</summary>
-    public static readonly OutputPort<BoolFlag> TruncateImages = new("truncate_images",
+    /// <summary>The output port carrying the image limit signal.</summary>
+    public static readonly OutputPort<BoolFlag> ImageLimitReached = new("image_limit_reached",
         tooltip: "True when the image count exceeds the image threshold and image truncation is enabled");
+
+    /// <summary>The output port carrying the token estimate the token check used this pass.</summary>
+    public static readonly OutputPort<IntValue> ContextTokens = new("context_tokens",
+        tooltip: "The estimated size of the context window in tokens - the provider-reported baseline plus the estimated cost of items appended since, or the full item-based estimate in heuristic mode. Always emitted; wire it to the compaction targeting node's input_tokens port so both agree on the same number");
 
     /// <summary>Whether to estimate the context size from the context items instead of reading the tape.</summary>
     public static readonly ValueField<BoolFlag> HeuristicMode = new("heuristic_mode",
         new BoolFlag { Value = false });
 
-    /// <summary>Whether token truncation is enabled. When false, <see cref="TruncateTokens"/> is always false.</summary>
-    public static readonly ValueField<BoolFlag> EnableTokenThreshold = new("token_truncate",
+    /// <summary>Whether token truncation is enabled. When false, <see cref="TokenLimitReached"/> is always false.</summary>
+    public static readonly ValueField<BoolFlag> EnableTokenThreshold = new("enable_tokens_limit",
         new BoolFlag { Value = false });
 
-    /// <summary>Whether image truncation is enabled. When false, <see cref="TruncateImages"/> is always false.</summary>
-    public static readonly ValueField<BoolFlag> EnableImageThreshold = new("image_truncate",
+    /// <summary>Whether image truncation is enabled. When false, <see cref="ImageLimitReached"/> is always false.</summary>
+    public static readonly ValueField<BoolFlag> EnableImageThreshold = new("enable_image_limit",
         new BoolFlag { Value = false });
 
     /// <summary>The number of most recent <see cref="SemanticEventTypes.InferenceCompleted"/> events scanned for a usable <c>input_tokens</c>.</summary>
     private const int BaselineScanDepth = 5;
 
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares three input ports, two output ports, three value fields, and the stream-access capability. Never null.</value>
+    /// <value>Declares three input ports, three output ports, three value fields, and the stream-access capability. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Stream Operations",
-        Description: "Checks whether the context window has grown too large. Outputs two signals - one for token size, one for image count - that you wire to the truncation node and optionally to the compaction flow. Use an OR logic node to combine the signals when you want both truncation and compaction to fire together (single cache invalidation).",
+        Description: "Checks whether the context window has grown too large. Outputs two signals - one for token size, one for image count - plus the token estimate itself. Wire the signals to the truncation node and optionally to the compaction flow, and the estimate to the compaction targeting node's input_tokens. Use an OR logic node to combine the signals when you want both truncation and compaction to fire together (single cache invalidation).",
         InputPorts: [Context.ToDescriptor(), TokenThreshold.ToDescriptor(), ImageCountThreshold.ToDescriptor()],
-        OutputPorts: [TruncateTokens.ToDescriptor(), TruncateImages.ToDescriptor()],
+        OutputPorts: [TokenLimitReached.ToDescriptor(), ImageLimitReached.ToDescriptor(), ContextTokens.ToDescriptor()],
         ValueFields: [HeuristicMode.ToDescriptor(), EnableTokenThreshold.ToDescriptor(), EnableImageThreshold.ToDescriptor()],
         Capabilities: Capability.Use<IEventStreamAccess>());
 
@@ -72,14 +79,15 @@ public sealed class ContextThresholdsNode : INode
     /// <value>Always null. The toggles and the heuristic mode are value fields.</value>
     public NodeDefaults? Defaults => null;
 
-    /// <summary>Evaluates the thresholds and emits the two truncation signals.</summary>
+    /// <summary>Evaluates the thresholds and emits the two truncation signals and the token estimate.</summary>
     /// <remarks>
-    /// Short-circuit: when both <see cref="EnableTokenThreshold"/> and <see cref="EnableImageThreshold"/> are off, the node
-    /// outputs false for both signals without reading the tape or the context items.
+    /// The token estimate is always computed and emitted on <see cref="ContextTokens"/>, whether or not the
+    /// toggles are enabled — the compaction flow consumes it regardless of the truncation toggles. The toggles
+    /// gate only the bool signals: when a toggle is off, its signal is false.
     /// </remarks>
     /// <param name="context">The node's execution context. Carries the context window, the threshold ports, the toggles, and the stream-access capability.</param>
     /// <param name="cancellationToken">Cancels the run.</param>
-    /// <returns>A completed result carrying both truncation signals, or a failed result when an input or the capability is missing.</returns>
+    /// <returns>A completed result carrying both truncation signals and the token estimate, or a failed result when an input or the capability is missing.</returns>
     public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -87,11 +95,6 @@ public sealed class ContextThresholdsNode : INode
         bool heuristic = ((BoolFlag)context.ValueFields[HeuristicMode.Name]).Value;
         bool tokenTruncate = ((BoolFlag)context.ValueFields[EnableTokenThreshold.Name]).Value;
         bool imageTruncate = ((BoolFlag)context.ValueFields[EnableImageThreshold.Name]).Value;
-
-        if (!tokenTruncate && !imageTruncate)
-            return NodeResult.SetOutputPort(TruncateTokens, new BoolFlag { Value = false })
-                .Set(TruncateImages, new BoolFlag { Value = false })
-                .Complete();
 
         InputReader inputReader = this.ReadInputs(context)
             .GetFirst(Context, out LlmContext window)
@@ -101,33 +104,29 @@ public sealed class ContextThresholdsNode : INode
         if (inputReader.Fail is { } fail)
             return fail;
 
-        bool truncateTokens = false;
-        if (tokenTruncate)
+        long tokenEstimate;
+        if (heuristic)
         {
-            if (heuristic)
-            {
-                truncateTokens = ContextEstimates.EstimateContextCost(window) > tokenThreshold.Value;
-            }
-            else
-            {
-                IEventStreamAccess? access = context.GetCapability<IEventStreamAccess>();
-                if (access is null)
-                    return NodeResult.Fail("Stream-access capability not available.");
+            tokenEstimate = ContextEstimates.EstimateContextCost(window);
+        }
+        else
+        {
+            IEventStreamAccess? access = context.GetCapability<IEventStreamAccess>();
+            if (access is null)
+                return NodeResult.Fail("Stream-access capability not available.");
 
-                BaselineEstimate? baseline = await ReadBaselineInputTokensAsync(access, cancellationToken);
-                long estimate = baseline is { } reading
-                    ? reading.Tokens + EstimateTail(window, reading.Seq)
-                    : ContextEstimates.EstimateContextCost(window);
-                truncateTokens = estimate > tokenThreshold.Value;
-            }
+            BaselineEstimate? baseline = await ReadBaselineInputTokensAsync(access, cancellationToken);
+            tokenEstimate = baseline is { } reading
+                ? reading.Tokens + EstimateTail(window, reading.Seq)
+                : ContextEstimates.EstimateContextCost(window);
         }
 
-        bool truncateImages = false;
-        if (imageTruncate)
-            truncateImages = ContextEstimates.CountImages(window) > imageCountThreshold.Value;
+        bool tokenLimitReached = tokenTruncate && tokenEstimate > tokenThreshold.Value;
+        bool imageLimitReached = imageTruncate && ContextEstimates.CountImages(window) > imageCountThreshold.Value;
 
-        return NodeResult.SetOutputPort(TruncateTokens, new BoolFlag { Value = truncateTokens })
-            .Set(TruncateImages, new BoolFlag { Value = truncateImages })
+        return NodeResult.SetOutputPort(TokenLimitReached, new BoolFlag { Value = tokenLimitReached })
+            .Set(ImageLimitReached, new BoolFlag { Value = imageLimitReached })
+            .Set(ContextTokens, new IntValue { Value = (int)Math.Min(tokenEstimate, int.MaxValue) })
             .Complete();
     }
 

@@ -20,11 +20,18 @@ namespace Spondere.Nodes.StreamOperations;
 /// take the partner too. The cut never crosses the anchor, the newest user input item — the anchor and everything
 /// after it survive, and so do its image parts. Neither trim reduces the window below
 /// <see cref="MinimumRecentItems"/> items; the floor counts items across the whole window, not per run.
+/// The optional <see cref="Activation"/> input gates firing when wired: the node runs only when an activation
+/// arrives and its other inputs are satisfied. When unwired, the node fires on its other inputs alone.
 /// </remarks>
 public sealed class TruncationTargetingNode : INode
 {
     /// <summary>The minimum number of items every trim must leave in the window, counting tool calls and results.</summary>
     private const int MinimumRecentItems = 4;
+
+    /// <summary>The input port carrying the activation that gates firing, when wired.</summary>
+    public static readonly InputPort<ActivationSignal> Activation = new("activation",
+        required: false,
+        tooltip: "Optional gate. When wired, the node fires only when an activation arrives and its other inputs are satisfied; when unwired, it fires on its other inputs alone");
 
     /// <summary>The input port carrying the current context window.</summary>
     public static readonly InputPort<LlmContext> Context = new("context",
@@ -38,12 +45,12 @@ public sealed class TruncationTargetingNode : INode
     public static readonly InputPort<IntValue> ImageCountTarget = new("image_count_target",
         tooltip: "The image count to reduce to when image truncation fires");
 
-    /// <summary>The input port carrying the token truncation signal.</summary>
-    public static readonly InputPort<BoolFlag> TruncateTokens = new("truncate_tokens",
+    /// <summary>The input port carrying the token limit signal.</summary>
+    public static readonly InputPort<BoolFlag> TokenLimitReached = new("token_limit_reached",
         tooltip: "Signal from the threshold node. When true, token truncation runs (both trims when truncate_together is on)");
 
-    /// <summary>The input port carrying the image truncation signal.</summary>
-    public static readonly InputPort<BoolFlag> TruncateImages = new("truncate_images",
+    /// <summary>The input port carrying the image limit signal.</summary>
+    public static readonly InputPort<BoolFlag> ImageLimitReached = new("image_limit_reached",
         tooltip: "Signal from the threshold node. When true, image truncation runs (both trims when truncate_together is on)");
 
     /// <summary>The output port carrying the trimmed (or unchanged) context window.</summary>
@@ -52,19 +59,19 @@ public sealed class TruncationTargetingNode : INode
 
     /// <summary>The output port carrying the directive that records the drop.</summary>
     public static readonly OutputPort<SupersedeTargetingDirective> Directive = new("directive",
-        tooltip: "A removals-only directive recording what was dropped. Emitted only when a bool flag (truncate_tokens or truncate_images) was set and at least one drop was made; omitted otherwise. Wire it to a SupersedeEmitNode");
+        tooltip: "A removals-only directive recording what was dropped. Emitted only when a bool flag (token_limit_reached or image_limit_reached) was set and at least one drop was made; omitted otherwise. Wire it to a SupersedeEmitNode");
 
     /// <summary>Whether one trigger fires both trims in the same pass.</summary>
     public static readonly ValueField<BoolFlag> TruncateTogether = new("truncate_together",
         new BoolFlag { Value = false });
 
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares five input ports, two output ports, one value field, and the truncated event on its surface. Never null.</value>
+    /// <value>Declares six input ports, two output ports, one value field, and the truncated event on its surface. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Stream Operations",
         Description: "Trims the context window when a threshold is crossed. Drops old conversation items to fit a token budget, and/or strips old images to fit an image-count limit. The trimmed context goes to your request builder for the current turn. The directive goes to a SupersedeEmitNode so the drop persists on the tape - future turns see the trimmed window automatically, with no re-trimming.",
-        InputPorts: [Context.ToDescriptor(), TokenTarget.ToDescriptor(), ImageCountTarget.ToDescriptor(), TruncateTokens.ToDescriptor(), TruncateImages.ToDescriptor()],
+        InputPorts: [Activation.ToDescriptor(), Context.ToDescriptor(), TokenTarget.ToDescriptor(), ImageCountTarget.ToDescriptor(), TokenLimitReached.ToDescriptor(), ImageLimitReached.ToDescriptor()],
         OutputPorts: [ContextOut.ToDescriptor(), Directive.ToDescriptor()],
         ValueFields: [TruncateTogether.ToDescriptor()],
         EmittedEvents: [SemanticEventTypes.Describe(SemanticEventTypes.ContextTruncated)]);
@@ -91,16 +98,16 @@ public sealed class TruncationTargetingNode : INode
             .GetFirst(Context, out LlmContext window)
             .GetFirst(TokenTarget, out IntValue tokenTarget)
             .GetFirst(ImageCountTarget, out IntValue imageCountTarget)
-            .GetFirst(TruncateTokens, out BoolFlag truncateTokens)
-            .GetFirst(TruncateImages, out BoolFlag truncateImages);
+            .GetFirst(TokenLimitReached, out BoolFlag tokenLimitReached)
+            .GetFirst(ImageLimitReached, out BoolFlag imageLimitReached);
 
         if (inputReader.Fail is { } fail)
             return fail;
 
         bool truncateTogether = ((BoolFlag)context.ValueFields[TruncateTogether.Name]).Value;
 
-        bool runToken = truncateTokens.Value || (truncateTogether && truncateImages.Value);
-        bool runImage = truncateImages.Value || (truncateTogether && truncateTokens.Value);
+        bool runToken = tokenLimitReached.Value || (truncateTogether && imageLimitReached.Value);
+        bool runImage = imageLimitReached.Value || (truncateTogether && tokenLimitReached.Value);
 
         if (!runToken && !runImage)
             return NodeResult.SetOutputPort(ContextOut, window).Complete();

@@ -20,9 +20,18 @@ namespace Spondere.Nodes.Inference;
 /// user_input item, after the last existing run. The node has no run identity on its context, so the run
 /// carries an empty run id (the same convention the extractor uses for events with no run id).
 /// The synthetic item and run are not on the tape and carry no tape seq; both carry a null <c>Seq</c>.
+/// The optional <see cref="Activation"/> input gates firing when wired: the node runs only when an activation
+/// arrives and its other inputs are satisfied. When unwired, it fires on its other inputs alone. Wire it to the
+/// upstream targeting node's directive output so the summary inference runs only when there is something to
+/// summarize.
 /// </remarks>
 public sealed class SummaryPromptNode : INode
 {
+    /// <summary>The input port carrying the activation that gates firing, when wired.</summary>
+    public static readonly InputPort<ActivationSignal> Activation = new("activation",
+        required: false,
+        tooltip: "Optional gate. When wired, the node fires only when an activation arrives and its other inputs are satisfied; when unwired, it fires on its other inputs alone");
+
     /// <summary>The input port carrying the context window to extend.</summary>
     public static readonly InputPort<LlmContext> Context = new("context",
         tooltip: "The conversation's Llm Context window to be summarized, built by the Chat Extractor Node");
@@ -40,12 +49,12 @@ public sealed class SummaryPromptNode : INode
     public NodeDefaults? Defaults => null;
 
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares two input ports, one output port, and the summary-prompt-inserted event on its surface. Never null.</value>
+    /// <value>Declares three input ports, one output port, and the summary-prompt-inserted event on its surface. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Inference",
         Description: "Appends the summary instruction to the context window as a new user turn and records it on the tape.",
-        InputPorts: [Context.ToDescriptor(), Prompt.ToDescriptor()],
+        InputPorts: [Activation.ToDescriptor(), Context.ToDescriptor(), Prompt.ToDescriptor()],
         OutputPorts: [ContextOut.ToDescriptor()],
         EmittedEvents: [SemanticEventTypes.Describe(SemanticEventTypes.SummaryPromptInserted)]);
 
