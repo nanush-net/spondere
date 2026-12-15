@@ -54,7 +54,7 @@ public sealed class ChatExtractorNode : EventStreamReaderNode
     /// <value>Declares four input ports, one output port, and the stream-access capability. Never null.</value>
     public override NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Stream Operations",
+        Category: "Context Management",
         Description: "Reads the Event Stream and produces the Llm Context window.",
         InputPorts: [Activation.ToDescriptor(), IncludeThinking.ToDescriptor(), IncludeToolCalls.ToDescriptor(), StampSeqs.ToDescriptor()],
         OutputPorts: [Context.ToDescriptor()],

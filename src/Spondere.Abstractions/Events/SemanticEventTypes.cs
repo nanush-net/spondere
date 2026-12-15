@@ -58,6 +58,14 @@ public static class SemanticEventTypes
     /// <remarks>Carries the reason as content; a walk that skips an operation records the issue and continues.</remarks>
     public const string ContextExtractionIssue = "Spondere.ContextExtractionIssue";
 
+    /// <summary>Emitted when the truncation thresholds are evaluated against the context window.</summary>
+    /// <remarks>Carries the token estimate, both thresholds, the image count, and both outcomes.</remarks>
+    public const string ContextThresholdsEvaluated = "Spondere.ContextThresholdsEvaluated";
+
+    /// <summary>Emitted when the compaction targeting selects the seqs to replace with a summary.</summary>
+    /// <remarks>Carries the window size, the target, the targeted seqs and their count. Emitted only when a directive is produced.</remarks>
+    public const string ContextSupersedeTargeted = "Spondere.ContextSupersedeTargeted";
+
     /// <summary>Emitted when the context window is truncated to fit the configured budget.</summary>
     /// <remarks>Carries the trigger, what was dropped (items and images), the estimated size before and after, whether the item floor vetoed a drop, and the seq range of the dropped items.</remarks>
     public const string ContextTruncated = "Spondere.ContextTruncated";
@@ -100,6 +108,8 @@ public static class SemanticEventTypes
         [ContentSuperseded] = "Content was superseded in the context window; carries the replacements, removals, part-removals, cleanups, and errors of the operation.",
         [SummaryPromptInserted] = "The summary prompt was inserted ahead of an inference.",
         [ContextExtractionIssue] = "The context extractor skipped an operation it could not apply; carries the reason as content.",
+        [ContextThresholdsEvaluated] = "The token and image thresholds were evaluated against the context window; carries the estimate, the thresholds, and both outcomes.",
+        [ContextSupersedeTargeted] = "The compaction targeting selected the seqs to replace with a summary; carries the window size, the target, and the targeted seqs.",
         [ContextTruncated] = "The context window was truncated to fit the configured budget; carries the trigger, the drops, and the estimate before and after.",
         [ToolCallRequested] = "A tool call was requested.",
         [ToolCallCompleted] = "A tool call completed.",

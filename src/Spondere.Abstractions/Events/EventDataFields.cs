@@ -108,7 +108,7 @@ public static class EventDataFields
     /// <summary>The number of image parts dropped from the context window by the truncation.</summary>
     public const string ImagesDropped = "images_dropped";
 
-    /// <summary>The estimated token size of the window before truncation.</summary>
+    /// <summary>The estimated token size of the window before the operation.</summary>
     public const string TokensBefore = "tokens_before";
 
     /// <summary>The estimated token size of the window after truncation.</summary>
@@ -117,6 +117,30 @@ public static class EventDataFields
     /// <summary>Whether the minimum-recent-items floor vetoed at least one drop.</summary>
     public const string FloorReached = "floor_reached";
 
-    /// <summary>The compact seq range of the dropped items, in the format the supersede events carry (for example "12,40-47,150"). Empty when no item was dropped.</summary>
+    /// <summary>The compact seq range of the seqs the operation dropped or targeted, in the format the supersede events carry (for example "12,40-47,150"). Empty when the operation targeted nothing.</summary>
     public const string Range = "range";
+
+    /// <summary>The window size in tokens the evaluation used, whether provider-reported or estimated.</summary>
+    public const string EstimatedTokens = "estimated_tokens";
+
+    /// <summary>The number of image parts in the window the threshold evaluation counted.</summary>
+    public const string ImageCount = "image_count";
+
+    /// <summary>The token-size threshold the estimate was compared against.</summary>
+    public const string TokenThreshold = "token_threshold";
+
+    /// <summary>The image-count threshold the count was compared against.</summary>
+    public const string ImageCountThreshold = "image_count_threshold";
+
+    /// <summary>Whether the window's estimated token size reached the token threshold.</summary>
+    public const string TokenLimitReached = "token_limit_reached";
+
+    /// <summary>Whether the window's image count reached the image-count threshold.</summary>
+    public const string ImageLimitReached = "image_limit_reached";
+
+    /// <summary>The token size the compaction targeting aimed for.</summary>
+    public const string TargetTokens = "target_tokens";
+
+    /// <summary>The number of live items the compaction targeting selected for replacement. Zero when nothing was targeted.</summary>
+    public const string ItemsTargeted = "items_targeted";
 }

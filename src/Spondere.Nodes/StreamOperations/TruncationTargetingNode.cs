@@ -69,7 +69,7 @@ public sealed class TruncationTargetingNode : INode
     /// <value>Declares six input ports, two output ports, one value field, and the truncated event on its surface. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Stream Operations",
+        Category: "Context Management",
         Description: "Trims the context window when a threshold is crossed. Drops old conversation items to fit a token budget, and/or strips old images to fit an image-count limit. The trimmed context goes to your request builder for the current turn. The directive goes to a SupersedeEmitNode so the drop persists on the tape - future turns see the trimmed window automatically, with no re-trimming.",
         InputPorts: [Activation.ToDescriptor(), Context.ToDescriptor(), TokenTarget.ToDescriptor(), ImageCountTarget.ToDescriptor(), TokenLimitReached.ToDescriptor(), ImageLimitReached.ToDescriptor()],
         OutputPorts: [ContextOut.ToDescriptor(), Directive.ToDescriptor()],

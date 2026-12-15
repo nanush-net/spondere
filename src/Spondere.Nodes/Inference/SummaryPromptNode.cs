@@ -20,6 +20,8 @@ namespace Spondere.Nodes.Inference;
 /// user_input item, after the last existing run. The node has no run identity on its context, so the run
 /// carries an empty run id (the same convention the extractor uses for events with no run id).
 /// The synthetic item and run are not on the tape and carry no tape seq; both carry a null <c>Seq</c>.
+/// The turn's text is prefixed with <see cref="SystemInstructionStamp"/> so the model can tell the instruction
+/// apart from a user message; the item stays <c>user_input</c> because the adapter maps item types, not text, to provider roles.
 /// The optional <see cref="Activation"/> input gates firing when wired: the node runs only when an activation
 /// arrives and its other inputs are satisfied. When unwired, it fires on its other inputs alone. Wire it to the
 /// upstream targeting node's directive output so the summary inference runs only when there is something to
@@ -42,7 +44,10 @@ public sealed class SummaryPromptNode : INode
 
     /// <summary>The output port carrying the context window with the prompt appended.</summary>
     public static readonly OutputPort<LlmContext> ContextOut = new("context",
-        tooltip: "The conversation's Llm Context window with the summary instruction appended as the last user turn");
+        tooltip: "The conversation's Llm Context window with the summary instruction appended as the last user turn, stamped as a system instruction");
+
+    /// <summary>Prefix that marks the appended turn as a system instruction rather than a user message.</summary>
+    private const string SystemInstructionStamp = "[System: Compaction instruction]\n\n";
 
     /// <summary>The node author's default values for free-form inputs.</summary>
     /// <value>Always null. The node takes no free-form inputs; its inputs arrive on its ports.</value>
@@ -52,7 +57,7 @@ public sealed class SummaryPromptNode : INode
     /// <value>Declares three input ports, one output port, and the summary-prompt-inserted event on its surface. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Inference",
+        Category: "Context Management",
         Description: "Appends the summary instruction to the context window as a new user turn and records it on the tape.",
         InputPorts: [Activation.ToDescriptor(), Context.ToDescriptor(), Prompt.ToDescriptor()],
         OutputPorts: [ContextOut.ToDescriptor()],
@@ -60,11 +65,12 @@ public sealed class SummaryPromptNode : INode
 
     /// <summary>Appends the prompt to the window and records it on the tape.</summary>
     /// <remarks>
-    /// Steps: read the context window and the prompt; store the prompt as content and emit
-    /// <see cref="SemanticEventTypes.SummaryPromptInserted"/> with the entry (the emitter stores the bytes and
-    /// appends the event carrying the reference); append the prompt to the window as a new run holding one
-    /// <c>user_input</c> item whose content part carries that same entry; complete with the extended window
-    /// on <see cref="ContextOut"/>.
+    /// Steps: read the context window and the prompt; stamp the prompt with <see cref="SystemInstructionStamp"/> and
+    /// store it as content; emit <see cref="SemanticEventTypes.SummaryPromptInserted"/> with the entry (the emitter
+    /// stores the bytes and appends the event carrying the reference); append the stamped prompt to the window as a
+    /// new run holding one <c>user_input</c> item whose content part carries that same entry; complete with the
+    /// extended window on <see cref="ContextOut"/>. The stamp rides on the tape too, so the recorded prompt is what
+    /// the model saw.
     /// </remarks>
     /// <param name="context">The node's execution context.</param>
     /// <param name="cancellationToken">Cancels the append.</param>
@@ -79,7 +85,7 @@ public sealed class SummaryPromptNode : INode
         if (inputReader.Fail is { } fail)
             return fail;
 
-        ContentEntry entry = ContentEntry.FromText(prompt.Text);
+        ContentEntry entry = ContentEntry.FromText(SystemInstructionStamp + prompt.Text);
         await context.EventEmitter.EmitAsync(
             SemanticEventTypes.SummaryPromptInserted,
             null,

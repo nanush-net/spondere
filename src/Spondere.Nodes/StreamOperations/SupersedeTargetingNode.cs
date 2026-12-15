@@ -19,6 +19,8 @@ namespace Spondere.Nodes.StreamOperations;
 /// fills it from the summary inference result.
 /// The optional <see cref="Activation"/> input gates firing when wired: the node runs only when an activation
 /// arrives and its other inputs are satisfied. When unwired, the node fires on its other inputs alone.
+/// When it targets at least one seq, it emits <see cref="SemanticEventTypes.ContextSupersedeTargeted"/> with the
+/// window size used, the target, and the targeted seqs; a pass that targets nothing emits no event.
 /// </remarks>
 public sealed class SupersedeTargetingNode : INode
 {
@@ -29,12 +31,12 @@ public sealed class SupersedeTargetingNode : INode
 
     /// <summary>The input port carrying the current context window.</summary>
     public static readonly InputPort<LlmContext> Context = new("context",
-        tooltip: "The current context window, from the compaction chat extractor. Contains only live items");
+        tooltip: "The current context window");
 
     /// <summary>The input port carrying the provider-reported context size from the previous iteration.</summary>
-    public static readonly InputPort<IntValue> InputTokens = new("input_tokens",
+    public static readonly InputPort<IntValue> InputTokens = new("context_tokens",
         required: false,
-        tooltip: "The provider-reported context size from the previous iteration; estimated from the context items when absent");
+        tooltip: "The current context window size, estimated when port is not connected");
 
     /// <summary>The input port carrying the desired context size after compaction, in tokens.</summary>
     public static readonly InputPort<IntValue> TargetTokens = new("target_tokens",
@@ -45,13 +47,14 @@ public sealed class SupersedeTargetingNode : INode
         tooltip: "The targeting directive: which seqs to replace with the summary. Emitted only when the window is over the target; omitted when there is nothing to supersede. Wire it on to the directive assembler");
 
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares four input ports and one output port. Never null.</value>
+    /// <value>Declares four input ports, one output port, and the compaction-evaluated event on its surface. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Stream Operations",
-        Description: "Decides which parts of the conversation to replace with a summary. Reads the context window from the chat extractor and determines the replacement range based on the current size and your target. Outputs a directive that the assembler fills with the summary content.",
+        Category: "Context Management",
+        Description: "Decides which parts of the conversation to replace with a summary. Reads the incoming context window and determines the replacement range based on the Context Tokens input and the Target Tokens input. Outputs a directive that the assembler fills with the summary content.",
         InputPorts: [Activation.ToDescriptor(), Context.ToDescriptor(), InputTokens.ToDescriptor(), TargetTokens.ToDescriptor()],
-        OutputPorts: [Directive.ToDescriptor()]);
+        OutputPorts: [Directive.ToDescriptor()],
+        EmittedEvents: [SemanticEventTypes.Describe(SemanticEventTypes.ContextSupersedeTargeted)]);
 
     /// <summary>The node author's default values for free-form inputs.</summary>
     /// <value>Always null. The node takes no value fields.</value>
@@ -64,11 +67,13 @@ public sealed class SupersedeTargetingNode : INode
     /// the node completes with no outputs and no directive is emitted; otherwise target the oldest live seqs
     /// covering the removal fraction and emit a directive with one replacement entry whose targets are those seqs
     /// in compact range format and whose content reference is null. Fewer live seqs than the cutoff targets them all.
+    /// When at least one seq is targeted, the node emits <see cref="SemanticEventTypes.ContextSupersedeTargeted"/>
+    /// with the window size, the target, and the targeted seqs before completing; a pass that targets nothing emits no event.
     /// </remarks>
     /// <param name="context">The node's execution context. Carries the context window, the optional provider-reported size, and the target.</param>
     /// <param name="cancellationToken">Cancels the run.</param>
     /// <returns>A completed result carrying the directive, or no outputs when the window is at or below the target, or a failed result when an input cannot be read.</returns>
-    public Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
+    public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -78,7 +83,7 @@ public sealed class SupersedeTargetingNode : INode
             .GetFirst(TargetTokens, out IntValue targetTokens);
 
         if (inputReader.Fail is { } fail)
-            return Task.FromResult(fail);
+            return fail;
 
         long currentTokens = inputTokens?.Value ?? ContextEstimates.EstimateContextCost(window);
 
@@ -90,35 +95,67 @@ public sealed class SupersedeTargetingNode : INode
 
         liveSeqs.Sort();
 
-        if (liveSeqs.Count == 0 || currentTokens <= targetTokens.Value)
-            return Task.FromResult(NodeResult.Complete());
+        List<int> targets = liveSeqs.Count > 0 && currentTokens > targetTokens.Value
+            ? TargetSeqs(liveSeqs, currentTokens, targetTokens.Value)
+            : [];
 
-        SupersedeTargetingDirective directive = BuildDirective(liveSeqs, currentTokens, targetTokens.Value);
-        return Task.FromResult(NodeResult.SetOutputPort(Directive, directive).Complete());
+        if (targets.Count == 0)
+            return NodeResult.Complete();
+
+        await EmitContextSupersedeTargetedAsync(context, currentTokens, targetTokens.Value, targets, cancellationToken);
+
+        return NodeResult.SetOutputPort(Directive, BuildDirective(targets)).Complete();
     }
 
-    /// <summary>Builds the directive for the given live set and budget.</summary>
-    /// <remarks>
-    /// The oldest live seqs covering the removal fraction are targeted, oldest first, as one replacement with a
-    /// null content reference for the assembler to fill. Fewer live seqs than the cutoff targets them all.
-    /// </remarks>
-    /// <param name="liveSeqs">The live seqs, ascending. Never empty; the caller checks the window is over target first.</param>
+    /// <summary>Picks the seqs to replace: the oldest live seqs covering the removal fraction, oldest first.</summary>
+    /// <remarks>Fewer live seqs than the cutoff targets them all. The caller guarantees the window is over target and the live set is non-empty.</remarks>
+    /// <param name="liveSeqs">The live seqs, ascending.</param>
     /// <param name="currentTokens">The current size of the window, provider-reported or estimated. Greater than <paramref name="targetTokens"/>.</param>
     /// <param name="targetTokens">The desired context size after compaction.</param>
-    /// <returns>The directive to emit.</returns>
-    private static SupersedeTargetingDirective BuildDirective(IReadOnlyList<int> liveSeqs, long currentTokens, int targetTokens)
+    /// <returns>The targeted seqs, ascending.</returns>
+    private static List<int> TargetSeqs(IReadOnlyList<int> liveSeqs, long currentTokens, int targetTokens)
     {
         double fraction = (currentTokens - targetTokens) / (double)currentTokens;
         int targetCount = (int)Math.Ceiling(liveSeqs.Count * fraction);
         targetCount = Math.Clamp(targetCount, 1, liveSeqs.Count);
+        return [.. liveSeqs.Take(targetCount)];
+    }
 
-        return new SupersedeTargetingDirective
+    /// <summary>Builds the directive targeting the given seqs as one replacement with a null content reference.</summary>
+    /// <param name="targets">The seqs to replace, ascending.</param>
+    /// <returns>The directive to emit.</returns>
+    private static SupersedeTargetingDirective BuildDirective(IReadOnlyList<int> targets)
+        => new()
         {
-            Replacements = [new SupersedeReplacement(SeqRange.Format(liveSeqs.Take(targetCount)), null)],
+            Replacements = [new SupersedeReplacement(SeqRange.Format(targets), null)],
             Removals = [],
             PartRemovals = [],
             CleanRefs = [],
             Errors = []
         };
+
+    /// <summary>Emits the <see cref="SemanticEventTypes.ContextSupersedeTargeted"/> event for the targeting decision.</summary>
+    /// <remarks>Emitted only when at least one seq is targeted, mirroring the truncation targeting node; a no-op pass emits nothing.</remarks>
+    /// <param name="context">The node's execution context, the source of the emitter.</param>
+    /// <param name="currentTokens">The window size the targeting used.</param>
+    /// <param name="targetTokens">The configured target.</param>
+    /// <param name="targets">The targeted seqs, ascending, non-empty.</param>
+    /// <param name="cancellationToken">Cancels the emission.</param>
+    private static async Task EmitContextSupersedeTargetedAsync(
+        INodeContext context,
+        long currentTokens,
+        int targetTokens,
+        IReadOnlyList<int> targets,
+        CancellationToken cancellationToken)
+    {
+        Dictionary<string, object?> data = new()
+        {
+            [EventDataFields.TokensBefore] = currentTokens,
+            [EventDataFields.TargetTokens] = targetTokens,
+            [EventDataFields.ItemsTargeted] = targets.Count,
+            [EventDataFields.Range] = SeqRange.Format(targets),
+        };
+
+        await context.EventEmitter.EmitAsync(SemanticEventTypes.ContextSupersedeTargeted, data, null, cancellationToken);
     }
 }

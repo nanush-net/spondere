@@ -52,7 +52,7 @@ public sealed class TruncationConfigNode : INode
     /// <value>Declares one activation input port, four output ports, and four value fields. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Stream Operations",
+        Category: "Context Management",
         Description: "Holds all truncation settings in one place. Fires on activation and emits the configured values. Wire its threshold outputs to the threshold detection node and its target outputs to the truncation targeting node. Truncation is off by default - enable it by turning on the token_truncate and/or image_truncate toggles on the threshold detection node.",
         InputPorts: [Activation.ToDescriptor()],
         OutputPorts: [TokenThresholdOut.ToDescriptor(), ImageCountThresholdOut.ToDescriptor(), TokenTargetOut.ToDescriptor(), ImageCountTargetOut.ToDescriptor()],

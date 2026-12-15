@@ -35,7 +35,7 @@ public sealed class SupersedeEmitNode : EventStreamReaderNode
     /// <value>Declares one input port, one activation output port, the stream-access capability, and the supersede event on its surface. Never null.</value>
     public override NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Stream Operations",
+        Category: "Context Management",
         Description: "Validates a complete supersede directive and writes the supersede event.",
         InputPorts: [Directive.ToDescriptor()],
         OutputPorts: [ActivationOut.ToDescriptor()],

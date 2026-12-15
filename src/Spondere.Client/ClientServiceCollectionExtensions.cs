@@ -484,6 +484,9 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new TruncationConfigNode());
             nodeRegistry.Register(new ContextThresholdsNode());
             nodeRegistry.Register(new TruncationTargetingNode());
+            nodeRegistry.Register(new ContextSelectNode());
+            nodeRegistry.Register(new ContextOrNode());
+            nodeRegistry.Register(new ContextGateNode());
             nodeRegistry.Register(new DirectiveAssembler());
             nodeRegistry.Register(new SupersedeEmitNode());
             nodeRegistry.Register(new SummaryPromptNode());

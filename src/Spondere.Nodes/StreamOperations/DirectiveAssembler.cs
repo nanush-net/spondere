@@ -37,7 +37,7 @@ public sealed class DirectiveAssembler : INode
     /// <value>Declares two input ports and one output port. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Stream Operations",
+        Category: "Context Management",
         Description: "Fills a supersede directive's summary content references from the summary inference result and builds its cleanup list.",
         InputPorts: [Directive.ToDescriptor(), InferenceResult.ToDescriptor()],
         OutputPorts: [DirectiveOut.ToDescriptor()]);

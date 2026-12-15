@@ -16,6 +16,8 @@ namespace Spondere.Nodes.StreamOperations;
 /// that grew since the last inference (a fresh tool call and result) is counted. When the tape carries no usable
 /// baseline, falls back to estimating from the context items directly. When <see cref="HeuristicMode"/>
 /// is on, the tape is not read at all.
+/// Every evaluation emits <see cref="SemanticEventTypes.ContextThresholdsEvaluated"/> carrying the token
+/// estimate, both thresholds, the image count, and both outcomes.
 /// The two signal outputs are independent; the graph author wires them to the truncation targeting node and,
 /// optionally, through an OR logic node to the compaction flow. Those toggles gate only the signals: the
 /// <see cref="ContextTokens"/> output always carries the estimate the token check used, so the compaction flow
@@ -47,7 +49,7 @@ public sealed class ContextThresholdsNode : INode
 
     /// <summary>The output port carrying the token estimate the token check used this pass.</summary>
     public static readonly OutputPort<IntValue> ContextTokens = new("context_tokens",
-        tooltip: "The estimated size of the context window in tokens - the provider-reported baseline plus the estimated cost of items appended since, or the full item-based estimate in heuristic mode. Always emitted; wire it to the compaction targeting node's input_tokens port so both agree on the same number");
+        tooltip: "The estimated size of the context window in tokens - the provider-reported baseline plus the estimated cost of items appended since, or the full item-based estimate in heuristic mode. Always emitted, wire it to the compaction targeting node's context_tokens port so both agree on the same number");
 
     /// <summary>Whether to estimate the context size from the context items instead of reading the tape.</summary>
     public static readonly ValueField<BoolFlag> HeuristicMode = new("heuristic_mode",
@@ -65,15 +67,16 @@ public sealed class ContextThresholdsNode : INode
     private const int BaselineScanDepth = 5;
 
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares three input ports, three output ports, three value fields, and the stream-access capability. Never null.</value>
+    /// <value>Declares three input ports, three output ports, three value fields, the stream-access capability, and the thresholds-evaluated event on its surface. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Stream Operations",
-        Description: "Checks whether the context window has grown too large. Outputs two signals - one for token size, one for image count - plus the token estimate itself. Wire the signals to the truncation node and optionally to the compaction flow, and the estimate to the compaction targeting node's input_tokens. Use an OR logic node to combine the signals when you want both truncation and compaction to fire together (single cache invalidation).",
+        Category: "Context Management",
+        Description: "Checks whether the context window has grown too large. Outputs two signals - one for token size, one for image count - plus the token estimate itself. Wire the signals to the truncation node and optionally to the compaction flow, and the estimate to the compaction targeting node's context_tokens. Use an OR logic node to combine the signals when you want both truncation and compaction to fire together (single cache invalidation).",
         InputPorts: [Context.ToDescriptor(), TokenThreshold.ToDescriptor(), ImageCountThreshold.ToDescriptor()],
         OutputPorts: [TokenLimitReached.ToDescriptor(), ImageLimitReached.ToDescriptor(), ContextTokens.ToDescriptor()],
         ValueFields: [HeuristicMode.ToDescriptor(), EnableTokenThreshold.ToDescriptor(), EnableImageThreshold.ToDescriptor()],
-        Capabilities: Capability.Use<IEventStreamAccess>());
+        Capabilities: Capability.Use<IEventStreamAccess>(),
+        EmittedEvents: [SemanticEventTypes.Describe(SemanticEventTypes.ContextThresholdsEvaluated)]);
 
     /// <summary>The node author's default values for free-form inputs.</summary>
     /// <value>Always null. The toggles and the heuristic mode are value fields.</value>
@@ -121,8 +124,23 @@ public sealed class ContextThresholdsNode : INode
                 : ContextEstimates.EstimateContextCost(window);
         }
 
+        int imageCount = ContextEstimates.CountImages(window);
         bool tokenLimitReached = tokenTruncate && tokenEstimate > tokenThreshold.Value;
-        bool imageLimitReached = imageTruncate && ContextEstimates.CountImages(window) > imageCountThreshold.Value;
+        bool imageLimitReached = imageTruncate && imageCount > imageCountThreshold.Value;
+
+        await context.EventEmitter.EmitAsync(
+            SemanticEventTypes.ContextThresholdsEvaluated,
+            new Dictionary<string, object?>
+            {
+                [EventDataFields.EstimatedTokens] = tokenEstimate,
+                [EventDataFields.TokenThreshold] = tokenThreshold.Value,
+                [EventDataFields.TokenLimitReached] = tokenLimitReached,
+                [EventDataFields.ImageCount] = imageCount,
+                [EventDataFields.ImageCountThreshold] = imageCountThreshold.Value,
+                [EventDataFields.ImageLimitReached] = imageLimitReached,
+            },
+            contentEntries: null,
+            cancellationToken);
 
         return NodeResult.SetOutputPort(TokenLimitReached, new BoolFlag { Value = tokenLimitReached })
             .Set(ImageLimitReached, new BoolFlag { Value = imageLimitReached })
