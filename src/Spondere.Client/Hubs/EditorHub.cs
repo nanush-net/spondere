@@ -213,7 +213,8 @@ public sealed class EditorHub : Hub
             field.Name,
             field.TypeName,
             typeDefinition,
-            field.Default is null ? null : JsonSerializer.SerializeToElement(field.Default, SpondereJson.Options));
+            field.Default is null ? null : JsonSerializer.SerializeToElement(field.Default, SpondereJson.Options),
+            field.Tooltip);
     }
 
     /// <summary>Maps a node type's declared defaults onto the wire.</summary>

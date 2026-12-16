@@ -1,9 +1,9 @@
-import type { TapeSearchCriteria } from "../../types/tape";
+import type { SeqRange, TapeSearchCriteria } from "../../types/tape";
 
 // The events pane's filter, and the conversion from what the reader chose to
-// what a tape query can be asked. The two conversions that happen here and
-// nowhere else: local dates and hours become absolute instants, and a typed node
-// name becomes the node ids that carry it.
+// what a tape query can be asked. The conversions that happen here and nowhere
+// else: local dates and hours become absolute instants, a typed node name becomes
+// the node ids that carry it, and the seq text becomes inclusive ranges.
 
 // A local calendar day, "YYYY-MM-DD".
 export type IsoDate = string;
@@ -24,6 +24,8 @@ export interface EventFilter {
   eventName: string;
   nodeName: string;
   nodeType: string;
+  // The raw "12-20, 22" text; parsed on the way to the tape query.
+  seq: string;
   dateRange: EventDateRange | null;
   hourRange: EventHourRange | null;
 }
@@ -32,15 +34,17 @@ export const EMPTY_EVENT_FILTER: EventFilter = {
   eventName: "",
   nodeName: "",
   nodeType: "",
+  seq: "",
   dateRange: null,
   hourRange: null,
 };
 
 export function isEventFilterEmpty(filter: EventFilter): boolean {
   return (
-    filter.eventName.trim().length === 0 &&
-    filter.nodeName.trim().length === 0 &&
-    filter.nodeType.trim().length === 0 &&
+    parseTerms(filter.eventName).length === 0 &&
+    parseTerms(filter.nodeName).length === 0 &&
+    parseTerms(filter.nodeType).length === 0 &&
+    parseSeqRanges(filter.seq) === null &&
     filter.dateRange === null &&
     filter.hourRange === null
   );
@@ -54,27 +58,65 @@ export function toTapeSearchCriteria(
 ): TapeSearchCriteria | null {
   if (isEventFilterEmpty(filter)) return null;
 
-  const nodeName = filter.nodeName.trim();
+  const nodeNameTerms = parseTerms(filter.nodeName);
   const window = timeWindow(filter);
 
   return {
-    eventType: trimmedOrNull(filter.eventName),
-    nodeType: trimmedOrNull(filter.nodeType),
-    nodeIds: nodeName.length === 0 ? null : resolveNodeIds(nodeName, nodeNames),
+    eventTypes: termsOrNull(filter.eventName),
+    nodeTypes: termsOrNull(filter.nodeType),
+    nodeIds: nodeNameTerms.length === 0 ? null : resolveNodeIds(nodeNameTerms, nodeNames),
+    seqRanges: parseSeqRanges(filter.seq),
     fromUtc: window.fromUtc,
     toUtc: window.toUtc,
   };
 }
 
+// A field holds a comma-separated list; each term is one case-insensitive
+// substring condition, and any term satisfies the field.
+function parseTerms(text: string): string[] {
+  return text
+    .split(",")
+    .map((term) => term.trim())
+    .filter((term) => term.length > 0);
+}
+
+function termsOrNull(text: string): string[] | null {
+  const terms = parseTerms(text);
+  return terms.length === 0 ? null : terms;
+}
+
+// "12-20, 22, 30-50" as inclusive sequence ranges. Null while the text is
+// empty or any part of it does not parse - half-typed input asks for nothing,
+// the same way a half-typed hour does.
+function parseSeqRanges(text: string): SeqRange[] | null {
+  const trimmed = text.trim();
+  if (trimmed.length === 0) return null;
+
+  const ranges: SeqRange[] = [];
+  for (const part of trimmed.split(",")) {
+    const match = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(part.trim());
+    if (!match) return null;
+
+    const from = Number(match[1]);
+    const to = match[2] === undefined ? from : Number(match[2]);
+    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || to < from) return null;
+
+    ranges.push({ from, to });
+  }
+
+  return ranges;
+}
+
 function resolveNodeIds(
-  nodeName: string,
+  terms: string[],
   nodeNames: ReadonlyMap<string, string>,
 ): string[] {
-  const needle = nodeName.toLowerCase();
+  const needles = terms.map((term) => term.toLowerCase());
   const nodeIds: string[] = [];
 
   for (const [nodeId, name] of nodeNames) {
-    if (name.toLowerCase().includes(needle)) nodeIds.push(nodeId);
+    const lowered = name.toLowerCase();
+    if (needles.some((needle) => lowered.includes(needle))) nodeIds.push(nodeId);
   }
 
   return nodeIds;
@@ -176,10 +218,4 @@ function isClockPrefix(text: string): boolean {
   if (oneMinuteDigit) return Number(oneMinuteDigit[1]) <= 23;
 
   return false;
-}
-
-function trimmedOrNull(text: string): string | null {
-  const trimmed = text.trim();
-
-  return trimmed.length === 0 ? null : trimmed;
 }

@@ -41,3 +41,11 @@ export function titleCaseName(name: string): string {
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
 }
+
+// The hover hint a descriptor carries: "Name (Type)", with the declared hint
+// appended when there is one. The heading stands alone when the descriptor
+// declares no hint, so the hint is never an empty tail.
+export function descriptorHint(name: string, typeName: string, hint: string): string {
+  const heading = `${titleCaseName(name)} (${titleCaseName(typeName)})`;
+  return hint.length > 0 ? `${heading}: ${hint}` : heading;
+}

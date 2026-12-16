@@ -15,6 +15,23 @@ export interface SpondereNodeData {
   descriptor: NodeDescriptorDto | null; // null if the type is not registered
   config: NodeConfig | null;
   issues: ValidationIssueDto[]; // validation issues anchored to this node
+  // Ports referenced by edges whose type does not declare them (or is not
+  // registered). Rendered as dashed ghost rows so the edge stays visible and
+  // deletable.
+  missingInputPorts: string[];
+  missingOutputPorts: string[];
+  [key: string]: unknown; // RF requires an index signature
+}
+
+// A stand-in for a node the graph references but does not contain. Edges need
+// an endpoint node to render, so a missing node materializes as a ghost with
+// one handle per referenced port; the edges stay visible and deletable. Ghosts
+// are derived from the edge list, so deleting the last edge into one removes
+// it.
+export interface GhostNodeData {
+  nodeId: string; // the missing node's id
+  sourcePorts: string[]; // referenced as an edge source
+  targetPorts: string[]; // referenced as an edge target
   [key: string]: unknown; // RF requires an index signature
 }
 
@@ -26,14 +43,16 @@ export interface NoteNodeData {
   [key: string]: unknown; // RF requires an index signature
 }
 
-// The two node kinds the canvas renders. Graph nodes carry SpondereNodeData;
-// notes carry NoteNodeData.
-export type CanvasNode = Node<SpondereNodeData> | Node<NoteNodeData>;
+// The node kinds the canvas renders. Graph nodes carry SpondereNodeData; notes
+// carry NoteNodeData; ghosts stand in for nodes the graph references but does
+// not contain.
+export type CanvasNode = Node<SpondereNodeData> | Node<NoteNodeData> | Node<GhostNodeData>;
 
 // Shared empty issue list. Every derive builds a fresh node payload, so a node
 // with no issues must not get a fresh array here - it would read as a content
 // change on every derive and defeat the identity reuse in reconcileNodes.
 const NO_ISSUES: ValidationIssueDto[] = [];
+const NO_PORTS: string[] = [];
 
 // What an edge's rendering needs beyond its own data: whether the author may move
 // its route, which edges close a loop, and the writer a route change goes through.
@@ -76,6 +95,34 @@ export function toReactFlow(
     data: { text: note.text },
   }));
 
+  const nodesById = new Map(nodes.map((node) => [node.nodeId, node]));
+
+  // An edge whose source or target cannot be resolved to a declared port can
+  // never connect, so React Flow would drop it silently. Such edges are marked
+  // dead and rendered dashed in the danger color, anchored to ghost ports on
+  // the node (or to a ghost node standing in for the missing one), so the
+  // author can see and delete them.
+  const { deadEdgeKeys, missingInputPorts, missingOutputPorts, ghosts } = analyzeDeadEdges(
+    edges,
+    nodesById,
+    descriptors,
+  );
+
+  const ghostNodes: Node<GhostNodeData>[] = ghosts.map((ghost) => ({
+    id: ghost.nodeId,
+    type: "ghost",
+    position: ghost.position,
+    draggable: false,
+    selectable: false,
+    deletable: false,
+    connectable: false,
+    data: {
+      nodeId: ghost.nodeId,
+      sourcePorts: ghost.sourcePorts,
+      targetPorts: ghost.targetPorts,
+    },
+  }));
+
   const rfNodes: CanvasNode[] = [
     ...noteNodes,
     ...nodes.map((node): Node<SpondereNodeData> => ({
@@ -89,22 +136,28 @@ export function toReactFlow(
         descriptor: descriptors.get(node.nodeType) ?? null,
         config: node.config,
         issues: issuesByNodeId?.get(node.nodeId) ?? NO_ISSUES,
+        missingInputPorts: missingInputPorts.get(node.nodeId) ?? NO_PORTS,
+        missingOutputPorts: missingOutputPorts.get(node.nodeId) ?? NO_PORTS,
       },
     })),
+    ...ghostNodes,
   ];
 
   // An order badge is meaningful only where the buffer has a delivery order to
   // state: an AND-convergent input port fed by more than one edge. Count edges
   // per (targetNodeId, targetPort) and keep the ones whose target port is
   // AND-convergent, so single-edge and OR inputs stay unbadged.
-  const nodesById = new Map(nodes.map((node) => [node.nodeId, node]));
+  // Dead edges deliver nothing, so they count neither toward the edge tally nor
+  // as badge candidates.
   const targetCounts = new Map<string, number>();
   for (const edge of edges) {
+    if (deadEdgeKeys.has(edgeKey(edge))) continue;
     const targetKey = `${edge.targetNodeId} ${edge.targetPort}`;
     targetCounts.set(targetKey, (targetCounts.get(targetKey) ?? 0) + 1);
   }
   const badgeEdgeKeys = new Set<string>();
   for (const edge of edges) {
+    if (deadEdgeKeys.has(edgeKey(edge))) continue;
     const targetKey = `${edge.targetNodeId} ${edge.targetPort}`;
     if ((targetCounts.get(targetKey) ?? 0) < 2) continue;
     const targetNode = nodesById.get(edge.targetNodeId);
@@ -127,6 +180,7 @@ export function toReactFlow(
         waypoints: edge.waypoints,
         editable: edgeView?.editable === true,
         isBackEdge: edgeView?.backEdgeKeys.has(key) === true,
+        deadEdge: deadEdgeKeys.has(key),
         onRouteChange: edgeView?.onRouteChange ?? null,
         order: edge.order ?? null,
         showOrderBadge: badgeEdgeKeys.has(key),
@@ -140,6 +194,102 @@ export function toReactFlow(
 
 const isNoteNode = (node: CanvasNode): node is Node<NoteNodeData> => node.type === "note";
 const isGraphNode = (node: CanvasNode): node is Node<SpondereNodeData> => node.type === "spondere";
+const isGhostNode = (node: CanvasNode): node is Node<GhostNodeData> => node.type === "ghost";
+
+// Which edges cannot connect: an endpoint node or port that no longer exists.
+// React Flow drops such edges without rendering them, so the canvas derives
+// them here to anchor ghosts instead. Ghosts for missing nodes are placed by
+// the surviving endpoint of one of their edges, or in a fallback grid.
+interface DeadEdgeAnalysis {
+  deadEdgeKeys: Set<string>;
+  missingInputPorts: Map<string, string[]>;
+  missingOutputPorts: Map<string, string[]>;
+  ghosts: { nodeId: string; sourcePorts: string[]; targetPorts: string[]; position: { x: number; y: number } }[];
+}
+
+function analyzeDeadEdges(
+  edges: GraphEdge[],
+  nodesById: Map<string, GraphNode>,
+  descriptors: Map<string, NodeDescriptorDto>,
+): DeadEdgeAnalysis {
+  const deadEdgeKeys = new Set<string>();
+  const missingInputPorts = new Map<string, string[]>();
+  const missingOutputPorts = new Map<string, string[]>();
+  const ghostPorts = new Map<string, { sourcePorts: Set<string>; targetPorts: Set<string> }>();
+
+  const portExists = (
+    nodeId: string,
+    portName: string,
+    side: "source" | "target",
+  ): boolean => {
+    const node = nodesById.get(nodeId);
+    if (!node) return false;
+    const descriptor = descriptors.get(node.nodeType);
+    const ports = side === "source" ? descriptor?.outputPorts : descriptor?.inputPorts;
+    return ports?.some((port) => port.name === portName) === true;
+  };
+
+  const addMissing = (nodeId: string, side: "source" | "target", port: string) => {
+    if (!nodesById.has(nodeId)) {
+      const ghost = ghostPorts.get(nodeId) ?? { sourcePorts: new Set(), targetPorts: new Set() };
+      (side === "source" ? ghost.sourcePorts : ghost.targetPorts).add(port);
+      ghostPorts.set(nodeId, ghost);
+      return;
+    }
+    const map = side === "source" ? missingOutputPorts : missingInputPorts;
+    const list = map.get(nodeId) ?? [];
+    if (!list.includes(port)) list.push(port);
+    map.set(nodeId, list);
+  };
+
+  for (const edge of edges) {
+    const sourceOk = portExists(edge.sourceNodeId, edge.sourcePort, "source");
+    const targetOk = portExists(edge.targetNodeId, edge.targetPort, "target");
+    if (sourceOk && targetOk) continue;
+    deadEdgeKeys.add(edgeKey(edge));
+    if (!sourceOk) addMissing(edge.sourceNodeId, "source", edge.sourcePort);
+    if (!targetOk) addMissing(edge.targetNodeId, "target", edge.targetPort);
+  }
+
+  const ghosts = [...ghostPorts.entries()].map(([nodeId, ports], index) => ({
+    nodeId,
+    sourcePorts: [...ports.sourcePorts],
+    targetPorts: [...ports.targetPorts],
+    position: ghostPosition(nodeId, edges, nodesById, index),
+  }));
+
+  return { deadEdgeKeys, missingInputPorts, missingOutputPorts, ghosts };
+}
+
+// A ghost sits beside the surviving endpoint of one of its edges, offset to
+// the side it would have fed. With both endpoints missing it falls back to a
+// cascade in the top-left of the canvas.
+function ghostPosition(
+  nodeId: string,
+  edges: GraphEdge[],
+  nodesById: Map<string, GraphNode>,
+  index: number,
+): { x: number; y: number } {
+  for (const edge of edges) {
+    let ghostIsSource = false;
+    let otherId: string | null = null;
+    if (edge.sourceNodeId === nodeId) {
+      ghostIsSource = true;
+      otherId = edge.targetNodeId;
+    } else if (edge.targetNodeId === nodeId) {
+      otherId = edge.sourceNodeId;
+    }
+    if (otherId === null) continue;
+    const other = nodesById.get(otherId);
+    if (!other) continue;
+    return {
+      x: other.x + (ghostIsSource ? -320 : 320),
+      y: other.y + (index % 3) * 72,
+    };
+  }
+
+  return { x: index * 96, y: index * 96 };
+}
 
 // Whether two derived nodes carry the same content. A node whose content did not
 // change can keep its previous object, so React Flow's identity check keeps the
@@ -158,7 +308,18 @@ function sameNodeContent(a: CanvasNode, b: CanvasNode): boolean {
       a.data.displayName === b.data.displayName &&
       a.data.descriptor === b.data.descriptor &&
       a.data.config === b.data.config &&
-      a.data.issues === b.data.issues
+      a.data.issues === b.data.issues &&
+      a.data.missingInputPorts.join(",") === b.data.missingInputPorts.join(",") &&
+      a.data.missingOutputPorts.join(",") === b.data.missingOutputPorts.join(",")
+    );
+  }
+  if (isGhostNode(a) && isGhostNode(b)) {
+    return (
+      a.position.x === b.position.x &&
+      a.position.y === b.position.y &&
+      a.data.nodeId === b.data.nodeId &&
+      a.data.sourcePorts.join(",") === b.data.sourcePorts.join(",") &&
+      a.data.targetPorts.join(",") === b.data.targetPorts.join(",")
     );
   }
   return false;

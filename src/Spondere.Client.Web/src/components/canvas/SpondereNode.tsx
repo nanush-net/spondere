@@ -13,7 +13,7 @@ import {
 } from "@xyflow/react";
 import { Pencil } from "lucide-react";
 import { ACTIVATION_SIGNAL_TYPE, type SpondereNodeData } from "../../lib/graphTranslate";
-import { humanizeName, titleCaseName } from "../../lib/humanize";
+import { humanizeName, descriptorHint } from "../../lib/humanize";
 import type { PortDescriptorDto } from "../../types/editor";
 import { editorHistory } from "../../lib/editorHistory";
 import { Tooltip } from "../ui/Tooltip";
@@ -99,12 +99,9 @@ function collectConnected(
 }
 
 // The hover hint for one port: its name and carried type, then what it carries.
-// Both name and type are title-cased so the line reads as a title, and the
-// description is dropped when the port declares none - a port with nothing to
-// say still tells the author its name and type.
+// The hint is dropped when the port declares none.
 function portTooltip(port: PortDescriptorDto): string {
-  const heading = `${titleCaseName(port.name)} (${titleCaseName(port.typeName)})`;
-  return port.tooltip.length > 0 ? `${heading}: ${port.tooltip}` : heading;
+  return descriptorHint(port.name, port.typeName, port.tooltip);
 }
 
 // Connected fills solid; a compatible port takes the drag accent. The accent is
@@ -274,6 +271,27 @@ export function SpondereNode({ id, data }: NodeProps<Node<SpondereNodeData>>) {
               </div>
             </Tooltip>
           ))}
+          {/* Ports the type no longer declares: anchor points for edges that
+              can no longer connect, so they stay visible and deletable. */}
+          {data.missingInputPorts.map((name) => (
+            <Tooltip
+              key={`missing-${name}`}
+              content={`Missing port '${name}' - the node does not declare it. Delete the edge on it.`}
+              side="left"
+              contentClassName="spondere-node__port-tooltip"
+            >
+              <div className="spondere-node__port spondere-node__port--input spondere-node__port--missing">
+                <Handle
+                  id={name}
+                  type="target"
+                  position={Position.Left}
+                  className="spondere-node__handle spondere-node__handle--missing"
+                  isConnectable={false}
+                />
+                <span className="spondere-node__port-name">{humanizeName(name)}</span>
+              </div>
+            </Tooltip>
+          ))}
         </div>
         <div className="spondere-node__column spondere-node__column--outputs">
           {outputPorts.map((port) => (
@@ -294,6 +312,25 @@ export function SpondereNode({ id, data }: NodeProps<Node<SpondereNodeData>>) {
                     isCompatible(port.typeName, "source", highlight),
                     connectedOutputs.has(port.name),
                   )}
+                />
+              </div>
+            </Tooltip>
+          ))}
+          {data.missingOutputPorts.map((name) => (
+            <Tooltip
+              key={`missing-${name}`}
+              content={`Missing port '${name}' - the node does not declare it. Delete the edge on it.`}
+              side="right"
+              contentClassName="spondere-node__port-tooltip"
+            >
+              <div className="spondere-node__port spondere-node__port--output spondere-node__port--missing">
+                <span className="spondere-node__port-name">{humanizeName(name)}</span>
+                <Handle
+                  id={name}
+                  type="source"
+                  position={Position.Right}
+                  className="spondere-node__handle spondere-node__handle--missing"
+                  isConnectable={false}
                 />
               </div>
             </Tooltip>

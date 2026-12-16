@@ -37,21 +37,27 @@ export function EventFilterBar({ filter, onChange }: EventFilterBarProps) {
     <div className="events-filter-bar">
       <FilterTextField
         label="Event"
-        placeholder="Any event"
+        placeholder="Any, comma-separated"
         value={filter.eventName}
         onChange={(eventName) => onChange({ ...filter, eventName })}
       />
       <FilterTextField
         label="Node name"
-        placeholder="Any node"
+        placeholder="Any, comma-separated"
         value={filter.nodeName}
         onChange={(nodeName) => onChange({ ...filter, nodeName })}
       />
       <FilterTextField
         label="Node type"
-        placeholder="Any type"
+        placeholder="Any, comma-separated"
         value={filter.nodeType}
         onChange={(nodeType) => onChange({ ...filter, nodeType })}
+      />
+      <FilterTextField
+        label="Seq"
+        placeholder="e.g. 12-20, 22"
+        value={filter.seq}
+        onChange={(seq) => onChange({ ...filter, seq })}
       />
 
       <DateRangeField

@@ -17,6 +17,9 @@ export interface SpondereEdgeData {
   waypoints: EdgeWaypoint[];
   editable: boolean;
   isBackEdge: boolean;
+  // The edge's endpoint does not resolve (missing node or port). Drawn dashed
+  // in the danger color; deletable like any other edge.
+  deadEdge: boolean;
   onRouteChange: ((edgeId: string, waypoints: EdgeWaypoint[]) => void) | null;
   order: number | null;
   showOrderBadge: boolean;
@@ -60,6 +63,7 @@ export function EdgeWithWaypoints(props: EdgeProps) {
   const edgeData = data as SpondereEdgeData | undefined;
   const waypoints = edgeData?.waypoints ?? [];
   const editable = edgeData?.editable === true;
+  const deadEdge = edgeData?.deadEdge === true;
   const onRouteChange = edgeData?.onRouteChange ?? null;
   const order = edgeData?.order ?? null;
   const showOrderBadge = edgeData?.showOrderBadge === true;
@@ -120,8 +124,8 @@ export function EdgeWithWaypoints(props: EdgeProps) {
     });
   };
 
-  // Where the badge sits: the middle of the bezier for a straight edge, the
-  // middle point of the drawn route for a routed one.
+  // Where the badge sits: the canvas center for a straight edge, the middle
+  // route pin for a routed one (source, waypoints and target in order).
   const routePointsForBadge =
     drawnWaypoints.length === 0
       ? null
@@ -176,7 +180,13 @@ export function EdgeWithWaypoints(props: EdgeProps) {
         id={id}
         path={path}
         interactionWidth={0}
-        className={edgeData?.isBackEdge ? "spondere-edge spondere-edge--back" : "spondere-edge"}
+        className={
+          deadEdge
+            ? "spondere-edge spondere-edge--dead"
+            : edgeData?.isBackEdge
+              ? "spondere-edge spondere-edge--back"
+              : "spondere-edge"
+        }
       />
 
       {/* The hit band is drawn with zero opacity rather than a transparent stroke:

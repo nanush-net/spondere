@@ -90,14 +90,17 @@ public sealed class TapeQueryService
     /// <returns>True when the event satisfies every condition; false otherwise.</returns>
     private static bool Matches(TapeSearchCriteria criteria, EventEnvelope envelope)
     {
-        if (!Contains(envelope.Type, criteria.EventType))
+        if (!ContainsAny(envelope.Type, criteria.EventTypes))
             return false;
 
-        if (!Contains(envelope.NodeType, criteria.NodeType))
+        if (!ContainsAny(envelope.NodeType, criteria.NodeTypes))
             return false;
 
         // A node filter that resolved to no node matches nothing, which the empty list gives without a special case.
         if (criteria.NodeIds is not null && (envelope.NodeId is null || !criteria.NodeIds.Contains(envelope.NodeId)))
+            return false;
+
+        if (criteria.SeqRanges is not null && !MatchesSeqRange(envelope.Seq, criteria.SeqRanges))
             return false;
 
         if (criteria.FromUtc is not null && envelope.Timestamp < criteria.FromUtc.Value)
@@ -109,15 +112,43 @@ public sealed class TapeQueryService
         return true;
     }
 
-    /// <summary>Reports whether a value contains a substring, ignoring case.</summary>
-    /// <param name="value">The value to search, or null when the event carries none.</param>
-    /// <param name="substring">The substring to find, or null for no condition, which matches any value including none.</param>
-    /// <returns>True when no substring was asked for, or when the value contains it. False when a substring was asked for and the value is absent.</returns>
-    private static bool Contains(string? value, string? substring)
+    /// <summary>Reports whether an event's sequence falls inside any of the ranges.</summary>
+    /// <remarks>An event the stream has not numbered satisfies no range.</remarks>
+    /// <param name="seq">The event's sequence number, or null.</param>
+    /// <param name="ranges">The ranges to test against.</param>
+    /// <returns>True when the seq is inside at least one range; false otherwise.</returns>
+    private static bool MatchesSeqRange(long? seq, IReadOnlyList<SeqRange> ranges)
     {
-        if (substring is null)
+        if (seq is null)
+            return false;
+
+        foreach (SeqRange range in ranges)
+        {
+            if (seq.Value >= range.From && seq.Value <= range.To)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Reports whether a value contains any of the substrings, ignoring case.</summary>
+    /// <param name="value">The value to search, or null when the event carries none.</param>
+    /// <param name="substrings">The substrings to find, or null for no condition, which matches any value including none.</param>
+    /// <returns>True when no substring was asked for, or when the value contains at least one of them. False when substrings were asked for and the value is absent.</returns>
+    private static bool ContainsAny(string? value, IReadOnlyList<string>? substrings)
+    {
+        if (substrings is null)
             return true;
 
-        return value is not null && value.Contains(substring, StringComparison.OrdinalIgnoreCase);
+        if (value is null)
+            return false;
+
+        foreach (string substring in substrings)
+        {
+            if (value.Contains(substring, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
     }
 }

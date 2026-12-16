@@ -33,6 +33,7 @@ export interface ValueFieldDto {
   typeName: string;
   typeDefinition: TypeDefinitionDto | null; // null when type not registered
   defaultValue: unknown;
+  tooltip: string; // what the field carries, shown on hover; empty when the field declares no hint
 }
 
 export interface PortDescriptorDto {

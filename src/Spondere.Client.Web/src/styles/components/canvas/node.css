@@ -158,6 +158,17 @@
   background: var(--color-bg-1);
 }
 
+/* A port the type no longer declares, kept only to anchor an edge that
+   references it. Dashed and hollow: present for deletion, not for wiring. */
+.spondere-node__handle--missing {
+  border: 1px dashed var(--color-danger);
+  background: transparent;
+}
+
+.spondere-node__port--missing .spondere-node__port-name {
+  color: var(--color-danger);
+}
+
 /* A port that carries an edge fills solid, taking its own outline color - so a
    connected port reads as filled, an unconnected one as hollow. Placed before
    the drag rule so the transient accent still wins when a port is both. */
@@ -172,6 +183,41 @@
 .spondere-node__handle.connectingfrom {
   background: var(--color-primary);
   box-shadow: 0 0 0 2px var(--color-primary-wash);
+}
+
+/* A ghost node stands in for a node the graph references but does not contain.
+   Dashed and danger-bordered so it reads as broken; not interactive - its only
+   job is to anchor the dead edges so they can be seen and deleted. */
+.spondere-ghost-node {
+  min-width: 140px;
+  background: var(--color-bg-1);
+  border: 1px dashed var(--color-danger);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  overflow: visible;
+}
+
+.spondere-ghost-node__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-m);
+  border-bottom: 1px dashed var(--color-danger);
+  color: var(--color-danger);
+  font-size: var(--font-size-node-detail);
+  letter-spacing: var(--letter-spacing-s);
+  text-transform: uppercase;
+}
+
+.spondere-ghost-node__id {
+  padding: var(--space-xxs) var(--space-m);
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-node-detail);
+  white-space: nowrap;
+}
+
+.spondere-ghost-node .spondere-node__ports {
+  padding-top: 0;
 }
 
 /* Node hover: lift the surface and take a dim accent border, so it reads as

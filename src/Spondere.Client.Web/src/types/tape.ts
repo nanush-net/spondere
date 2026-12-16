@@ -2,11 +2,22 @@ import type { CollectionItem } from "./projections";
 
 // Wire types for a whole-tape query (StreamHub.SearchTape).
 
+// One inclusive range of event sequence numbers, as typed in the filter.
+export interface SeqRange {
+  from: number;
+  to: number;
+}
+
 export interface TapeSearchCriteria {
-  // Null constrains nothing; an empty nodeIds matches nothing.
-  eventType: string | null;
+  // Null constrains nothing; an empty list matches nothing. Terms are
+  // case-insensitive substrings, ORed within the field.
+  eventTypes: string[] | null;
+  // Null constrains nothing; an empty list matches nothing.
   nodeIds: string[] | null;
-  nodeType: string | null;
+  nodeTypes: string[] | null;
+  // Null constrains nothing; an empty list matches nothing. An event the stream
+  // has not numbered never matches a range.
+  seqRanges: SeqRange[] | null;
   // Absolute instants: the caller resolves the reader's local selection.
   fromUtc: string | null;
   toUtc: string | null;

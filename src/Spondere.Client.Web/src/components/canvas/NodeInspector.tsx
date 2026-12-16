@@ -13,7 +13,8 @@ import { CollapsibleCard } from "../ui/CollapsibleCard";
 import { SurfaceToggle } from "./SurfaceToggle";
 import { FieldWidget } from "../config/FieldWidget";
 import { LabeledField } from "../config/LabeledField";
-import { humanizeName } from "../../lib/humanize";
+import { humanizeName, descriptorHint } from "../../lib/humanize";
+import { Tooltip } from "../ui/Tooltip";
 import { VariableOptionsContext } from "../config/VariableNameInput";
 import { CollapsibleSection } from "../ui/CollapsibleSection";
 import { VariablePanel, variableOptionsFor } from "./VariablePanel";
@@ -431,6 +432,8 @@ interface ValueFieldRowProps {
 // A graph-only field carries no toggle at all: the type declares that no profile
 // reaches it, so offering the choice would offer a state validation rejects. The
 // badge stays, saying the value is fixed on the graph.
+// The name carries the same hover hint a port does: the field's name and type,
+// then what it carries; the hint is dropped when the field declares none.
 function ValueFieldRow({ field, config, applyEdit }: ValueFieldRowProps) {
   const value = Object.prototype.hasOwnProperty.call(config?.values ?? {}, field.name)
     ? config?.values[field.name]
@@ -438,9 +441,15 @@ function ValueFieldRow({ field, config, applyEdit }: ValueFieldRowProps) {
   const surfaced = config?.surfacedInputs.includes(field.name) === true;
   const graphOnly = field.typeDefinition?.isGraphOnly === true;
 
+  const tooltip = descriptorHint(field.name, field.typeName, field.tooltip);
+
   return (
     <LabeledField
-      label={humanizeName(field.name)}
+      label={
+        <Tooltip content={tooltip} side="top">
+          <span>{humanizeName(field.name)}</span>
+        </Tooltip>
+      }
       accessory={
         <div className="labeled-field__actions">
           {!graphOnly && (

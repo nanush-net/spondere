@@ -6,17 +6,21 @@ namespace Spondere.Client.Services.Tape;
 /// <remarks>The times are absolute instants. The caller resolves the reader's local selection before sending it.</remarks>
 public sealed record TapeSearchCriteria
 {
-    /// <summary>Substring of the event type to match.</summary>
-    /// <value>The substring, or null to match every type.</value>
-    public string? EventType { get; }
+    /// <summary>Substrings of the event type to match, any of which satisfies the condition.</summary>
+    /// <value>The substrings, or null to match every type. An empty list matches nothing.</value>
+    public IReadOnlyList<string>? EventTypes { get; }
 
     /// <summary>The node ids the event's node must be one of.</summary>
     /// <value>The ids, or null to match every node. An empty list matches nothing.</value>
     public IReadOnlyList<string>? NodeIds { get; }
 
-    /// <summary>Substring of the node type to match.</summary>
-    /// <value>The substring, or null to match every type. An event carrying no node type matches only a null.</value>
-    public string? NodeType { get; }
+    /// <summary>Substrings of the node type to match, any of which satisfies the condition.</summary>
+    /// <value>The substrings, or null to match every type. An event carrying no node type matches none of them. An empty list matches nothing.</value>
+    public IReadOnlyList<string>? NodeTypes { get; }
+
+    /// <summary>Inclusive sequence ranges to match, any of which satisfies the condition.</summary>
+    /// <value>The ranges, or null to match every sequence number. An empty list matches nothing. An event the stream has not numbered matches no range.</value>
+    public IReadOnlyList<SeqRange>? SeqRanges { get; }
 
     /// <summary>The instant the window opens.</summary>
     /// <value>The inclusive lower bound, or null for no lower bound.</value>
@@ -27,25 +31,33 @@ public sealed record TapeSearchCriteria
     public DateTimeOffset? ToUtc { get; }
 
     /// <summary>Creates a set of match conditions.</summary>
-    /// <param name="eventType">Substring of the event type, or null.</param>
+    /// <param name="eventTypes">Substrings of the event type, or null.</param>
     /// <param name="nodeIds">The node ids to match, or null.</param>
-    /// <param name="nodeType">Substring of the node type, or null.</param>
+    /// <param name="nodeTypes">Substrings of the node type, or null.</param>
+    /// <param name="seqRanges">Inclusive sequence ranges, or null.</param>
     /// <param name="fromUtc">Inclusive lower bound, or null.</param>
     /// <param name="toUtc">Exclusive upper bound, or null.</param>
     public TapeSearchCriteria(
-        string? eventType,
+        IReadOnlyList<string>? eventTypes,
         IReadOnlyList<string>? nodeIds,
-        string? nodeType,
+        IReadOnlyList<string>? nodeTypes,
+        IReadOnlyList<SeqRange>? seqRanges,
         DateTimeOffset? fromUtc,
         DateTimeOffset? toUtc)
     {
-        EventType = eventType;
+        EventTypes = eventTypes;
         NodeIds = nodeIds;
-        NodeType = nodeType;
+        NodeTypes = nodeTypes;
+        SeqRanges = seqRanges;
         FromUtc = fromUtc;
         ToUtc = toUtc;
     }
 }
+
+/// <summary>An inclusive range of event sequence numbers.</summary>
+/// <param name="From">The first sequence number in the range.</param>
+/// <param name="To">The last sequence number in the range.</param>
+public sealed record SeqRange(long From, long To);
 
 /// <summary>One query over a stream's tape.</summary>
 public sealed record TapeSearchQuery

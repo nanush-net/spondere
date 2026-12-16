@@ -100,6 +100,20 @@
   stroke: var(--color-info);
 }
 
+/* Dead edge: references a node or port that does not exist. Dashed danger so it
+   reads as broken and survives until the author deletes it. After the back-edge
+   rule and the generic selected rule on purpose: dead wins over both. */
+.graph-canvas .react-flow__edge .spondere-edge--dead.react-flow__edge-path {
+  stroke: var(--color-danger);
+  stroke-dasharray: 6 4;
+}
+
+.graph-canvas .react-flow__edge.selected .spondere-edge--dead.react-flow__edge-path {
+  stroke: var(--color-danger);
+  stroke-dasharray: 6 4;
+  stroke-width: 2;
+}
+
 /* A waypoint handle: an HTML dot over the SVG line, so it keeps its size at any
    zoom. The hit area is larger than the dot, because a 7px target is a precision
    task; the visible circle is drawn with the pseudo-element. */

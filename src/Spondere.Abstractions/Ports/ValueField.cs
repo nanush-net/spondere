@@ -21,13 +21,19 @@ public sealed class ValueField<T> where T : Types.IGraphType
     /// <value>Set at construction. A value field always has a default; config overrides it when present.</value>
     public T Default { get; }
 
+    /// <summary>What the field carries, as the inspector shows it on hover.</summary>
+    /// <value>Set at construction, empty by default. One sentence describing the value the field carries; the inspector pairs it with the field's name and type.</value>
+    public string Tooltip { get; }
+
     /// <summary>Creates a value field handle.</summary>
     /// <param name="name">Value field name. Keyed as <c>&lt;node-id&gt;.&lt;field-name&gt;</c> in the config surface.</param>
     /// <param name="Default">The value field's default value. Required; a value field has no absent state.</param>
-    public ValueField(string name, T Default)
+    /// <param name="tooltip">What the field carries, as the inspector shows it on hover. Default empty.</param>
+    public ValueField(string name, T Default, string tooltip = "")
     {
         Name = name;
         this.Default = Default;
+        Tooltip = tooltip;
     }
 
     /// <summary>The wire type name for the value field.</summary>
@@ -37,5 +43,5 @@ public sealed class ValueField<T> where T : Types.IGraphType
     /// <summary>Produces the value field's data-model descriptor.</summary>
     /// <returns>A descriptor for the value field. Never null.</returns>
     public ValueFieldDescriptor ToDescriptor() => new(
-        Name, TypeName, Default);
+        Name, TypeName, Default, Tooltip);
 }

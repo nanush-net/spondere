@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 interface LabeledFieldProps {
   // The field's name. Absent when the field's own row already carries it.
-  label?: string;
+  label?: ReactNode;
   // What sits beside the name: a badge saying how the value reaches the run.
   // Beside the name rather than over the control, so it annotates the field
   // instead of competing with the value for the reader's attention.

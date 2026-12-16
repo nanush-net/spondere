@@ -9,7 +9,9 @@ namespace Spondere.Abstractions.Ports;
 /// <param name="Name">The value field's name.</param>
 /// <param name="TypeName">The value field's wire type name.</param>
 /// <param name="Default">The value field's default value. A value field always has a default; config overrides it when present.</param>
+/// <param name="Tooltip">What the field carries, as the inspector shows it on hover. Empty when the field declares no hint.</param>
 public sealed record ValueFieldDescriptor(
     string Name,
     string TypeName,
-    object? Default);
+    object? Default,
+    string Tooltip = "");

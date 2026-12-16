@@ -32,10 +32,11 @@ import { useValidationStore } from "../../store/validationStore";
 import { editorHistory } from "../../lib/editorHistory";
 import { SpondereNode } from "./SpondereNode";
 import { NoteNode } from "./NoteNode";
+import { GhostNode } from "./GhostNode";
 import { CanvasEditorContext } from "./CanvasEditorContext";
 import { EdgeWithWaypoints } from "./EdgeWithWaypoints";
 
-const nodeTypes: NodeTypes = { spondere: SpondereNode, note: NoteNode };
+const nodeTypes: NodeTypes = { spondere: SpondereNode, note: NoteNode, ghost: GhostNode };
 const edgeTypes: EdgeTypes = { spondere: EdgeWithWaypoints };
 
 const EMPTY_NODES: GraphNode[] = [];

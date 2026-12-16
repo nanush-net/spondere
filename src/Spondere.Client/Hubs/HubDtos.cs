@@ -34,7 +34,8 @@ public sealed record ValueFieldDto(
     string Name,
     string TypeName,
     TypeDefinitionDto? TypeDefinition,
-    JsonElement? DefaultValue);
+    JsonElement? DefaultValue,
+    string Tooltip);
 
 /// <summary>One event on a node's declared event surface, on the wire.</summary>
 public sealed record NodeEventDto(
