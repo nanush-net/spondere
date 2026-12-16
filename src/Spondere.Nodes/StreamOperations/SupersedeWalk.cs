@@ -297,10 +297,22 @@ internal sealed class SupersedeWalk
     /// <remarks>
     /// A trigger event contributes only when its trigger key names the chat projection's message input or an
     /// agent instance message; a trigger from any other control or source contributes nothing.
+    /// Tagged thinking content and tagged partial events contribute nothing to the window. Tagged settled
+    /// content maps to its item type as usual.
     /// </remarks>
     /// <param name="envelope">The event to resolve.</param>
     /// <returns>The conventional item type, or null when the event contributes nothing to the context window.</returns>
-    private static string? GetItemType(EventEnvelope envelope) => envelope.Type switch
+    private static string? GetItemType(EventEnvelope envelope)
+    {
+        if (envelope.Type is SemanticEventTypes.ThinkingContent or SemanticEventTypes.ThinkingPartial or SemanticEventTypes.InferencePartial
+            && EventDataReader.ReadTags(envelope).Count > 0)
+            return null;
+
+        return ItemType(envelope);
+    }
+
+    /// <summary>Maps the event to its conventional item type, without the tag exclusion.</summary>
+    private static string? ItemType(EventEnvelope envelope) => envelope.Type switch
     {
         SemanticEventTypes.TriggerInputReceived => GetUserInputType(envelope),
 

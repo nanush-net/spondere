@@ -13,7 +13,7 @@ namespace Spondere.Nodes.Logic;
 /// <see cref="SemanticEventTypes.ConditionEvaluated"/> carrying the statement as it was evaluated - negations
 /// marked inline - and the boolean outcome.
 /// </remarks>
-public sealed class OrNode : INode
+public sealed class BoolOrNode : INode
 {
     /// <summary>The first input of the OR.</summary>
     public static readonly InputPort<BoolFlag> A = new("a",

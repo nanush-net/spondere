@@ -484,8 +484,8 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new TruncationConfigNode());
             nodeRegistry.Register(new ContextThresholdsNode());
             nodeRegistry.Register(new TruncationTargetingNode());
-            nodeRegistry.Register(new ContextSelectNode());
             nodeRegistry.Register(new ContextOrNode());
+            nodeRegistry.Register(new StringOrNode());
             nodeRegistry.Register(new ContextGateNode());
             nodeRegistry.Register(new DirectiveAssembler());
             nodeRegistry.Register(new SupersedeEmitNode());
@@ -494,7 +494,8 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new LoopEntry());
             nodeRegistry.Register(new LoopExit());
             nodeRegistry.Register(new ActivationGateNode());
-            nodeRegistry.Register(new OrNode());
+            nodeRegistry.Register(new BoolOrNode());
+            nodeRegistry.Register(new BoolJoinNode());
             nodeRegistry.Register(new BoolConstant());
             nodeRegistry.Register(new WriteStringVariable());
             nodeRegistry.Register(new WriteIntVariable());
