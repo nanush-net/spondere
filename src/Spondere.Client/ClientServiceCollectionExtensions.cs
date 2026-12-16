@@ -479,7 +479,7 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new PreRunCompletedTriggerNode());
             nodeRegistry.Register(new PreRunAbortedTriggerNode());
             nodeRegistry.Register(new LlmNode());
-            nodeRegistry.Register(new ChatExtractorNode());
+            nodeRegistry.Register(new ContextWindowBuilderNode());
             nodeRegistry.Register(new SupersedeTargetingNode());
             nodeRegistry.Register(new TruncationConfigNode());
             nodeRegistry.Register(new ContextThresholdsNode());

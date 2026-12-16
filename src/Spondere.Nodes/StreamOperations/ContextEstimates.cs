@@ -4,7 +4,7 @@ using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Nodes.StreamOperations;
 
-/// <summary>Per-item cost estimates for context windows, shared by the threshold detection node and the truncation targeting node.</summary>
+/// <summary>Per-item cost estimates for context windows, shared by the extractor's walk, the measurement, and the threshold node.</summary>
 /// <remarks>
 /// The estimate is deliberately crude: text length divided by four, plus a fixed cost per image. It is stable
 /// across iterations in a way that provider-reported token counts are not, which is what the trigger and the
@@ -16,6 +16,12 @@ internal static class ContextEstimates
     /// <summary>The estimated token cost of one image part.</summary>
     public const int EstimatedImageTokens = 1500;
 
+    /// <summary>Estimates one part's token cost: text length divided by four, plus the image estimate.</summary>
+    /// <param name="part">The part to estimate.</param>
+    /// <returns>The part's estimated token cost.</returns>
+    public static long EstimatePartCost(InferenceContentPart part)
+        => (part.Entry.Text?.Length ?? 0) / 4 + (IsImagePart(part) ? EstimatedImageTokens : 0);
+
     /// <summary>Estimates one item's token cost: text length divided by four, plus the image estimate.</summary>
     /// <param name="item">The item to estimate.</param>
     /// <returns>The estimated token cost of the item.</returns>
@@ -23,11 +29,7 @@ internal static class ContextEstimates
     {
         long cost = 0;
         foreach (InferenceContentPart part in item.Content)
-        {
-            cost += (part.Entry.Text?.Length ?? 0) / 4;
-            if (IsImagePart(part))
-                cost += EstimatedImageTokens;
-        }
+            cost += EstimatePartCost(part);
         return cost;
     }
 
@@ -48,9 +50,16 @@ internal static class ContextEstimates
     /// <param name="context">The context window to count.</param>
     /// <returns>The number of image parts in the window.</returns>
     public static int CountImages(LlmContext context)
+        => CountImages(context.Runs);
+
+    /// <summary>Counts the image parts across a sequence of runs.</summary>
+    /// <remarks>Binary tool results whose media type is an image count as images.</remarks>
+    /// <param name="runs">The runs to count.</param>
+    /// <returns>The number of image parts across the runs.</returns>
+    public static int CountImages(IReadOnlyList<LlmContextRun> runs)
     {
         int count = 0;
-        foreach (LlmContextRun run in context.Runs)
+        foreach (LlmContextRun run in runs)
             foreach (LlmContextItem item in run.Items)
                 foreach (InferenceContentPart part in item.Content)
                     if (IsImagePart(part))

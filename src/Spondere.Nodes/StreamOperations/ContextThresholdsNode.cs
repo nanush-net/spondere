@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Spondere.Abstractions.Capabilities;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Events;
@@ -169,7 +168,7 @@ public sealed class ContextThresholdsNode : INode
         int scanned = 0;
         for (int i = events.Count - 1; i >= 0 && scanned < BaselineScanDepth; i--, scanned++)
         {
-            long? tokens = ReadInputTokens(events[i]);
+            long? tokens = EventDataReader.ReadInputTokens(events[i]);
             if (tokens is not null)
                 return new BaselineEstimate(tokens.Value, events[i].Seq ?? long.MaxValue);
         }
@@ -199,16 +198,4 @@ public sealed class ContextThresholdsNode : INode
     /// <param name="Tokens">The <c>input_tokens</c> the provider reported.</param>
     /// <param name="Seq">The reporting event's seq, or <see cref="long.MaxValue"/> when the event carries none.</param>
     private readonly record struct BaselineEstimate(long Tokens, long Seq);
-
-    /// <summary>Reads the <c>input_tokens</c> field off an InferenceCompleted payload.</summary>
-    /// <param name="envelope">The InferenceCompleted event.</param>
-    /// <returns>The token count, or null when the field is absent or not a number.</returns>
-    private static long? ReadInputTokens(EventEnvelope envelope)
-    {
-        if (envelope.Data is not JsonElement { ValueKind: JsonValueKind.Object } data)
-            return null;
-        if (!data.TryGetProperty(EventDataFields.InputTokens, out JsonElement tokens))
-            return null;
-        return tokens.ValueKind == JsonValueKind.Number && tokens.TryGetInt64(out long value) ? value : null;
-    }
 }

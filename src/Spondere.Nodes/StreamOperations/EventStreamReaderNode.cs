@@ -92,7 +92,7 @@ public abstract class EventStreamReaderNode : INode
     /// <param name="envelope">The event to read.</param>
     /// <param name="infos">The event's content entries. Empty when the event carries no content.</param>
     /// <returns>True when the event carries at least one content entry; false otherwise.</returns>
-    protected static bool TryGetContentInfos(EventEnvelope envelope, out IReadOnlyList<ContentInfo> infos)
+    internal static bool TryGetContentInfos(EventEnvelope envelope, out IReadOnlyList<ContentInfo> infos)
     {
         infos = envelope.ContentInfos ?? [];
         return infos.Count > 0;

@@ -14,6 +14,14 @@ public sealed record LlmContext : IGraphType
     /// <value>Empty when the window holds no run.</value>
     public required IReadOnlyList<LlmContextRun> Runs { get; init; }
 
+    /// <summary>The window's measured token size.</summary>
+    /// <value>Null until the extractor measures the window. Includes the request overhead carried by the provider report the size anchors to.</value>
+    public int? TokenCount { get; init; }
+
+    /// <summary>The window's image part count.</summary>
+    /// <value>Null until the extractor measures the window.</value>
+    public int? ImageCount { get; init; }
+
     /// <summary>The type metadata for the context window.</summary>
     public static GraphTypeDefinition GraphTypeDefinition =>
         new()
@@ -66,4 +74,8 @@ public sealed record LlmContextItem
     /// <summary>The item's type-specific structured fields.</summary>
     /// <value>Null when the item carries none. An open bag: an unknown key passes through.</value>
     public IReadOnlyDictionary<string, object?>? Properties { get; init; }
+
+    /// <summary>The item's measured token cost.</summary>
+    /// <value>Null until the extractor measures the item. Subtracted from the window's token count when a transform drops the item or an image part.</value>
+    public int? TokenCost { get; init; }
 }

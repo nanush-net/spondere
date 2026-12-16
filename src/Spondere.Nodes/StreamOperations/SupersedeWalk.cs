@@ -5,22 +5,26 @@ using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Infrastructure;
+using Spondere.Abstractions.Triggers;
 using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Nodes.StreamOperations;
 
-/// <summary>Applies ContentSuperseded events to a working set of context items during a forward walk.</summary>
+/// <summary>Builds a context window from an event stream in a single forward walk.</summary>
 /// <remarks>
-/// The walk owns the mutable state of one pass over a tape: the working set of live items, the tool-call pair
-/// index, and the pending calls. Content-producing event mapping stays with the caller; this type only receives
-/// mapped items and applies supersede events to them. Operations apply in order — removals, part-removals,
-/// cleanups, replacements — each against the working set as left by the ones before it. An operation that cannot be parsed
-/// or applied is skipped and recorded on the tape as a <see cref="SemanticEventTypes.ContextExtractionIssue"/>
-/// event; the walk continues.
+/// The walk owns the whole read-to-window algorithm: it maps content-bearing events to items, applies
+/// ContentSuperseded events against the working set, measures per-item token costs against the stream's
+/// InferenceCompleted reports, and hands back the runs and the window's token count.
+/// Operations apply in order — removals, part-removals, cleanups, replacements — each against the working set
+/// as left by the ones before it. An operation that cannot be parsed or applied is skipped and recorded on the
+/// tape as a <see cref="SemanticEventTypes.ContextExtractionIssue"/> event; the walk continues. A content
+/// reference that does not resolve is a defect: content is content-addressed and append-only, so the walk
+/// fails the build rather than skipping the item.
 /// </remarks>
 internal sealed class SupersedeWalk
 {
     private readonly IEventEmitter _emitter;
+    private readonly WindowMeasurement _measurement;
     private readonly Dictionary<int, WorkingItem> _workingSet = [];
     private readonly Dictionary<string, ToolCallPair> _callIndex = [];
     private readonly Dictionary<string, int> _openToolCalls = [];
@@ -30,6 +34,48 @@ internal sealed class SupersedeWalk
     public SupersedeWalk(IEventEmitter emitter)
     {
         _emitter = emitter;
+        _measurement = new WindowMeasurement();
+    }
+
+    /// <summary>Walks the events in order and builds the window.</summary>
+    /// <param name="events">The events to walk, in append order.</param>
+    /// <param name="access">The stream access, for resolving content.</param>
+    /// <param name="stampSeqs">True to prefix every item's text with a <c>[seq: N]</c> marker.</param>
+    /// <param name="cancellationToken">Cancels the content reads.</param>
+    /// <returns>The built window, or the failure when a content reference did not resolve.</returns>
+    public async Task<WindowBuildResult> ExecuteWalkAsync(
+        IReadOnlyList<EventEnvelope> events,
+        IEventStreamAccess access,
+        bool stampSeqs,
+        CancellationToken cancellationToken)
+    {
+        foreach (EventEnvelope envelope in events)
+        {
+            if (envelope.Type == SemanticEventTypes.InferenceCompleted)
+            {
+                _measurement.MeasureInferenceCompleted(envelope);
+                continue;
+            }
+
+            if (envelope.Type == SemanticEventTypes.ContentSuperseded)
+            {
+                await ApplySupersedeAsync(envelope, access, cancellationToken);
+                continue;
+            }
+
+            (LlmContextItem? item, string? failure) = await MapEventAsync(envelope, access, cancellationToken);
+            if (failure is not null)
+                return WindowBuildResult.Failed(failure);
+            if (item is null)
+                continue;
+
+            AddItem(envelope, item);
+        }
+
+        WindowBuildResult result = BuildResult();
+        if (stampSeqs)
+            result = result with { Runs = StampAll(result.Runs!) };
+        return result;
     }
 
     /// <summary>Adds a mapped item to the working set and records its tool-call pairing, if any.</summary>
@@ -37,20 +83,36 @@ internal sealed class SupersedeWalk
     /// <param name="envelope">The event the item was mapped from.</param>
     /// <param name="item">The mapped item.</param>
     /// <exception cref="InvalidOperationException">The item carries no seq.</exception>
-    public void Add(EventEnvelope envelope, LlmContextItem item)
+    private void AddItem(EventEnvelope envelope, LlmContextItem item)
     {
         int seq = item.Seq ?? throw new InvalidOperationException(
             $"Item built from {envelope.Type} at tape position {envelope.Seq?.ToString() ?? "unknown"} carries no seq.");
-        _workingSet[seq] = new WorkingItem(item, envelope.RunId);
+        long estimated = ContextEstimates.EstimateItemCost(item);
+        _workingSet[seq] = new WorkingItem(item with { TokenCost = ClampCost(estimated) }, envelope.RunId);
+        _measurement.AddItem(seq, estimated);
         IndexToolCall(envelope, seq);
     }
 
-    /// <summary>Builds the runs from the working set, ordered by sequence, preserving first-appearance run order.</summary>
-    /// <returns>One run per distinct run id, each carrying its items in seq order.</returns>
-    public IReadOnlyList<LlmContextRun> BuildRuns()
+    /// <summary>Settles the item costs and builds the runs from the working set.</summary>
+    /// <remarks>An item in the working set with no settled cost is a defect; the walk throws rather than ship one.</remarks>
+    /// <returns>The runs and the window's token count.</returns>
+    /// <exception cref="InvalidOperationException">An item in the working set has no settled cost.</exception>
+    private WindowBuildResult BuildResult()
     {
-        List<LlmContextRun> runs = [];
+        IReadOnlyDictionary<int, int> costs = _measurement.SettleItemCosts();
 
+        foreach (KeyValuePair<int, WorkingItem> entry in _workingSet.ToList())
+        {
+            if (!costs.TryGetValue(entry.Key, out int cost))
+                throw new InvalidOperationException($"No settled cost for the item at seq {entry.Key}.");
+
+            _workingSet[entry.Key] = entry.Value with
+            {
+                Item = entry.Value.Item with { TokenCost = cost }
+            };
+        }
+
+        List<LlmContextRun> runs = [];
         foreach (IGrouping<Guid?, WorkingItem> group in _workingSet.Values
                      .OrderBy(item => item.Item.Seq)
                      .GroupBy(item => item.RunId))
@@ -64,7 +126,251 @@ internal sealed class SupersedeWalk
             });
         }
 
-        return runs;
+        return WindowBuildResult.Succeeded(runs, _measurement.ComputeTokenCount());
+    }
+
+    /// <summary>Resolves one content-bearing event's payload to a context item.</summary>
+    /// <remarks>
+    /// An event carrying no content resolves to no item. A content reference that does not resolve is a defect:
+    /// the content is content-addressed and append-only, so a dangling reference means the store lost content.
+    /// The failure message names the reference.
+    /// </remarks>
+    /// <param name="envelope">The event to map.</param>
+    /// <param name="access">The stream access to read with, for resolving content.</param>
+    /// <param name="cancellationToken">Cancels the content reads.</param>
+    /// <returns>The mapped item and no failure, or null item and the failure message.</returns>
+    private async Task<(LlmContextItem? Item, string? Failure)> MapEventAsync(
+        EventEnvelope envelope,
+        IEventStreamAccess access,
+        CancellationToken cancellationToken)
+    {
+        if (!EventStreamReaderNode.TryGetContentInfos(envelope, out IReadOnlyList<ContentInfo> infos))
+            return (null, null);
+
+        List<InferenceContentPart> parts = new(infos.Count + 1);
+        string? text = null;
+
+        foreach (ContentInfo info in infos)
+        {
+            ReadOnlyMemory<byte>? content = await access.GetContentAsync(info.ContentRef, cancellationToken);
+            if (content is null)
+                return (null, $"Content '{info.ContentRef}' not found; the Event Stream references a content entry that is not in the store.");
+
+            foreach (InferenceContentPart part in BuildParts(info, content.Value))
+            {
+                if (text is null && part.Entry.Text is { } partText)
+                    text = partText;
+                parts.Add(part);
+            }
+        }
+
+        return (BuildItem(envelope, parts, text), null);
+    }
+
+    /// <summary>Resolves one content entry's bytes to the inference content parts for it.</summary>
+    /// <remarks>
+    /// An entry with a file name is headed by a <c>[File: name]</c> marker so the model can tell which file a
+    /// part came from and where one attachment ends and the next begins; the marker carries the name only,
+    /// never a path. A text entry carries the marker inline ahead of its text; a binary entry is preceded by a
+    /// marker text part. Entries without a file name pass through as one part.
+    /// </remarks>
+    /// <param name="info">The content entry's identity and type metadata, as recorded on the envelope.</param>
+    /// <param name="bytes">The resolved content bytes.</param>
+    /// <returns>The parts for the entry: one for entries without a file name, two for a binary entry with one.</returns>
+    private static IEnumerable<InferenceContentPart> BuildParts(ContentInfo info, ReadOnlyMemory<byte> bytes)
+    {
+        if (info.MediaType == MediaType.Text)
+        {
+            string decoded = Encoding.UTF8.GetString(bytes.Span);
+            string text = info.FileName is { } fileName ? $"[File: {fileName}]\n{decoded}" : decoded;
+            yield return new InferenceContentPart
+            {
+                Kind = InferencePartKind.Content,
+                Entry = new ContentEntry { ContentInfo = info, Text = text }
+            };
+            yield break;
+        }
+
+        if (info.FileName is { } name)
+            yield return new InferenceContentPart
+            {
+                Kind = InferencePartKind.Content,
+                Entry = ContentEntry.FromText($"[File: {name}]")
+            };
+
+        yield return new InferenceContentPart
+        {
+            Kind = InferencePartKind.Content,
+            Entry = new ContentEntry { ContentInfo = info, Bytes = bytes }
+        };
+    }
+
+    /// <summary>Maps one content-bearing event to a context item.</summary>
+    /// <remarks>
+    /// Each content entry on the event becomes one content part; text entries carry decoded text and binary
+    /// entries carry bytes with their media type and file format. Tool call and tool result items carry their
+    /// structured fields (id, name, arguments) in the item's
+    /// <see cref="LlmContextItem.Properties"/> bag, read from the event's payload and the first text part, so an
+    /// adapter can rebuild the provider's tool-call shape.
+    /// </remarks>
+    /// <param name="envelope">The event to map.</param>
+    /// <param name="parts">The resolved content parts, in the envelope's content order.</param>
+    /// <param name="text">The first text part's text, or null when the event carries no text part.</param>
+    /// <returns>The context item, or null when the event contributes nothing to the context window.</returns>
+    private LlmContextItem? BuildItem(EventEnvelope envelope, IReadOnlyList<InferenceContentPart> parts, string? text)
+    {
+        string? itemType = GetItemType(envelope);
+        if (itemType is null)
+            return null;
+
+        return new LlmContextItem
+        {
+            Type = itemType,
+            Seq = envelope.Seq is null ? null : (int)envelope.Seq,
+            Content = parts,
+            LoopIteration = envelope.LoopContext.GetLoopIteration(),
+            Properties = ReadToolProperties(envelope, itemType, text)
+        };
+    }
+
+    /// <summary>Reads the structured tool fields for a tool call or tool result item.</summary>
+    /// <remarks>
+    /// The tool call id and name ride the event's payload; the arguments ride the content, which is the
+    /// serialized ToolCall record. A field that is absent stays absent rather than being written as null, so
+    /// the adapter can tell a missing id from an empty one.
+    /// </remarks>
+    /// <param name="envelope">The event to read.</param>
+    /// <param name="itemType">The mapped item type.</param>
+    /// <param name="text">The event's first text part, or null when the event has no text part.</param>
+    /// <returns>The properties bag for a tool item, or null for any other item type.</returns>
+    private static IReadOnlyDictionary<string, object?>? ReadToolProperties(EventEnvelope envelope, string itemType, string? text)
+    {
+        if (itemType != LlmContextItemTypes.ToolCall && itemType != LlmContextItemTypes.ToolResult)
+            return null;
+
+        Dictionary<string, object?> properties = new(StringComparer.Ordinal);
+
+        string? id = EventStreamReaderNode.ReadEnvelopeDataField(envelope, EventDataFields.ToolCallId);
+        if (id is not null)
+            properties["tool_call_id"] = id;
+
+        string? name = EventStreamReaderNode.ReadEnvelopeDataField(envelope, EventDataFields.ToolName);
+        if (name is not null)
+            properties["tool_name"] = name;
+
+        if (itemType == LlmContextItemTypes.ToolCall && text is not null)
+        {
+            string? arguments = ReadToolCallArguments(text);
+            if (arguments is not null)
+                properties["arguments"] = arguments;
+        }
+
+        return properties.Count > 0 ? properties : null;
+    }
+
+    /// <summary>Reads the arguments out of a serialized ToolCall record.</summary>
+    /// <remarks>
+    /// The content of a ToolCallRequested event is the serialized ToolCall, whose arguments member is a JSON
+    /// string. When the content is not a JSON object, or carries no arguments, the arguments are taken to be
+    /// the content itself only when it parses as a JSON object; otherwise null.
+    /// </remarks>
+    private static string? ReadToolCallArguments(string text)
+    {
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(text);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                return null;
+
+            if (document.RootElement.TryGetProperty("arguments", out JsonElement arguments))
+                return arguments.ValueKind == JsonValueKind.String ? arguments.GetString() : arguments.GetRawText();
+
+            return null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Resolves the conventional item type for a content-bearing event.</summary>
+    /// <remarks>
+    /// A trigger event contributes only when its trigger key names the chat projection's message input or an
+    /// agent instance message; a trigger from any other control or source contributes nothing.
+    /// </remarks>
+    /// <param name="envelope">The event to resolve.</param>
+    /// <returns>The conventional item type, or null when the event contributes nothing to the context window.</returns>
+    private static string? GetItemType(EventEnvelope envelope) => envelope.Type switch
+    {
+        SemanticEventTypes.TriggerInputReceived => GetUserInputType(envelope),
+
+        SemanticEventTypes.InferenceContent or SemanticEventTypes.InferencePartial => LlmContextItemTypes.AssistantResponse,
+
+        SemanticEventTypes.ThinkingContent or SemanticEventTypes.ThinkingPartial => LlmContextItemTypes.Thinking,
+
+        SemanticEventTypes.ToolCallRequested => LlmContextItemTypes.ToolCall,
+
+        SemanticEventTypes.ToolCallCompleted => LlmContextItemTypes.ToolResult,
+
+        _ => null
+    };
+
+    /// <summary>Resolves the item type for a trigger event from the key its control or caller carried.</summary>
+    /// <param name="envelope">The trigger event to resolve.</param>
+    /// <returns>The user input item type when the key names the message input or an agent instance message; null otherwise.</returns>
+    private static string? GetUserInputType(EventEnvelope envelope) =>
+        EventStreamReaderNode.ReadEnvelopeDataField(envelope, EventDataFields.TriggerKey) is TriggerKeys.MessageInput or TriggerKeys.InstanceMessage
+            ? LlmContextItemTypes.UserInput
+            : null;
+
+    /// <summary>Prepends the seq marker to every item's content text across all runs.</summary>
+    /// <remarks>Runs after the walk so the replacement items the walk builds for superseded ranges are stamped too.</remarks>
+    /// <param name="runs">The built runs.</param>
+    /// <returns>The runs with stamped items.</returns>
+    private static IReadOnlyList<LlmContextRun> StampAll(IReadOnlyList<LlmContextRun> runs)
+        => [.. runs.Select(run => run with
+        {
+            Items = run.Items.Select(item => item.Seq is null ? item : StampSeq(item)).ToList()
+        })];
+
+    /// <summary>Prepends the seq marker to the item's content text.</summary>
+    /// <remarks>
+    /// The marker is the outermost prefix, ahead of any file marker, so the model sees the item's identity first.
+    /// The first text-bearing part is stamped; an item with no text part gets a marker text part inserted at the
+    /// front. Stamping builds a fresh entry for the stamped part, so the entry's reference matches its bytes.
+    /// </remarks>
+    /// <param name="item">The item to stamp. The item carries its own seq.</param>
+    /// <returns>The stamped item.</returns>
+    private static LlmContextItem StampSeq(LlmContextItem item)
+    {
+        string marker = $"[seq: {item.Seq}]";
+        List<InferenceContentPart> parts = new(item.Content.Count + 1);
+        bool stamped = false;
+
+        foreach (InferenceContentPart part in item.Content)
+        {
+            if (!stamped && part.Entry.Text is { } text)
+            {
+                string stampedText = $"{marker} {text}";
+                parts.Add(part with
+                {
+                    Entry = ContentEntry.FromText(stampedText, part.Entry.ContentInfo.FileName)
+                });
+                stamped = true;
+                continue;
+            }
+
+            parts.Add(part);
+        }
+
+        if (!stamped)
+            parts.Insert(0, new InferenceContentPart
+            {
+                Kind = InferencePartKind.Content,
+                Entry = ContentEntry.FromText(marker)
+            });
+
+        return item with { Content = parts };
     }
 
     /// <summary>Applies one ContentSuperseded event to the working set.</summary>
@@ -95,7 +401,7 @@ internal sealed class SupersedeWalk
         {
             List<int>? seqs = await TryParseSeqsAsync(compact, "removals", envelope, cancellationToken);
             if (seqs is not null)
-                ApplyRemovals(seqs);
+                ApplyItemRemovals(seqs);
         }
 
         await ApplyPartRemovals(data.PartRemovals, envelope, cancellationToken);
@@ -104,7 +410,7 @@ internal sealed class SupersedeWalk
         {
             List<int>? seqs = await TryParseSeqsAsync(compact, "cleanups", envelope, cancellationToken);
             if (seqs is not null)
-                ApplyRemovals(seqs);
+                ApplyItemRemovals(seqs);
         }
 
         foreach (SupersedeReplacement replacement in data.Replacements)
@@ -158,22 +464,24 @@ internal sealed class SupersedeWalk
         }
     }
 
-    /// <summary>Removes the targeted seqs from the working set, taking each removed tool item's pair partner with it.</summary>
+    /// <summary>Removes whole items from the working set, taking each removed tool item's pair partner with it.</summary>
     /// <remarks>Used for both removals and cleanups; the two differ only in where they come from, not in how they apply.</remarks>
     /// <param name="seqs">The seqs to remove. Seqs absent from the working set are skipped.</param>
-    private void ApplyRemovals(IEnumerable<int> seqs)
+    private void ApplyItemRemovals(IEnumerable<int> seqs)
     {
         foreach (int seq in seqs)
-            RemoveSeq(seq);
+            RemoveItem(seq);
     }
 
-    /// <summary>Removes one seq from the working set and removes its tool-call pair partner, when the seq holds one half of a pair.</summary>
-    /// <remarks>The partner removal does not cascade further; a pair is exactly two items.</remarks>
+    /// <summary>Removes one item from the working set and removes its tool-call pair partner, when the item is one half of a pair.</summary>
+    /// <remarks>The partner removal does not cascade further; a pair is exactly two items. Both removals are reported to the measurement.</remarks>
     /// <param name="seq">The seq to remove. Absent seqs are a no-op.</param>
-    private void RemoveSeq(int seq)
+    private void RemoveItem(int seq)
     {
         if (!_workingSet.Remove(seq, out WorkingItem? removed))
             return;
+
+        _measurement.RemoveItem(seq);
 
         if (removed.Item.Properties is null)
             return;
@@ -185,16 +493,18 @@ internal sealed class SupersedeWalk
             return;
 
         int partner = pair.CallSeq == seq ? pair.ResultSeq : pair.CallSeq;
-        _workingSet.Remove(partner);
+        if (_workingSet.Remove(partner))
+            _measurement.RemoveItem(partner);
     }
 
     /// <summary>Strips the listed content parts from each surviving item at the listed seqs.</summary>
     /// <remarks>
     /// Runs after removals, so a part-removal only applies to items still in the working set. When an item has
-    /// no parts left after stripping, the item is dropped entirely. A seq that is not in the working set, or a
-    /// content ref that matches no part on the item, is reported as a context extraction issue and skipped; the
-    /// walk continues. Part-removals never touch an item's seq or pairing — a tool call whose image part was
-    /// stripped keeps its place in the pair index.
+    /// no parts left after stripping, the item is dropped entirely and the measurement is told the item
+    /// is gone; otherwise the stripped parts' share of the item's current cost is subtracted. A seq that is not
+    /// in the working set, or a content ref that matches no part on the item, is reported as a context extraction
+    /// issue and skipped; the walk continues. Part-removals never touch an item's seq or pairing — a tool call
+    /// whose image part was stripped keeps its place in the pair index.
     /// </remarks>
     /// <param name="partRemovals">The part-level removals to apply, in payload order.</param>
     /// <param name="envelope">The ContentSuperseded event the part-removals came from, for the recorded issues.</param>
@@ -217,6 +527,8 @@ internal sealed class SupersedeWalk
             HashSet<string> unmatched = new(removal.ContentRefs, StringComparer.Ordinal);
             List<InferenceContentPart> kept = [];
             int removed = 0;
+            long removedShare = 0;
+            long itemShareTotal = working.Item.Content.Sum(ContextEstimates.EstimatePartCost);
 
             foreach (InferenceContentPart part in working.Item.Content)
             {
@@ -224,6 +536,7 @@ internal sealed class SupersedeWalk
                 {
                     unmatched.Remove(part.Entry.ContentInfo.ContentRef);
                     removed++;
+                    removedShare += ContextEstimates.EstimatePartCost(part);
                     continue;
                 }
 
@@ -241,7 +554,15 @@ internal sealed class SupersedeWalk
             if (kept.Count == 0)
             {
                 _workingSet.Remove(removal.Seq);
+                _measurement.RemoveItem(removal.Seq);
                 continue;
+            }
+
+            if (itemShareTotal > 0 && removedShare > 0)
+            {
+                long current = _measurement.CostOf(removal.Seq);
+                long share = (long)Math.Round((double)removedShare / itemShareTotal * current);
+                _measurement.SubtractPartCost(removal.Seq, share);
             }
 
             _workingSet[removal.Seq] = working with
@@ -293,25 +614,26 @@ internal sealed class SupersedeWalk
         int tailSeq = targetSeqs.Max();
         Guid? runId = ResolveReplacementRunId(targetSeqs);
 
-        ApplyRemovals(targetSeqs);
+        ApplyItemRemovals(targetSeqs);
 
         string text = Encoding.UTF8.GetString(bytes.Value.Span);
-        _workingSet[tailSeq] = new WorkingItem(
-            new LlmContextItem
-            {
-                Type = LlmContextItemTypes.SupersededContext,
-                Seq = tailSeq,
-                Content =
-                [
-                    new InferenceContentPart
-                    {
-                        Kind = InferencePartKind.Content,
-                        Entry = new ContentEntry { ContentInfo = new ContentInfo { ContentRef = replacement.ContentRef, MediaType = MediaType.Text }, Text = text }
-                    }
-                ],
-                Properties = new Dictionary<string, object?> { ["seq_range"] = replacement.Targets }
-            },
-            runId);
+        LlmContextItem item = new()
+        {
+            Type = LlmContextItemTypes.SupersededContext,
+            Seq = tailSeq,
+            Content =
+            [
+                new InferenceContentPart
+                {
+                    Kind = InferencePartKind.Content,
+                    Entry = new ContentEntry { ContentInfo = new ContentInfo { ContentRef = replacement.ContentRef, MediaType = MediaType.Text }, Text = text }
+                }
+            ],
+            Properties = new Dictionary<string, object?> { ["seq_range"] = replacement.Targets }
+        };
+        long estimated = ContextEstimates.EstimateItemCost(item);
+        _workingSet[tailSeq] = new WorkingItem(item with { TokenCost = ClampCost(estimated) }, runId);
+        _measurement.AddItem(tailSeq, estimated);
     }
 
     /// <summary>Resolves the run a replacement item belongs to.</summary>
@@ -340,6 +662,11 @@ internal sealed class SupersedeWalk
 
         return preceding is null ? null : _workingSet[preceding.Value].RunId;
     }
+
+    /// <summary>Clamps an estimated cost to the <see cref="LlmContextItem.TokenCost"/> range.</summary>
+    /// <param name="cost">The cost to clamp.</param>
+    /// <returns>The cost as an int in <c>[0, <see cref="int.MaxValue"/>]</c>.</returns>
+    private static int ClampCost(long cost) => (int)Math.Min(Math.Max(cost, 0), int.MaxValue);
 
     /// <summary>Records the tool-call pairing for one mapped tool item.</summary>
     /// <remarks>
@@ -385,6 +712,28 @@ internal sealed class SupersedeWalk
             [entry],
             cancellationToken);
     }
+}
+
+/// <summary>The outcome of a full walk.</summary>
+/// <remarks>Exactly one of <see cref="Runs"/> or <see cref="Failure"/> is set.</remarks>
+internal sealed record WindowBuildResult
+{
+    /// <summary>The runs built from the working set. Null when <see cref="Failure"/> is set.</summary>
+    public IReadOnlyList<LlmContextRun>? Runs { get; init; }
+
+    /// <summary>The window's token count. Meaningful only when <see cref="Runs"/> is set.</summary>
+    public long TokenCount { get; init; }
+
+    /// <summary>The failure when a content reference did not resolve; null otherwise.</summary>
+    public string? Failure { get; init; }
+
+    /// <summary>Creates a successful result.</summary>
+    public static WindowBuildResult Succeeded(IReadOnlyList<LlmContextRun> runs, long tokenCount)
+        => new() { Runs = runs, TokenCount = tokenCount };
+
+    /// <summary>Creates a failed result.</summary>
+    public static WindowBuildResult Failed(string failure)
+        => new() { Failure = failure };
 }
 
 /// <summary>One live context item in the forward walk, with the run it came from.</summary>

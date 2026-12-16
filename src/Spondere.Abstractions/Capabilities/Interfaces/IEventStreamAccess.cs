@@ -41,7 +41,7 @@ public interface IEventStreamAccess : INodeCapability
 /// <remarks>
 /// Values inside <see cref="EventTypes"/> combine with OR. A null field matches every event type.
 /// Fine-grained discrimination (node type, trigger key, payload fields) is the consumer's responsibility:
-/// the extractor's <c>MapItem</c> receives the full envelope and returns null for non-contributing events.
+/// the extractor's mapping step receives the full envelope and returns null for non-contributing events.
 /// </remarks>
 public sealed record EventFilter
 {

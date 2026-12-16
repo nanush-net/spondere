@@ -3,7 +3,7 @@ namespace Spondere.Abstractions.Events;
 /// <summary>The payload field names Spondere's built-in nodes and projection definitions share.</summary>
 /// <remarks>
 /// Semantic events carry a data payload whose field names are agreed between the emitter (a node) and the
-/// consumer (a projection reducer rule or an extractor's <c>MapItem</c>). This class collects those names so
+/// consumer (a projection reducer rule or an extractor's mapping step). This class collects those names so
 /// both sides share one source, preventing drift between emit and consume.
 /// Sibling to <see cref="SemanticEventTypes"/>: event type names identify the event; data field names identify
 /// the fields inside the event's payload.
@@ -125,6 +125,13 @@ public static class EventDataFields
 
     /// <summary>The number of image parts in the window the threshold evaluation counted.</summary>
     public const string ImageCount = "image_count";
+
+    /// <summary>The tags field on an event's payload.</summary>
+    /// <remarks>
+    /// Carries an array of strings on the tape. A node sets it to mark every event of one inference pass, so a
+    /// consumer can tell the pass's events apart from the main path's. Absent when the emitting node had no tag to stamp.
+    /// </remarks>
+    public const string Tags = "tags";
 
     /// <summary>The token-size threshold the estimate was compared against.</summary>
     public const string TokenThreshold = "token_threshold";
