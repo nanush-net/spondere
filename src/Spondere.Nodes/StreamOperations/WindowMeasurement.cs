@@ -20,6 +20,7 @@ internal sealed class WindowMeasurement
     private readonly HashSet<string> _includedTags;
     private readonly Dictionary<int, long> _costs = [];
     private readonly List<int> _pending = [];
+    private readonly HashSet<int> _unmeasured = [];
     private long _removedSinceReport;
     private long? _anchorInputTokens;
 
@@ -35,6 +36,7 @@ internal sealed class WindowMeasurement
     public void AddItem(int seq, long estimatedCost)
     {
         _costs[seq] = estimatedCost;
+        _unmeasured.Add(seq);
         if (!_pending.Contains(seq))
             _pending.Add(seq);
     }
@@ -49,6 +51,8 @@ internal sealed class WindowMeasurement
     {
         if (!_costs.Remove(seq, out long cost))
             return;
+
+        _unmeasured.Remove(seq);
 
         int pendingIndex = _pending.IndexOf(seq);
         if (pendingIndex >= 0)
@@ -135,6 +139,16 @@ internal sealed class WindowMeasurement
         return Math.Max(0, anchor - _removedSinceReport + pending);
     }
 
+    /// <summary>Sums the costs of the items no measured report has settled.</summary>
+    /// <returns>The unmeasured portion of the window's token count, before anchoring.</returns>
+    public long UnmeasuredCost()
+    {
+        long total = 0;
+        foreach (int seq in _unmeasured)
+            total += _costs[seq];
+        return total;
+    }
+
     /// <summary>Settles every live item and returns the final per-seq costs, clamped to int range.</summary>
     public IReadOnlyDictionary<int, int> SettleItemCosts()
     {
@@ -173,6 +187,9 @@ internal sealed class WindowMeasurement
             floors[order[k]]++;
 
         for (int i = 0; i < _pending.Count; i++)
+        {
             _costs[_pending[i]] = floors[i];
+            _unmeasured.Remove(_pending[i]);
+        }
     }
 }

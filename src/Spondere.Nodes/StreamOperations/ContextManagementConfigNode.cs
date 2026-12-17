@@ -4,56 +4,56 @@ using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Nodes.StreamOperations;
 
-/// <summary>Holds the truncation settings in one place and emits them as ports.</summary>
+/// <summary>Holds the context management settings in one place and emits them as ports.</summary>
 /// <remarks>
-/// A configuration node the graph author fills in once. The thresholds flow to the threshold detection node and
-/// the targets flow to the truncation targeting node; nothing truncates until the corresponding toggle on the
-/// threshold detection node is enabled. The node fires on activation and emits all four configured values.
+/// A configuration node the graph author fills in once. The thresholds flow to the threshold checker
+/// and the targets flow to the removal nodes. Nothing trims until a removal node fires.
+/// The node fires on activation and emits all four configured values.
 /// </remarks>
-public sealed class TruncationConfigNode : INode
+public sealed class ContextManagementConfigNode : INode
 {
     /// <summary>The input port that activates the node.</summary>
     public static readonly InputPort<ActivationSignal> Activation = new("activation",
         tooltip: "The activation that makes the node emit its configured values");
 
-    /// <summary>The value field carrying the context size, in tokens, at which token truncation triggers.</summary>
+    /// <summary>The value field carrying the context size, in tokens, at which the token threshold is reached.</summary>
     public static readonly ValueField<IntValue> TokenThreshold = new("token_threshold",
         new IntValue { Value = 150000 });
 
-    /// <summary>The value field carrying the context size, in tokens, to reduce to when token truncation fires.</summary>
+    /// <summary>The value field carrying the context size, in tokens, to reduce to when token removal fires.</summary>
     public static readonly ValueField<IntValue> TokenTarget = new("token_target",
         new IntValue { Value = 40000 });
 
-    /// <summary>The value field carrying the image count at which image truncation triggers.</summary>
+    /// <summary>The value field carrying the image count at which the image threshold is reached.</summary>
     public static readonly ValueField<IntValue> ImageCountThreshold = new("image_count_threshold",
         new IntValue { Value = 25 });
 
-    /// <summary>The value field carrying the image count to reduce to when image truncation fires.</summary>
+    /// <summary>The value field carrying the image count to reduce to when image removal fires.</summary>
     public static readonly ValueField<IntValue> ImageCountTarget = new("image_count_target",
         new IntValue { Value = 5 });
 
-    /// <summary>The output port carrying the token-size threshold that triggers token truncation.</summary>
+    /// <summary>The output port carrying the token-size threshold that triggers token removal.</summary>
     public static readonly OutputPort<IntValue> TokenThresholdOut = new("token_threshold",
-        tooltip: "The context size, in tokens, at which token truncation triggers");
+        tooltip: "The context size, in tokens, at which the token threshold is reached");
 
-    /// <summary>The output port carrying the image-count threshold that triggers image truncation.</summary>
+    /// <summary>The output port carrying the image-count threshold that triggers image removal.</summary>
     public static readonly OutputPort<IntValue> ImageCountThresholdOut = new("image_count_threshold",
-        tooltip: "The image count at which image truncation triggers");
+        tooltip: "The image count at which the image threshold is reached");
 
-    /// <summary>The output port carrying the token size to reduce to when token truncation fires.</summary>
+    /// <summary>The output port carrying the token size to reduce to when token removal fires.</summary>
     public static readonly OutputPort<IntValue> TokenTargetOut = new("token_target",
-        tooltip: "The context size, in tokens, to reduce to when token truncation fires");
+        tooltip: "The context size, in tokens, to reduce to when token removal fires");
 
-    /// <summary>The output port carrying the image count to reduce to when image truncation fires.</summary>
+    /// <summary>The output port carrying the image count to reduce to when image removal fires.</summary>
     public static readonly OutputPort<IntValue> ImageCountTargetOut = new("image_count_target",
-        tooltip: "The image count to reduce to when image truncation fires");
+        tooltip: "The image count to reduce to when image removal fires");
 
     /// <summary>The node's descriptor.</summary>
     /// <value>Declares one activation input port, four output ports, and four value fields. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Context Management",
-        Description: "Holds all truncation settings in one place. Fires on activation and emits the configured values. Wire its threshold outputs to the threshold detection node and its target outputs to the truncation targeting node. Truncation is off by default - enable it by turning on the token_truncate and/or image_truncate toggles on the threshold detection node.",
+        Description: "Holds all context management settings in one place. Fires on activation and emits the configured values. Wire its threshold outputs to the threshold checker and its target outputs to the removal nodes.",
         InputPorts: [Activation.ToDescriptor()],
         OutputPorts: [TokenThresholdOut.ToDescriptor(), ImageCountThresholdOut.ToDescriptor(), TokenTargetOut.ToDescriptor(), ImageCountTargetOut.ToDescriptor()],
         ValueFields: [TokenThreshold.ToDescriptor(), TokenTarget.ToDescriptor(), ImageCountThreshold.ToDescriptor(), ImageCountTarget.ToDescriptor()]);

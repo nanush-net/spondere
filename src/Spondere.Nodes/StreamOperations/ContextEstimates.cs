@@ -45,6 +45,27 @@ internal static class ContextEstimates
         return total;
     }
 
+    /// <summary>Counts the image parts in one item.</summary>
+    /// <remarks>Binary tool results whose media type is an image count as images.</remarks>
+    /// <param name="item">The item to count.</param>
+    /// <returns>The number of image parts in the item.</returns>
+    public static int CountImages(LlmContextItem item)
+        => item.Content.Count(IsImagePart);
+
+    /// <summary>Computes the share of an item's cost carried by a subset of its parts.</summary>
+    /// <remarks>Parts weigh by their estimates. Returns zero when either estimate is zero.</remarks>
+    /// <param name="itemCost">The item's cost to share out.</param>
+    /// <param name="subsetEstimate">The summed estimate of the parts being priced.</param>
+    /// <param name="itemEstimate">The summed estimate of all parts of the item.</param>
+    /// <returns>The subset's share of the item cost, rounded to the nearest whole token.</returns>
+    public static long ShareOfItemCost(long itemCost, long subsetEstimate, long itemEstimate)
+    {
+        if (itemEstimate <= 0 || subsetEstimate <= 0)
+            return 0;
+
+        return (long)Math.Round((double)subsetEstimate / itemEstimate * itemCost);
+    }
+
     /// <summary>Counts the image parts in a context window, across all runs and items.</summary>
     /// <remarks>Binary tool results whose media type is an image count as images.</remarks>
     /// <param name="context">The context window to count.</param>

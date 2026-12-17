@@ -98,10 +98,6 @@ public static class EventDataFields
     /// <remarks>Names the failed operation, e.g. <c>invalid_range</c>, <c>content_not_found</c>, <c>missing_content_ref</c>, or <c>unreadable_payload</c>.</remarks>
     public const string IssueKind = "issue_kind";
 
-    /// <summary>The trigger field on a context truncated event's payload.</summary>
-    /// <remarks>Names which threshold fired: <c>token</c>, <c>image</c>, or <c>token+image</c>.</remarks>
-    public const string TruncationTrigger = "truncation_trigger";
-
     /// <summary>The number of context items dropped by the truncation.</summary>
     public const string ItemsDropped = "items_dropped";
 
@@ -110,9 +106,6 @@ public static class EventDataFields
 
     /// <summary>The estimated token size of the window before the operation.</summary>
     public const string TokensBefore = "tokens_before";
-
-    /// <summary>The estimated token size of the window after truncation.</summary>
-    public const string TokensAfter = "tokens_after";
 
     /// <summary>Whether the minimum-recent-items floor vetoed at least one drop.</summary>
     public const string FloorReached = "floor_reached";
@@ -144,6 +137,18 @@ public static class EventDataFields
 
     /// <summary>Whether the window's image count reached the image-count threshold.</summary>
     public const string ImageLimitReached = "image_limit_reached";
+
+    /// <summary>The reduction a context strategy applied, e.g. <c>remove_tokens</c> or <c>remove_images</c>.</summary>
+    public const string ReductionMethod = "reduction_method";
+
+    /// <summary>The target the strategy checked the window against, in the strategy's unit (tokens or images).</summary>
+    public const string Target = "target";
+
+    /// <summary>The window's measured token count before the operation.</summary>
+    public const string MeasuredTokens = "measured_tokens";
+
+    /// <summary>The fraction of the window's measured size attributable to estimates rather than measured reports, in [0, 1].</summary>
+    public const string EstimatedShare = "estimated_share";
 
     /// <summary>The token size the compaction targeting aimed for.</summary>
     public const string TargetTokens = "target_tokens";

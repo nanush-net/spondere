@@ -481,9 +481,10 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new LlmNode());
             nodeRegistry.Register(new ContextWindowBuilderNode());
             nodeRegistry.Register(new SupersedeTargetingNode());
-            nodeRegistry.Register(new TruncationConfigNode());
+            nodeRegistry.Register(new ContextManagementConfigNode());
             nodeRegistry.Register(new ContextThresholdsNode());
-            nodeRegistry.Register(new TruncationTargetingNode());
+            nodeRegistry.Register(new RemoveImagesNode());
+            nodeRegistry.Register(new RemoveTokensNode());
             nodeRegistry.Register(new ContextOrNode());
             nodeRegistry.Register(new StringOrNode());
             nodeRegistry.Register(new ContextGateNode());

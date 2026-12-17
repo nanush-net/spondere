@@ -18,6 +18,10 @@ public sealed record LlmContext : IGraphType
     /// <value>Null until the extractor measures the window. Includes the request overhead carried by the provider report the size anchors to.</value>
     public int? TokenCount { get; init; }
 
+    /// <summary>The portion of <see cref="TokenCount"/> attributable to items no measured report has settled.</summary>
+    /// <value>Null until the extractor measures the window. Null again after a transform node changes the window.</value>
+    public int? EstimatedTokenCount { get; init; }
+
     /// <summary>The window's image part count.</summary>
     /// <value>Null until the extractor measures the window.</value>
     public int? ImageCount { get; init; }

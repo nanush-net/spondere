@@ -56,11 +56,11 @@ public sealed class ContextThresholdsNode : INode
 
     /// <summary>Whether token truncation is enabled. When false, <see cref="TokenLimitReached"/> is always false.</summary>
     public static readonly ValueField<BoolFlag> EnableTokenThreshold = new("enable_tokens_limit",
-        new BoolFlag { Value = false });
+        new BoolFlag { Value = true });
 
     /// <summary>Whether image truncation is enabled. When false, <see cref="ImageLimitReached"/> is always false.</summary>
     public static readonly ValueField<BoolFlag> EnableImageThreshold = new("enable_image_limit",
-        new BoolFlag { Value = false });
+        new BoolFlag { Value = true });
 
     /// <summary>The number of most recent <see cref="SemanticEventTypes.InferenceCompleted"/> events scanned for a usable <c>input_tokens</c>.</summary>
     private const int BaselineScanDepth = 5;

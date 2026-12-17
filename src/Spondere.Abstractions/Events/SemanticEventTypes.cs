@@ -66,9 +66,9 @@ public static class SemanticEventTypes
     /// <remarks>Carries the window size, the target, the targeted seqs and their count. Emitted only when a directive is produced.</remarks>
     public const string ContextSupersedeTargeted = "Spondere.ContextSupersedeTargeted";
 
-    /// <summary>Emitted when the context window is truncated to fit the configured budget.</summary>
-    /// <remarks>Carries the trigger, what was dropped (items and images), the estimated size before and after, whether the item floor vetoed a drop, and the seq range of the dropped items.</remarks>
-    public const string ContextTruncated = "Spondere.ContextTruncated";
+    /// <summary>Emitted when a context strategy reduces the window.</summary>
+    /// <remarks>Carries the reduction method, the target, the measured size, the estimated share of that size, and what was dropped.</remarks>
+    public const string ContextReduced = "Spondere.ContextReduced";
 
     /// <summary>Emitted when the gate completes the evaluation of a tool call request.</summary>
     public const string GateCompleted = "Spondere.GateCompleted";
@@ -110,7 +110,7 @@ public static class SemanticEventTypes
         [ContextExtractionIssue] = "The context extractor skipped an operation it could not apply; carries the reason as content.",
         [ContextThresholdsEvaluated] = "The token and image thresholds were evaluated against the context window; carries the estimate, the thresholds, and both outcomes.",
         [ContextSupersedeTargeted] = "The compaction targeting selected the seqs to replace with a summary; carries the window size, the target, and the targeted seqs.",
-        [ContextTruncated] = "The context window was truncated to fit the configured budget; carries the trigger, the drops, and the estimate before and after.",
+        [ContextReduced] = "A context strategy reduced the window; carries the method, the target, the measured size, the estimated share, and what was dropped.",
         [ToolCallRequested] = "A tool call was requested.",
         [ToolCallCompleted] = "A tool call completed.",
         [ConditionEvaluated] = "A boolean condition was evaluated; the activation gate passed or blocked, a boolean logic node carries the outcome.",

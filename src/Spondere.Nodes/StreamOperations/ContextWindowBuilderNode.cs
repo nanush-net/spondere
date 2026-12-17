@@ -144,7 +144,8 @@ public sealed class ContextWindowBuilderNode : EventStreamReaderNode
         {
             Runs = runs,
             TokenCount = (int)Math.Min(Math.Max(result.TokenCount, 0L), int.MaxValue),
-            ImageCount = ContextEstimates.CountImages(runs)
+            ImageCount = ContextEstimates.CountImages(runs),
+            EstimatedTokenCount = (int)Math.Min(Math.Max(result.EstimatedTokenCount, 0L), int.MaxValue)
         }).Complete();
     }
 }

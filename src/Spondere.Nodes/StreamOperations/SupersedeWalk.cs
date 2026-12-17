@@ -126,7 +126,7 @@ internal sealed class SupersedeWalk
             });
         }
 
-        return WindowBuildResult.Succeeded(runs, _measurement.ComputeTokenCount());
+        return WindowBuildResult.Succeeded(runs, _measurement.ComputeTokenCount(), _measurement.UnmeasuredCost());
     }
 
     /// <summary>Resolves one content-bearing event's payload to a context item.</summary>
@@ -570,12 +570,9 @@ internal sealed class SupersedeWalk
                 continue;
             }
 
-            if (itemShareTotal > 0 && removedShare > 0)
-            {
-                long current = _measurement.CostOf(removal.Seq);
-                long share = (long)Math.Round((double)removedShare / itemShareTotal * current);
+            long share = ContextEstimates.ShareOfItemCost(_measurement.CostOf(removal.Seq), removedShare, itemShareTotal);
+            if (share > 0)
                 _measurement.SubtractPartCost(removal.Seq, share);
-            }
 
             _workingSet[removal.Seq] = working with
             {
@@ -736,12 +733,15 @@ internal sealed record WindowBuildResult
     /// <summary>The window's token count. Meaningful only when <see cref="Runs"/> is set.</summary>
     public long TokenCount { get; init; }
 
+    /// <summary>The portion of <see cref="TokenCount"/> attributable to items no measured report has settled.</summary>
+    public long EstimatedTokenCount { get; init; }
+
     /// <summary>The failure when a content reference did not resolve; null otherwise.</summary>
     public string? Failure { get; init; }
 
     /// <summary>Creates a successful result.</summary>
-    public static WindowBuildResult Succeeded(IReadOnlyList<LlmContextRun> runs, long tokenCount)
-        => new() { Runs = runs, TokenCount = tokenCount };
+    public static WindowBuildResult Succeeded(IReadOnlyList<LlmContextRun> runs, long tokenCount, long estimatedTokenCount)
+        => new() { Runs = runs, TokenCount = tokenCount, EstimatedTokenCount = estimatedTokenCount };
 
     /// <summary>Creates a failed result.</summary>
     public static WindowBuildResult Failed(string failure)
