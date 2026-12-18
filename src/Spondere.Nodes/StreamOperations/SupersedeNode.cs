@@ -15,8 +15,8 @@ namespace Spondere.Nodes.StreamOperations;
 /// The walk stays dumb; validation happens here, once. Invalid entries move to the event's errors list; nothing is rejected.
 /// Self-cleaning. The directive's clean references are matched against the events the current run wrote; the matches ride in the event's cleanups. Events of other runs never match.
 /// Every wired directive source must deliver before the node fires. Sources that send on some passes only need their own instance.
-/// A wired <see cref="InferenceResult"/> gates the write: a result with no content applies nothing and the refusal is recorded on the tape.
-/// An empty merged directive (no operations and no errors) writes no event; <c>superseded</c> is false.
+/// An empty merged directive (no operations and no errors) writes no event and is not gated; <c>superseded</c> is false.
+/// A wired <see cref="InferenceResult"/> gates a non-empty directive: a result with no content applies nothing and the refusal is recorded on the tape.
 /// </remarks>
 public sealed class SupersedeNode : EventStreamReaderNode
 {
@@ -72,9 +72,9 @@ public sealed class SupersedeNode : EventStreamReaderNode
     /// Steps:
     /// <list type="number">
     /// <item>Read the wired directives and the optional inference result.</item>
-    /// <item>Gate: a wired result with no content part of kind Content writes an errors-only event and nothing else. <c>superseded</c> is false; no activation is delivered.</item>
     /// <item>Merge the directives (<see cref="DirectiveMerge.Merge"/>, in wiring order).</item>
-    /// <item>Nothing to write: the fold carries no replacements, removals, part removals, or cleanup references, and no errors. No event is written; <c>superseded</c> is false.</item>
+    /// <item>Empty fold: no replacements, removals, part removals, cleanup references, or errors. No event is written; <c>superseded</c> is false. The gate is not consulted.</item>
+    /// <item>Gate: a wired result with no content part of kind Content writes an errors-only event and nothing else. <c>superseded</c> is false; no activation is delivered.</item>
     /// <item>Otherwise: validate (never rejects; failures ride errors), resolve the cleanup references against the current run, write one <see cref="SemanticEventTypes.ContentSuperseded"/> event, deliver the activation and <c>superseded</c> true.</item>
     /// </list>
     /// A fold with errors but no operations still writes the errors-only event.
@@ -99,16 +99,16 @@ public sealed class SupersedeNode : EventStreamReaderNode
         if (inputReader.Fail is { } fail)
             return fail;
 
+        SupersedeTargetingDirective merged = DirectiveMerge.Merge(directives);
+
+        if (IsEmpty(merged))
+            return NodeResult.SetOutputPort(Superseded, new BoolFlag { Value = false }).Complete();
+
         if (inferenceResult is not null && !HasContent(inferenceResult))
         {
             await EmitAsync(context, GateFailureData, cancellationToken);
             return NodeResult.SetOutputPort(Superseded, new BoolFlag { Value = false }).Complete();
         }
-
-        SupersedeTargetingDirective merged = DirectiveMerge.Merge(directives);
-
-        if (IsEmpty(merged))
-            return NodeResult.SetOutputPort(Superseded, new BoolFlag { Value = false }).Complete();
 
         SupersedeTargetingDirective validated = ValidateDirective(merged);
         IReadOnlyList<int> cleanupSeqs = FindCleanupSeqs(events, context.RunId, validated.CleanRefs);
