@@ -489,6 +489,7 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new StringOrNode());
             nodeRegistry.Register(new ContextGateNode());
             nodeRegistry.Register(new SupersedeNode());
+            nodeRegistry.Register(new DirectiveMergeNode());
             nodeRegistry.Register(new RequestBuilderNode());
             nodeRegistry.Register(new LoopEntry());
             nodeRegistry.Register(new LoopExit());

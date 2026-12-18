@@ -33,18 +33,6 @@ internal static class ContextEstimates
         return cost;
     }
 
-    /// <summary>Estimates the token cost of a whole context window.</summary>
-    /// <param name="context">The context window to estimate.</param>
-    /// <returns>The estimated token cost of the window.</returns>
-    public static long EstimateContextCost(LlmContext context)
-    {
-        long total = 0;
-        foreach (LlmContextRun run in context.Runs)
-            foreach (LlmContextItem item in run.Items)
-                total += EstimateItemCost(item);
-        return total;
-    }
-
     /// <summary>Computes the share of a window's measured size attributable to estimates.</summary>
     /// <remarks>Null when the window carries no estimated share.</remarks>
     /// <param name="window">The window the share is computed for.</param>
