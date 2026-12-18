@@ -223,13 +223,18 @@ internal sealed class SupersedeWalk
         if (itemType is null)
             return null;
 
+        long estimate = 0;
+        foreach (InferenceContentPart part in parts)
+            estimate += ContextEstimates.EstimatePartCost(part);
+
         return new LlmContextItem
         {
             Type = itemType,
             Seq = envelope.Seq is null ? null : (int)envelope.Seq,
             Content = parts,
             LoopIteration = envelope.LoopContext.GetLoopIteration(),
-            Properties = ReadToolProperties(envelope, itemType, text)
+            Properties = ReadToolProperties(envelope, itemType, text),
+            TokenCost = ClampCost(estimate)
         };
     }
 
@@ -626,22 +631,21 @@ internal sealed class SupersedeWalk
         ApplyItemRemovals(targetSeqs);
 
         string text = Encoding.UTF8.GetString(bytes.Value.Span);
+        InferenceContentPart contentPart = new()
+        {
+            Kind = InferencePartKind.Content,
+            Entry = new ContentEntry { ContentInfo = new ContentInfo { ContentRef = replacement.ContentRef, MediaType = MediaType.Text }, Text = text }
+        };
+        long estimated = ContextEstimates.EstimatePartCost(contentPart);
         LlmContextItem item = new()
         {
             Type = LlmContextItemTypes.SupersededContext,
             Seq = tailSeq,
-            Content =
-            [
-                new InferenceContentPart
-                {
-                    Kind = InferencePartKind.Content,
-                    Entry = new ContentEntry { ContentInfo = new ContentInfo { ContentRef = replacement.ContentRef, MediaType = MediaType.Text }, Text = text }
-                }
-            ],
-            Properties = new Dictionary<string, object?> { ["seq_range"] = replacement.Targets }
+            Content = [contentPart],
+            Properties = new Dictionary<string, object?> { ["seq_range"] = replacement.Targets },
+            TokenCost = ClampCost(estimated)
         };
-        long estimated = ContextEstimates.EstimateItemCost(item);
-        _workingSet[tailSeq] = new WorkingItem(item with { TokenCost = ClampCost(estimated) }, runId);
+        _workingSet[tailSeq] = new WorkingItem(item, runId);
         _measurement.AddItem(tailSeq, estimated);
     }
 

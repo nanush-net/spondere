@@ -32,9 +32,8 @@ namespace Spondere.Nodes.Tools;
 ///
 /// A call whose gate outcome is not success applies no edits: its payload carries the failure reason, not tool
 /// output, so it is reported as one error and contributes no content references.
-/// One directive is built from all supersede_context calls in the inference result. The clean list stays empty;
-/// the assembler builds it from the inference result. The node does not need the run-control capability: the
-/// compaction flow does not stop runs.
+/// One directive is built from all supersede_context calls in the inference result. The clean list stays empty.
+/// The node does not need the run-control capability: the compaction flow does not stop runs.
 /// </remarks>
 public sealed class SupersedeToolNode : INode
 {
@@ -140,7 +139,7 @@ public sealed class SupersedeToolNode : INode
     /// is reported as one error.
     /// </remarks>
     /// <param name="dispatched">The dispatched calls, their content references, and why the call produced none, in dispatch order.</param>
-    /// <returns>The assembled directive. The clean list stays empty; the assembler fills it.</returns>
+    /// <returns>The assembled directive. The clean list stays empty.</returns>
     private static SupersedeTargetingDirective BuildDirective(List<(ToolCall Call, List<string> ContentRefs, string? FailureReason)> dispatched)
     {
         List<SupersedeReplacement> replacements = [];

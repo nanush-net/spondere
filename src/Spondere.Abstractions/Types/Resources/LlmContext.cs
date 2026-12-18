@@ -15,16 +15,16 @@ public sealed record LlmContext : IGraphType
     public required IReadOnlyList<LlmContextRun> Runs { get; init; }
 
     /// <summary>The window's measured token size.</summary>
-    /// <value>Null until the extractor measures the window. Includes the request overhead carried by the provider report the size anchors to.</value>
-    public int? TokenCount { get; init; }
+    /// <value>Set by the extractor on every build; transforms update it by arithmetic. Includes the request overhead carried by the provider report the size anchors to.</value>
+    public required int TokenCount { get; init; }
 
     /// <summary>The portion of <see cref="TokenCount"/> attributable to items no measured report has settled.</summary>
     /// <value>Null until the extractor measures the window. Null again after a transform node changes the window.</value>
     public int? EstimatedTokenCount { get; init; }
 
     /// <summary>The window's image part count.</summary>
-    /// <value>Null until the extractor measures the window.</value>
-    public int? ImageCount { get; init; }
+    /// <value>Set by the extractor on every build; transforms update it by arithmetic.</value>
+    public required int ImageCount { get; init; }
 
     /// <summary>The type metadata for the context window.</summary>
     public static GraphTypeDefinition GraphTypeDefinition =>
@@ -80,6 +80,6 @@ public sealed record LlmContextItem
     public IReadOnlyDictionary<string, object?>? Properties { get; init; }
 
     /// <summary>The item's measured token cost.</summary>
-    /// <value>Null until the extractor measures the item. Subtracted from the window's token count when a transform drops the item or an image part.</value>
-    public int? TokenCost { get; init; }
+    /// <value>Set by the extractor on every build; the walk settles it against the provider reports. Subtracted from the window's token count when a transform drops the item or an image part.</value>
+    public required int TokenCost { get; init; }
 }

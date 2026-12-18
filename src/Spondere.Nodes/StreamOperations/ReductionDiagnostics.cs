@@ -16,6 +16,9 @@ internal static class ReductionDiagnostics
     /// <summary>The reduction method tag for the image-removal node.</summary>
     public const string MethodRemoveImages = "remove_images";
 
+    /// <summary>The reduction method tag for the compaction node.</summary>
+    public const string MethodCompact = "compact_context";
+
     /// <summary>Emits the ContextReduced event for one node pass.</summary>
     /// <param name="context">The node's execution context. The source of the emitter.</param>
     /// <param name="method">The reduction method tag. One of the <c>Method*</c> constants.</param>

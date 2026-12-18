@@ -45,6 +45,15 @@ internal static class ContextEstimates
         return total;
     }
 
+    /// <summary>Computes the share of a window's measured size attributable to estimates.</summary>
+    /// <remarks>Null when the window carries no estimated share.</remarks>
+    /// <param name="window">The window the share is computed for.</param>
+    /// <returns>The share in [0, 1], or null when unknown.</returns>
+    public static double? EstimatedShare(LlmContext window)
+        => window is { TokenCount: > 0, EstimatedTokenCount: int estimated }
+            ? (double)estimated / window.TokenCount
+            : null;
+
     /// <summary>Counts the image parts in one item.</summary>
     /// <remarks>Binary tool results whose media type is an image count as images.</remarks>
     /// <param name="item">The item to count.</param>

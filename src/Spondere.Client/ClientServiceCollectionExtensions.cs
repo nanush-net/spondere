@@ -480,7 +480,7 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new PreRunAbortedTriggerNode());
             nodeRegistry.Register(new LlmNode());
             nodeRegistry.Register(new ContextWindowBuilderNode());
-            nodeRegistry.Register(new SupersedeTargetingNode());
+            nodeRegistry.Register(new CompactionNode());
             nodeRegistry.Register(new ContextManagementConfigNode());
             nodeRegistry.Register(new ContextThresholdsNode());
             nodeRegistry.Register(new RemoveImagesNode());
@@ -488,9 +488,7 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new ContextOrNode());
             nodeRegistry.Register(new StringOrNode());
             nodeRegistry.Register(new ContextGateNode());
-            nodeRegistry.Register(new DirectiveAssembler());
-            nodeRegistry.Register(new SupersedeEmitNode());
-            nodeRegistry.Register(new SummaryPromptNode());
+            nodeRegistry.Register(new SupersedeNode());
             nodeRegistry.Register(new RequestBuilderNode());
             nodeRegistry.Register(new LoopEntry());
             nodeRegistry.Register(new LoopExit());

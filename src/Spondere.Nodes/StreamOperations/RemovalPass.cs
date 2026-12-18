@@ -42,7 +42,7 @@ internal static class RemovalPass
     internal static Outcome RunTokenTrim(LlmContext window, int tokenTarget, bool enabled)
     {
         long? measured = window.TokenCount;
-        long effective = window.TokenCount ?? ContextEstimates.EstimateContextCost(window);
+        long effective = window.TokenCount;
         if (!enabled || effective <= tokenTarget)
             return Unchanged(window, measured);
 
@@ -52,7 +52,7 @@ internal static class RemovalPass
         WindowTrim.ItemIndexes indexes = WindowTrim.ItemIndexes.Build(flat);
         WindowTrim.FloorTracker floor = new();
 
-        WindowTrim.TokenTrimResult trim = WindowTrim.DropItemsToTokenTarget(flat, costs, tokenTarget, anchor, indexes, floor);
+        WindowTrim.TokenTrimResult trim = WindowTrim.DropItemsToTokenTarget(flat, costs, window.TokenCount, tokenTarget, anchor, indexes, floor);
 
         int imagesRemoved = 0;
         foreach (int index in trim.Dropped)
@@ -69,7 +69,7 @@ internal static class RemovalPass
     internal static Outcome RunImageTrim(LlmContext window, int imageCountTarget, bool enabled)
     {
         long? measured = window.TokenCount;
-        int images = window.ImageCount ?? CountImages(window.Runs);
+        int images = window.ImageCount;
         if (!enabled || images <= imageCountTarget)
             return Unchanged(window, measured);
 
@@ -98,7 +98,7 @@ internal static class RemovalPass
     };
 
     private static Outcome Unchanged(LlmContext window, long? measured)
-        => new(window, false, 0, 0, 0, false, [], [], measured, ShareOf(window));
+        => new(window, false, 0, 0, 0, false, [], [], measured, ContextEstimates.EstimatedShare(window));
 
     private static Outcome Complete(
         LlmContext window,
@@ -124,20 +124,7 @@ internal static class RemovalPass
         List<LlmContextRun> runs = WindowTrim.BuildRunsFromSurvivors(window.Runs, flat, dropped, rewritten);
         LlmContext trimmed = WindowTrim.ApplyTrimToWindow(window, runs, tokensRemoved, imagesRemoved);
 
-        return new Outcome(trimmed, true, tokensRemoved, imagesRemoved, dropped.Count, floorVetoed, droppedSeqs, partRemovals, measured, ShareOf(window));
+        return new Outcome(trimmed, true, tokensRemoved, imagesRemoved, dropped.Count, floorVetoed, droppedSeqs, partRemovals, measured, ContextEstimates.EstimatedShare(window));
     }
 
-    private static double? ShareOf(LlmContext window)
-        => window is { TokenCount: > 0, EstimatedTokenCount: int estimated }
-            ? (double)estimated / window.TokenCount.Value
-            : null;
-
-    private static int CountImages(IReadOnlyList<LlmContextRun> runs)
-    {
-        int count = 0;
-        foreach (LlmContextRun run in runs)
-            foreach (LlmContextItem item in run.Items)
-                count += ContextEstimates.CountImages(item);
-        return count;
-    }
 }

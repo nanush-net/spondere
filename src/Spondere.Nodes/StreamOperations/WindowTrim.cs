@@ -42,19 +42,23 @@ internal static class WindowTrim
     }
 
     /// <summary>Reads the cost the walk attributed to an item.</summary>
-    /// <remarks>Falls back to the chars-per-four estimate when the item carries no settled cost. Never negative.</remarks>
     /// <param name="item">The item to cost.</param>
     /// <returns>The item's token cost.</returns>
-    internal static long ReadItemTokenCost(LlmContextItem item) =>
-        item.TokenCost ?? Math.Max(0, ContextEstimates.EstimateItemCost(item));
+    internal static long ReadItemTokenCost(LlmContextItem item) => item.TokenCost;
 
     /// <summary>Drops items from the front until the window is at or below the target.</summary>
     /// <remarks>
     /// Oldest first. A cut between a tool call and its result snaps forward to take the partner.
     /// The cut never crosses the anchor. The floor vetoes dropping below <see cref="MinimumRecentItems"/> surviving items.
+    /// Dropping stops when the remaining item cost is at or below <paramref name="tokenTarget"/> minus the window's
+    /// overhead, where the overhead is the window's measured size minus the item costs, clamped at zero. The
+    /// overhead rides on the measured size but no item drop removes it, so stopping at the raw target would leave
+    /// the window over target. Before the first provider report the window size is the item-cost sum, the overhead
+    /// is zero, and the stop coincides with the raw target.
     /// </remarks>
     /// <param name="flat">The flattened window.</param>
     /// <param name="costs">The cost of each flattened item, aligned by index.</param>
+    /// <param name="windowSize">The window's measured token count, used to derive the overhead; the stop rule targets the window, not the item mass.</param>
     /// <param name="tokenTarget">The token size to reduce to.</param>
     /// <param name="anchor">The anchor index, or null when the window holds no user input.</param>
     /// <param name="indexes">The seq and pair indexes over the flattened window.</param>
@@ -63,6 +67,7 @@ internal static class WindowTrim
     internal static TokenTrimResult DropItemsToTokenTarget(
         IReadOnlyList<FlatItem> flat,
         IReadOnlyList<long> costs,
+        long windowSize,
         long tokenTarget,
         int? anchor,
         ItemIndexes indexes,
@@ -71,15 +76,19 @@ internal static class WindowTrim
         Dictionary<int, int> indexBySeq = indexes.BySeq;
         Dictionary<int, int> pairIndex = indexes.Pairs;
 
-        long remaining = 0;
+        long itemSum = 0;
         foreach (long cost in costs)
-            remaining += cost;
+            itemSum += cost;
+
+        long overhead = Math.Max(0L, windowSize - itemSum);
+        long stopAt = tokenTarget - overhead;
+        long remaining = itemSum;
 
         int remainingItems = flat.Count;
         HashSet<int> dropped = [];
         long tokensRemoved = 0;
 
-        for (int i = 0; i < flat.Count && remaining > tokenTarget; i++)
+        for (int i = 0; i < flat.Count && remaining > stopAt; i++)
         {
             if (dropped.Contains(i))
                 continue;
@@ -301,7 +310,7 @@ internal static class WindowTrim
     /// <summary>Subtracts the trim's removals from the window's carried sizes.</summary>
     /// <remarks>
     /// Dropped item costs and stripped part shares come off the token count. Removed images come off the image
-    /// count. The result never goes below zero. A null size stays null. The estimate share is not preserved under
+    /// count. The result never goes below zero. The estimate share is not preserved under
     /// a transform and is set to null.
     /// </remarks>
     /// <param name="window">The window the trim ran against.</param>
@@ -313,8 +322,8 @@ internal static class WindowTrim
         => window with
         {
             Runs = runs,
-            TokenCount = window.TokenCount is int tokens ? (int)Math.Max(0, tokens - tokensRemoved) : null,
-            ImageCount = window.ImageCount is int images ? Math.Max(0, images - imagesRemoved) : null,
+            TokenCount = (int)Math.Max(0L, window.TokenCount - tokensRemoved),
+            ImageCount = Math.Max(0, window.ImageCount - imagesRemoved),
             EstimatedTokenCount = null,
         };
 

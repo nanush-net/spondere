@@ -5,9 +5,8 @@ namespace Spondere.Abstractions.Types.Resources;
 
 /// <summary>The targeting directive for a supersede operation.</summary>
 /// <remarks>
-/// Flows between the targeting node, the directive assembler, and the emit node. The targets are seqs as they
-/// appear on the tape; the emit node resolves them to events when it writes the <c>Spondere.ContentSuperseded</c>
-/// event. A replacement entry whose content reference is null asks the assembler to fill it from the inference result.
+/// Flows between the strategy nodes and the supersede node. Targets are seqs as they appear on the tape.
+/// A replacement entry must carry a content reference at the supersede node; a null reference fails validation.
 /// </remarks>
 public sealed record SupersedeTargetingDirective : IGraphType
 {

@@ -35,7 +35,7 @@ public sealed class LlmNode : INode
     /// <remarks>When wired, every event of the pass carries the tags on its data payload. When unwired, no event carries a tags field.</remarks>
     public static readonly InputPort<StringValue> Tags = new("tags",
         required: false,
-        tooltip: "Comma-separated tags stamped on every event of this inference pass. Values are trimmed and empty entries are dropped");
+        tooltip: "Comma-separated tags stamped on every event of this inference pass. empty entries are dropped");
 
     /// <summary>The node author's default values for free-form inputs.</summary>
     /// <value>Always null. The node takes no free-form inputs.</value>
