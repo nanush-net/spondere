@@ -21,7 +21,7 @@ public sealed partial class EntityService // Archetype
         _archetypes.ReadAsync(id, cancellationToken).AsTask();
 
     /// <summary>Creates an archetype.</summary>
-    /// <remarks>The client mints the id, and the validation hash is the graph's hash.</remarks>
+    /// <remarks>The client mints the id. The validation hash defaults to the graph's own hash and can be set when the caller knows better, for example an imported archetype that failed validation.</remarks>
     /// <param name="name">The archetype's name, or null.</param>
     /// <param name="graph">The graph topology.</param>
     /// <param name="layout">The config page layout.</param>
@@ -29,6 +29,8 @@ public sealed partial class EntityService // Archetype
     /// <param name="projections">Projection ids the archetype uses, or null when it declares none.</param>
     /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
     /// <param name="entryNodeId">The entry node's trigger node id, or null when the archetype declares none.</param>
+    /// <param name="notes">The author-placed notes to carry onto the new archetype, or null for none.</param>
+    /// <param name="validationHash">The validation hash to stamp, or null to use the graph's own hash.</param>
     /// <returns>The created archetype. Never null.</returns>
     public async Task<Archetype> CreateArchetypeAsync(
         string? name,
@@ -37,17 +39,20 @@ public sealed partial class EntityService // Archetype
         CancellationToken cancellationToken,
         IReadOnlyList<string>? projections = null,
         ControlTriggerBindings? controlTriggerBindings = null,
-        string? entryNodeId = null)
+        string? entryNodeId = null,
+        IReadOnlyList<ArchetypeNote>? notes = null,
+        string? validationHash = null)
     {
         Archetype archetype = new(
             EntityIds.NewId(),
             name,
             graph,
             layout,
-            validationHash: graph.GraphHash,
+            validationHash: validationHash ?? graph.GraphHash,
             projections: projections,
             controlTriggerBindings: controlTriggerBindings,
-            entryNodeId: entryNodeId);
+            entryNodeId: entryNodeId,
+            notes: notes);
 
         archetype = await _archetypes.CreateAsync(archetype, cancellationToken).AsTask();
         OnEntityCreated?.Invoke(archetype);

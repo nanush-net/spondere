@@ -62,7 +62,7 @@ public sealed class EditorHub : Hub
             return Task.FromResult(new ValidationResultDto(true, result.Graph.GraphHash, [], result.Graph.BackEdgeKeys));
 
         IReadOnlyList<ValidationIssueDto> issues = result.Report!.Issues
-            .Select(ToValidationIssueDto)
+            .Select(ValidationIssueDto.From)
             .ToList();
         return Task.FromResult(new ValidationResultDto(false, string.Empty, issues, []));
     }
@@ -83,12 +83,9 @@ public sealed class EditorHub : Hub
             _projectionDefinitionRegistry.GetControlsByProjectionId(),
             archetype.EntryNodeId);
 
-        IReadOnlyList<ValidationIssueDto> dtos = issues.Select(ToValidationIssueDto).ToList();
+        IReadOnlyList<ValidationIssueDto> dtos = issues.Select(ValidationIssueDto.From).ToList();
         return Task.FromResult(dtos);
     }
-
-    private static ValidationIssueDto ToValidationIssueDto(ValidationIssue issue) =>
-        new(issue.Check, issue.Key, issue.Problem, issue.Resolution);
 
     /// <summary>Saves a crash draft for an archetype.</summary>
     public Task SaveCrashDraft(DraftPayloadDto draft)

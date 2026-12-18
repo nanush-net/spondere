@@ -108,13 +108,23 @@ export function Modal({
         e.preventDefault();
         onClose();
       }}
+      // The dialog renders inline, not in a portal, so without this its clicks
+      // bubble into whatever clickable element hosts it (an archetype row opens
+      // its editor). Modal clicks never activate what is behind.
+      onClick={(e) => e.stopPropagation()}
       // Escape on a contained dialog raises no cancel event, so the modal
       // answers the key itself. The other keys are the surface's business.
       onKeyDown={(e) => {
-        if (!contained || e.key !== "Escape") return;
-        e.preventDefault();
+        if (contained) {
+          if (e.key !== "Escape") return;
+          e.preventDefault();
+          e.stopPropagation();
+          onClose();
+          return;
+        }
+        // A non-contained modal owns the keyboard while it is open: keys must
+        // not reach ancestors with their own keyboard activation.
         e.stopPropagation();
-        onClose();
       }}
     >
       <h2 id={titleId} className={cx("modal-title", titleClassName)}>

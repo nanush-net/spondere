@@ -14,8 +14,8 @@ import { useDeleteArchetype } from '../../queries/useDeleteArchetype';
 import { validateEditor } from '../../queries/useValidateGraph';
 import { useEditorStore } from '../../store/editorStore';
 import { useInstances } from '../../queries/useInstances';
-import { exportArchetypeDocument } from '../../lib/exportImport';
-import { importArchetypeFile } from '../../lib/importArchetype';
+import { useExportArchetype } from '../../queries/useExportArchetype';
+import { useImportArchetype } from '../../queries/useImportArchetype';
 import type { Archetype, Instance } from '../../types/entities';
 
 interface CatalogArchetypesProps {
@@ -46,12 +46,15 @@ export function CatalogArchetypes({
   const { data: archetypes, isLoading } = useArchetypes();
   const { data: instances } = useInstances();
   const createArchetype = useCreateArchetype();
-  const saveArchetype = useSaveArchetype();
-  const { editor } = useHubs();
   const fileInputRef = useRef<HTMLInputElement>(null);
   // A refused import creates nothing, so there is no entity to report on - the
   // failure is reported in a notice instead.
-  const [importFailed, setImportFailed] = useState(false);
+  const {
+    importFile,
+    notice: importNotice,
+    dismissNotice,
+    openFromNotice,
+  } = useImportArchetype(onOpenArchetypeEditor);
 
   // Create the entity first (the client process mints the ID), then
   // open its editor with the real ID. No browser-minted IDs.
@@ -60,22 +63,10 @@ export function CatalogArchetypes({
     onOpenArchetypeEditor(archetype.id, archetype.name ?? 'New Archetype');
   };
 
-  // Import lands the same way the editor header's import does: create, seed the
-  // editor, validate, and open. Shared path, so the two never drift.
-  const handleImportFile = async (file: File) => {
-    const imported = await importArchetypeFile(
-      file,
-      editor,
-      (name) => createArchetype.mutateAsync(name),
-      (archetypeId) => saveArchetype.mutate(archetypeId),
-    );
-
-    if (!imported) {
-      setImportFailed(true);
-      return;
-    }
-
-    onOpenArchetypeEditor(imported.archetypeId, imported.name);
+  // Import lands the same way the editor header's import does: the client
+  // process parses, validates and creates, then the editor opens on the result.
+  const handleImportFile = (file: File) => {
+    void importFile(file);
   };
 
   const instancesByArchetypeRef = new Map<string, Instance[]>();
@@ -123,7 +114,7 @@ export function CatalogArchetypes({
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = '';
-              if (file) void handleImportFile(file);
+              if (file) handleImportFile(file);
             }}
           />
         </header>
@@ -163,11 +154,18 @@ export function CatalogArchetypes({
       </section>
 
       <Modal
-        open={importFailed}
-        onClose={() => setImportFailed(false)}
-        title="Import failed"
-        message="Could not import: the file is not a valid archetype."
-        buttons={[{ label: "Close", onClick: () => setImportFailed(false) }]}
+        open={importNotice !== null}
+        onClose={dismissNotice}
+        title={importNotice?.kind === "issues" ? "Imported with issues" : "Import failed"}
+        message={importNotice?.message ?? ""}
+        buttons={
+          importNotice?.kind === "issues"
+            ? [
+                { label: "Close", onClick: dismissNotice },
+                { label: "Open in editor", tone: "primary", onClick: openFromNotice },
+              ]
+            : [{ label: "Close", onClick: dismissNotice }]
+        }
       />
     </div>
   );
@@ -201,6 +199,7 @@ function CatalogArchetypeRow({
   const deleteArchetype = useDeleteArchetype();
   const createArchetype = useCreateArchetype();
   const saveArchetype = useSaveArchetype();
+  const exportArchetype = useExportArchetype();
   const { editor } = useHubs();
   // The confirmation is open, and the outcome of a refused delete. A refusal is
   // not a dialog failure: the archetype is still there and the user has to act
@@ -252,20 +251,9 @@ function CatalogArchetypeRow({
     closeConfirm();
   };
 
-  // Export the stored document as-is: the catalog holds the persisted archetype,
-  // projections and bindings included, so no hub call is needed to write it out.
+  // Export the stored archetype, straight from the client process.
   const handleExport = () => {
-    exportArchetypeDocument(archetype.id, {
-      name: displayName,
-      nodes: archetype.graph?.nodes ?? [],
-      edges: archetype.graph?.edges ?? [],
-      variables: archetype.graph?.variables ?? [],
-      layout: archetype.layout,
-      projections: archetype.projections ?? [],
-      controlTriggerBindings: archetype.controlTriggerBindings?.bindings ?? [],
-      entryNodeId: archetype.entryNodeId ?? null,
-      notes: archetype.notes ?? [],
-    });
+    exportArchetype.mutate(archetype.id);
   };
 
   // Controls own their own gesture; the row opens the editor.
@@ -371,7 +359,7 @@ function CatalogArchetypeRow({
             </p>
             <ul className="archetype-delete-refusal-list">
               {refusal.map((instanceId) => (
-                <li key={instanceId}>{instanceId}</li>
+                <li key={instanceId}>{instances.find((instance) => instance.id === instanceId)?.name ?? instanceId}</li>
               ))}
             </ul>
           </div>

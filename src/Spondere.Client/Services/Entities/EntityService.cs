@@ -44,6 +44,30 @@ public sealed partial class EntityService
     /// <summary>Raised after an instance is deleted.</summary>
     public event Action<string>? OnInstanceDeleted;
 
+    /// <summary>Reads JSON in the storage format.</summary>
+    internal static class StorageJson
+    {
+        /// <summary>Deserializes JSON text in the storage format.</summary>
+        /// <param name="json">The JSON text.</param>
+        /// <param name="subject">The phrase naming the input in error messages, such as "The body".</param>
+        /// <returns>The value, or the message for text that is not one.</returns>
+        internal static (T? Value, string? Error) TryRead<T>(string json, string subject)
+        {
+            try
+            {
+                T? value = System.Text.Json.JsonSerializer.Deserialize<T>(
+                    json, Spondere.Abstractions.Infrastructure.SpondereJson.Options);
+                return value is null
+                    ? (default, $"{subject} is empty or not a valid {typeof(T).Name.ToLowerInvariant()} object.")
+                    : (value, null);
+            }
+            catch (System.Text.Json.JsonException ex)
+            {
+                return (default, $"{subject} is not a valid {typeof(T).Name.ToLowerInvariant()}: {ex.Message}");
+            }
+        }
+    }
+
     internal EntityService(
         IEntityStore<Archetype> archetypes,
         IEntityStore<Instance> instances,

@@ -4,7 +4,15 @@ An archetype file is JSON in Spondere's storage format: snake-case field
 names throughout. This page covers every field, what it means, and which
 fields a hand-written file may leave empty.
 
-The validation API accepts exactly this format. Fields validation does not
+An archetype file in this format is what the app's Import accepts, and what
+Export produces. Import never accepts any other arrangement of fields. A file
+that parses as this format is imported even when validation finds issues; the
+issues are shown after import and can be fixed in the editor. A file that
+does not parse as this format is rejected and nothing is created. Note that
+Export writes the stored archetype: unsaved changes in the editor are not in
+the file.
+
+The validation API accepts exactly this format too. Fields validation does not
 read may be filled with neutral values or omitted as described below.
 
 ## The whole file

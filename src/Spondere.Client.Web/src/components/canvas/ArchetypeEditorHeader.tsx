@@ -2,14 +2,12 @@ import { useRef, useState } from "react";
 import { PanelLeft, PanelLeftClose, PanelRight, PanelRightClose, Check, Save, Download, Upload } from "lucide-react";
 import { IconButton } from "../ui/IconButton";
 import { EditableName } from "../ui/EditableName";
-import { useHubs } from "../../connection/HubContext";
 import { useEditorStore } from "../../store/editorStore";
 import { useSaveArchetype } from "../../queries/useSaveArchetype";
 import { useValidateGraph } from "../../queries/useValidateGraph";
-import { useCreateArchetype } from "../../queries/useCreateArchetype";
+import { useExportArchetype } from "../../queries/useExportArchetype";
+import { useImportArchetype } from "../../queries/useImportArchetype";
 import { editorHistory } from "../../lib/editorHistory";
-import { exportArchetypeDocument } from "../../lib/exportImport";
-import { importArchetypeFile } from "../../lib/importArchetype";
 import { ValidationBadge } from "./ValidationBadge";
 import { Modal } from "../ui/Modal";
 
@@ -39,12 +37,17 @@ export function ArchetypeEditorHeader({
   const editorDoc = useEditorStore((s) => s.editors[editorKey]);
   const saveArchetype = useSaveArchetype();
   const validateGraph = useValidateGraph(editorKey);
-  const createArchetype = useCreateArchetype();
-  const { editor } = useHubs();
+  const exportArchetype = useExportArchetype();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  // A refused import creates nothing and opens no editor, so the failure is
-  // reported in a notice rather than against an entity.
-  const [importFailed, setImportFailed] = useState(false);
+  // Export reads the stored archetype, so the open editor's unsaved changes
+  // would be missing from the file unless the user saves first.
+  const [exportPrompt, setExportPrompt] = useState(false);
+  const {
+    importFile,
+    notice: importNotice,
+    dismissNotice,
+    openFromNotice,
+  } = useImportArchetype(onImported);
 
   const name = editorDoc?.name ?? "";
   const nodeCount = editorDoc?.nodes.length ?? 0;
@@ -55,27 +58,31 @@ export function ArchetypeEditorHeader({
 
   const handleExport = () => {
     if (!editorDoc) return;
-    exportArchetypeDocument(editorKey, editorDoc);
-  };
-
-  // Import: parse the file, create a new archetype (server-minted id), seed its
-  // editor with the imported graph, then validate to surface issues. A parse
-  // failure (corrupted JSON) opens nothing. Shared with the catalog's import
-  // action so both land the same way.
-  const handleImportFile = async (file: File) => {
-    const imported = await importArchetypeFile(
-      file,
-      editor,
-      (name) => createArchetype.mutateAsync(name),
-      (archetypeId) => saveArchetype.mutate(archetypeId),
-    );
-
-    if (!imported) {
-      setImportFailed(true);
+    if (editorDoc.isDirty) {
+      setExportPrompt(true);
       return;
     }
+    exportArchetype.mutate(editorKey);
+  };
 
-    onImported(imported.archetypeId, imported.name);
+  const saveAndExport = async () => {
+    try {
+      await saveArchetype.mutateAsync(editorKey);
+    } catch {
+      // The save failed, so the store is not what the user would expect in the
+      // file. Keep the prompt open so the export does not silently carry a
+      // stale snapshot; the save error surfaces through the save path.
+      return;
+    }
+    setExportPrompt(false);
+    exportArchetype.mutate(editorKey);
+  };
+
+  // Import: the client process parses, validates and creates. A rejected file
+  // creates nothing and the failure is reported in a notice. Shared with the
+  // catalog's import action so both land the same way.
+  const handleImportFile = (file: File) => {
+    void importFile(file);
   };
 
   return (
@@ -117,7 +124,7 @@ export function ArchetypeEditorHeader({
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = "";
-            if (file) void handleImportFile(file);
+            if (file) handleImportFile(file);
           }}
         />
       </div>
@@ -127,11 +134,35 @@ export function ArchetypeEditorHeader({
       <IconButton icon={inspectorVisible ? PanelRightClose : PanelRight} tooltip="Toggle inspector" framed active={inspectorVisible} className="archetype-editor-header__inspector-toggle" onClick={onToggleInspector} />
 
       <Modal
-        open={importFailed}
-        onClose={() => setImportFailed(false)}
-        title="Import failed"
-        message="Could not import: the file is not a valid archetype."
-        buttons={[{ label: "Close", onClick: () => setImportFailed(false) }]}
+        open={exportPrompt}
+        onClose={() => setExportPrompt(false)}
+        title="Unsaved changes"
+        message="This archetype has unsaved changes. The export carries the stored version, so those changes would be missing from the file."
+        buttons={[
+          { label: "Cancel", onClick: () => setExportPrompt(false) },
+          {
+            label: "Export stored version",
+            onClick: () => {
+              setExportPrompt(false);
+              exportArchetype.mutate(editorKey);
+            },
+          },
+          { label: "Save and export", tone: "primary", onClick: () => void saveAndExport() },
+        ]}
+      />
+      <Modal
+        open={importNotice !== null}
+        onClose={dismissNotice}
+        title={importNotice?.kind === "issues" ? "Imported with issues" : "Import failed"}
+        message={importNotice?.message ?? ""}
+        buttons={
+          importNotice?.kind === "issues"
+            ? [
+                { label: "Close", onClick: dismissNotice },
+                { label: "Open in editor", tone: "primary", onClick: openFromNotice },
+              ]
+            : [{ label: "Close", onClick: dismissNotice }]
+        }
       />
     </div>
   );

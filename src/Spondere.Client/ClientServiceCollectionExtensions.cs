@@ -141,6 +141,12 @@ internal static class ClientServiceCollectionExtensions
                 () => sp.GetRequiredService<AuthService>().GetUserId(),
                 sp.GetRequiredService<NodeProvidedToolPolicy>());
         });
+
+        services.AddSingleton(sp => new ArchetypeImportService(
+            sp.GetRequiredService<EntityService>(),
+            sp.GetRequiredService<NodeRegistry>(),
+            sp.GetRequiredService<GraphTypeRegistry>(),
+            sp.GetRequiredService<ProjectionDefinitionRegistry>()));
     }
 
     /// <summary>Registers the pool stores and the pool facade.</summary>

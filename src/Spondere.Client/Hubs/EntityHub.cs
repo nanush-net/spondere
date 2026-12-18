@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Client.Services;
 using Spondere.Client.Services.Editor;
 using Spondere.Client.Services.Config;
@@ -19,6 +21,7 @@ public sealed class EntityHub : Hub
     private readonly RunService _runService;
     private readonly CrashDraftService _crashDraftService;
     private readonly ConfigService _configService;
+    private readonly ArchetypeImportService _archetypeImportService;
     private readonly ILogger<EntityHub> _logger;
 
     public EntityHub(
@@ -26,12 +29,14 @@ public sealed class EntityHub : Hub
         RunService runService,
         CrashDraftService crashDraftService,
         ConfigService configService,
+        ArchetypeImportService archetypeImportService,
         ILogger<EntityHub> logger)
     {
         _entityService = entityService;
         _runService = runService;
         _crashDraftService = crashDraftService;
         _configService = configService;
+        _archetypeImportService = archetypeImportService;
         _logger = logger;
     }
 
@@ -61,6 +66,25 @@ public sealed class EntityHub : Hub
     /// <summary>Gets an archetype.</summary>
     public Task<Archetype?> GetArchetype(string id)
         => _entityService.GetArchetypeAsync(id, Context.ConnectionAborted);
+
+    /// <summary>Exports an archetype in the storage format.</summary>
+    public async Task<ExportArchetypeResult?> ExportArchetype(string archetypeId)
+    {
+        Archetype? archetype = await _entityService.GetArchetypeAsync(archetypeId, Context.ConnectionAborted);
+        if (archetype is null)
+            return null;
+
+        string name = archetype.Name ?? "archetype";
+        string json = JsonSerializer.Serialize(archetype, SpondereJson.Options);
+        return new ExportArchetypeResult(name, json);
+    }
+
+    /// <summary>Imports an archetype from a storage-format JSON document.</summary>
+    public async Task<ImportArchetypeResult> ImportArchetype(string json)
+    {
+        ArchetypeImportResult result = await _archetypeImportService.ImportAsync(json, Context.ConnectionAborted);
+        return ImportArchetypeResult.From(result);
+    }
 
     /// <summary>Creates an archetype with an empty graph.</summary>
     public Task<Archetype> CreateArchetype(string name)

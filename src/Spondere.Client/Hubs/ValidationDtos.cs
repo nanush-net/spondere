@@ -13,7 +13,12 @@ public sealed record ValidationIssueDto(
     string Check,
     string? Key,
     string Problem,
-    string Resolution);
+    string Resolution)
+{
+    /// <summary>Maps a validation issue onto its wire type.</summary>
+    internal static ValidationIssueDto From(Spondere.Client.Engine.Validation.ValidationIssue issue) =>
+        new(issue.Check, issue.Key, issue.Problem, issue.Resolution);
+}
 
 /// <summary>The outcome of validating a graph on the wire.</summary>
 /// <param name="Passed">Whether the graph passed.</param>

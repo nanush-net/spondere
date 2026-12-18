@@ -436,7 +436,7 @@ internal static class ValidationEndpoints
             json = await reader.ReadToEndAsync(cancellationToken);
         }
 
-        return FromJson<T>(json, "The body");
+        return EntityService.StorageJson.TryRead<T>(json, "The body");
     }
 
     /// <summary>Deserializes a JSON element in the storage format.</summary>
@@ -446,28 +446,9 @@ internal static class ValidationEndpoints
     private static (T? Value, string? Error) TryRead<T>(JsonElement element, string subject)
         where T : class
     {
-        return FromJson<T>(element.GetRawText(), subject);
+        return EntityService.StorageJson.TryRead<T>(element.GetRawText(), subject);
     }
 
-    /// <summary>Deserializes JSON text in the storage format.</summary>
-    /// <param name="json">The JSON text.</param>
-    /// <param name="subject">The phrase naming the input in error messages, such as "The body".</param>
-    /// <returns>The value, or the message for text that is not one.</returns>
-    private static (T? Value, string? Error) FromJson<T>(string json, string subject)
-        where T : class
-    {
-        try
-        {
-            T? value = JsonSerializer.Deserialize<T>(json, SpondereJson.Options);
-            return value is null
-                ? (null, $"{subject} is empty or not a valid {typeof(T).Name.ToLowerInvariant()} object.")
-                : (value, null);
-        }
-        catch (JsonException ex)
-        {
-            return (null, $"{subject} is not a valid {typeof(T).Name.ToLowerInvariant()}: {ex.Message}");
-        }
-    }
 }
 
 /// <summary>The validation API's error body: one message, nothing more.</summary>

@@ -2,6 +2,7 @@
 // project the work belongs to. Matching C# DTOs, as the client process sends them.
 
 import type { ArchetypeGraph } from "./graph";
+import type { ValidationIssueDto } from "./editor";
 
 // A per-user roster entry referencing an instance. Carries no display name -
 // the instance's own Name is the single shared label.
@@ -161,6 +162,30 @@ export interface RosterDto {
   promoted: Promoted[];
   streams: EventStream[];
   // instances removed - the catalog has its own fetch (ListInstances).
+}
+
+// --- Archetype file transfer (EntityHub.ExportArchetype / ImportArchetype) ---
+// The file's format is storage JSON throughout. The browser never parses it;
+// it downloads what the client produces and sends what it reads.
+
+export interface ExportArchetypeResult {
+  // The archetype's name. The download's file name derives from it.
+  name: string;
+  json: string;
+}
+
+// The names arrive verbatim from the C# enum.
+export type ImportArchetypeStatus = "Imported" | "ImportedWithIssues" | "Rejected";
+
+export interface ImportArchetypeResult {
+  status: ImportArchetypeStatus;
+  // Set on Imported and ImportedWithIssues.
+  archetypeId: string | null;
+  name: string | null;
+  // Set on Rejected.
+  reason: string | null;
+  // Set on ImportedWithIssues: what to fix in the editor.
+  issues: ValidationIssueDto[];
 }
 
 // --- Archetype deletion (EntityHub.DeleteArchetype) ---
