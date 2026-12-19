@@ -1,3 +1,4 @@
+using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
@@ -12,6 +13,8 @@ namespace Spondere.Nodes.StreamOperations;
 /// enforce their targets continuously and do not need it.
 /// Both outputs deliver on every fire; the values say whether each threshold is crossed. Wire a bool output
 /// into a gate or an OR node to route on a crossing.
+/// <see cref="SemanticEventTypes.ContextThresholdsEvaluated"/> is emitted on every fire with the measured value,
+/// the threshold, and the outcome for both features.
 /// </remarks>
 public sealed class ContextThresholdsNode : INode
 {
@@ -40,19 +43,21 @@ public sealed class ContextThresholdsNode : INode
     public NodeDefaults? Defaults => null;
 
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares three input ports and two output ports. Never null.</value>
+    /// <value>Declares three input ports, two output ports, and the threshold-evaluation event on its surface. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Context Management",
         Description: "Checks whether the context window has grown past the configured thresholds. Delivers true on the matching output for each threshold crossed, false otherwise. Wire an output to gate a strategy node.",
         InputPorts: [Context.ToDescriptor(), TokenThreshold.ToDescriptor(), ImageCountThreshold.ToDescriptor()],
-        OutputPorts: [TokensLimitReached.ToDescriptor(), ImagesLimitReached.ToDescriptor()]);
+        OutputPorts: [TokensLimitReached.ToDescriptor(), ImagesLimitReached.ToDescriptor()],
+        EmittedEvents: [SemanticEventTypes.Describe(SemanticEventTypes.ContextThresholdsEvaluated)]);
 
     /// <summary>Reads the window's sizes and reports whether each threshold is crossed.</summary>
+    /// <remarks>Emits <see cref="SemanticEventTypes.ContextThresholdsEvaluated"/> on every fire, carrying the measured value, the threshold, and the outcome for both features.</remarks>
     /// <param name="context">The node's execution context. Carries the context window and the thresholds.</param>
     /// <param name="cancellationToken">Cancels the run.</param>
     /// <returns>A completed result carrying both threshold outcomes. Fails when an input cannot be read.</returns>
-    public Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
+    public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -62,12 +67,28 @@ public sealed class ContextThresholdsNode : INode
             .GetFirst(ImageCountThreshold, out IntValue imageCountThreshold);
 
         if (inputReader.Fail is { } fail)
-            return Task.FromResult(fail);
+            return fail;
 
-        OutputBuilder outputs = NodeResult.SetOutputPort(TokensLimitReached,
-                new BoolFlag { Value = window.TokenCount > tokenThreshold.Value })
-            .Set(ImagesLimitReached, new BoolFlag { Value = ContextEstimates.CountImages(window) > imageCountThreshold.Value });
+        int imageCount = ContextEstimates.CountImages(window);
+        bool tokensReached = window.TokenCount > tokenThreshold.Value;
+        bool imagesReached = imageCount > imageCountThreshold.Value;
 
-        return Task.FromResult(outputs.Complete());
+        await context.EventEmitter.EmitAsync(
+            SemanticEventTypes.ContextThresholdsEvaluated,
+            new Dictionary<string, object?>
+            {
+                [EventDataFields.EstimatedTokens] = window.TokenCount,
+                [EventDataFields.TokenThreshold] = tokenThreshold.Value,
+                [EventDataFields.TokenLimitReached] = tokensReached,
+                [EventDataFields.ImageCount] = imageCount,
+                [EventDataFields.ImageCountThreshold] = imageCountThreshold.Value,
+                [EventDataFields.ImageLimitReached] = imagesReached
+            },
+            null,
+            cancellationToken);
+
+        return NodeResult.SetOutputPort(TokensLimitReached, new BoolFlag { Value = tokensReached })
+            .Set(ImagesLimitReached, new BoolFlag { Value = imagesReached })
+            .Complete();
     }
 }

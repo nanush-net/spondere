@@ -183,7 +183,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
             string? role = RoleFor(item.Type);
             if (role is null)
             {
-                _logger.LogDebug("Dropping LlmContext item of type {ItemType}: no provider role", item.Type);
+                _logger.LogWarning("Dropping LlmContext item of type {ItemType} at sequence {Seq}: no provider role", item.Type, item.Seq);
                 continue;
             }
 
@@ -305,6 +305,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
 
     /// <summary>Maps an item type to a provider role.</summary>
     /// <remarks>
+    /// A superseded-context item maps to the assistant role, so a compaction summary reaches the model.
     /// An unknown type maps to null and its item is dropped. Tool call items are handled separately, merged
     /// into one assistant message carrying a tool_calls array.
     /// </remarks>
@@ -314,6 +315,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         LlmContextItemTypes.UserInput => "user",
         LlmContextItemTypes.AssistantResponse => "assistant",
         LlmContextItemTypes.ToolResult => "tool",
+        LlmContextItemTypes.SupersededContext => "assistant",
         _ => null
     };
 

@@ -31,6 +31,11 @@ public sealed class LlmNode : INode
     /// <summary>The output port carrying the inference response.</summary>
     public static readonly OutputPort<InferenceResult> InferenceResult = new("result", tooltip: "The inference result, in Spondere's Llm Inference Response format");
 
+    /// <summary>The output port carrying whether the pass produced content.</summary>
+    /// <remarks>False for a pass with no content parts and for a pass whose stream ended without a finish reason. Delivered on every fire.</remarks>
+    public static readonly OutputPort<BoolFlag> HasContent = new("has_content",
+        tooltip: "True when the pass completed with at least one content part. False for tool-only passes, passes with no content, and passes cut short without a finish reason");
+
     /// <summary>The input port carrying the comma-separated tags stamped on every event of this inference pass.</summary>
     /// <remarks>When wired, every event of the pass carries the tags on its data payload. When unwired, no event carries a tags field.</remarks>
     public static readonly InputPort<StringValue> Tags = new("tags",
@@ -42,13 +47,13 @@ public sealed class LlmNode : INode
     public NodeDefaults? Defaults => null;
 
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares two input ports, one output port, the inference and content-stream capabilities, and the events on its surface. Never null.</value>
+    /// <value>Declares two input ports, two output ports, the inference and content-stream capabilities, and the events on its surface. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Inference",
         Description: "Dispatches an inference request and streams the response.",
         InputPorts: [InferenceRequest.ToDescriptor(), Tags.ToDescriptor()],
-        OutputPorts: [InferenceResult.ToDescriptor()],
+        OutputPorts: [InferenceResult.ToDescriptor(), HasContent.ToDescriptor()],
         Capabilities: Capability.Use<IInferenceDispatcher, IContentStream>(),
         EmittedEvents:
         [
@@ -70,7 +75,7 @@ public sealed class LlmNode : INode
     /// On cancellation or inference failure no completion event fires. The node persists whatever streamed
     /// to the response and thinking channels, so partial content survives a restart.
     /// </remarks>
-    /// <returns>A completed result carrying the response on <see cref="InferenceResult"/>, or a failed result when a required input is missing, the inference capability is not granted, or inference fails.</returns>
+    /// <returns>A completed result carrying the response on <see cref="InferenceResult"/> and the <see cref="HasContent"/> flag, or a failed result when a required input is missing, the inference capability is not granted, or inference fails.</returns>
     /// <exception cref="OperationCanceledException">The run is cancelled while inference is in flight. Partial content is persisted before the exception leaves the node.</exception>
     public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
@@ -143,6 +148,9 @@ public sealed class LlmNode : INode
 
         result = result with { Parts = parts };
 
+        bool hasContent = result.FinishReason is not null
+            && parts.Any(part => part is InferenceContentPart { Kind: InferencePartKind.Content });
+
         Dictionary<string, object?> completedData = new()
         {
             ["model"] = llmModel,
@@ -159,7 +167,9 @@ public sealed class LlmNode : INode
             null,
             cancellationToken);
 
-        return NodeResult.SetOutputPort(InferenceResult, result).Complete();
+        return NodeResult.SetOutputPort(InferenceResult, result)
+            .Set(HasContent, new BoolFlag { Value = hasContent })
+            .Complete();
     }
 
     /// <summary>Emits one content or thinking event for a completed part.</summary>

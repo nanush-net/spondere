@@ -30,9 +30,14 @@ namespace Spondere.Nodes.Tools;
 /// <item>A replace edit with no payload left moves to errors with the reason "no content returned for replace edit".</item>
 /// </list>
 ///
-/// A call whose gate outcome is not success applies no edits: its payload carries the failure reason, not tool
-/// output, so it is reported as one error and contributes no content references.
-/// One directive is built from all supersede_context calls in the inference result. The clean list stays empty.
+/// A call whose gate outcome is not success applies no edits and contributes no references for replacement
+/// correlation. The failure persists on the tape as the call's ToolCallCompleted event; the directive does not
+/// repeat it. The directive carries only errors arising from the edits themselves.
+/// One directive is built from all supersede_context calls in the inference result. The directive's clean references
+/// are the content references of every entry this node emitted, failed calls included, so the supersede node removes
+/// this node's own tool-result events from the window; the walk's pair rule removes the matching tool-call requests
+/// with them. The content that reaches the window is the replacement content; the process of managing the context
+/// never enters it.
 /// The node does not need the run-control capability: the compaction flow does not stop runs.
 /// </remarks>
 public sealed class SupersedeToolNode : INode
@@ -82,7 +87,8 @@ public sealed class SupersedeToolNode : INode
             .Where(call => call.Name == ToolNames.SupersedeContext)
             .ToList();
 
-        List<(ToolCall Call, List<string> ContentRefs, string? FailureReason)> dispatched = [];
+        List<string> emittedRefs = [];
+        List<(ToolCall Call, List<string> ContentRefs)> dispatched = [];
         foreach (ToolCall call in calls)
         {
             ToolCallGateRequest gateRequest = new()
@@ -96,6 +102,12 @@ public sealed class SupersedeToolNode : INode
                 await toolExecution.RequestToolCallAsync(gateRequest, context.EventEmitter, cancellationToken);
 
             List<ContentEntry> entries = ToolCallContent.ToContentEntries(callResult.ToolCallResult);
+            List<string> callRefs = entries
+                .Select(entry => entry.ContentInfo.ContentRef)
+                .Where(contentRef => contentRef is not null)
+                .Select(contentRef => contentRef!)
+                .ToList();
+            emittedRefs.AddRange(callRefs);
 
             await context.EventEmitter.EmitAsync(
                 SemanticEventTypes.ToolCallCompleted,
@@ -108,24 +120,13 @@ public sealed class SupersedeToolNode : INode
                 entries.Count > 0 ? entries : null,
                 cancellationToken);
 
-            // A failed or held call's payload carries the failure reason, not tool output; it is not supersede content.
+            // A failed or held call's payload carries the failure reason, not replacement content, so it contributes no refs for replacement correlation.
             bool succeeded = callResult.Outcome == ToolCallOutcome.Succeeded;
-            string? failureReason = succeeded
-                ? null
-                : callResult.ToolCallResult.FirstOrDefault()?.Text ?? callResult.Outcome.ToString();
 
-            dispatched.Add((call,
-                succeeded
-                    ? entries
-                        .Select(entry => entry.ContentInfo.ContentRef)
-                        .Where(contentRef => contentRef is not null)
-                        .Select(contentRef => contentRef!)
-                        .ToList()
-                    : [],
-                failureReason));
+            dispatched.Add((call, succeeded ? callRefs : []));
         }
 
-        return NodeResult.SetOutputPort(Directive, BuildDirective(dispatched)).Complete();
+        return NodeResult.SetOutputPort(Directive, BuildDirective(dispatched, emittedRefs)).Complete();
     }
 
     /// <summary>Builds the directive from the dispatched calls and the content references they produced.</summary>
@@ -135,25 +136,20 @@ public sealed class SupersedeToolNode : INode
     /// replace edit, and so on, across calls in dispatch order. A reference left unconsumed when its call's edits
     /// run out is dropped; references never move across calls. A replace edit whose targets do not parse still
     /// consumes its reference so the correlation stays aligned for the call's remaining edits.
-    /// A call that did not succeed applies no edits; its tool result carries a failure reason, not content, so it
-    /// is reported as one error.
+    /// A call that did not succeed applies no edits and produces no directive error; the failure is on the tape as
+    /// the call's ToolCallCompleted event.
     /// </remarks>
-    /// <param name="dispatched">The dispatched calls, their content references, and why the call produced none, in dispatch order.</param>
-    /// <returns>The assembled directive. The clean list stays empty.</returns>
-    private static SupersedeTargetingDirective BuildDirective(List<(ToolCall Call, List<string> ContentRefs, string? FailureReason)> dispatched)
+    /// <param name="dispatched">The dispatched calls and their content references, in dispatch order.</param>
+    /// <param name="emittedRefs">The content references of every entry this node emitted, in emission order, including entries from failed calls.</param>
+    /// <returns>The assembled directive. The clean list carries the deduplicated emitted references.</returns>
+    private static SupersedeTargetingDirective BuildDirective(List<(ToolCall Call, List<string> ContentRefs)> dispatched, IReadOnlyList<string> emittedRefs)
     {
         List<SupersedeReplacement> replacements = [];
         List<string> removals = [];
         List<SupersedeError> errors = [];
 
-        foreach ((ToolCall call, List<string> contentRefs, string? failureReason) in dispatched)
+        foreach ((ToolCall call, List<string> contentRefs) in dispatched)
         {
-            if (failureReason is not null)
-            {
-                errors.Add(new SupersedeError("(tool call)", $"the supersede_context call did not succeed: {failureReason}"));
-                continue;
-            }
-
             if (!TryParseEdits(call.Arguments, out List<SupersedeEdit> edits, out SupersedeError? parseError))
             {
                 errors.Add(parseError!);
@@ -222,10 +218,17 @@ public sealed class SupersedeToolNode : INode
             Replacements = replacements,
             Removals = removals,
             PartRemovals = [],
-            CleanRefs = [],
+            CleanRefs = BuildCleanRefs(emittedRefs),
             Errors = errors
         };
     }
+
+    /// <summary>Builds the directive's cleanup references from the references this node emitted.</summary>
+    /// <remarks>The clean list carries every emitted reference, deduplicated, in emission order.</remarks>
+    /// <param name="emittedRefs">The emitted references, in emission order.</param>
+    /// <returns>The deduplicated references.</returns>
+    private static List<string> BuildCleanRefs(IReadOnlyList<string> emittedRefs)
+        => [.. emittedRefs.Distinct(StringComparer.Ordinal)];
 
     /// <summary>Parses the edits array from a tool call's arguments.</summary>
     /// <param name="argumentsJson">The tool call's arguments, or null when the call carries none.</param>

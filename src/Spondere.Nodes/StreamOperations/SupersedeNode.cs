@@ -3,7 +3,6 @@ using Spondere.Abstractions.Capabilities;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Events;
-using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
@@ -16,7 +15,7 @@ namespace Spondere.Nodes.StreamOperations;
 /// Self-cleaning. The directive's clean references are matched against the events the current run wrote; the matches ride in the event's cleanups. Events of other runs never match.
 /// Every wired directive source must deliver before the node fires. Sources that send on some passes only need their own instance.
 /// An empty merged directive (no operations and no errors) writes no event and is not gated; <c>superseded</c> is false.
-/// A wired <see cref="InferenceResult"/> gates a non-empty directive: a result with no content applies nothing and the refusal is recorded on the tape.
+/// A wired <see cref="HasContent"/> flag gates a non-empty directive: a false flag applies nothing and the refusal is recorded on the tape.
 /// </remarks>
 public sealed class SupersedeNode : EventStreamReaderNode
 {
@@ -27,11 +26,11 @@ public sealed class SupersedeNode : EventStreamReaderNode
         convergence: ConvergenceSemantics.And,
         tooltip: "The supersede directives to merge and apply, one per wired source. Every wired source must deliver before the node fires. Wire only sources that deliver on every pass, or give conditional sources their own supersede node");
 
-    /// <summary>The input port carrying the inference result of the pass, when this supersede rides one.</summary>
-    /// <remarks>Wired, the node waits for the result and refuses to write when it carries no content. Unwired, the node writes whenever its directives arrive.</remarks>
-    public static readonly InputPort<InferenceResult> InferenceResult = new("inference_result",
+    /// <summary>The input port carrying whether the pass produced content, when this supersede rides one.</summary>
+    /// <remarks>Wire the pass LlmNode's has_content. When wired and false, nothing is written and the refusal is recorded on the tape. When unwired, the node writes whenever its directives arrive.</remarks>
+    public static readonly InputPort<BoolFlag> HasContent = new("has_content",
         required: false,
-        tooltip: "(optional) The inference result of for a compaction pass. When wired - nothing is written unless the result carries content.");
+        tooltip: "(optional) Whether the pass produced content, from the pass LlmNode. When wired and false, nothing is written. When unwired, the node writes whenever its directives arrive.");
 
     /// <summary>The output port carrying the activation that fires after the supersede event is written.</summary>
     public static readonly OutputPort<ActivationSignal> ActivationOut = new("activation",
@@ -50,8 +49,8 @@ public sealed class SupersedeNode : EventStreamReaderNode
     public override NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Context Management",
-        Description: "Merges the wired directives, validates them, self-cleans the run's events, and writes one supersede event. When an inference result is wired, nothing is written unless the result carries content.",
-        InputPorts: [InferenceResult.ToDescriptor(), Directive.ToDescriptor()],
+        Description: "Merges the wired directives, validates them, self-cleans the run's events, and writes one supersede event. When has_content is wired, nothing is written unless it is true.",
+        InputPorts: [HasContent.ToDescriptor(), Directive.ToDescriptor()],
         OutputPorts: [ActivationOut.ToDescriptor(), Superseded.ToDescriptor()],
         Capabilities: Capability.Use<IEventStreamAccess>(),
         EmittedEvents: [SemanticEventTypes.Describe(SemanticEventTypes.ContentSuperseded)]);
@@ -67,19 +66,19 @@ public sealed class SupersedeNode : EventStreamReaderNode
         return null;
     }
 
-    /// <summary>Merges the directives, gates on the pass result when wired, and writes the ContentSuperseded event.</summary>
+    /// <summary>Merges the directives, gates on the pass flag when wired, and writes the ContentSuperseded event.</summary>
     /// <remarks>
     /// Steps:
     /// <list type="number">
-    /// <item>Read the wired directives and the optional inference result.</item>
+    /// <item>Read the wired directives and the optional has_content flag.</item>
     /// <item>Merge the directives (<see cref="DirectiveMerge.Merge"/>, in wiring order).</item>
     /// <item>Empty fold: no replacements, removals, part removals, cleanup references, or errors. No event is written; <c>superseded</c> is false. The gate is not consulted.</item>
-    /// <item>Gate: a wired result with no content part of kind Content writes an errors-only event and nothing else. <c>superseded</c> is false; no activation is delivered.</item>
+    /// <item>Gate: a wired <see cref="HasContent"/> that is false writes an errors-only event and nothing else. <c>superseded</c> is false; no activation is delivered.</item>
     /// <item>Otherwise: validate (never rejects; failures ride errors), resolve the cleanup references against the current run, write one <see cref="SemanticEventTypes.ContentSuperseded"/> event, deliver the activation and <c>superseded</c> true.</item>
     /// </list>
     /// A fold with errors but no operations still writes the errors-only event.
     /// </remarks>
-    /// <param name="context">The node's execution context. Carries the directives, the optional pass result, and the run's identity.</param>
+    /// <param name="context">The node's execution context. Carries the directives, the optional pass flag, and the run's identity.</param>
     /// <param name="events">The events on the tape, in append order.</param>
     /// <param name="access">The stream access the node read with. Unused: the self-clean reads only what the events carry.</param>
     /// <param name="cancellationToken">Cancels the run.</param>
@@ -94,7 +93,7 @@ public sealed class SupersedeNode : EventStreamReaderNode
 
         InputReader inputReader = this.ReadInputs(context)
             .GetAll(Directive, out IReadOnlyList<SupersedeTargetingDirective> directives)
-            .GetFirst(InferenceResult, out InferenceResult? inferenceResult);
+            .GetFirst(HasContent, out BoolFlag? hasContent);
 
         if (inputReader.Fail is { } fail)
             return fail;
@@ -104,7 +103,7 @@ public sealed class SupersedeNode : EventStreamReaderNode
         if (IsEmpty(merged))
             return NodeResult.SetOutputPort(Superseded, new BoolFlag { Value = false }).Complete();
 
-        if (inferenceResult is not null && !HasContent(inferenceResult))
+        if (hasContent is not null && !hasContent.Value)
         {
             await EmitAsync(context, GateFailureData, cancellationToken);
             return NodeResult.SetOutputPort(Superseded, new BoolFlag { Value = false }).Complete();
@@ -119,14 +118,14 @@ public sealed class SupersedeNode : EventStreamReaderNode
             .Complete();
     }
 
-    /// <summary>The errors-only payload written when a wired pass result carries no content.</summary>
+    /// <summary>The errors-only payload written when a wired pass flag reports no content.</summary>
     private static readonly ContentSupersededData GateFailureData = new()
     {
         Replacements = [],
         Removals = [],
         PartRemovals = [],
         Cleanups = [],
-        Errors = [new SupersedeError("(pass)", "the inference result carried no content; nothing was superseded")]
+        Errors = [new SupersedeError("(pass)", "the pass produced no content; nothing was superseded")]
     };
 
     /// <summary>Whether the directive carries nothing to write: no operations and no errors.</summary>
@@ -146,13 +145,6 @@ public sealed class SupersedeNode : EventStreamReaderNode
     /// <returns>A task that completes when the event is appended.</returns>
     private static ValueTask EmitAsync(INodeContext context, ContentSupersededData data, CancellationToken cancellationToken)
         => context.EventEmitter.EmitAsync(SemanticEventTypes.ContentSuperseded, data, null, cancellationToken);
-
-    /// <summary>Whether the result carries at least one content part.</summary>
-    /// <remarks>Content means a part of kind <see cref="InferencePartKind.Content"/>. Thinking parts and tool calls do not count as content for the gate.</remarks>
-    /// <param name="result">The inference result to inspect.</param>
-    /// <returns>True when the result carries at least one content part.</returns>
-    private static bool HasContent(InferenceResult result)
-        => result.Parts.OfType<InferenceContentPart>().Any(part => part.Kind == InferencePartKind.Content);
 
     /// <summary>Validates the directive and moves the failures to its errors list.</summary>
     /// <remarks>

@@ -50,9 +50,9 @@ public static class SemanticEventTypes
     /// <remarks>Carries the replacements, removals, part-removals, cleanups, and errors of one supersede operation. The tape is unchanged; the extractor applies the operations while walking.</remarks>
     public const string ContentSuperseded = "Spondere.ContentSuperseded";
 
-    /// <summary>Emitted when the summary prompt is inserted ahead of an inference.</summary>
-    /// <remarks>Carries the content reference of the inserted prompt.</remarks>
-    public const string SummaryPromptInserted = "Spondere.SummaryPromptInserted";
+    /// <summary>Emitted when an instruction turn is inserted into the context window.</summary>
+    /// <remarks>Carries the content reference of the inserted instruction. The instruction event never becomes a window item.</remarks>
+    public const string InstructionInserted = "Spondere.InstructionInserted";
 
     /// <summary>Emitted when the context extractor skips an operation it cannot apply.</summary>
     /// <remarks>Carries the reason as content; a walk that skips an operation records the issue and continues.</remarks>
@@ -106,7 +106,7 @@ public static class SemanticEventTypes
         [VariableWritten] = "A named variable was written; carries the value's content.",
         [VariableRead] = "A named variable was read; carries the write's sequence number and content.",
         [ContentSuperseded] = "Content was superseded in the context window; carries the replacements, removals, part-removals, cleanups, and errors of the operation.",
-        [SummaryPromptInserted] = "The summary prompt was inserted ahead of an inference.",
+        [InstructionInserted] = "An instruction turn was inserted into the context window.",
         [ContextExtractionIssue] = "The context extractor skipped an operation it could not apply; carries the reason as content.",
         [ContextThresholdsEvaluated] = "The token and image thresholds were evaluated against the context window; carries the estimate, the thresholds, and both outcomes.",
         [ContextSupersedeTargeted] = "The compaction targeting selected the seqs to replace with a summary; carries the window size, the target, and the targeted seqs.",
