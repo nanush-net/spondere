@@ -84,5 +84,13 @@ internal enum FilterType
     RunId,
 
     /// <summary>A field of the event's data payload, named by the condition's field name.</summary>
-    EventDataField
+    EventDataField,
+
+    /// <summary>A field of the event's data payload contains the condition's value.</summary>
+    /// <remarks>An array field matches when it holds the value; a string field matches on equality. The field name is the condition's field name.</remarks>
+    EventDataFieldContains,
+
+    /// <summary>A field of the event's data payload does not contain the condition's value.</summary>
+    /// <remarks>An absent field matches. An array field matches when no element equals the value; a string field matches on inequality.</remarks>
+    EventDataFieldNotContains
 }

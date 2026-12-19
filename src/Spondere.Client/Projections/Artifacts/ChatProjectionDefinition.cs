@@ -13,6 +13,11 @@ namespace Spondere.Client.Projections;
 /// node and run, its status, the loop iteration it belongs to, and - for messages and traces - the live content
 /// accumulated from the stream. A tool call carries the request's content array and the result's content array
 /// separately.
+/// Events tagged "compaction" belong to a compaction pass, not to the user-visible main path. Rules for
+/// compaction-tagged events maintain the compaction chip: one assistant-message item per pass, marked with the
+/// compaction kind, holding the pass's summary content. The pass's thinking traces and tool calls are created
+/// with the same kind, so the renderer can fold them into the chip. Rules for the untagged path ignore
+/// compaction-tagged events, and events with any other tag render as ordinary events.
 /// The rules set the run status from the run lifecycle events, append a message or trace when one starts, and
 /// settle it when it completes. The rules that settle a message also cover the paths where no completion arrives:
 /// a user stop aborts the run, and a failed inference returns without completing. Without them a message stays
@@ -48,6 +53,16 @@ internal static class ChatProjectionDefinition
         }
     ];
 
+    // The pass carries the "compaction" tag on every event. The main-path rules ignore compaction-tagged
+    // events, and the compaction rules match only those events. Events with any other tag render as ordinary events.
+    private const string CompactionTag = "compaction";
+
+    private static FilterCondition HasCompactionTag() =>
+        new(FilterType.EventDataFieldContains, CompactionTag, eventDataFieldName: EventDataFields.Tags);
+
+    private static FilterCondition LacksCompactionTag() =>
+        new(FilterType.EventDataFieldNotContains, CompactionTag, eventDataFieldName: EventDataFields.Tags);
+
     /// <summary>Creates the chat projection definition for a stream.</summary>
     /// <param name="eventStreamId">Id of the stream the projection subscribes to.</param>
     /// <returns>The definition. Never null.</returns>
@@ -81,6 +96,7 @@ internal static class ChatProjectionDefinition
                     new FieldDef("input_tokens", FieldType.Integer),
                     new FieldDef("output_tokens", FieldType.Integer),
                     new FieldDef("cached_input_tokens", FieldType.Integer),
+                    new FieldDef("kind", FieldType.String),
                 ]),
                 new CollectionSlot("thinking_traces",
                 [
@@ -92,6 +108,7 @@ internal static class ChatProjectionDefinition
                     new FieldDef("status", FieldType.String),
                     new FieldDef("live_content", FieldType.String),
                     new FieldDef("loop_iteration", FieldType.Integer),
+                    new FieldDef("kind", FieldType.String),
                 ]),
                 new CollectionSlot("tool_calls",
                 [
@@ -106,6 +123,7 @@ internal static class ChatProjectionDefinition
                     new FieldDef("request_content_infos", FieldType.ContentInfos),
                     new FieldDef("result_content_infos", FieldType.ContentInfos),
                     new FieldDef("loop_iteration", FieldType.Integer),
+                    new FieldDef("kind", FieldType.String),
                 ]),
             ]);
 
@@ -151,6 +169,7 @@ internal static class ChatProjectionDefinition
                 [
                     new FilterCondition(FilterType.EventType, SemanticEventTypes.InferenceStarted),
                     new FilterCondition(FilterType.NodeType, "LlmNode"),
+                    LacksCompactionTag(),
                 ],
                 action: new RuleAction(
                     RuleActionType.Append,
@@ -172,6 +191,7 @@ internal static class ChatProjectionDefinition
                 [
                     new FilterCondition(FilterType.EventType, SemanticEventTypes.InferenceContent),
                     new FilterCondition(FilterType.NodeType, "LlmNode"),
+                    LacksCompactionTag(),
                 ],
                 action: new RuleAction(
                     RuleActionType.Upsert,
@@ -193,6 +213,7 @@ internal static class ChatProjectionDefinition
                 [
                     new FilterCondition(FilterType.EventType, SemanticEventTypes.InferenceCompleted),
                     new FilterCondition(FilterType.NodeType, "LlmNode"),
+                    LacksCompactionTag(),
                 ],
                 action: new RuleAction(
                     RuleActionType.Update,
@@ -215,6 +236,7 @@ internal static class ChatProjectionDefinition
                 [
                     new FilterCondition(FilterType.EventType, SemanticEventTypes.InferenceCompleted),
                     new FilterCondition(FilterType.NodeType, "LlmNode"),
+                    LacksCompactionTag(),
                 ],
                 action: new RuleAction(
                     RuleActionType.Update,
@@ -252,6 +274,7 @@ internal static class ChatProjectionDefinition
                 [
                     new FilterCondition(FilterType.EventType, SemanticEventTypes.ToolCallRequested),
                     new FilterCondition(FilterType.NodeType, "LlmNode"),
+                    LacksCompactionTag(),
                 ],
                 action: new RuleAction(
                     RuleActionType.Append,
@@ -273,7 +296,6 @@ internal static class ChatProjectionDefinition
                 filters:
                 [
                     new FilterCondition(FilterType.EventType, SemanticEventTypes.ToolCallCompleted),
-                    new FilterCondition(FilterType.NodeType, "ToolCallNode"),
                 ],
                 action: new RuleAction(
                     RuleActionType.Update,
@@ -369,6 +391,7 @@ internal static class ChatProjectionDefinition
                 [
                     new FilterCondition(FilterType.EventType, SemanticEventTypes.ThinkingContent),
                     new FilterCondition(FilterType.NodeType, "LlmNode"),
+                    LacksCompactionTag(),
                 ],
                 action: new RuleAction(
                     RuleActionType.Upsert,
@@ -392,6 +415,7 @@ internal static class ChatProjectionDefinition
                 [
                     new FilterCondition(FilterType.EventType, SemanticEventTypes.InferencePartial),
                     new FilterCondition(FilterType.NodeType, "LlmNode"),
+                    LacksCompactionTag(),
                 ],
                 action: new RuleAction(
                     RuleActionType.Update,
@@ -413,6 +437,7 @@ internal static class ChatProjectionDefinition
                 [
                     new FilterCondition(FilterType.EventType, SemanticEventTypes.ThinkingPartial),
                     new FilterCondition(FilterType.NodeType, "LlmNode"),
+                    LacksCompactionTag(),
                 ],
                 action: new RuleAction(
                     RuleActionType.Upsert,
@@ -428,6 +453,178 @@ internal static class ChatProjectionDefinition
                     [
                         new FieldMapping("status", literalValue: "Streaming"),
                         new FieldMapping("content_infos", ValueSource.EventEnvelopeField, sourceFieldName: "content_infos"),
+                    ])),
+
+            // Compaction-tagged events: the pass. One assistant-message item per pass, opened here, marked
+            // kind = compaction. The response stream binding fills its live_content as tokens flow. Thinking
+            // traces and tool calls from the pass carry the same kind, so the renderer folds them into the chip.
+            new ReducerRule(
+                filters:
+                [
+                    new FilterCondition(FilterType.EventType, SemanticEventTypes.InferenceStarted),
+                    new FilterCondition(FilterType.NodeType, "LlmNode"),
+                    HasCompactionTag(),
+                ],
+                action: new RuleAction(
+                    RuleActionType.Upsert,
+                    targetSlot: "assistant_messages",
+                    matchConditions:
+                    [
+                        new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("loop_iteration", ValueSource.EventEnvelopeField, sourceFieldName: "loop_iteration"),
+                        new FieldMapping("status", literalValue: "Streaming"),
+                    ],
+                    setFields:
+                    [
+                        new FieldMapping("timestamp", ValueSource.EventEnvelopeField, sourceFieldName: "timestamp"),
+                        new FieldMapping("status", literalValue: "Streaming"),
+                        new FieldMapping("kind", literalValue: "compaction"),
+                    ])),
+
+            new ReducerRule(
+                filters:
+                [
+                    new FilterCondition(FilterType.EventType, SemanticEventTypes.InferenceContent),
+                    new FilterCondition(FilterType.NodeType, "LlmNode"),
+                    HasCompactionTag(),
+                ],
+                action: new RuleAction(
+                    RuleActionType.Upsert,
+                    targetSlot: "assistant_messages",
+                    matchConditions:
+                    [
+                        new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("loop_iteration", ValueSource.EventEnvelopeField, sourceFieldName: "loop_iteration"),
+                        new FieldMapping("status", literalValue: "Streaming"),
+                    ],
+                    setFields:
+                    [
+                        new FieldMapping("status", literalValue: "Final"),
+                        new FieldMapping("content_infos", ValueSource.EventEnvelopeField, sourceFieldName: "content_infos"),
+                        new FieldMapping("kind", literalValue: "compaction"),
+                    ])),
+
+            new ReducerRule(
+                filters:
+                [
+                    new FilterCondition(FilterType.EventType, SemanticEventTypes.InferencePartial),
+                    new FilterCondition(FilterType.NodeType, "LlmNode"),
+                    HasCompactionTag(),
+                ],
+                action: new RuleAction(
+                    RuleActionType.Update,
+                    targetSlot: "assistant_messages",
+                    matchConditions:
+                    [
+                        new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("loop_iteration", ValueSource.EventEnvelopeField, sourceFieldName: "loop_iteration"),
+                        new FieldMapping("status", literalValue: "Streaming"),
+                    ],
+                    setFields:
+                    [
+                        new FieldMapping("content_infos", ValueSource.EventEnvelopeField, sourceFieldName: "content_infos"),
+                    ])),
+
+            new ReducerRule(
+                filters:
+                [
+                    new FilterCondition(FilterType.EventType, SemanticEventTypes.InferenceCompleted),
+                    new FilterCondition(FilterType.NodeType, "LlmNode"),
+                    HasCompactionTag(),
+                ],
+                action: new RuleAction(
+                    RuleActionType.Update,
+                    targetSlot: "assistant_messages",
+                    matchConditions:
+                    [
+                        new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("loop_iteration", ValueSource.EventEnvelopeField, sourceFieldName: "loop_iteration"),
+                    ],
+                    setFields:
+                    [
+                        new FieldMapping("status", literalValue: "Final"),
+                        new FieldMapping("live_content", literalValue: ""),
+                        new FieldMapping("kind", literalValue: "compaction"),
+                        new FieldMapping("input_tokens", ValueSource.EventDataField, sourceFieldName: EventDataFields.InputTokens),
+                        new FieldMapping("output_tokens", ValueSource.EventDataField, sourceFieldName: EventDataFields.OutputTokens),
+                        new FieldMapping("cached_input_tokens", ValueSource.EventDataField, sourceFieldName: EventDataFields.CachedInputTokens),
+                    ])),
+
+            new ReducerRule(
+                filters:
+                [
+                    new FilterCondition(FilterType.EventType, SemanticEventTypes.ThinkingContent),
+                    new FilterCondition(FilterType.NodeType, "LlmNode"),
+                    HasCompactionTag(),
+                ],
+                action: new RuleAction(
+                    RuleActionType.Upsert,
+                    targetSlot: "thinking_traces",
+                    matchConditions:
+                    [
+                        new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("loop_iteration", ValueSource.EventEnvelopeField, sourceFieldName: "loop_iteration"),
+                        new FieldMapping("status", literalValue: "Streaming"),
+                    ],
+                    setFields:
+                    [
+                        new FieldMapping("timestamp", ValueSource.EventEnvelopeField, sourceFieldName: "timestamp"),
+                        new FieldMapping("status", literalValue: "Final"),
+                        new FieldMapping("content_infos", ValueSource.EventEnvelopeField, sourceFieldName: "content_infos"),
+                        new FieldMapping("kind", literalValue: "compaction"),
+                    ])),
+
+            new ReducerRule(
+                filters:
+                [
+                    new FilterCondition(FilterType.EventType, SemanticEventTypes.ThinkingPartial),
+                    new FilterCondition(FilterType.NodeType, "LlmNode"),
+                    HasCompactionTag(),
+                ],
+                action: new RuleAction(
+                    RuleActionType.Upsert,
+                    targetSlot: "thinking_traces",
+                    matchConditions:
+                    [
+                        new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("loop_iteration", ValueSource.EventEnvelopeField, sourceFieldName: "loop_iteration"),
+                        new FieldMapping("status", literalValue: "Streaming"),
+                    ],
+                    setFields:
+                    [
+                        new FieldMapping("status", literalValue: "Streaming"),
+                        new FieldMapping("content_infos", ValueSource.EventEnvelopeField, sourceFieldName: "content_infos"),
+                        new FieldMapping("kind", literalValue: "compaction"),
+                    ])),
+
+            new ReducerRule(
+                filters:
+                [
+                    new FilterCondition(FilterType.EventType, SemanticEventTypes.ToolCallRequested),
+                    new FilterCondition(FilterType.NodeType, "LlmNode"),
+                    HasCompactionTag(),
+                ],
+                action: new RuleAction(
+                    RuleActionType.Append,
+                    targetSlot: "tool_calls",
+                    setFields:
+                    [
+                        new FieldMapping("seq", ValueSource.EventEnvelopeField, sourceFieldName: "seq"),
+                        new FieldMapping("timestamp", ValueSource.EventEnvelopeField, sourceFieldName: "timestamp"),
+                        new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("tool_call_id", ValueSource.EventDataField, sourceFieldName: "tool_call_id"),
+                        new FieldMapping("tool_name", ValueSource.EventDataField, sourceFieldName: "tool_name"),
+                        new FieldMapping("status", literalValue: "Running"),
+                        new FieldMapping("request_content_infos", ValueSource.EventEnvelopeField, sourceFieldName: "content_infos"),
+                        new FieldMapping("loop_iteration", ValueSource.EventEnvelopeField, sourceFieldName: "loop_iteration"),
+                        new FieldMapping("kind", literalValue: "compaction"),
                     ])),
         ];
 
@@ -481,7 +678,7 @@ internal static class ChatProjectionDefinition
         return new ProjectionDefinition(
             id: ProjectionId,
             displayName: DisplayName,
-            configHash: "chat-projection-v7",
+            configHash: "chat-projection-v9",
             eventStreamIds: [eventStreamId],
             stateShape: shape,
             rules: rules,

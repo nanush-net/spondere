@@ -1,6 +1,7 @@
 import type { CollectionItem, ProjectionChange, ProjectionState } from "../types/projections";
 import {
   composeAssistantMessages,
+  flattenSteps,
   runIdOf,
   seqOf,
   weaveRunTimelines,
@@ -101,21 +102,21 @@ function collectChangedByRun(
 
 function contentItems(timeline: RunTimeline | undefined): CollectionItem[] {
   if (!timeline) return [];
-  return timeline.assistant.steps
+  return flattenSteps(timeline.assistant.steps)
     .filter((step) => step.kind === "content")
     .map((step) => step.item);
 }
 
 function thinkingItems(timeline: RunTimeline | undefined): CollectionItem[] {
   if (!timeline) return [];
-  return timeline.assistant.steps
+  return flattenSteps(timeline.assistant.steps)
     .filter((step) => step.kind === "thinking")
     .map((step) => step.item);
 }
 
 function toolItems(timeline: RunTimeline | undefined): CollectionItem[] {
   if (!timeline) return [];
-  return timeline.assistant.steps
+  return flattenSteps(timeline.assistant.steps)
     .filter((step) => step.kind === "tool_call")
     .map((step) => step.item);
 }

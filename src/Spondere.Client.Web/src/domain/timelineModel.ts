@@ -24,6 +24,9 @@ export interface AssistantStep {
   // The loop iteration the step belongs to, from the item's loop_iteration
   // field. Null outside a loop.
   loopId: string | null;
+  // Steps folded into a compaction chip: the pass's thinking traces and tool
+  // calls (kind = "compaction"), in seq order. Only set on a chip step.
+  children?: AssistantStep[];
 }
 
 export interface UsageSummary {
@@ -124,6 +127,15 @@ export interface RunTimeline {
   assistant: ComposedAssistantMessage;
 }
 
+// Every step, folded children included. The fold nests compaction-tagged
+// thinking/tool steps under their chip; anything that re-derives item lists
+// from the steps must see through the fold.
+export function flattenSteps(steps: AssistantStep[]): AssistantStep[] {
+  return steps.flatMap((step) =>
+    step.children && step.children.length > 0 ? [step, ...step.children] : [step],
+  );
+}
+
 // One ordered block within a run's body: a user message, or a run of
 // assistant steps between two user messages. A message that enters a run
 // mid-flight (an agent reply re-entering the manager's run) renders where it
@@ -179,6 +191,57 @@ export function runBlocks(run: RunTimeline): RunBlock[] {
 }
 
 // --- item field helpers (shared with the timeline patch layer) ---
+
+// A compaction-pass item: any item the projection derived from a "compaction"-tagged
+// event - the assistant-message item that opens the pass (the chip), and the
+// thinking traces and tool calls folded into it. Rendered as chip content,
+// never as standalone steps.
+export function isCompactionItem(item: CollectionItem): boolean {
+  return item.fields["kind"] === "compaction";
+}
+
+// Fold the compaction-tagged steps into the chip steps: every compaction-kind
+// thinking/tool_call step attaches to the latest chip at or before its seq, or
+// to the first chip when none qualifies. The chip step keeps its position.
+// Steps pass through untouched when the run holds no chip.
+export function foldCompactionSteps(steps: AssistantStep[]): AssistantStep[] {
+  const isChip = (step: AssistantStep) =>
+    step.kind === "content" && isCompactionItem(step.item);
+  const isChild = (step: AssistantStep) => !isChip(step) && isCompactionItem(step.item);
+
+  const chips = steps.filter(isChip);
+  if (chips.length === 0) return steps;
+
+  const children = new Map<AssistantStep, AssistantStep[]>();
+  for (const chip of chips) children.set(chip, []);
+
+  for (const step of steps) {
+    if (!isChild(step)) continue;
+    // The pass's thinking emits before its content, so a child may precede
+    // every chip in emission order; bucket order is seq order, so walk the
+    // chips in order and keep the last one at or before this step's seq.
+    let target = chips[0];
+    for (const chip of chips) {
+      if (seqOf(chip.item) <= seqOf(step.item)) target = chip;
+      else break;
+    }
+    children.get(target)!.push(step);
+  }
+
+  const merged = new Map<AssistantStep, AssistantStep>(
+    chips.map((chip) => [
+      chip,
+      {
+        ...chip,
+        children: (children.get(chip) ?? []).slice().sort((a, b) => seqOf(a.item) - seqOf(b.item)),
+      },
+    ]),
+  );
+
+  return steps
+    .filter((step) => !isChild(step))
+    .map((step) => merged.get(step) ?? step);
+}
 
 export function seqOf(item: CollectionItem): number {
   const raw = item.fields["seq"];
@@ -304,15 +367,17 @@ export function composeAssistantMessages(
       );
     }
 
+    const folded = foldCompactionSteps(steps);
+
     // Anchor at the first content step's seq (stable); fall back to the min of
     // all steps when a pass has thinking but no content yet.
     const sortedContents = [...contents].sort((a, b) => seqOf(a) - seqOf(b));
     const seq =
       sortedContents.length > 0
         ? seqOf(sortedContents[0])
-        : minSeq(steps.map((s) => s.item));
+        : minSeq(folded.map((s) => s.item));
 
-    composed.push({ runId, seq, steps, usage: aggregateUsage(steps) });
+    composed.push({ runId, seq, steps: folded, usage: aggregateUsage(folded) });
   }
 
   composed.sort((a, b) => a.seq - b.seq);
@@ -328,7 +393,7 @@ export function computeInputDeltas(timelines: RunTimeline[]): Map<CollectionItem
   const deltas = new Map<CollectionItem, number | null>();
   let previousInput: number | null = null;
   for (const timeline of timelines) {
-    for (const step of timeline.assistant.steps) {
+    for (const step of flattenSteps(timeline.assistant.steps)) {
       if (step.kind !== "content") continue;
       const input = readIntField(step.item, "input_tokens");
       if (input === null) continue;

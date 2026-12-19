@@ -7,12 +7,13 @@ import { MessageBubble } from "./MessageBubble";
 import { MessageTitle } from "./MessageTitle";
 import { MessageRegion } from "./MessageRegion";
 import { ThinkingTrace } from "./ThinkingTrace";
+import { CompactionChip } from "./CompactionChip";
 import { ToolCallChipGroup } from "./ToolCallChipGroup";
 import { ChatInput } from "./ChatInput";
 import { IconButton } from "../ui/IconButton";
 import { Tooltip } from "../ui/Tooltip";
 import { useChatScroll } from "./useChatScroll";
-import { timestampOf, seqOf, aggregateStreamTotals, computeInputDeltas, itemUsage, runBlocks, type AssistantStep } from "../../domain/timelineModel";
+import { timestampOf, seqOf, aggregateStreamTotals, computeInputDeltas, itemUsage, runBlocks, isCompactionItem, flattenSteps, type AssistantStep } from "../../domain/timelineModel";
 import { formatDelta, formatUsage, formatTurnUsage } from "../../lib/formatTokens";
 import type { CollectionItem } from "../../types/projections";
 import { cx } from "../../lib/cx";
@@ -72,7 +73,7 @@ function iterationUsageLabel(
   iteration: AssistantStep[],
   inputDeltas: Map<CollectionItem, number | null>,
 ): string | null {
-  const contentStep = iteration.find((s) => s.kind === "content");
+  const contentStep = iteration.find((s) => s.kind === "content" && !isCompactionItem(s.item));
   if (!contentStep) return null;
   const usage = itemUsage(contentStep.item);
   if (!usage) return null;
@@ -105,6 +106,12 @@ function AssistantStepsBlock({
                   <ToolCallChipGroup key={`tool-calls-${seqOf(group.items[0])}`} items={group.items} />
                 ) : group.step.kind === "thinking" ? (
                   <ThinkingTrace key={`thinking-${seqOf(group.step.item)}`} item={group.step.item} />
+                ) : isCompactionItem(group.step.item) ? (
+                  <CompactionChip
+                    key={`compaction-${seqOf(group.step.item)}`}
+                    item={group.step.item}
+                    subSteps={group.step.children ?? []}
+                  />
                 ) : (
                   <MessageBubble key={`content-${seqOf(group.step.item)}`} item={group.step.item} kind="assistant" />
                 ),
@@ -145,7 +152,7 @@ export function ChatView({ streamId, projectionId, assistantName }: ChatViewProp
   // undefined until the metadata lands, which renders the text-only input.
   const controlKind = controls?.find((control) => control.id === CHAT_CONTROL_ID)?.kind;
   const streamTotals = useMemo(
-    () => aggregateStreamTotals(timeline.flatMap((run) => run.assistant.steps)),
+    () => aggregateStreamTotals(timeline.flatMap((run) => flattenSteps(run.assistant.steps))),
     [timeline],
   );
   const inputDeltas = useMemo(() => computeInputDeltas(timeline), [timeline]);

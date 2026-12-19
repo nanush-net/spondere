@@ -49,6 +49,8 @@ internal static class FieldValueExtractor
                 FilterType.NodeType => envelope.NodeType == filter.Value,
                 FilterType.RunId => envelope.RunId?.ToString() == filter.Value,
                 FilterType.EventDataField => ExtractDataField(envelope, filter.EventDataFieldName)?.ToString() == filter.Value,
+                FilterType.EventDataFieldContains => HasDataFieldValue(envelope, filter.EventDataFieldName, filter.Value),
+                FilterType.EventDataFieldNotContains => !HasDataFieldValue(envelope, filter.EventDataFieldName, filter.Value),
                 _ => false,
             };
 
@@ -107,6 +109,31 @@ internal static class FieldValueExtractor
             "seq" => envelope.Seq?.ToString(),
             "content_infos" => ExtractContentInfos(envelope),
             _ => null,
+        };
+    }
+
+    /// <summary>Reports whether a data field carries the given value.</summary>
+    /// <remarks>An array field matches when an element equals the value. A string field matches on equality. A missing or null field never matches. The tags payload is an array of strings; the match is ordinal.</remarks>
+    /// <param name="envelope">The envelope to inspect, or null.</param>
+    /// <param name="fieldName">The data field name to look up.</param>
+    /// <param name="value">The value the field must carry.</param>
+    /// <returns>True when the field carries the value; false otherwise.</returns>
+    private static bool HasDataFieldValue(EventEnvelope? envelope, string? fieldName, string? value)
+    {
+        if (envelope?.Data is not JsonElement jsonEl || value is null || fieldName is null)
+            return false;
+
+        if (jsonEl.ValueKind != JsonValueKind.Object)
+            return false;
+
+        if (!jsonEl.TryGetProperty(fieldName, out JsonElement prop))
+            return false;
+
+        return prop.ValueKind switch
+        {
+            JsonValueKind.Array => prop.EnumerateArray().Any(e => e.ValueKind == JsonValueKind.String && string.Equals(e.GetString(), value, StringComparison.Ordinal)),
+            JsonValueKind.String => string.Equals(prop.GetString(), value, StringComparison.Ordinal),
+            _ => false,
         };
     }
 

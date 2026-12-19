@@ -31,7 +31,7 @@ public sealed class SupersedeNode : EventStreamReaderNode
     public static readonly InputPort<SupersedeTargetingDirective> Directive = new("directive",
         required: false,
         convergence: ConvergenceSemantics.And,
-        tooltip: "The supersede directives to merge and apply, one per wired source. Every wired source must deliver before the node fires. Wire only sources that deliver on every pass, or give conditional sources their own supersede node");
+        tooltip: "The supersede directives to merge and apply, one per wired source. If the delivered or merged directive is empty, nothing is written and the `superseded` port delivers false. Every wired source must deliver before the node fires. Wire only sources that deliver on every pass, or give conditional sources their own supersede node");
 
     /// <summary>The input port carrying the condition that decides whether the directive is applied.</summary>
     /// <remarks>

@@ -38,6 +38,7 @@
 @import './components/chat/markdown.css';
 @import './components/chat/code-theme.css';
 @import './components/chat/thinking-traces.css';
+@import './components/chat/compaction-chip.css';
 @import './components/chat/chat-input.css';
 @import './components/chat/tool-calls.css';
 @import './components/config.css';
