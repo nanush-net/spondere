@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Types.Resources;
@@ -255,7 +256,8 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<ClientDataLayout>(),
             sp.GetRequiredService<IEventStreamStore>(),
             sp.GetRequiredService<EventBusRegistry>(),
-            sp.GetRequiredService<ToolRegistry>()));
+            sp.GetRequiredService<ToolRegistry>(),
+            sp.GetRequiredService<ILogger<PolicyProvider>>()));
 
         if (OperatingSystem.IsWindows())
             services.AddSingleton<IPathCanonicalizer, WindowsPathCanonicalizer>();

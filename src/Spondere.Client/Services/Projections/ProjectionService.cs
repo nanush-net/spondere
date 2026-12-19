@@ -134,7 +134,7 @@ public sealed partial class ProjectionService
 
                 ProjectionDefinition definition = _definitionRegistry.Create(projectionId, eventStreamId);
                 ProjectionEngine engine = new(
-                    definition, eventStreamId, _eventStreamStore, _busRegistry, _stateCache, _contentCache);
+                    definition, eventStreamId, _eventStreamStore, _busRegistry, _stateCache, _contentCache, _logger);
 
                 engine.StateChanged += (state, change) =>
                     StateChanged?.Invoke(eventStreamId, projectionId, state, change);

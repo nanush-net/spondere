@@ -158,7 +158,7 @@ internal sealed class FileEventStreamStore : IEventStreamStore
 
         List<string> lines = new();
 
-        foreach (string line in File.ReadLines(FilePath))
+        foreach (string line in ReadCompleteLines(FilePath))
         {
             if (TryExtractSeq(line, out long lineSeq) && lineSeq > seq)
                 lines.Add(line);
@@ -180,7 +180,7 @@ internal sealed class FileEventStreamStore : IEventStreamStore
         if (!File.Exists(FilePath))
             return new(Array.Empty<string>());
 
-        return new((IReadOnlyList<string>)File.ReadLines(FilePath).ToList());
+        return new((IReadOnlyList<string>)ReadCompleteLines(FilePath));
     }
 
     /// <summary>Reads the highest sequence number present across every stream tape.</summary>
@@ -223,10 +223,28 @@ internal sealed class FileEventStreamStore : IEventStreamStore
         return 0;
     }
 
-    /// <summary>Reads the non-empty lines of a tape's tail window.</summary>
-    /// <remarks>The tail window bounds the read, so the cost is independent of the tape's length. A torn first line of the window is possible and the caller decides what that means.</remarks>
+    /// <summary>Reads the complete (newline-terminated) lines of the tape.</summary>
+    /// <remarks>
+    /// An append in flight is not newline-terminated until it completes, so a final unterminated line is either an
+    /// in-flight write or crash debris, never a complete event. It is dropped; the next read picks the event up.
+    /// </remarks>
     /// <param name="filePath">Path of the tape file.</param>
-    /// <returns>The trimmed, non-empty lines of the window. Empty when the file is empty.</returns>
+    /// <returns>The trimmed, non-empty, newline-terminated lines. Empty when the file is empty or holds only an unterminated line.</returns>
+    private static List<string> ReadCompleteLines(string filePath)
+    {
+        string text = File.ReadAllText(filePath);
+        List<string> lines = [.. text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
+
+        if (lines.Count > 0 && !text.EndsWith('\n'))
+            lines.RemoveAt(lines.Count - 1);
+
+        return lines;
+    }
+
+    /// <summary>Reads the non-empty lines of a tape's tail window.</summary>
+    /// <remarks>The tail window bounds the read, so the cost is independent of the tape's length. A torn first line of the window is possible and the caller decides what that means. The final line is returned only when it is newline-terminated.</remarks>
+    /// <param name="filePath">Path of the tape file.</param>
+    /// <returns>The trimmed, non-empty, newline-terminated lines of the window. Empty when the file is empty.</returns>
     private static string[] ReadTailLines(string filePath)
     {
         const int TailWindow = 8 * 1024;
@@ -241,7 +259,12 @@ internal sealed class FileEventStreamStore : IEventStreamStore
         using StreamReader reader = new(file);
         string tail = reader.ReadToEnd();
 
-        return tail.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        string[] lines = tail.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        if (lines.Length > 0 && !tail.EndsWith('\n'))
+            lines = lines[..^1];
+
+        return lines;
     }
 
     /// <summary>Reads the sequence number from one serialized event line.</summary>

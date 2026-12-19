@@ -1,6 +1,5 @@
-using System.Text.Json;
 using Spondere.Abstractions.Events;
-using Spondere.Abstractions.Infrastructure;
+using Spondere.Client.Events;
 using Spondere.Client.Projections;
 using Spondere.Core.Events;
 
@@ -46,7 +45,7 @@ public sealed class TapeQueryService
         // Backwards, so the limit fills with the newest matches and the scan stops as soon as it is full.
         for (int index = lines.Count - 1; index >= 0; index--)
         {
-            EventEnvelope? envelope = Deserialize(lines[index]);
+            EventEnvelope? envelope = Deserialize(lines[index], streamId);
             if (envelope is null)
                 continue;
 
@@ -80,9 +79,10 @@ public sealed class TapeQueryService
 
     /// <summary>Reads one of the store's lines into an event.</summary>
     /// <param name="line">The serialized event.</param>
+    /// <param name="streamId">Id of the stream the line came from. Passed through to the skip warning.</param>
     /// <returns>The event, or null when the line does not deserialize. An unparsable line is skipped.</returns>
-    private static EventEnvelope? Deserialize(string line) =>
-        JsonSerializer.Deserialize<EventEnvelope>(line, SpondereJson.Options);
+    private EventEnvelope? Deserialize(string line, string streamId) =>
+        TapeLineReader.Read(line, streamId, _logger);
 
     /// <summary>Reports whether an event satisfies every condition.</summary>
     /// <param name="criteria">The conditions to satisfy.</param>

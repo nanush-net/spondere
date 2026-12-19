@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Spondere.Abstractions.Events;
+using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Policy;
 using Spondere.Abstractions.Tools;
@@ -7,6 +8,7 @@ using Spondere.Client.Configuration;
 using Spondere.Client.Events;
 using Spondere.Client.Registries;
 using Spondere.Client.Services.Config;
+using Spondere.Client.Services.Tape;
 using Spondere.Core.Content;
 using Spondere.Core.Entities;
 using Spondere.Core.Events;
@@ -47,6 +49,7 @@ internal sealed class PolicyProvider : IPolicyProvider
     private readonly IEventStreamStore _eventStreamStore;
     private readonly EventBusRegistry _busRegistry;
     private readonly ToolRegistry _toolRegistry;
+    private readonly ILogger<PolicyProvider> _logger;
 
     /// <summary>Creates the provider over the services that own each section.</summary>
     /// <param name="pathPolicyStore">The policy store that owns filesystem rules.</param>
@@ -57,6 +60,7 @@ internal sealed class PolicyProvider : IPolicyProvider
     /// <param name="eventStreamStore">The event stream store that holds the stream tapes.</param>
     /// <param name="busRegistry">The event bus registry for appending events to a stream's tape.</param>
     /// <param name="toolRegistry">Tool Registry</param>
+    /// <param name="logger">Logs a tape line that does not deserialize, so a torn read is visible instead of silent.</param>
     internal PolicyProvider(
         IPolicyStore<PathRule> pathPolicyStore,
         IPolicyStore<ToolRule> toolPolicyStore,
@@ -65,7 +69,8 @@ internal sealed class PolicyProvider : IPolicyProvider
         ClientDataLayout dataLayout,
         IEventStreamStore eventStreamStore,
         EventBusRegistry busRegistry,
-        ToolRegistry toolRegistry)
+        ToolRegistry toolRegistry,
+        ILogger<PolicyProvider> logger)
     {
         _pathPolicyStore = pathPolicyStore;
         _toolPolicyStore = toolPolicyStore;
@@ -75,6 +80,7 @@ internal sealed class PolicyProvider : IPolicyProvider
         _eventStreamStore = eventStreamStore;
         _busRegistry = busRegistry;
         _toolRegistry = toolRegistry;
+        _logger = logger;
     }
 
     /// <inheritdoc/>
@@ -213,7 +219,7 @@ internal sealed class PolicyProvider : IPolicyProvider
 
         foreach (string line in lines)
         {
-            EventEnvelope? envelope = JsonSerializer.Deserialize<EventEnvelope>(line, SpondereJson.Options);
+            EventEnvelope? envelope = TapeLineReader.Read(line, streamId, _logger);
 
             if (envelope is null || envelope.Type != StructuralEventTypes.ToolPolicyChanged)
                 continue;

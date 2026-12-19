@@ -1,10 +1,10 @@
-using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Capabilities.Interfaces;
 using Spondere.Client.Events;
 using Spondere.Core;
 using Spondere.Abstractions.Events;
-using Spondere.Abstractions.Infrastructure;
 using Spondere.Client.Services.Content;
+using Spondere.Client.Services.Tape;
 using Spondere.Core.Events;
 using Spondere.Core.Persistence;
 
@@ -34,6 +34,7 @@ internal sealed class ProjectionEngine
     private readonly ProjectionReducer _reducer;
     private readonly StreamBinder _streamBinder;
     private readonly ContentRefScanner _refScanner;
+    private readonly ILogger _logger;
 
     private readonly Lock _engineLock = new();
 
@@ -66,13 +67,15 @@ internal sealed class ProjectionEngine
     /// <param name="busRegistry">The registry of the streams' event buses.</param>
     /// <param name="cache">The state cache.</param>
     /// <param name="contentCache">The content cache the projection pins its displayed content in.</param>
+    /// <param name="logger">Logs a tape line that does not deserialize, so a torn read is visible instead of silent.</param>
     internal ProjectionEngine(
         ProjectionDefinition definition,
         string eventStreamId,
         IEventStreamStore eventStreamStore,
         EventBusRegistry busRegistry,
         StateCache cache,
-        ContentCacheService contentCache)
+        ContentCacheService contentCache,
+        ILogger logger)
     {
         _definition = definition;
         _owner = OwnerOf(eventStreamId, definition.Id);
@@ -84,6 +87,7 @@ internal sealed class ProjectionEngine
         _reducer = new ProjectionReducer(definition);
         _streamBinder = new StreamBinder(definition, _state, OnStreamBinderChanged, _engineLock);
         _refScanner = new ContentRefScanner(definition.StateShape);
+        _logger = logger;
     }
 
     /// <summary>Takes a consistent snapshot of the current state.</summary>
@@ -288,7 +292,7 @@ internal sealed class ProjectionEngine
             StateSerializer.Deserialize(_state, cached.SerializedState);
 
         IReadOnlyList<string> lines = await _eventStreamStore.ReadAfterAsync(eventStreamId, cached.LastSeq, cancellationToken);
-        List<EventEnvelope> events = DeserializeEvents(lines);
+        List<EventEnvelope> events = DeserializeEvents(lines, eventStreamId);
 
         foreach (EventEnvelope envelope in events)
         {
@@ -303,7 +307,7 @@ internal sealed class ProjectionEngine
     private async Task FullRebuildAsync(string eventStreamId, CancellationToken cancellationToken)
     {
         IReadOnlyList<string> lines = await _eventStreamStore.ReadAllAsync(eventStreamId, cancellationToken);
-        List<EventEnvelope> events = DeserializeEvents(lines);
+        List<EventEnvelope> events = DeserializeEvents(lines, eventStreamId);
 
         foreach (EventEnvelope envelope in events)
         {
@@ -325,13 +329,14 @@ internal sealed class ProjectionEngine
 
     /// <summary>Deserializes the stream store's raw lines into events.</summary>
     /// <param name="lines">The serialized events to read.</param>
+    /// <param name="eventStreamId">Id of the stream the lines came from. Used only for the skip warning.</param>
     /// <returns>The events that deserialized. A line that does not deserialize is skipped.</returns>
-    private static List<EventEnvelope> DeserializeEvents(IReadOnlyList<string> lines)
+    private List<EventEnvelope> DeserializeEvents(IReadOnlyList<string> lines, string eventStreamId)
     {
         List<EventEnvelope> events = new(lines.Count);
         foreach (string line in lines)
         {
-            EventEnvelope? envelope = JsonSerializer.Deserialize<EventEnvelope>(line, SpondereJson.Options);
+            EventEnvelope? envelope = TapeLineReader.Read(line, eventStreamId, _logger);
             if (envelope is not null)
                 events.Add(envelope);
         }
