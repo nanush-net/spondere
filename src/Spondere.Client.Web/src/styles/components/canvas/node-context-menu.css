@@ -36,3 +36,12 @@
   background: var(--color-danger-wash);
   color: var(--color-danger);
 }
+
+.node-context-menu__item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.node-context-menu__item:disabled:hover {
+  background: transparent;
+}

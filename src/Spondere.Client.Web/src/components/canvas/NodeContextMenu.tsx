@@ -1,34 +1,38 @@
 import { useEffect, useRef, type CSSProperties } from "react";
-import { Copy, Pencil, Trash2 } from "lucide-react";
+import { Clipboard, Copy, Pencil, Trash2 } from "lucide-react";
 
 interface NodeContextMenuProps {
-  nodeId: string;
   x: number;
   y: number;
-  onRename: (nodeId: string) => void;
-  onDuplicate: (nodeId: string) => void;
-  onDelete: (nodeId: string) => void;
+  onRename: () => void;
+  onCopy: () => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+  // Rename is a single-node action; disabled when the menu acts on a
+  // multi-selection (Copy/Duplicate/Delete all apply to the whole set).
+  renameDisabled?: boolean;
   onClose: () => void;
 }
 
 // Roughly the menu's rendered size, used to flip it when it would open past the
 // viewport edge (the same approach as React Flow's own context-menu example).
 const MENU_WIDTH = 160;
-const MENU_HEIGHT = 116;
+const MENU_HEIGHT = 148;
 
-// Node context menu. A positioned menu at the cursor, opened by the
-// canvas's onNodeContextMenu and closed on action or click-away. Emits intents
-// only - the viewport wires rename/duplicate/delete to the edit
-// store. Plain div, following React Flow's documented context-menu pattern
-// rather than a menu primitive, so positioning comes straight from the pointer
-// coordinates.
+// Canvas object menu. A positioned menu at the cursor, opened either by a
+// node's onNodeContextMenu or by a right-click on a multi-selection, and
+// closed on action or click-away. Emits intents only - the viewport decides
+// what they target (single node or the selection). Plain div, following React
+// Flow's documented context-menu pattern rather than a menu primitive, so
+// positioning comes straight from the pointer coordinates.
 export function NodeContextMenu({
-  nodeId,
   x,
   y,
   onRename,
+  onCopy,
   onDuplicate,
   onDelete,
+  renameDisabled = false,
   onClose,
 }: NodeContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
@@ -60,8 +64,8 @@ export function NodeContextMenu({
     bottom: flipUp ? window.innerHeight - y : undefined,
   };
 
-  const run = (action: (nodeId: string) => void) => () => {
-    action(nodeId);
+  const run = (action: () => void) => () => {
+    action();
     onClose();
   };
 
@@ -71,10 +75,21 @@ export function NodeContextMenu({
         type="button"
         className="node-context-menu__item"
         role="menuitem"
+        disabled={renameDisabled}
+        title={renameDisabled ? "Rename works on a single node" : undefined}
         onClick={run(onRename)}
       >
         <Pencil size={12} />
         Rename
+      </button>
+      <button
+        type="button"
+        className="node-context-menu__item"
+        role="menuitem"
+        onClick={run(onCopy)}
+      >
+        <Clipboard size={12} />
+        Copy
       </button>
       <button
         type="button"

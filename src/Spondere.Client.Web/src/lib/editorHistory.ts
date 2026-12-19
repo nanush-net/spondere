@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { useEditorStore } from "../store/editorStore";
 import { useHistoryStore, type UndoUnit } from "../store/historyStore";
 import { edgeKey } from "./graphTranslate";
+import type { ClipboardPayload, PasteResult } from "./editorClipboard";
+import type { RemovedNode } from "../store/editorStore";
 import type { EdgeWaypoint, GraphEdge, NodeConfig } from "../types/graph";
 
 // The bridge between the document model and the undo stack: every tracked
@@ -43,35 +45,46 @@ export const editorHistory = {
     return nodeId;
   },
 
-  // Removing a node also drops its edges and any control binding naming it, and
-  // clears the entry node when it named it - undo restores the node, every edge
-  // that touched it, and every binding it held, so undo returns the document to
-  // exactly its prior state.
-  removeNode(editorKey: string, nodeId: string): void {
+  // Remove a mixed selection (nodes and notes) as ONE undo unit. The store
+  // captures what each node removal takes with it (incident edges, bindings,
+  // the entry pointer) and hands it back; undo replays every capture plus the
+  // notes, so multi-selecting and deleting is a single Ctrl+Z.
+  removeSelection(editorKey: string, nodeIds: string[], noteIds: string[]): void {
     const current = doc(editorKey);
-    const node = current?.nodes.find((n) => n.nodeId === nodeId);
-    const removedEdges =
-      current?.edges.filter((e) => e.sourceNodeId === nodeId || e.targetNodeId === nodeId) ?? [];
-    const removedBindings =
-      current?.controlTriggerBindings.filter((b) => b.triggerNodeId === nodeId) ?? [];
-    const removedEntryNodeId = current?.entryNodeId === nodeId ? current.entryNodeId : null;
+    const notes = noteIds
+      .map((id) => current?.notes.find((n) => n.id === id))
+      .filter((n): n is NonNullable<typeof n> => n !== undefined);
 
-    useEditorStore.getState().removeNode(editorKey, nodeId);
+    const captures: RemovedNode[] = [];
+    for (const nodeId of nodeIds) {
+      const captured = useEditorStore.getState().removeNode(editorKey, nodeId);
+      if (captured) captures.push(captured);
+    }
+    for (const note of notes) useEditorStore.getState().removeNote(editorKey, note.id);
+    if (captures.length === 0 && notes.length === 0) return;
 
-    if (node) {
-      record(editorKey, {
-        undo: () => {
-          const store = useEditorStore.getState();
-          store.addNodeWithId(editorKey, node);
-          for (const edge of removedEdges) store.connectPorts(editorKey, edge);
-          for (const binding of removedBindings) {
+    record(editorKey, {
+      undo: () => {
+        const store = useEditorStore.getState();
+        for (const note of notes) store.addNoteWithId(editorKey, note);
+        for (const c of captures) store.addNodeWithId(editorKey, c.node);
+        for (const c of captures) {
+          for (const edge of c.edges) store.connectPorts(editorKey, edge);
+        }
+        for (const c of captures) {
+          for (const binding of c.bindings) {
             store.setControlBinding(editorKey, binding.controlId, binding.triggerNodeId);
           }
-          if (removedEntryNodeId !== null) store.setEntryNodeId(editorKey, removedEntryNodeId);
-        },
-        redo: () => useEditorStore.getState().removeNode(editorKey, nodeId),
-      });
-    }
+        }
+        const entryNodeId = captures.map((c) => c.entryNodeId).find((id) => id !== null);
+        if (entryNodeId) store.setEntryNodeId(editorKey, entryNodeId);
+      },
+      redo: () => {
+        const store = useEditorStore.getState();
+        for (const note of notes) store.removeNote(editorKey, note.id);
+        for (const c of captures) store.removeNode(editorKey, c.node.nodeId);
+      },
+    });
   },
 
   moveNode(editorKey: string, nodeId: string, x: number, y: number): void {
@@ -161,18 +174,35 @@ export const editorHistory = {
     });
   },
 
-  duplicateNode(editorKey: string, nodeId: string): string | null {
-    const newId = useEditorStore.getState().duplicateNode(editorKey, nodeId);
-    if (!newId) return null;
+  // Paste a clipboard payload as a single undo unit: undo removes exactly the
+  // created nodes and notes (edges and bindings cascade through removeNode),
+  // redo re-adds the recorded records. Side effects live in the store; this
+  // only records the inverse.
+  pasteSelection(
+    editorKey: string,
+    payload: ClipboardPayload,
+    dx: number,
+    dy: number,
+  ): PasteResult {
+    const result = useEditorStore.getState().pasteSelection(editorKey, payload, dx, dy);
+    if (result.nodes.length === 0 && result.notes.length === 0) return result;
 
-    const node = doc(editorKey)?.nodes.find((n) => n.nodeId === newId);
-    if (node) {
-      record(editorKey, {
-        undo: () => useEditorStore.getState().removeNode(editorKey, newId),
-        redo: () => useEditorStore.getState().addNodeWithId(editorKey, node),
-      });
-    }
-    return newId;
+    record(editorKey, {
+      undo: () => {
+        const store = useEditorStore.getState();
+        // removeNode cascades its edges, any control bindings naming the node,
+        // and the entry-node pointer when it named it.
+        for (const note of result.notes) store.removeNote(editorKey, note.id);
+        for (const node of result.nodes) store.removeNode(editorKey, node.nodeId);
+      },
+      redo: () => {
+        const store = useEditorStore.getState();
+        for (const node of result.nodes) store.addNodeWithId(editorKey, node);
+        for (const note of result.notes) store.addNoteWithId(editorKey, note);
+        for (const edge of result.edges) store.connectPorts(editorKey, edge);
+      },
+    });
+    return result;
   },
 
   updateNodeConfig(editorKey: string, nodeId: string, config: NodeConfig | null): void {

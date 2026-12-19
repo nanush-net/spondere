@@ -1,22 +1,25 @@
 import { useEffect, useRef, type CSSProperties } from "react";
-import { Plus } from "lucide-react";
+import { ClipboardPaste, Plus } from "lucide-react";
 
 export interface PaneContextMenuProps {
   x: number;
   y: number;
   onAddNote: () => void;
+  onPaste: () => void;
+  pasteEnabled: boolean;
   onClose: () => void;
 }
 
 // Roughly the menu's rendered size, used to flip it when it would open past the
 // viewport edge (the same approach as the node context menu).
 const MENU_WIDTH = 140;
-const MENU_HEIGHT = 40;
+const MENU_HEIGHT = 72;
 
-// Pane context menu: opened by right-clicking empty canvas. One item - Add
-// note. Styled and behaved like the node context menu (positioned at the
-// pointer, closes on outside-pointer-down / Escape).
-export function PaneContextMenu({ x, y, onAddNote, onClose }: PaneContextMenuProps) {
+// Pane context menu: opened by right-clicking empty canvas. Items: Add note,
+// paste (disabled with an empty clipboard). Styled and behaved like the node
+// context menu (positioned at the pointer, closes on outside-pointer-down /
+// Escape).
+export function PaneContextMenu({ x, y, onAddNote, onPaste, pasteEnabled, onClose }: PaneContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
 
   // Dismiss on outside pointer-down or Escape, matching the node menu.
@@ -58,6 +61,19 @@ export function PaneContextMenu({ x, y, onAddNote, onClose }: PaneContextMenuPro
       >
         <Plus size={12} />
         Add note
+      </button>
+      <button
+        type="button"
+        className="node-context-menu__item"
+        role="menuitem"
+        disabled={!pasteEnabled}
+        onClick={() => {
+          onPaste();
+          onClose();
+        }}
+      >
+        <ClipboardPaste size={12} />
+        Paste
       </button>
     </div>
   );

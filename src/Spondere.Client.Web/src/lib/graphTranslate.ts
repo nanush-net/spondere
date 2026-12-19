@@ -65,24 +65,33 @@ export interface EdgeView {
   onOrderChange: ((edgeId: string, order: number | null) => void) | null;
 }
 
+// The selection to render. The editor viewport owns the selection state; the
+// read-only canvas passes none.
+export interface CanvasSelection {
+  nodeIds: ReadonlySet<string>;
+  noteIds: ReadonlySet<string>;
+}
+
+const NO_SELECTION: CanvasSelection = { nodeIds: new Set(), noteIds: new Set() };
+
 // Spondere graph -> React Flow. Nodes carry position from the graph; edges map
-// ports to RF handles so React Flow can route and validate connections.
-// selectedNodeId drives RF selection styling from the viewport, so programmatic
-// selection (context menu, inspector) stays consistent with canvas clicks.
-// notes, when given, are emitted as note RF nodes in the same array - one
-// derive pass, no parallel note path. Notes carry zIndex -1 so graph nodes
-// always render above them. selectedNoteId drives note selection styling, the
-// note counterpart to selectedNodeId.
+// ports to RF handles so React Flow can route and validate connections. The
+// selection drives RF selection styling - it is the single source of truth,
+// so marquee multi-select and Ctrl/Cmd+click survive re-derivation. Notes,
+// when given, are emitted as note RF nodes in the same array - one derive
+// pass, no parallel note path. Notes carry zIndex -1 so graph nodes always
+// render above them.
 export function toReactFlow(
   nodes: GraphNode[],
   edges: GraphEdge[],
   descriptors: Map<string, NodeDescriptorDto>,
-  selectedNodeId?: string | null,
+  selection?: CanvasSelection,
   issuesByNodeId?: Map<string, ValidationIssueDto[]>,
   edgeView?: EdgeView,
   notes?: ArchetypeNote[],
-  selectedNoteId?: string | null,
 ): { rfNodes: CanvasNode[]; rfEdges: Edge[] } {
+  const selectedNodes = selection?.nodeIds ?? NO_SELECTION.nodeIds;
+  const selectedNotes = selection?.noteIds ?? NO_SELECTION.noteIds;
   const noteNodes: Node<NoteNodeData>[] = (notes ?? []).map((note) => ({
     id: note.id,
     type: "note",
@@ -91,7 +100,7 @@ export function toReactFlow(
     height: note.height,
     zIndex: -1,
     connectable: false,
-    selected: note.id === selectedNoteId,
+    selected: selectedNotes.has(note.id),
     data: { text: note.text },
   }));
 
@@ -129,7 +138,7 @@ export function toReactFlow(
       id: node.nodeId,
       type: "spondere",
       position: { x: node.x, y: node.y },
-      selected: node.nodeId === selectedNodeId,
+      selected: selectedNodes.has(node.nodeId),
       data: {
         nodeType: node.nodeType,
         displayName: node.displayName ?? null,
@@ -359,6 +368,14 @@ export function reconcileNodes(
     // is handed, so a shared object would leak across nodes.
     return current.measured ? { ...next, measured: { ...current.measured } } : next;
   });
+}
+
+// Whether reconciling would keep every previous node object as-is (same length,
+// same reference at every index - reconcile reuses the previous object when the
+// content matches). Callers use this to leave React Flow's `nodes` prop
+// untouched when a re-derive produced nothing new.
+export function sameNodeArray(previous: CanvasNode[], reconciled: CanvasNode[]): boolean {
+  return previous.length === reconciled.length && reconciled.every((node, i) => node === previous[i]);
 }
 
 // Stable edge identity: one string per connection, used as the RF edge id and

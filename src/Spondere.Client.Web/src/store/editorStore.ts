@@ -14,6 +14,7 @@ import {
   VARIABLE_NAME_MEMBER,
   readVariableReference,
 } from "../lib/variableReference";
+import type { ClipboardPayload, PasteResult } from "../lib/editorClipboard";
 
 // Default size of a freshly created note.
 const DEFAULT_NOTE_WIDTH = 220;
@@ -43,6 +44,16 @@ export interface EditorDocument {
   notes: ArchetypeNote[];
   isDirty: boolean; // true for new/imported, false after save or clean reopen
   lastValidatedHash: string | null; // null = unvalidated/stale; set by validation
+}
+
+// What a node removal took with it, captured so the history layer can build a
+// composite undo unit. Undo re-adds the node, the edges that touched it, the
+// bindings that named it, and re-points the entry node when it named this one.
+export interface RemovedNode {
+  node: GraphNode;
+  edges: GraphEdge[];
+  bindings: ControlTriggerBinding[];
+  entryNodeId: string | null;
 }
 
 // The document holds bindings flat (one entry per control, which is what the
@@ -109,7 +120,10 @@ interface EditorState {
   // Mutations - the single write path.
   addNode: (editorKey: string, nodeType: string, x: number, y: number) => string;
   addNodeWithId: (editorKey: string, node: GraphNode) => void;
-  removeNode: (editorKey: string, nodeId: string) => void;
+  // Removes a node and everything naming it (incident edges, control bindings,
+  // the entry pointer). Returns what was removed, or null when the node is
+  // missing - callers restore through RemovedNode.
+  removeNode: (editorKey: string, nodeId: string) => RemovedNode | null;
   moveNode: (editorKey: string, nodeId: string, x: number, y: number) => void;
   connectPorts: (editorKey: string, edge: GraphEdge, replaceEdgeKey?: string) => void;
   disconnectPorts: (editorKey: string, edgeKeyStr: string) => void;
@@ -125,9 +139,15 @@ interface EditorState {
   // Rename a node's display name. Null reverts to the type name.
   renameNode: (editorKey: string, nodeId: string, displayName: string | null) => void;
 
-  // Duplicate a node - new ID, offset position, same type, display name, and
-  // config. Returns the new ID, or null when the source or editor is missing.
-  duplicateNode: (editorKey: string, nodeId: string) => string | null;
+  // Paste a clipboard payload: fresh ids for every node and note, positions
+  // offset by (dx, dy), internal edges remapped to the new ids. One atomic
+  // document update; marks the editor unvalidated. Returns what was created.
+  pasteSelection: (
+    editorKey: string,
+    payload: ClipboardPayload,
+    dx: number,
+    dy: number,
+  ) => PasteResult;
 
   // Update a node's config (surfacing choices + fixed values). Null when the
   // node has no graph-author choices, keeping the graph clean.
@@ -344,9 +364,18 @@ export const useEditorStore = create<EditorState>()((set) => ({
 
   // Removing a node removes every edge that touches it and every control or
   // entry binding naming it - a dangling edge or binding would be invalid.
-  // Undo restores all three through editorHistory.
-  removeNode: (editorKey, nodeId) =>
+  // The removed records are returned so the caller can restore them.
+  removeNode: (editorKey, nodeId) => {
+    let removed: RemovedNode | null = null;
     updateDoc(set, editorKey, (doc) => {
+      const node = doc.nodes.find((n) => n.nodeId === nodeId);
+      if (!node) return doc;
+      removed = {
+        node,
+        edges: doc.edges.filter((e) => e.sourceNodeId === nodeId || e.targetNodeId === nodeId),
+        bindings: doc.controlTriggerBindings.filter((b) => b.triggerNodeId === nodeId),
+        entryNodeId: doc.entryNodeId === nodeId ? nodeId : null,
+      };
       const edges = doc.edges.filter(
         (e) => e.sourceNodeId !== nodeId && e.targetNodeId !== nodeId,
       );
@@ -359,7 +388,9 @@ export const useEditorStore = create<EditorState>()((set) => ({
         ),
         entryNodeId: doc.entryNodeId === nodeId ? null : doc.entryNodeId,
       };
-    }),
+    });
+    return removed;
+  },
 
   // Position only: marks dirty but keeps the validated badge. Node position is
   // not part of the graph hash - moving a node cannot
@@ -438,28 +469,58 @@ export const useEditorStore = create<EditorState>()((set) => ({
       { preserveValidated: true },
     ),
 
-  duplicateNode: (editorKey, nodeId) => {
-    let newId: string | null = null;
+  pasteSelection: (editorKey, payload, dx, dy) => {
+    const created: PasteResult = { nodes: [], notes: [], edges: [] };
     updateDoc(set, editorKey, (doc) => {
-      const source = doc.nodes.find((n) => n.nodeId === nodeId);
-      if (!source) return doc;
-      newId = generateNodeId();
-      const clone: GraphNode = {
-        nodeId: newId,
-        nodeType: source.nodeType,
-        displayName: source.displayName,
-        x: source.x + 40, // offset so the clone is visible
-        y: source.y + 40,
-        config: source.config
-          ? {
-              surfacedInputs: [...source.config.surfacedInputs],
-              values: { ...source.config.values },
-            }
-          : null,
+      const idMap = new Map<string, string>();
+      const nodes = payload.nodes.map((n) => {
+        const nodeId = generateNodeId();
+        idMap.set(n.nodeId, nodeId);
+        return {
+          ...n,
+          nodeId,
+          x: n.x + dx,
+          y: n.y + dy,
+          config: n.config
+            ? {
+                surfacedInputs: [...n.config.surfacedInputs],
+                values: structuredClone(n.config.values),
+              }
+            : null,
+        };
+      });
+      const notes = payload.notes.map((n) => ({
+        ...n,
+        id: generateNodeId(),
+        x: n.x + dx,
+        y: n.y + dy,
+      }));
+      // Internal edges carry both endpoints in the id map by construction
+      // (the clipboard only holds edges fully inside the selection).
+      const edges = payload.edges.map((e) => {
+        const sourceNodeId = idMap.get(e.sourceNodeId);
+        const targetNodeId = idMap.get(e.targetNodeId);
+        if (!sourceNodeId || !targetNodeId) {
+          throw new Error("paste payload carries an edge with an endpoint outside the selection");
+        }
+        return {
+          ...e,
+          sourceNodeId,
+          targetNodeId,
+          waypoints: e.waypoints.map((w) => ({ x: w.x + dx, y: w.y + dy })),
+        };
+      });
+      created.nodes.push(...nodes);
+      created.notes.push(...notes);
+      created.edges.push(...edges);
+      return {
+        ...doc,
+        nodes: [...doc.nodes, ...nodes],
+        notes: [...doc.notes, ...notes],
+        edges: [...doc.edges, ...edges],
       };
-      return { ...doc, nodes: [...doc.nodes, clone] };
     });
-    return newId;
+    return created;
   },
 
   // Config values only: marks dirty but keeps the validated badge. Config is

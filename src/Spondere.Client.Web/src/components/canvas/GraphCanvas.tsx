@@ -24,6 +24,7 @@ import {
   initialSurfacingOf,
   newEdge,
   reconcileNodes,
+  sameNodeArray,
   toReactFlow,
 } from "../../lib/graphTranslate";
 import { useNodeDescriptors } from "../../queries/useNodeDescriptors";
@@ -38,6 +39,51 @@ import { EdgeWithWaypoints } from "./EdgeWithWaypoints";
 
 const nodeTypes: NodeTypes = { spondere: SpondereNode, note: NoteNode, ghost: GhostNode };
 const edgeTypes: EdgeTypes = { spondere: EdgeWithWaypoints };
+
+// Whether two derived edge lists are render-identical. Edge identity drives
+// React Flow's re-sync, so the canvas keeps the previous array when nothing
+// (geometry, order, edge data) actually changed.
+function sameEdgeArray(previous: Edge[], next: Edge[]): boolean {
+  if (previous.length !== next.length) return false;
+  for (let i = 0; i < next.length; i += 1) {
+    const a = previous[i];
+    const b = next[i];
+    if (
+      a.id !== b.id ||
+      a.source !== b.source ||
+      a.target !== b.target ||
+      a.sourceHandle !== b.sourceHandle ||
+      a.targetHandle !== b.targetHandle ||
+      a.selected !== b.selected
+    ) {
+      return false;
+    }
+    const aData = a.data as Record<string, unknown> | undefined;
+    const bData = b.data as Record<string, unknown> | undefined;
+    if (!aData !== !bData) return false;
+    if (!aData || !bData) continue;
+    const aWp = (aData.waypoints ?? []) as EdgeWaypoint[];
+    const bWp = (bData.waypoints ?? []) as EdgeWaypoint[];
+    if (
+      aWp.length !== bWp.length ||
+      aWp.some((w, i) => w.x !== bWp[i].x || w.y !== bWp[i].y)
+    ) {
+      return false;
+    }
+    if (
+      aData.order !== bData.order ||
+      aData.editable !== bData.editable ||
+      aData.isBackEdge !== bData.isBackEdge ||
+      aData.deadEdge !== bData.deadEdge ||
+      aData.showOrderBadge !== bData.showOrderBadge ||
+      aData.onRouteChange !== bData.onRouteChange ||
+      aData.onOrderChange !== bData.onOrderChange
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
 
 const EMPTY_NODES: GraphNode[] = [];
 const EMPTY_EDGES: GraphEdge[] = [];
@@ -54,19 +100,32 @@ export interface PaneContextMenuInfo {
   flowY: number;
 }
 
+// The canvas selection, owned by the viewport: which nodes and notes are
+// selected. The canvas renders nodes from it and reports changes upward -
+// there is no RF-internal selection state competing with it.
+export interface CanvasSelection {
+  nodeIds: string[];
+  noteIds: string[];
+}
+
 // Edit mode: the canvas reads from and writes to the edit store (single writer),
 // keyed by editorKey. draggedNodeType is the type the palette last
 // reported as in flight, used by the drop target. Notes render from the editor
-// document; selectedNoteId mirrors selectedNodeId for the note selection.
+// document; the selection prop drives the selection highlight.
 export interface GraphCanvasEditProps {
   editorKey: string;
   draggedNodeType?: string | null;
-  selectedNodeId?: string | null;
-  onNodeSelect?: (nodeId: string | null) => void;
+  selection: CanvasSelection;
   onNodeContextMenu?: (nodeId: string, x: number, y: number) => void;
-  selectedNoteId?: string | null;
-  onNoteSelect?: (noteId: string | null) => void;
   onPaneContextMenu?: (info: PaneContextMenuInfo) => void;
+  // Reports the current selection (marquee or clicks), split by kind, so the
+  // viewport stays the source of truth. Note ids ride along with node ids;
+  // the caller tells them apart by member type at paste time via the document.
+  onSelectionChange: (selection: CanvasSelection) => void;
+  // Right-click on the selection wrapper (the box a marquee selection draws
+  // around the nodes). React Flow routes it here instead of onNodeContextMenu,
+  // so the caller can open the selection menu at the pointer.
+  onSelectionContextMenu?: (info: { x: number; y: number }) => void;
   readOnly?: false;
 }
 
@@ -99,12 +158,38 @@ function GraphCanvasInner(props: GraphCanvasProps) {
   const readOnly = props.readOnly === true;
   const editorKey = props.readOnly === true ? undefined : props.editorKey;
   const draggedNodeType = props.readOnly === true ? null : (props.draggedNodeType ?? null);
-  const selectedNodeId = props.readOnly === true ? null : (props.selectedNodeId ?? null);
-  const selectedNoteId = props.readOnly === true ? null : (props.selectedNoteId ?? null);
-  const onNodeSelect = props.readOnly === true ? undefined : props.onNodeSelect;
+  const selection = props.readOnly === true ? null : props.selection;
   const onNodeContextMenu = props.readOnly === true ? undefined : props.onNodeContextMenu;
-  const onNoteSelect = props.readOnly === true ? undefined : props.onNoteSelect;
   const onPaneContextMenu = props.readOnly === true ? undefined : props.onPaneContextMenu;
+  const onSelectionContextMenu =
+    props.readOnly === true ? undefined : props.onSelectionContextMenu;
+  const onSelectionChange = props.readOnly === true ? undefined : props.onSelectionChange;
+
+  // Stable handler identities for React Flow. Fresh closures each render make
+  // RF re-subscribe its listeners, which feeds the echo loop the reconcile
+  // bail-out in the derive effect is designed to avoid.
+  const handleRfSelectionChange = useCallback(
+    ({ nodes }: { nodes: Array<{ id: string; type?: string | null }> }) => {
+      onSelectionChange?.({
+        nodeIds: nodes.filter((n) => n.type !== "note").map((n) => n.id),
+        noteIds: nodes.filter((n) => n.type === "note").map((n) => n.id),
+      });
+    },
+    [onSelectionChange],
+  );
+  const handleRfSelectionContextMenu = useCallback(
+    (event: ReactMouseEvent) => {
+      event.preventDefault();
+      onSelectionContextMenu?.({ x: event.clientX, y: event.clientY });
+    },
+    [onSelectionContextMenu],
+  );
+  const handlePaneClick = useCallback(
+    () => onSelectionChange?.({ nodeIds: [], noteIds: [] }),
+    [onSelectionChange],
+  );
+  const selectionNodeIds = selection?.nodeIds;
+  const selectionNoteIds = selection?.noteIds;
 
   // React Flow derives its SVG defs ids (background pattern, edge markers) from
   // this id, defaulting to "1". Two canvases without distinct ids both emit
@@ -215,25 +300,33 @@ function GraphCanvasInner(props: GraphCanvasProps) {
   // object where the content did not change.
   useEffect(() => {
     if (draggingRef.current) return;
+    const selectionSets = selectionNodeIds
+      ? { nodeIds: new Set(selectionNodeIds), noteIds: new Set(selectionNoteIds ?? []) }
+      : undefined;
     const { rfNodes: nextNodes, rfEdges: nextEdges } = toReactFlow(
       sourceNodes,
       sourceEdges,
       descriptorMap,
-      selectedNodeId,
+      selectionSets,
       issuesByNodeId,
       edgeView,
       sourceNotes,
-      selectedNoteId,
     );
-    setRfNodes((previous) => reconcileNodes(previous, nextNodes));
-    setRfEdges(nextEdges);
+    // Only hand React Flow a new nodes array when something actually changed.
+    // An identity-new-but-content-equal array re-syncs RF's store every time,
+    // which can cascade into an update storm with RF's selection handling.
+    setRfNodes((previous) => {
+      const reconciled = reconcileNodes(previous, nextNodes);
+      return sameNodeArray(previous, reconciled) ? previous : reconciled;
+    });
+    setRfEdges((previous) => (sameEdgeArray(previous, nextEdges) ? previous : nextEdges));
   }, [
     sourceNodes,
     sourceEdges,
     sourceNotes,
     descriptorMap,
-    selectedNodeId,
-    selectedNoteId,
+    selectionNodeIds,
+    selectionNoteIds,
     issuesByNodeId,
     edgeView,
     setRfNodes,
@@ -295,27 +388,23 @@ function GraphCanvasInner(props: GraphCanvasProps) {
     [editorKey, sourceNodes, descriptorMap],
   );
 
-  // Delete applies to both graph nodes and notes. Routing by type, and clearing
-  // the selection on whichever side was deleted, so a stale selection can never
-  // point at a node or note that no longer exists.
+  // Delete applies to both graph nodes and notes, as one undo unit. The
+  // deleted ids are also dropped from the selection so it never points at a
+  // node or note that no longer exists.
   const onNodesDelete = useCallback(
     (deleted: CanvasNode[]) => {
       if (!editorKey) return;
-      let deletedNode = false;
-      let deletedNote = false;
-      for (const node of deleted) {
-        if (node.type === "note") {
-          editorHistory.removeNote(editorKey, node.id);
-          if (node.id === selectedNoteId) deletedNote = true;
-        } else {
-          editorHistory.removeNode(editorKey, node.id);
-          if (node.id === selectedNodeId) deletedNode = true;
-        }
+      const noteIds = deleted.filter((d) => d.type === "note").map((d) => d.id);
+      const nodeIds = deleted.filter((d) => d.type !== "note").map((d) => d.id);
+      editorHistory.removeSelection(editorKey, nodeIds, noteIds);
+      if (selection) {
+        onSelectionChange?.({
+          nodeIds: selection.nodeIds.filter((id) => !nodeIds.includes(id)),
+          noteIds: selection.noteIds.filter((id) => !noteIds.includes(id)),
+        });
       }
-      if (deletedNode) onNodeSelect?.(null);
-      if (deletedNote) onNoteSelect?.(null);
     },
-    [editorKey, selectedNodeId, selectedNoteId, onNodeSelect, onNoteSelect],
+    [editorKey, selection, onSelectionChange],
   );
 
   const onEdgesDelete = useCallback(
@@ -380,17 +469,7 @@ function GraphCanvasInner(props: GraphCanvasProps) {
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
-        onNodeClick={
-          readOnly ? undefined : (_event, node) => (node.type === "note" ? onNoteSelect : onNodeSelect)?.(node.id)
-        }
-        onPaneClick={
-          readOnly
-            ? undefined
-            : () => {
-                onNodeSelect?.(null);
-                onNoteSelect?.(null);
-              }
-        }
+        onPaneClick={readOnly ? undefined : handlePaneClick}
         onPaneContextMenu={readOnly ? undefined : onPaneContextMenuHandler}
         onNodeContextMenu={
           readOnly
@@ -401,6 +480,11 @@ function GraphCanvasInner(props: GraphCanvasProps) {
                 onNodeContextMenu?.(node.id, event.clientX, event.clientY);
               }
         }
+        onSelectionContextMenu={
+          onSelectionContextMenu ? handleRfSelectionContextMenu : undefined
+        }
+        multiSelectionKeyCode={["Control", "Meta"]}
+        onSelectionChange={onSelectionChange ? handleRfSelectionChange : undefined}
         onNodeDragStart={onNodeDragStart}
         onNodeDragStop={onNodeDragStop}
         onNodesDelete={onNodesDelete}
