@@ -9,13 +9,20 @@ using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Nodes.StreamOperations;
 
-/// <summary>Validates the merged supersede directive, self-cleans the run's events, and writes the supersede event.</summary>
+/// <summary>Checks the merged supersede directive, removes the current run's events marked for cleanup, and writes one supersede event.</summary>
 /// <remarks>
-/// The walk stays dumb; validation happens here, once. Invalid entries move to the event's errors list; nothing is rejected.
-/// Self-cleaning. The directive's clean references are matched against the events the current run wrote; the matches ride in the event's cleanups. Events of other runs never match.
-/// Every wired directive source must deliver before the node fires. Sources that send on some passes only need their own instance.
-/// An empty merged directive (no operations and no errors) writes no event and is not gated; <c>superseded</c> is false.
-/// A wired <see cref="HasContent"/> flag gates a non-empty directive: a false flag applies nothing and the refusal is recorded on the tape.
+/// The walk applies what it is given without judging it. This node is the one place that judges. An entry it
+/// cannot validate is moved to the event's errors list; the rest are applied.
+/// The directive's clean references are matched against the events the current run wrote; the matches ride in the
+/// event's cleanups. Events from other runs never match.
+/// Every wired directive source must deliver before the node fires. A source that delivers on only some passes
+/// needs its own instance of this node.
+/// An empty merged directive (no operations and no errors) is thrown away without a trace; <c>superseded</c> is
+/// false and the condition is not consulted.
+/// If the wired <see cref="Condition"/> delivers false, the directive is thrown away: nothing is applied and the
+/// window stays as it is. <see cref="WriteRefusal"/> (default true) decides whether the tape records the refusal
+/// as an errors-only event. <c>superseded</c> is false either way and no activation is delivered.
+/// An unwired condition behaves as if it delivered true.
 /// </remarks>
 public sealed class SupersedeNode : EventStreamReaderNode
 {
@@ -26,11 +33,27 @@ public sealed class SupersedeNode : EventStreamReaderNode
         convergence: ConvergenceSemantics.And,
         tooltip: "The supersede directives to merge and apply, one per wired source. Every wired source must deliver before the node fires. Wire only sources that deliver on every pass, or give conditional sources their own supersede node");
 
-    /// <summary>The input port carrying whether the pass produced content, when this supersede rides one.</summary>
-    /// <remarks>Wire the pass LlmNode's has_content. When wired and false, nothing is written and the refusal is recorded on the tape. When unwired, the node writes whenever its directives arrive.</remarks>
-    public static readonly InputPort<BoolFlag> HasContent = new("has_content",
+    /// <summary>The input port carrying the condition that decides whether the directive is applied.</summary>
+    /// <remarks>
+    /// Defaults to true. Leave it unwired and the node applies the directive whenever it fires. Wire any bool
+    /// here — for example the pass LlmNode's has_content, or a condition composed from several bools upstream.
+    /// When the wired value is false, the directive is thrown away: the window keeps the targeted items, and the
+    /// only possible trace is the refusal event controlled by <see cref="WriteRefusal"/>.
+    /// </remarks>
+    public static readonly InputPort<BoolFlag> Condition = new("condition",
         required: false,
-        tooltip: "(optional) Whether the pass produced content, from the pass LlmNode. When wired and false, nothing is written. When unwired, the node writes whenever its directives arrive.");
+        tooltip: "Decides whether the directive is applied. Defaults to true. When wired and false, the directive is thrown away. wire the pass LlmNode's has_content, or a condition from upstream");
+
+    /// <summary>The input port carrying whether a refused directive is recorded on the tape.</summary>
+    /// <remarks>
+    /// Defaults to true. When the condition is false and this is true, the node writes an errors-only
+    /// ContentSuperseded event that carries the refusal and no operations, so the refusal stays visible on
+    /// the tape. When this is false, the refusal writes nothing. Either way <c>superseded</c> is delivered as
+    /// false and no activation is delivered.
+    /// </remarks>
+    public static readonly InputPort<BoolFlag> WriteRefusal = new("write_refusal",
+        required: false,
+        tooltip: "When the condition is false, write an errors-only refusal event to the tape (default). When false, a refusal writes nothing. superseded is delivered false either way");
 
     /// <summary>The output port carrying the activation that fires after the supersede event is written.</summary>
     public static readonly OutputPort<ActivationSignal> ActivationOut = new("activation",
@@ -41,16 +64,19 @@ public sealed class SupersedeNode : EventStreamReaderNode
         tooltip: "True when the supersede event was written, false when the node fired without writing. Delivered on every fire");
 
     /// <summary>The node author's default values for free-form inputs.</summary>
-    /// <value>Always null. The node takes no free-form inputs.</value>
-    public override NodeDefaults? Defaults => null;
+    /// <value>The condition defaults to true and the refusal write defaults to true.</value>
+    public override NodeDefaults? Defaults { get; } = NodeDefaults.Create()
+        .SetDefault(Condition, new BoolFlag { Value = true })
+        .SetDefault(WriteRefusal, new BoolFlag { Value = true })
+        .Build();
 
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares two input ports, two output ports, the stream-access capability, and the supersede event on its surface. Never null.</value>
+    /// <value>Declares three input ports, two output ports, the stream-access capability, and the supersede event on its surface. Never null.</value>
     public override NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Context Management",
-        Description: "Merges the wired directives, validates them, self-cleans the run's events, and writes one supersede event. When has_content is wired, nothing is written unless it is true.",
-        InputPorts: [HasContent.ToDescriptor(), Directive.ToDescriptor()],
+        Description: "Applies the merged supersede directive and writes one supersede event. When the condition is false, the directive is dropped; the refusal is recorded unless write_refusal is false.",
+        InputPorts: [Condition.ToDescriptor(), WriteRefusal.ToDescriptor(), Directive.ToDescriptor()],
         OutputPorts: [ActivationOut.ToDescriptor(), Superseded.ToDescriptor()],
         Capabilities: Capability.Use<IEventStreamAccess>(),
         EmittedEvents: [SemanticEventTypes.Describe(SemanticEventTypes.ContentSuperseded)]);
@@ -66,19 +92,19 @@ public sealed class SupersedeNode : EventStreamReaderNode
         return null;
     }
 
-    /// <summary>Merges the directives, gates on the pass flag when wired, and writes the ContentSuperseded event.</summary>
+    /// <summary>Merges the directives, gates on the condition, and writes the ContentSuperseded event.</summary>
     /// <remarks>
     /// Steps:
     /// <list type="number">
-    /// <item>Read the wired directives and the optional has_content flag.</item>
+    /// <item>Read the wired directives and the condition (default true).</item>
     /// <item>Merge the directives (<see cref="DirectiveMerge.Merge"/>, in wiring order).</item>
     /// <item>Empty fold: no replacements, removals, part removals, cleanup references, or errors. No event is written; <c>superseded</c> is false. The gate is not consulted.</item>
-    /// <item>Gate: a wired <see cref="HasContent"/> that is false writes an errors-only event and nothing else. <c>superseded</c> is false; no activation is delivered.</item>
+    /// <item>Gate: a <see cref="Condition"/> that is false applies nothing and delivers <c>superseded</c> false with no activation. When <see cref="WriteRefusal"/> is true (default), an errors-only event is recorded; otherwise nothing is written.</item>
     /// <item>Otherwise: validate (never rejects; failures ride errors), resolve the cleanup references against the current run, write one <see cref="SemanticEventTypes.ContentSuperseded"/> event, deliver the activation and <c>superseded</c> true.</item>
     /// </list>
     /// A fold with errors but no operations still writes the errors-only event.
     /// </remarks>
-    /// <param name="context">The node's execution context. Carries the directives, the optional pass flag, and the run's identity.</param>
+    /// <param name="context">The node's execution context. Carries the directives, the flags, and the run's identity.</param>
     /// <param name="events">The events on the tape, in append order.</param>
     /// <param name="access">The stream access the node read with. Unused: the self-clean reads only what the events carry.</param>
     /// <param name="cancellationToken">Cancels the run.</param>
@@ -93,7 +119,8 @@ public sealed class SupersedeNode : EventStreamReaderNode
 
         InputReader inputReader = this.ReadInputs(context)
             .GetAll(Directive, out IReadOnlyList<SupersedeTargetingDirective> directives)
-            .GetFirst(HasContent, out BoolFlag? hasContent);
+            .GetFirst(Condition, out BoolFlag condition)
+            .GetFirst(WriteRefusal, out BoolFlag writeRefusal);
 
         if (inputReader.Fail is { } fail)
             return fail;
@@ -103,9 +130,10 @@ public sealed class SupersedeNode : EventStreamReaderNode
         if (IsEmpty(merged))
             return NodeResult.SetOutputPort(Superseded, new BoolFlag { Value = false }).Complete();
 
-        if (hasContent is not null && !hasContent.Value)
+        if (!condition.Value)
         {
-            await EmitAsync(context, GateFailureData, cancellationToken);
+            if (writeRefusal.Value)
+                await EmitAsync(context, RefusalData, cancellationToken);
             return NodeResult.SetOutputPort(Superseded, new BoolFlag { Value = false }).Complete();
         }
 
@@ -118,14 +146,14 @@ public sealed class SupersedeNode : EventStreamReaderNode
             .Complete();
     }
 
-    /// <summary>The errors-only payload written when a wired pass flag reports no content.</summary>
-    private static readonly ContentSupersededData GateFailureData = new()
+    /// <summary>The errors-only payload written when the condition is false and <see cref="WriteRefusal"/> is true.</summary>
+    private static readonly ContentSupersededData RefusalData = new()
     {
         Replacements = [],
         Removals = [],
         PartRemovals = [],
         Cleanups = [],
-        Errors = [new SupersedeError("(pass)", "the pass produced no content; nothing was superseded")]
+        Errors = [new SupersedeError("(condition)", "the condition evaluated to false; nothing was superseded")]
     };
 
     /// <summary>Whether the directive carries nothing to write: no operations and no errors.</summary>
