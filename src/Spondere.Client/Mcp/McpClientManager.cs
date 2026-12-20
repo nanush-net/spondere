@@ -282,6 +282,37 @@ public sealed class McpClientManager : IHostedService
         }
     }
 
+    /// <summary>Rewrites the stored category of the tools one server owns to the given value.</summary>
+    /// <remarks>Called when the server's name changes. The tools' adapters are refreshed so the registry descriptors pick up the new category; a server that is not running refreshes on its next start instead.</remarks>
+    /// <param name="serverId">The id of the server whose tools to update.</param>
+    /// <param name="category">The category to stamp on the server's tools.</param>
+    /// <param name="cancellationToken">Cancels the update.</param>
+    public async Task UpdateToolCategoriesAsync(string serverId, string category, CancellationToken cancellationToken)
+    {
+        List<string> updatedIds = [];
+        await _semaphore.WaitAsync(cancellationToken);
+        try
+        {
+            IReadOnlyList<McpToolDefinition> storedTools = await _toolStore.ListAsync(null, cancellationToken);
+            foreach (McpToolDefinition tool in storedTools.Where(t => t.McpServerId == serverId && t.Category != category))
+            {
+                await _toolStore.UpdateAsync(
+                    new McpToolDefinition(tool.Id, tool.McpServerId, tool.McpToolName, tool.ToolName, tool.DisplayName, tool.Description, category, tool.Parameters),
+                    cancellationToken);
+                updatedIds.Add(tool.Id);
+            }
+        }
+        finally
+        {
+            _semaphore.Release();
+        }
+
+        foreach (string toolId in updatedIds)
+        {
+            await RefreshToolAsync(toolId, cancellationToken);
+        }
+    }
+
     private IMcpTransport CreateTransport(McpServerDefinition definition) => definition.Transport switch
     {
         McpTransportType.Stdio => new StdioMcpTransport(definition.StartupConfig!, _settings, _loggerFactory.CreateLogger<StdioMcpTransport>(), _imageOptimizer),

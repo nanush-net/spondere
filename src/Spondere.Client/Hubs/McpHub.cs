@@ -70,9 +70,18 @@ public sealed class McpHub : Hub
         => _serverStore.CreateAsync(WithHttpAuthConfig(server), Context.ConnectionAborted).AsTask();
 
     /// <summary>Updates an MCP server definition.</summary>
-    /// <remarks>An HTTP server without an auth configuration gets one with an auto-generated secret key, so the credentials written later have a place to land.</remarks>
-    public Task<McpServerDefinition> UpdateMcpServer(McpServerDefinition server)
-        => _serverStore.UpdateAsync(WithHttpAuthConfig(server), Context.ConnectionAborted).AsTask();
+    /// <remarks>An HTTP server without an auth configuration gets one with an auto-generated secret key, so the credentials written later have a place to land. A name change is propagated to the server's tool definitions, which carry the server name as their category.</remarks>
+    public async Task<McpServerDefinition> UpdateMcpServer(McpServerDefinition server)
+    {
+        McpServerDefinition? stored = await _serverStore.ReadAsync(server.Id, Context.ConnectionAborted);
+        McpServerDefinition updated = await _serverStore.UpdateAsync(WithHttpAuthConfig(server), Context.ConnectionAborted).AsTask();
+        if (stored is not null && !string.Equals(stored.Name, updated.Name, StringComparison.Ordinal))
+        {
+            await _mcpClientManager.UpdateToolCategoriesAsync(server.Id, updated.Name, Context.ConnectionAborted);
+        }
+
+        return updated;
+    }
 
     /// <summary>Stores the OAuth client credentials for an HTTP MCP server.</summary>
     /// <remarks>

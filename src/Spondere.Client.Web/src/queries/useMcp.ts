@@ -118,8 +118,12 @@ export function useUpdateMcpServer() {
   return useMutation({
     mutationFn: async (server: McpServerDefinition) =>
       await mcp.invoke<McpServerDefinition>("UpdateMcpServer", server),
-    onSuccess: () => {
+    onSuccess: (server) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.mcpServers() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.mcpTools(server.id) });
+      // A server rename rewrites the tools' category; the policy views group by it.
+      queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] === "instances" && query.queryKey[2] === "toolPolicy" });
+      queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] === "streams" && query.queryKey[2] === "toolPolicy" });
     },
   });
 }
