@@ -43,7 +43,9 @@ public sealed class LoopExit : INode
 
     /// <summary>The node author's default values for free-form inputs.</summary>
     /// <value>Always null. The node takes no free-form inputs.</value>
-    public NodeDefaults? Defaults => null;
+    public NodeDefaults? Defaults { get; } = NodeDefaults.Create()
+    .SetDefault(Max, new IntValue { Value = 100 })
+    .Build();
 
     /// <summary>The node's descriptor.</summary>
     /// <value>Declares two input ports and two output ports. Never null.</value>
