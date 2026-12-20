@@ -33,16 +33,11 @@ export function ScalarInput({ widget, value, onChange, options, disabled }: Scal
       return <VariableNameInput value={value} onChange={onChange} />;
     case "Select":
       return <SelectMember value={value} options={options ?? []} onChange={onChange} disabled={disabled} />;
+    case "TextField":
+      return <TextFieldMember value={value} onChange={onChange} disabled={disabled} />;
+    // "TextBox" and anything unrecognized renders as the text box.
     default:
-      return (
-        <textarea
-          className="text-input"
-          rows={3}
-          value={readText(value)}
-          disabled={disabled}
-          onChange={(event) => onChange(clearedOr(event.target.value))}
-        />
-      );
+      return <TextBoxMember value={value} onChange={onChange} disabled={disabled} />;
   }
 }
 
@@ -50,6 +45,32 @@ interface MemberProps {
   value: unknown;
   onChange: (value: unknown) => void;
   disabled?: boolean;
+}
+
+// A text box member: a resizable plain-text box for a passage of text.
+function TextBoxMember({ value, onChange, disabled }: MemberProps) {
+  return (
+    <textarea
+      className="text-box"
+      rows={3}
+      value={readText(value)}
+      disabled={disabled}
+      onChange={(event) => onChange(clearedOr(event.target.value))}
+    />
+  );
+}
+
+// A text field member: a single-line input for a short name.
+function TextFieldMember({ value, onChange, disabled }: MemberProps) {
+  return (
+    <input
+      type="text"
+      className="text-input"
+      value={readText(value)}
+      disabled={disabled}
+      onChange={(event) => onChange(clearedOr(event.target.value))}
+    />
+  );
 }
 
 // A checkbox member. Its value is the boolean itself, not a wrapper.

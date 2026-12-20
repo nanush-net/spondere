@@ -1,7 +1,7 @@
 import { useEditorStore } from "../../store/editorStore";
 import { editorHistory } from "../../lib/editorHistory";
 import { MarkdownField } from "../ui/MarkdownField";
-import { useInspectorWidth } from "./useInspectorWidth";
+import { usePanelWidth } from "./usePanelWidth";
 
 export interface NoteInspectorProps {
   editorKey: string;
@@ -22,10 +22,11 @@ export function NoteInspector({ editorKey, noteId }: NoteInspectorProps) {
   const note = useEditorStore((s) =>
     s.editors[editorKey]?.notes.find((n) => n.id === noteId),
   );
-  const { width, startResize } = useInspectorWidth(
+  const { width, startResize } = usePanelWidth(
     NOTE_INSPECTOR_DEFAULT_WIDTH,
     NOTE_INSPECTOR_MIN_WIDTH,
     NOTE_INSPECTOR_MAX_WIDTH,
+    "left",
   );
 
   const resizeHandle = (

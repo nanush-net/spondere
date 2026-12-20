@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
-// Left-edge resize for a docked inspector pane. Width grows as the pointer
-// moves left, so the delta is the negated horizontal travel; clamped to the
-// bounds. Both inspectors (node and note) resize the same way.
-export function useInspectorWidth(defaultWidth: number, minWidth: number, maxWidth: number) {
+// Docked-pane resize for a side panel. The pane grows toward its docked side's
+// opposite edge: a left-docked pane (handle on its right edge) widens as the
+// pointer moves right; a right-docked pane (handle on its left edge) widens as
+// the pointer moves left. Clamped to the bounds. The node inspector and the
+// node palette both resize the same way.
+export function usePanelWidth(
+  defaultWidth: number,
+  minWidth: number,
+  maxWidth: number,
+  edge: "left" | "right",
+) {
   const [width, setWidth] = useState(defaultWidth);
   const resizeCleanupRef = useRef<(() => void) | null>(null);
 
@@ -18,8 +25,9 @@ export function useInspectorWidth(defaultWidth: number, minWidth: number, maxWid
     event.preventDefault();
     const startX = event.clientX;
     const startWidth = width;
+    const sign = edge === "right" ? 1 : -1;
     const onMove = (move: PointerEvent) => {
-      const next = startWidth - (move.clientX - startX);
+      const next = startWidth + sign * (move.clientX - startX);
       setWidth(Math.min(maxWidth, Math.max(minWidth, next)));
     };
     const onUp = () => {

@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { Tooltip } from "../ui/Tooltip";
 import { useNodeDescriptors } from "../../queries/useNodeDescriptors";
 import { groupBy } from "../../lib/groupBy";
+import { usePanelWidth } from "./usePanelWidth";
 import type { NodeDescriptorDto } from "../../types/editor";
 
 interface NodePaletteProps {
@@ -11,6 +12,12 @@ interface NodePaletteProps {
   // flight. The card also sets the drag payload (dataTransfer) itself.
   onDragStart: (nodeType: string) => void;
 }
+
+// Docked width bounds. The pane drags by its right edge (the resize handle
+// sits on the border, so dragging right grows it).
+const PALETTE_DEFAULT_WIDTH = 220;
+const PALETTE_MIN_WIDTH = 180;
+const PALETTE_MAX_WIDTH = 480;
 
 // Docked node palette. Lists the registered node types grouped by
 // category, filtered by a substring search. Each card is draggable onto the
@@ -23,6 +30,12 @@ export function NodePalette({ visible, onDragStart }: NodePaletteProps) {
   const { data: descriptors, isLoading } = useNodeDescriptors();
   const [search, setSearch] = useState("");
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const { width, startResize } = usePanelWidth(
+    PALETTE_DEFAULT_WIDTH,
+    PALETTE_MIN_WIDTH,
+    PALETTE_MAX_WIDTH,
+    "right",
+  );
 
   const toggleCategory = (category: string) =>
     setCollapsed((current) => {
@@ -47,7 +60,14 @@ export function NodePalette({ visible, onDragStart }: NodePaletteProps) {
   if (!visible) return null;
 
   return (
-    <div className="node-palette">
+    <div className="node-palette" style={{ width }}>
+      <div
+        className="node-palette__resize"
+        onPointerDown={startResize}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize node palette"
+      />
       <input
         className="node-palette__search"
         placeholder="Search nodes"

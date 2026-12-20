@@ -86,11 +86,11 @@
 
 /* The textarea carries the raw startup JSON; its field and the box itself fill
    the card's width rather than the shared 32rem cap. */
-.mcp-server-list .labeled-field:has(textarea.text-input) {
+.mcp-server-list .labeled-field:has(textarea.text-box) {
   max-width: none;
 }
 
-.mcp-server-list textarea.text-input {
+.mcp-server-list textarea.text-box {
   max-width: none;
 }
 

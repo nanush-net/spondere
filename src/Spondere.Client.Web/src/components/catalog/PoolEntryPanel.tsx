@@ -338,12 +338,13 @@ interface FieldInputProps {
 }
 
 // One declared property. The widget comes from the type's declaration, so a
-// prompt body renders as a textarea, a short id as a single line, a cross-pool
-// reference as a picker over the target type's entries, and an adapter as a
-// picker over the keys this host registered. A long-form field takes the full
-// width of the form; the short ones sit two to a row.
+// prompt body renders as a textarea, a text passage renders as a resizable text
+// box, a short id as a single line, a cross-pool reference as a picker over the
+// target type's entries, and an adapter as a picker over the keys this host
+// registered. A long-form field takes the full width of the form; the short
+// ones sit two to a row.
 function FieldInput({ field, value, onChange }: FieldInputProps) {
-  const isLongForm = field.widget === "MdBox";
+  const isLongForm = field.widget === "MdBox" || field.widget === "TextBox";
 
   let input;
 
@@ -359,13 +360,23 @@ function FieldInput({ field, value, onChange }: FieldInputProps) {
     input = <AdapterKeyPicker value={value} onChange={onChange} />;
   } else if (field.widget === "FilePath") {
     input = <FilePathInput value={value} placeholder={field.placeholder ?? undefined} onChange={onChange} />;
-  } else if (isLongForm) {
+  } else if (field.widget === "MdBox") {
     input = (
       <textarea
         className="pool-input pool-textarea"
         value={value}
         placeholder={field.placeholder ?? undefined}
         rows={4}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    );
+  } else if (field.widget === "TextBox") {
+    input = (
+      <textarea
+        className="text-box"
+        value={value}
+        placeholder={field.placeholder ?? undefined}
+        rows={3}
         onChange={(event) => onChange(event.target.value)}
       />
     );

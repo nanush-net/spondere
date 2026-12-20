@@ -47,21 +47,7 @@
 }
 
 .md-input {
-  width: 100%;
-  padding: var(--space-m);
-  background: var(--color-bg-2);
-  border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-s);
-  font-family: var(--font-body);
   font-size: var(--font-size-s);
-  color: var(--color-text);
-  min-height: 96px;
-  resize: vertical;
-}
-
-.md-input:focus {
-  outline: none;
-  border-color: var(--color-hairline-strong);
 }
 
 /* -----------------------------------------------------------------------
@@ -75,30 +61,66 @@
   font-size: var(--font-size-s);
 }
 
-.text-input {
+/* The plain text box and the markdown member's edit box share the same chrome;
+   only the font size differs. */
+.text-box,
+.md-input {
   width: 100%;
   padding: var(--space-m);
   background: var(--color-bg-2);
   border: 1px solid var(--color-hairline);
   border-radius: var(--radius-s);
   font-family: var(--font-body);
-  font-size: var(--font-size-s);
   color: var(--color-text);
   min-height: 96px;
   resize: vertical;
 }
 
-.text-input:focus {
+.text-box {
+  font-size: var(--font-size-m);
+}
+
+.text-box:focus,
+.md-input:focus {
   outline: none;
   border-color: var(--color-hairline-strong);
 }
 
-/* A single-line field: the text box's look at one line's height, for a value that
-   is a short name rather than a passage. */
-.text-input--single {
-  min-height: 0;
+/* The native resize handle is a few pixels in the corner - hard to find and
+   harder to grab. Enlarging it and drawing grip lines makes it a real target. */
+.text-box::-webkit-resizer,
+.md-input::-webkit-resizer {
+  width: 24px;
+  height: 24px;
+  background-color: transparent;
+  background-image: linear-gradient(
+    135deg,
+    transparent 0 52%,
+    var(--color-text-subtle) 52% 62%,
+    transparent 62% 72%,
+    var(--color-text-subtle) 72% 82%,
+    transparent 82%
+  );
+}
+
+/* -----------------------------------------------------------------------
+   Text field (TextField) - single-line input, for a value that is a short
+   name rather than a passage
+   ----------------------------------------------------------------------- */
+.text-input {
+  width: 100%;
   padding: var(--space-xs) var(--space-s);
-  resize: none;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+}
+
+.text-input:focus {
+  outline: none;
+  border-color: var(--color-hairline-strong);
 }
 
 /* -----------------------------------------------------------------------
@@ -182,7 +204,7 @@
    its siblings, because a wide editable box next to a number field reads as the
    group's main value. The markdown member is matched by its wrapper, because its
    textarea only exists in edit mode. */
-.fields-input .labeled-field:has(.text-input),
+.fields-input .labeled-field:has(.text-box),
 .fields-input .labeled-field:has(.md-member) {
   flex-basis: 100%;
 }

@@ -40,7 +40,7 @@ public sealed record PoolEntryField
     public bool Required { get; init; }
 
     /// <summary>How the property's value is entered.</summary>
-    /// <value>Null means the single-line text box.</value>
+    /// <value>Null means the single-line text field.</value>
     public Widget? Widget { get; init; }
 
     /// <summary>The pool type whose entries a <see cref="Widget.PoolEntry"/> field picks from.</summary>

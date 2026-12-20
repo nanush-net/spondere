@@ -1,14 +1,30 @@
 /* Spondere UI - Node Palette Styles */
 
-/* Docked node palette - docked left in the archetype editor. */
+/* Docked node palette - docked left in the archetype editor. The width is set
+   inline from the resize hook. */
 .node-palette {
+  position: relative;
   display: flex;
   flex-direction: column;
-  width: 220px;
   flex: none;
   background: var(--color-bg-1);
   border-right: 1px solid var(--color-hairline);
   overflow: hidden;
+}
+
+/* Resize handle straddles the right border so the pane's inner width is exact. */
+.node-palette__resize {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 1;
+}
+
+.node-palette__resize:hover {
+  background: var(--color-info-wash);
 }
 
 .node-palette__search {
@@ -47,7 +63,9 @@
 
 /* The whole category name is the collapse control, so it is a button: full
    width, left-aligned, and the caret sits before the label so the two read as
-   one affordance. Same arrangement as a pool group's header band. */
+   one affordance. Same arrangement as a pool group's header band. Set in the
+   body face at a slightly larger size so a category reads as a title over its
+   entries. */
 .node-palette__category-name {
   display: flex;
   align-items: center;
@@ -58,10 +76,10 @@
   border: none;
   border-radius: var(--radius-s);
   background: transparent;
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-  letter-spacing: var(--letter-spacing-s);
-  color: var(--color-text-subtle);
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  font-weight: 600;
+  color: var(--color-text);
   text-align: left;
   cursor: pointer;
   transition: background 0.12s, color 0.12s;
@@ -80,9 +98,11 @@
 }
 
 /* A flat label - no border, no card. The list can grow large, so entries stay
-   to a single line with a hover wash to read as draggable. */
+   to a single line with a hover wash to read as draggable. Indented under the
+   category label's text (caret + gap) so the group reads as one block. */
 .node-palette__entry {
   display: block;
+  margin-left: calc(var(--space-xs) + 11px + var(--space-xs));
   padding: var(--space-xxs) var(--space-s);
   border-radius: var(--radius-s);
   font-family: var(--font-mono);

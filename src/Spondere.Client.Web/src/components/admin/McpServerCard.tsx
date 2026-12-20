@@ -251,7 +251,7 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
       <div className="mcp-name-transport">
         <LabeledField label="Name">
           <input
-            className="text-input text-input--single"
+            className="text-input"
             value={name}
             placeholder="Server name"
             onChange={(event) => setName(event.target.value)}
@@ -273,7 +273,7 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
       {transport === "Stdio" ? (
         <LabeledField label="Startup Config">
           <textarea
-            className="text-input mcp-mono"
+            className="text-box mcp-mono"
             rows={5}
             value={startupConfig}
             placeholder='{"command": "python", "args": ["-m", "mcp_shell_server"]}'
@@ -285,7 +285,7 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
         <>
           <LabeledField label="Server URL">
             <input
-              className="text-input text-input--single"
+              className="text-input"
               value={serverUrl}
               placeholder="https://example.com/mcp"
               onChange={(event) => setServerUrl(event.target.value)}
@@ -293,7 +293,7 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
           </LabeledField>
           <LabeledField label="Client ID">
             <input
-              className="text-input text-input--single"
+              className="text-input"
               value={clientId}
               placeholder={!isDraft && authStatus?.hasClientId ? "Credential Stored" : "OAuth client id"}
               autoComplete="off"
@@ -303,7 +303,7 @@ export function McpServerCard({ server, draftKey, onDraftSaved, onDraftDiscarded
           </LabeledField>
           <LabeledField label="Client Secret">
             <input
-              className="text-input text-input--single"
+              className="text-input"
               type="password"
               value={clientSecret}
               placeholder={!isDraft && authStatus?.hasClientSecret ? "Credential Stored" : "OAuth client secret"}

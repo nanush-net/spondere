@@ -7,7 +7,10 @@ namespace Spondere.Abstractions.Types;
 /// </remarks>
 public enum Widget
 {
-    /// <summary>A single-line text box.</summary>
+    /// <summary>A single-line text field.</summary>
+    TextField,
+
+    /// <summary>A resizable text box for passages of text.</summary>
     TextBox,
 
     /// <summary>A markdown text field.</summary>

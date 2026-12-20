@@ -107,7 +107,7 @@ export function NewStreamModal({ open, onClose, instanceId, projectId, onCreated
         <label className="input-modal-field">
           <span className="input-modal-field__label">Project</span>
           <select
-            className="text-input text-input--single"
+            className="text-input"
             value={selectedProjectId}
             onChange={(event) => setPickedProjectId(event.target.value)}
           >
@@ -122,7 +122,7 @@ export function NewStreamModal({ open, onClose, instanceId, projectId, onCreated
       <label className="input-modal-field">
         <span className="input-modal-field__label">Stream name</span>
         <input
-          className="text-input text-input--single"
+          className="text-input"
           value={name}
           autoFocus
           onChange={(event) => setName(event.target.value)}

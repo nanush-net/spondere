@@ -55,7 +55,7 @@ export function VariableNameInput({ value, onChange }: VariableNameInputProps) {
   if (!options) {
     return (
       <textarea
-        className="text-input"
+        className="text-box"
         rows={3}
         value={reference.name}
         onChange={(event) =>
@@ -206,7 +206,7 @@ function VariableAutocomplete({ options, reference, onChange }: MemberProps) {
     <div className="variable-autocomplete">
       <input
         type="text"
-        className="text-input text-input--single"
+        className="text-input"
         value={query}
         placeholder={selected ? selected.name : "Type to find or create a variable"}
         onChange={(event) => {

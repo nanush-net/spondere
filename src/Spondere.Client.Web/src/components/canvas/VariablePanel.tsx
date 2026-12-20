@@ -114,7 +114,7 @@ export function VariablePanel({
         <CollapsibleSection title="Create Variable">
           <div className="variable-add">
             <input
-              className="text-input text-input--single"
+              className="text-input"
               placeholder="New variable name"
               aria-label="New variable name"
               value={draftName}
@@ -156,7 +156,7 @@ export function VariablePanel({
             <li key={declaration.variableId} className="variable-row">
               {editingId === declaration.variableId ? (
                 <input
-                  className="text-input text-input--single variable-row__edit"
+                  className="text-input variable-row__edit"
                   autoFocus
                   value={editingName}
                   onChange={(event) => setEditingName(event.target.value)}
@@ -253,7 +253,7 @@ function defaultValueControl(
     return (
       <input
         type="number"
-        className="text-input text-input--single variable-row__default-input"
+        className="text-input variable-row__default-input"
         aria-label={ariaLabel}
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -263,7 +263,7 @@ function defaultValueControl(
   return (
     <input
       type="text"
-      className="text-input text-input--single variable-row__default-input"
+      className="text-input variable-row__default-input"
       aria-label={ariaLabel}
       value={value}
       onChange={(event) => onChange(event.target.value)}

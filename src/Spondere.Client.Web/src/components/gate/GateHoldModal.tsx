@@ -153,7 +153,7 @@ export function GateHoldModal({ streamId }: { streamId: string }) {
           <label className="gate-hold__field">
             <span className="gate-hold__field-label">Grant units</span>
             <input
-              className="text-input text-input--single gate-hold__grant"
+              className="text-input gate-hold__grant"
               type="number"
               min={1}
               step={1}
@@ -167,7 +167,7 @@ export function GateHoldModal({ streamId }: { streamId: string }) {
         <label className="gate-hold__field">
           <span className="gate-hold__field-label">Note (optional)</span>
           <input
-            className="text-input text-input--single"
+            className="text-input"
             type="text"
             value={message}
             onChange={(event) => setMessage(event.target.value)}

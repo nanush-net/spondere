@@ -116,9 +116,9 @@ Rules the registry enforces at startup:
 A member is always a scalar. A value that needs its own compound shape
 declares its own type and carries it on a port.
 
-`Widget` is a closed enum: `TextBox`, `MdBox`, `CheckBox`, `IntField`,
-`FloatField`, `PoolEntry`, `AdapterKey`, `VariableName`, `Select`. The
-engine ignores the axis; surfaces read it.
+`Widget` is a closed enum: `TextField`, `TextBox`, `MdBox`, `CheckBox`,
+`IntField`, `FloatField`, `PoolEntry`, `AdapterKey`, `VariableName`,
+`Select`, `FilePath`. The engine ignores the axis; surfaces read it.
 
 ## Registration
 

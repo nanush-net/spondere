@@ -6,7 +6,7 @@ namespace Spondere.Abstractions.Types.Resources;
 /// in a profile, and the profile entry's config source selects which.
 /// <see cref="PoolEntryId"/> identifies the pool entry and <see cref="Text"/> is the string itself, so the two
 /// are independent: the same text can sit under different entries, and an entry's id survives a value edit.
-/// The type declares the single-line text box widget.
+/// The type declares the text box widget.
 /// </remarks>
 public sealed record StringValue : IGraphType, IPoolReference
 {

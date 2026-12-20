@@ -108,7 +108,7 @@ function FilterTextField({ label, placeholder, value, onChange }: FilterTextFiel
       <span className="labeled-field__label">{label}</span>
       <input
         type="text"
-        className="text-input text-input--single"
+        className="text-input"
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}

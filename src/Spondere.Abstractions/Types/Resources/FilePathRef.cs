@@ -25,7 +25,7 @@ public sealed record FilePathRef : IGraphType, IPoolReference
             SupportsEmbedded = true,
             Fields =
             [
-                new EmbeddedField {Name = nameof(Path), Widget = Widget.TextBox }
+                new EmbeddedField {Name = nameof(Path), Widget = Widget.TextField }
             ]
         };
 

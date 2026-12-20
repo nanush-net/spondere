@@ -19,7 +19,7 @@ import { VariableOptionsContext } from "../config/VariableNameInput";
 import { CollapsibleSection } from "../ui/CollapsibleSection";
 import { VariablePanel, variableOptionsFor } from "./VariablePanel";
 import { EntryPointPanel } from "./EntryPointPanel";
-import { useInspectorWidth } from "./useInspectorWidth";
+import { usePanelWidth } from "./usePanelWidth";
 import type { NodeConfig } from "../../types/graph";
 import type { NodeDescriptorDto, ValidationIssueDto, ValueFieldDto } from "../../types/editor";
 import type { ProjectionDto } from "../../types/projections";
@@ -75,10 +75,11 @@ export function NodeInspector({ editorKey, nodeId, renameFocusToken }: NodeInspe
 
   const displayName = node?.displayName ?? null;
 
-  const { width, startResize } = useInspectorWidth(
+  const { width, startResize } = usePanelWidth(
     INSPECTOR_DEFAULT_WIDTH,
     INSPECTOR_MIN_WIDTH,
     INSPECTOR_MAX_WIDTH,
+    "left",
   );
 
   if (!node) {

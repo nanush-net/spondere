@@ -60,7 +60,7 @@ function HourInput({ label, value, disabled, invalid, onChange }: HourInputProps
   return (
     <input
       type="text"
-      className={`text-input text-input--single event-filter-hour${invalid ? " event-filter-hour--invalid" : ""}`}
+      className={`text-input event-filter-hour${invalid ? " event-filter-hour--invalid" : ""}`}
       value={value}
       placeholder="00:00"
       disabled={disabled}

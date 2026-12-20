@@ -70,7 +70,7 @@ export function InputModal({
       <label className="input-modal-field">
         <span className="input-modal-field__label">{label}</span>
         <input
-          className="text-input text-input--single"
+          className="text-input"
           value={draft}
           placeholder={placeholder}
           autoFocus

@@ -500,6 +500,7 @@ function GraphCanvasInner(props: GraphCanvasProps) {
         // not `true`.
         panOnDrag={[1, 2]}
         selectionOnDrag
+        minZoom={0.1}
         proOptions={{ hideAttribution: true }}
         fitView
       >
