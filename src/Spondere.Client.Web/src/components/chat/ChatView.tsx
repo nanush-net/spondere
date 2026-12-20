@@ -8,12 +8,13 @@ import { MessageTitle } from "./MessageTitle";
 import { MessageRegion } from "./MessageRegion";
 import { ThinkingTrace } from "./ThinkingTrace";
 import { CompactionChip } from "./CompactionChip";
+import { NudgeChip } from "./NudgeChip";
 import { ToolCallChipGroup } from "./ToolCallChipGroup";
 import { ChatInput } from "./ChatInput";
 import { IconButton } from "../ui/IconButton";
 import { Tooltip } from "../ui/Tooltip";
 import { useChatScroll } from "./useChatScroll";
-import { timestampOf, seqOf, aggregateStreamTotals, computeInputDeltas, itemUsage, runBlocks, isCompactionItem, flattenSteps, type AssistantStep } from "../../domain/timelineModel";
+import { timestampOf, seqOf, aggregateStreamTotals, computeInputDeltas, itemUsage, runBlocks, isCompactionItem, isNudgeItem, flattenSteps, type AssistantStep } from "../../domain/timelineModel";
 import { formatDelta, formatUsage, formatTurnUsage } from "../../lib/formatTokens";
 import type { CollectionItem } from "../../types/projections";
 import { cx } from "../../lib/cx";
@@ -73,7 +74,7 @@ function iterationUsageLabel(
   iteration: AssistantStep[],
   inputDeltas: Map<CollectionItem, number | null>,
 ): string | null {
-  const contentStep = iteration.find((s) => s.kind === "content" && !isCompactionItem(s.item));
+  const contentStep = iteration.find((s) => s.kind === "content" && !isCompactionItem(s.item) && !isNudgeItem(s.item));
   if (!contentStep) return null;
   const usage = itemUsage(contentStep.item);
   if (!usage) return null;
@@ -111,6 +112,11 @@ function AssistantStepsBlock({
                     key={`compaction-${seqOf(group.step.item)}`}
                     item={group.step.item}
                     subSteps={group.step.children ?? []}
+                  />
+                ) : isNudgeItem(group.step.item) ? (
+                  <NudgeChip
+                    key={`nudge-${seqOf(group.step.item)}`}
+                    item={group.step.item}
                   />
                 ) : (
                   <MessageBubble key={`content-${seqOf(group.step.item)}`} item={group.step.item} kind="assistant" />

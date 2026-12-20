@@ -321,6 +321,8 @@ internal sealed class SupersedeWalk
     {
         SemanticEventTypes.TriggerInputReceived => GetUserInputType(envelope),
 
+        SemanticEventTypes.InstructionInserted => LlmContextItemTypes.UserInput,
+
         SemanticEventTypes.InferenceContent or SemanticEventTypes.InferencePartial => LlmContextItemTypes.AssistantResponse,
 
         SemanticEventTypes.ThinkingContent or SemanticEventTypes.ThinkingPartial => LlmContextItemTypes.Thinking,

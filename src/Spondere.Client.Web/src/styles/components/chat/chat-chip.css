@@ -1,22 +1,22 @@
-/* Spondere UI - Compaction chip */
-/* Built on the shared CollapsibleChip primitive, the way thinking-traces.css
-   is. Uses the info color family to mark the chip as a system pass rather
-   than a turn: --color-info-wash for the body, --color-info-deep for the
-   outline. */
+/* Spondere UI - Chat chip (shared) */
+/* Shared chrome for the collapsible system-pass chips built on the
+   CollapsibleChip primitive (compaction, nudge). Uses the info color family
+   to mark the chip as a system pass rather than a turn: --color-info-wash
+   for the body, --color-info-deep for the outline. */
 
-.compaction-chip {
+.chat-chip {
   background: var(--color-info-wash);
   border-color: var(--color-info-deep);
 }
 
-.compaction-chip-title {
+.chat-chip-title {
   font-family: var(--font-mono);
   font-size: var(--font-size-xxs);
   letter-spacing: var(--letter-spacing-s);
   background: transparent;
 }
 
-.compaction-chip-usage {
+.chat-chip-usage {
   font-family: var(--font-mono);
   font-size: var(--font-size-xxxs);
   color: var(--color-text-subtle);
@@ -25,14 +25,14 @@
   white-space: nowrap;
 }
 
-.compaction-chip-body {
+.chat-chip-body {
   display: flex;
   flex-direction: column;
   gap: var(--space-m);
   padding: var(--space-s) var(--space-m) var(--space-m);
 }
 
-.compaction-chip .chat-message-bubble {
+.chat-chip .chat-message-bubble {
   background: transparent;
   border: none;
   padding: 0;

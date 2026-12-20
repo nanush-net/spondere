@@ -68,7 +68,7 @@ public sealed class ContextWindowBuilderNode : EventStreamReaderNode
 
     /// <summary>Selects the event types to read from the conversation.</summary>
     /// <remarks>
-    /// Always reads user input, settled response content, partial inference, ContentSuperseded, and InferenceCompleted
+    /// Always reads user input, persisted instruction turns, settled response content, partial inference, ContentSuperseded, and InferenceCompleted
     /// (the last carries the provider's token reports for the window measurement). Thinking events are added when
     /// the thinking flag is set; tool call and tool result events are added when the tool flag is set.
     /// </remarks>
@@ -90,6 +90,7 @@ public sealed class ContextWindowBuilderNode : EventStreamReaderNode
         List<string> eventTypes =
         [
             SemanticEventTypes.TriggerInputReceived,
+            SemanticEventTypes.InstructionInserted,
             SemanticEventTypes.InferenceContent,
             SemanticEventTypes.InferencePartial,
             SemanticEventTypes.ContentSuperseded,

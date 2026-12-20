@@ -28,16 +28,16 @@ export function CompactionChip({ item, subSteps }: CompactionChipProps) {
 
   return (
     <CollapsibleChip
-      className="compaction-chip"
+      className="chat-chip"
       header={
         <>
           <span className="emoji">🗜️ </span>
-          <span className="compaction-chip-title">Compaction</span>
-          {usage && <span className="compaction-chip-usage">{formatUsage(usage)}</span>}
+          <span className="chat-chip-title">Compaction</span>
+          {usage && <span className="chat-chip-usage">{formatUsage(usage)}</span>}
         </>
       }
     >
-      <div className="compaction-chip-body">
+      <div className="chat-chip-body">
         {thinking.map((step) => (
           <ThinkingTrace key={`thinking-${seqOf(step.item)}`} item={step.item} />
         ))}

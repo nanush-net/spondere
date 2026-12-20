@@ -50,9 +50,13 @@ public static class SemanticEventTypes
     /// <remarks>Carries the replacements, removals, part-removals, cleanups, and errors of one supersede operation. The tape is unchanged; the extractor applies the operations while walking.</remarks>
     public const string ContentSuperseded = "Spondere.ContentSuperseded";
 
-    /// <summary>Emitted when an instruction turn is inserted into the context window.</summary>
-    /// <remarks>Carries the content reference of the inserted instruction. The instruction event never becomes a window item.</remarks>
+    /// <summary>Emitted when an instruction turn is recorded to the tape.</summary>
+    /// <remarks>Carries the content reference of the instruction. The instruction becomes a user-role window item on the builds that follow.</remarks>
     public const string InstructionInserted = "Spondere.InstructionInserted";
+
+    /// <summary>Emitted when an ephemeral instruction turn is inserted into the context window.</summary>
+    /// <remarks>Carries the content reference of the instruction. The ephemeral instruction never becomes a window item.</remarks>
+    public const string EphemeralInstructionInserted = "Spondere.EphemeralInstructionInserted";
 
     /// <summary>Emitted when the context extractor skips an operation it cannot apply.</summary>
     /// <remarks>Carries the reason as content; a walk that skips an operation records the issue and continues.</remarks>
@@ -106,7 +110,8 @@ public static class SemanticEventTypes
         [VariableWritten] = "A named variable was written; carries the value's content.",
         [VariableRead] = "A named variable was read; carries the write's sequence number and content.",
         [ContentSuperseded] = "Content was superseded in the context window; carries the replacements, removals, part-removals, cleanups, and errors of the operation.",
-        [InstructionInserted] = "An instruction turn was inserted into the context window.",
+        [InstructionInserted] = "An instruction turn was recorded to the tape; it enters the context window as a user-role item.",
+        [EphemeralInstructionInserted] = "An ephemeral instruction turn was inserted into the context window; it never enters the window.",
         [ContextExtractionIssue] = "The context extractor skipped an operation it could not apply; carries the reason as content.",
         [ContextThresholdsEvaluated] = "The token and image thresholds were evaluated against the context window; carries the estimate, the thresholds, and both outcomes.",
         [ContextSupersedeTargeted] = "The compaction targeting selected the seqs to replace with a summary; carries the window size, the target, and the targeted seqs.",

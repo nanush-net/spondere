@@ -18,6 +18,8 @@ namespace Spondere.Client.Projections;
 /// compaction kind, holding the pass's summary content. The pass's thinking traces and tool calls are created
 /// with the same kind, so the renderer can fold them into the chip. Rules for the untagged path ignore
 /// compaction-tagged events, and events with any other tag render as ordinary events.
+/// An instruction event tagged "nudge" opens a nudge chip: one assistant-message item marked with the nudge
+/// kind, holding the instruction's content. Instruction events without the tag produce no item.
 /// The rules set the run status from the run lifecycle events, append a message or trace when one starts, and
 /// settle it when it completes. The rules that settle a message also cover the paths where no completion arrives:
 /// a user stop aborts the run, and a failed inference returns without completing. Without them a message stays
@@ -57,11 +59,17 @@ internal static class ChatProjectionDefinition
     // events, and the compaction rules match only those events. Events with any other tag render as ordinary events.
     private const string CompactionTag = "compaction";
 
+    // An instruction tagged "nudge" renders as a nudge chip, the compaction chip's collapsible-sibling shape.
+    private const string NudgeTag = "nudge";
+
     private static FilterCondition HasCompactionTag() =>
         new(FilterType.EventDataFieldContains, CompactionTag, eventDataFieldName: EventDataFields.Tags);
 
     private static FilterCondition LacksCompactionTag() =>
         new(FilterType.EventDataFieldNotContains, CompactionTag, eventDataFieldName: EventDataFields.Tags);
+
+    private static FilterCondition HasNudgeTag() =>
+        new(FilterType.EventDataFieldContains, NudgeTag, eventDataFieldName: EventDataFields.Tags);
 
     /// <summary>Creates the chat projection definition for a stream.</summary>
     /// <param name="eventStreamId">Id of the stream the projection subscribes to.</param>
@@ -626,6 +634,49 @@ internal static class ChatProjectionDefinition
                         new FieldMapping("loop_iteration", ValueSource.EventEnvelopeField, sourceFieldName: "loop_iteration"),
                         new FieldMapping("kind", literalValue: "compaction"),
                     ])),
+            // Instruction events tagged "nudge": one assistant-message item per instruction, marked
+            // kind = nudge, rendered as a nudge chip. Two rules because the event filter matches one type each.
+            new ReducerRule(
+                filters:
+                [
+                    new FilterCondition(FilterType.EventType, SemanticEventTypes.InstructionInserted),
+                    HasNudgeTag(),
+                ],
+                action: new RuleAction(
+                    RuleActionType.Append,
+                    targetSlot: "assistant_messages",
+                    setFields:
+                    [
+                        new FieldMapping("seq", ValueSource.EventEnvelopeField, sourceFieldName: "seq"),
+                        new FieldMapping("timestamp", ValueSource.EventEnvelopeField, sourceFieldName: "timestamp"),
+                        new FieldMapping("content_infos", ValueSource.EventEnvelopeField, sourceFieldName: "content_infos"),
+                        new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("status", literalValue: "Final"),
+                        new FieldMapping("loop_iteration", ValueSource.EventEnvelopeField, sourceFieldName: "loop_iteration"),
+                        new FieldMapping("kind", literalValue: "nudge"),
+                    ])),
+
+            new ReducerRule(
+                filters:
+                [
+                    new FilterCondition(FilterType.EventType, SemanticEventTypes.EphemeralInstructionInserted),
+                    HasNudgeTag(),
+                ],
+                action: new RuleAction(
+                    RuleActionType.Append,
+                    targetSlot: "assistant_messages",
+                    setFields:
+                    [
+                        new FieldMapping("seq", ValueSource.EventEnvelopeField, sourceFieldName: "seq"),
+                        new FieldMapping("timestamp", ValueSource.EventEnvelopeField, sourceFieldName: "timestamp"),
+                        new FieldMapping("content_infos", ValueSource.EventEnvelopeField, sourceFieldName: "content_infos"),
+                        new FieldMapping("node_id", ValueSource.EventEnvelopeField, sourceFieldName: "node_id"),
+                        new FieldMapping("run_id", ValueSource.EventEnvelopeField, sourceFieldName: "run_id"),
+                        new FieldMapping("status", literalValue: "Final"),
+                        new FieldMapping("loop_iteration", ValueSource.EventEnvelopeField, sourceFieldName: "loop_iteration"),
+                        new FieldMapping("kind", literalValue: "nudge"),
+                    ])),
         ];
 
         List<StreamBinding> streamBindings =
@@ -678,7 +729,7 @@ internal static class ChatProjectionDefinition
         return new ProjectionDefinition(
             id: ProjectionId,
             displayName: DisplayName,
-            configHash: "chat-projection-v9",
+            configHash: "chat-projection-v10",
             eventStreamIds: [eventStreamId],
             stateShape: shape,
             rules: rules,

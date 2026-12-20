@@ -200,6 +200,13 @@ export function isCompactionItem(item: CollectionItem): boolean {
   return item.fields["kind"] === "compaction";
 }
 
+// A nudge item: an assistant-message item the projection derived from a
+// "nudge"-tagged instruction event. Rendered as a chip, never as a standalone
+// message bubble.
+export function isNudgeItem(item: CollectionItem): boolean {
+  return item.fields["kind"] === "nudge";
+}
+
 // Fold the compaction-tagged steps into the chip steps: every compaction-kind
 // thinking/tool_call step attaches to the latest chip at or before its seq, or
 // to the first chip when none qualifies. The chip step keeps its position.
