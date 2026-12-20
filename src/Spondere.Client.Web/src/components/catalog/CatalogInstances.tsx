@@ -6,6 +6,8 @@ import { InstanceTable } from './InstanceTable';
 import { CreateInstanceForm } from './CreateInstanceForm';
 import { InstanceSearchBar, type SearchSuggestion } from './InstanceSearchBar';
 import { groupBy } from '../../lib/groupBy';
+import { sortStreams } from '../../lib/sortStreams';
+import { useStreamSort } from '../../store/streamSortStore';
 import type { EventStream, Promoted } from '../../types/entities';
 
 interface CatalogInstancesProps {
@@ -44,6 +46,7 @@ export function CatalogInstances({
   const { data: instances, isLoading } = useInstances();
   const { data: rosterData } = useRoster();
   const { data: archetypes } = useArchetypes();
+  const { by, direction } = useStreamSort();
   const [search, setSearch] = useState('');
 
   const archetypeNameById = new Map<string, string>();
@@ -57,7 +60,11 @@ export function CatalogInstances({
   }
 
   const streamsByInstanceRef = groupBy(
-    (rosterData?.streams ?? []).filter((stream) => stream.instanceRef !== null),
+    sortStreams(
+      (rosterData?.streams ?? []).filter((stream) => stream.instanceRef !== null),
+      by,
+      direction,
+    ),
     (stream) => stream.instanceRef as string,
   );
 

@@ -1,0 +1,238 @@
+/* Spondere UI - Folder grouping, selection bar, folder picker */
+
+/* Folder group: header toggles collapse; rows indent under the header.
+   Rename lives on the header's ... menu (EditableName inline edit). */
+.folder-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.folder-group-header {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.folder-group-header:hover {
+  background: var(--color-info-wash);
+}
+
+.folder-group-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  color: inherit;
+}
+
+.folder-group-caret {
+  display: flex;
+  align-items: center;
+  color: var(--color-text-subtle);
+}
+
+.folder-group-icon {
+  color: var(--color-text-subtle);
+  flex: none;
+}
+
+.folder-group-name {
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  color: var(--color-text-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-group-rows {
+  display: flex;
+  flex-direction: column;
+  padding-left: 1.25rem;
+}
+
+.folder-group-actions {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.folder-group-header:hover .folder-group-actions,
+.folder-group-header:focus-within .folder-group-actions {
+  opacity: 1;
+}
+
+.folder-group-error {
+  font-size: var(--font-size-xs);
+  color: var(--color-danger);
+}
+
+/* Selection bar: one row under the instance card while selecting. */
+.selection-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.15rem 0 0.15rem 1.75rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: 5px;
+  background: var(--color-bg-2);
+}
+
+.selection-bar-count {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 5ch;
+}
+
+.selection-bar-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.selection-bar-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+
+.selection-bar-action:hover:not(:disabled) {
+  background: var(--color-info-wash);
+}
+
+.selection-bar-action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.selection-bar-exit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: auto;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 4px;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.selection-bar-exit:hover {
+  background: var(--color-info-wash);
+  color: var(--color-text);
+}
+
+/* Folder picker popover: filter input over the registry, with the standing
+   "None" row and a "Create '<name>'" row when the query matches nothing. */
+.folder-picker {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 13rem;
+  max-width: 18rem;
+  padding: 0.4rem;
+  background: var(--color-bg-2);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.folder-picker-input {
+  width: 100%;
+  padding: 0.3rem 0.45rem;
+  background: var(--color-bg-1);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: 4px;
+  color: var(--color-text);
+  font-size: var(--font-size-s);
+  outline: none;
+}
+
+.folder-picker-input:focus {
+  border-color: var(--color-info);
+}
+
+.folder-picker-rows {
+  display: flex;
+  flex-direction: column;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+
+.folder-picker-row {
+  display: block;
+  width: 100%;
+  padding: 0.3rem 0.45rem;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-text);
+  font-size: var(--font-size-s);
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.folder-picker-row--active {
+  background: var(--color-info-wash);
+}
+
+.folder-picker-row-none {
+  color: var(--color-text-subtle);
+}
+
+.folder-picker-empty {
+  padding: 0.3rem 0.45rem;
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-xs);
+}
+
+.folder-picker-error {
+  padding: 0.3rem 0.45rem;
+  color: var(--color-danger);
+  font-size: var(--font-size-xs);
+}
+
+.folder-picker-create-name {
+  font-weight: 600;
+}
+
+.folder-modal-note {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-s);
+  margin: 0 0 var(--space-s, 0.5rem);
+}
+
+.folder-modal-note ul {
+  margin: 0.25rem 0 0 1.1rem;
+}
+
+.folder-modal-list {
+  margin: 0 var(--space-s, 0.5rem) 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-s);
+}

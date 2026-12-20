@@ -56,7 +56,8 @@ public sealed partial class ConfigService // Instance Profile
             instance.IsPublic,
             instance.Description,
             instance.Category,
-            instance.Tags);
+            instance.Tags,
+            instance.StreamFolders);
 
         Instance updated = await _entityService.UpdateInstanceAsync(updatedInstance, cancellationToken);
         _logger.LogInformation("Updated profile for instance {InstanceId}", updated.Id);
@@ -138,7 +139,8 @@ public sealed partial class ConfigService // Instance Profile
                 instance.IsPublic,
                 instance.Description,
                 instance.Category,
-                instance.Tags);
+                instance.Tags,
+                instance.StreamFolders);
 
             try
             {

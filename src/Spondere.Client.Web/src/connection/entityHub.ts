@@ -23,6 +23,8 @@ import type { RosterDto, Promoted, Instance, EventStream, Project } from "../typ
 //   "ArchetypeUpdated" (archetypeId) -> invalidate the archetype and its config
 //   "ArchetypeDeleted" (archetypeId) -> drop the archetype's cache entries
 //   "StreamRenamed" (renamed) -> replace the stream entry by id
+//   "StreamFolderChanged" (streamId, folder) -> merge the folder into the
+//     stream entry's folder
 //   "StreamLastEventChanged" (streamId, timestamp) -> merge the time into the
 //     stream entry's lastEventDateTime
 //
@@ -147,6 +149,23 @@ export function createEntityConnection(
       };
     });
   });
+
+  // Folder change: merge the new folder (or null for unfiled) into the stream
+  // entry by id. Same merge shape as StreamRenamed.
+  connection.on(
+    "StreamFolderChanged",
+    (streamId: string, folder: string | null) => {
+      queryClient.setQueryData<RosterDto>(queryKeys.roster(), (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          streams: old.streams.map((s) =>
+            s.id === streamId ? { ...s, folder } : s,
+          ),
+        };
+      });
+    },
+  );
 
   // Stream activity: merge the last event time into the stream entry. The time
   // is a field on the entry the roster already holds, so there is no second

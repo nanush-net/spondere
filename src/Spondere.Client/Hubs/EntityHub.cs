@@ -199,4 +199,21 @@ public sealed class EntityHub : Hub
     /// <summary>Deletes a stream's metadata entity.</summary>
     public Task<bool> ArchiveStream(string streamId)
         => _entityService.ArchiveEventStreamAsync(streamId, Context.ConnectionAborted);
+
+    /// <summary>Files a stream under a folder, or clears its folder.</summary>
+    public Task<EventStream?> SetStreamFolder(string streamId, string? folder)
+        => _entityService.SetStreamFolderAsync(streamId, folder, Context.ConnectionAborted);
+
+    /// <summary>Adds a folder to an instance's registry.</summary>
+    public Task<Instance?> AddStreamFolder(string instanceId, string name)
+        => _entityService.AddStreamFolderAsync(instanceId, name, Context.ConnectionAborted);
+
+    /// <summary>Removes a folder from an instance's registry. Refuses while a stream is filed under it.</summary>
+    public Task<Instance?> RemoveStreamFolder(string instanceId, string name)
+        => _entityService.RemoveStreamFolderAsync(instanceId, name, Context.ConnectionAborted);
+
+    /// <summary>Renames a folder and rewrites every stream filed under it.</summary>
+    /// <remarks>The rename is one server-side operation. The calling browser invalidates the roster and the instance; other browsers pick the change up on their next refetch.</remarks>
+    public Task<Instance?> RenameStreamFolder(string instanceId, string from, string to)
+        => _entityService.RenameStreamFolderAsync(instanceId, from, to, Context.ConnectionAborted);
 }

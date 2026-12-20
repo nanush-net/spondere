@@ -4,6 +4,7 @@ import { Badge } from '../ui/Badge';
 import { IconButton } from '../ui/IconButton';
 import { NewStreamModal } from '../roster/NewStreamModal';
 import { StreamRow } from '../roster/StreamRow';
+import { GroupedStreamList } from '../roster/GroupedStreamList';
 import { useStreamStatuses, isActiveStatus, isHeldStatus } from '../../queries/useStreamStatus';
 import type { EventStream, Instance } from '../../types/entities';
 
@@ -99,9 +100,19 @@ export function ProjectInstanceRow({
 
       {expanded && (
         <div className="instance-row-streams">
-          {streams.map((stream) => (
-            <StreamRow key={stream.id} stream={stream} onOpen={() => onOpenStream(stream)} />
-          ))}
+          <GroupedStreamList
+            instanceId={instance?.id ?? streams[0]?.instanceRef ?? ''}
+            registry={instance?.streamFolders ?? []}
+            streams={streams}
+            renderRow={(stream) => (
+              <StreamRow
+                key={stream.id}
+                stream={stream}
+                folders={instance?.streamFolders ?? []}
+                onOpen={() => onOpenStream(stream)}
+              />
+            )}
+          />
         </div>
       )}
 

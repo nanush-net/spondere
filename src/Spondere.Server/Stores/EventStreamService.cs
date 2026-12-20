@@ -56,7 +56,7 @@ internal sealed class EventStreamService
         CancellationToken cancellationToken)
     {
         string eventStreamId = EntityIds.NewId();
-        EventStream eventStream = new(eventStreamId, name, instanceRef, projectRef, null, DateTimeOffset.UtcNow);
+        EventStream eventStream = new(eventStreamId, name, instanceRef, projectRef, null, DateTimeOffset.UtcNow, folder: null);
 
         IEntityStore<EventStream> entityStore = _storeRegistry.GetEventStreamStore(userId);
         await entityStore.CreateAsync(eventStream, cancellationToken);
@@ -112,7 +112,7 @@ internal sealed class EventStreamService
 
         EventStream renamed = new(
             existing.Id, name, existing.InstanceRef, existing.ProjectRef,
-            existing.PaneLayout, existing.LastEventDateTime);
+            existing.PaneLayout, existing.LastEventDateTime, existing.Folder);
         return await entityStore.UpdateAsync(renamed, cancellationToken);
     }
 
@@ -137,9 +137,52 @@ internal sealed class EventStreamService
 
         EventStream updated = new(
             existing.Id, existing.Name, existing.InstanceRef, existing.ProjectRef,
-            paneLayout, existing.LastEventDateTime);
+            paneLayout, existing.LastEventDateTime, existing.Folder);
 
         return await entityStore.UpdateAsync(updated, cancellationToken);
+    }
+
+    /// <summary>Sets a stream's folder, or clears it.</summary>
+    /// <remarks>
+    /// Reads the metadata entity, replaces its folder, and writes it back, preserving every other field.
+    /// A non-null folder must name an entry in the owning instance's registry, or the call reports the name as unknown.
+    /// </remarks>
+    /// <param name="userId">Id of the user the stream belongs to.</param>
+    /// <param name="eventStreamId">Id of the stream to update.</param>
+    /// <param name="folder">The folder to file the stream under, or null to clear it.</param>
+    /// <param name="cancellationToken">Cancels the read and the write.</param>
+    /// <returns>The outcome of the call.</returns>
+    internal async ValueTask<SetFolderResult> SetFolderAsync(
+        string userId,
+        string eventStreamId,
+        string? folder,
+        CancellationToken cancellationToken)
+    {
+        IEntityStore<EventStream> entityStore = _storeRegistry.GetEventStreamStore(userId);
+        EventStream? existing = await entityStore.ReadAsync(eventStreamId, cancellationToken);
+
+        if (existing is null)
+            return new SetFolderResult(SetFolderOutcome.StreamNotFound, null);
+
+        string? folderToStore = null;
+        if (folder is not null)
+        {
+            IEntityStore<Instance> instanceStore = _storeRegistry.GetInstanceStore(userId);
+            Instance? instance = await instanceStore.ReadAsync(existing.InstanceRef, cancellationToken);
+
+            // The registry's casing wins, so a stream filed as "research" matches the "Research" folder everywhere.
+            folderToStore = instance?.StreamFolders.FirstOrDefault(
+                entry => string.Equals(entry, folder, StringComparison.OrdinalIgnoreCase));
+
+            if (folderToStore is null)
+                return new SetFolderResult(SetFolderOutcome.UnknownFolder, null);
+        }
+
+        EventStream updated = new(
+            existing.Id, existing.Name, existing.InstanceRef, existing.ProjectRef,
+            existing.PaneLayout, existing.LastEventDateTime, folderToStore);
+
+        return new SetFolderResult(SetFolderOutcome.Updated, await entityStore.UpdateAsync(updated, cancellationToken));
     }
 
     /// <summary>Lists a user's streams.</summary>
@@ -211,7 +254,7 @@ internal sealed class EventStreamService
         {
             EventStream updated = new(
                 existing.Id, existing.Name, existing.InstanceRef, existing.ProjectRef, existing.PaneLayout,
-                persisted.Timestamp);
+                persisted.Timestamp, existing.Folder);
 
             await entityStore.UpdateAsync(updated, cancellationToken);
         }
@@ -273,3 +316,21 @@ internal sealed class EventStreamService
         });
     }
 }
+
+/// <summary>The outcome of setting a stream's folder.</summary>
+internal enum SetFolderOutcome
+{
+    /// <summary>The stream was found and its folder was written.</summary>
+    Updated,
+
+    /// <summary>No stream carries the requested id.</summary>
+    StreamNotFound,
+
+    /// <summary>The folder names nothing in the owning instance's registry.</summary>
+    UnknownFolder,
+}
+
+/// <summary>The result of setting a stream's folder.</summary>
+/// <param name="Outcome">Which of the three set-folder outcomes occurred.</param>
+/// <param name="Stream">The updated stream. Null unless <see cref="Outcome"/> is <see cref="SetFolderOutcome.Updated"/>.</param>
+internal sealed record SetFolderResult(SetFolderOutcome Outcome, EventStream? Stream);

@@ -40,6 +40,10 @@ public sealed record Instance : ISpondereEntity
     /// <value>Empty when the author set none. Queryable.</value>
     public IReadOnlyList<string> Tags { get; }
 
+    /// <summary>The instance's folder registry.</summary>
+    /// <value>Empty when the instance has no folders. Names are unique case-insensitively, in creation order, and include folders with no streams filed under them.</value>
+    public IReadOnlyList<string> StreamFolders { get; }
+
     /// <summary>Creates an instance.</summary>
     /// <param name="id">Store-assigned entity id.</param>
     /// <param name="name">Instance name, or null.</param>
@@ -49,6 +53,7 @@ public sealed record Instance : ISpondereEntity
     /// <param name="description">Author-set description, or null.</param>
     /// <param name="category">Author-set category, or null.</param>
     /// <param name="tags">Author-set tags.</param>
+    /// <param name="streamFolders">The folder registry, or null for an empty registry.</param>
     public Instance(
         string id,
         string? name,
@@ -57,7 +62,8 @@ public sealed record Instance : ISpondereEntity
         bool isPublic,
         string? description,
         string? category,
-        IReadOnlyList<string> tags)
+        IReadOnlyList<string> tags,
+        IReadOnlyList<string>? streamFolders = null)
     {
         Id = id;
         Name = name;
@@ -67,5 +73,6 @@ public sealed record Instance : ISpondereEntity
         Description = description;
         Category = category;
         Tags = tags;
+        StreamFolders = streamFolders ?? [];
     }
 }

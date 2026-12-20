@@ -21,6 +21,7 @@ import { PromotedBadge } from '../ui/PromotedBadge';
 import { ConfigIssueBadge } from '../ui/ConfigIssueBadge';
 import { Modal } from '../ui/Modal';
 import { NewStreamModal } from '../roster/NewStreamModal';
+import { GroupedStreamList } from '../roster/GroupedStreamList';
 import type { Promoted, EventStream, Instance } from '../../types/entities';
 
 interface CatalogInstanceCardProps {
@@ -202,9 +203,14 @@ export function CatalogInstanceCard({
           {streams.length === 0 && (
             <span className="instance-streams-empty">No streams yet.</span>
           )}
-          {streams.map((stream) => (
-            <StreamRow key={stream.id} stream={stream} onOpen={() => handleOpenStream(stream)} />
-          ))}
+          <GroupedStreamList
+            instanceId={instance.id}
+            registry={instance.streamFolders}
+            streams={streams}
+            renderRow={(stream) => (
+              <StreamRow key={stream.id} stream={stream} folders={instance.streamFolders} onOpen={() => handleOpenStream(stream)} />
+            )}
+          />
         </div>
       )}
 

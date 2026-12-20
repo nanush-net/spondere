@@ -108,6 +108,9 @@ builder.Services.AddSingleton(sp => new EventStreamService(
     sp.GetRequiredService<StoreRegistry>(),
     sp.GetRequiredService<ServerDataLayout>(),
     sp.GetRequiredService<ILogger<EventStreamService>>()));
+builder.Services.AddSingleton(sp => new StreamFolderService(
+    sp.GetRequiredService<StoreRegistry>(),
+    sp.GetRequiredService<ILogger<StreamFolderService>>()));
 
 builder.Services.AddSingleton(sp => new ArchiveService(
     sp.GetRequiredService<StoreRegistry>(),

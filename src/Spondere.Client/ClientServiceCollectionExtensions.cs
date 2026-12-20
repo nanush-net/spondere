@@ -132,6 +132,7 @@ internal static class ClientServiceCollectionExtensions
         {
             ServerTransport transport = sp.GetRequiredService<ServerTransport>();
             RemoteEventStreamService eventStreamService = new(transport);
+            RemoteStreamFolders streamFolders = new(transport);
 
             return new EntityService(
                 sp.GetRequiredService<IEntityStore<Archetype>>(),
@@ -139,6 +140,7 @@ internal static class ClientServiceCollectionExtensions
                 sp.GetRequiredService<IEntityStore<Promoted>>(),
                 sp.GetRequiredService<IEntityStore<Project>>(),
                 eventStreamService,
+                streamFolders,
                 () => sp.GetRequiredService<AuthService>().GetUserId(),
                 sp.GetRequiredService<NodeProvidedToolPolicy>());
         });

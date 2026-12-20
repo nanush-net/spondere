@@ -62,6 +62,17 @@
   white-space: nowrap;
 }
 
+/* Selection checkbox, shown only in selection mode. Uses the shared
+   .checkbox-input pattern (inputs.css). */
+.stream-row-check {
+  flex: none;
+  margin: 0;
+}
+
+.stream-row-card--selected {
+  background: var(--color-info-wash);
+}
+
 .stream-row-actions {
   display: flex;
   align-items: center;
@@ -71,13 +82,15 @@
 
 /* The row's actions fade in on hover, except the runtime toggle: it is also the
    stream's runtime indicator, so it has to be legible at rest. Its neighbours
-   fade around it. */
-.stream-row-actions > .icon-button:not(.runtime-toggle):not(.stale-runtime-btn) {
+   fade around it. The overflow trigger lives inside .overflow-menu, so the
+   selector matches descendants, not just direct children. */
+.stream-row-actions .icon-button:not(.runtime-toggle):not(.stale-runtime-btn) {
   opacity: 0;
   transition: opacity 0.1s ease;
 }
 
-.stream-row-card:hover .stream-row-actions > .icon-button:not(.runtime-toggle):not(.stale-runtime-btn) {
+.stream-row-card:hover .stream-row-actions .icon-button:not(.runtime-toggle):not(.stale-runtime-btn),
+.stream-row-card:focus-within .stream-row-actions .icon-button:not(.runtime-toggle):not(.stale-runtime-btn) {
   opacity: 1;
 }
 

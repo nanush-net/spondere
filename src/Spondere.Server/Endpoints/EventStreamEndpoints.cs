@@ -8,10 +8,11 @@ using Spondere.Server.Stores;
 
 namespace Spondere.Server.Endpoints;
 
-/// <summary>The HTTP endpoints that serve event streams.</summary>
+/// <summary>The HTTP endpoints that serve event streams and their folders.</summary>
 /// <remarks>
 /// Stream creation is a compound act, so it does not follow the generic entity store route pattern. Append
-/// and read delegate to the event stream service, which holds the stream's tape store.
+/// and read delegate to the event stream service, which holds the stream's tape store. The folder routes
+/// delegate to the stream folder service, which owns the instance's folder registry.
 /// Every request is scoped to the user the request's auth token names.
 /// </remarks>
 internal static class EventStreamEndpoints
@@ -22,10 +23,12 @@ internal static class EventStreamEndpoints
     internal static void MapEventStreamEndpoints(this WebApplication app, EventStreamService service)
     {
         app.MapPost("/streams", CreateAsync);
+        app.MapPost("/instances/{instanceId}/folders/rename", RenameFolderAsync);
         app.MapGet("/streams", ListAsync);
         app.MapGet("/streams/{eventStreamId}", ReadAsync);
         app.MapPost("/streams/{eventStreamId}/rename", RenameAsync);
         app.MapPost("/streams/{eventStreamId}/layout", UpdateLayoutAsync);
+        app.MapPost("/streams/{eventStreamId}/folder", SetFolderAsync);
         app.MapPost("/streams/{eventStreamId}/append", AppendAsync);
         app.MapGet("/streams/{eventStreamId}/read-after/{seq}", ReadAfterAsync);
         app.MapGet("/streams/{eventStreamId}/read-all", ReadAllAsync);
@@ -91,6 +94,40 @@ internal static class EventStreamEndpoints
         EventStream? updated = await service.UpdatePaneLayoutAsync(
             userId, eventStreamId, request.PaneLayout, cancellationToken);
         return updated is not null ? Results.Json(updated) : Results.NotFound();
+    }
+
+    private static async Task<IResult> RenameFolderAsync(
+        string instanceId,
+        RenameFolderRequest request,
+        StreamFolderService folders,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        string userId = AuthTokenValidator.UserIdOf(context);
+        FolderRenameResult result = await folders.RenameAsync(userId, instanceId, request.From, request.To, cancellationToken);
+        return result.Outcome switch
+        {
+            FolderRenameOutcome.Renamed => Results.Json(result.Instance),
+            FolderRenameOutcome.InvalidName => Results.BadRequest(),
+            _ => Results.NotFound(),
+        };
+    }
+
+    private static async Task<IResult> SetFolderAsync(
+        string eventStreamId,
+        SetFolderRequest request,
+        EventStreamService service,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        string userId = AuthTokenValidator.UserIdOf(context);
+        SetFolderResult result = await service.SetFolderAsync(userId, eventStreamId, request.Folder, cancellationToken);
+        return result.Outcome switch
+        {
+            SetFolderOutcome.Updated => Results.Json(result.Stream),
+            SetFolderOutcome.UnknownFolder => Results.BadRequest(),
+            _ => Results.NotFound(),
+        };
     }
 
     private static async Task<IResult> AppendAsync(
@@ -187,6 +224,25 @@ internal static class EventStreamEndpoints
     {
         /// <summary>The stream's new display name.</summary>
         public string Name { get; set; } = string.Empty;
+    }
+
+    /// <summary>The request body for a folder rename.</summary>
+    /// <remarks>Both names are caller-supplied; the service validates the new one.</remarks>
+    private sealed class RenameFolderRequest
+    {
+        /// <summary>The current folder name, as it appears in the registry.</summary>
+        public string From { get; set; } = string.Empty;
+
+        /// <summary>The new folder name.</summary>
+        public string To { get; set; } = string.Empty;
+    }
+
+    /// <summary>The request body for setting a stream's folder.</summary>
+    /// <remarks>Only the folder is caller-supplied; null clears it. The service preserves the entity's other fields.</remarks>
+    private sealed class SetFolderRequest
+    {
+        /// <summary>The folder to file the stream under, or null to clear it.</summary>
+        public string? Folder { get; set; }
     }
 
     /// <summary>The request body for saving a stream's pane arrangement.</summary>

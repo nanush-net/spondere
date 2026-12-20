@@ -21,6 +21,9 @@ export interface Instance {
   description: string | null;
   category: string | null;
   tags: string[];
+  // The instance's folder registry: names in creation order. Includes folders
+  // with no streams filed under them. Empty when the instance has no folders.
+  streamFolders: string[];
 }
 
 export interface EventStream {
@@ -33,6 +36,9 @@ export interface EventStream {
   // The saved arrangement of the panes inside the viewport, as the FlexLayout
   // model serialized to a string. Absent or null = the factory arrangement.
   paneLayout?: string | null;
+  // The folder this stream is filed under in its instance's roster list.
+  // Null = unfiled.
+  folder: string | null;
   // Timestamp of the last event on the stream's tape. A cache of tape state:
   // set at creation and updated on every append. Null when the stream carries
   // no stored value, in which case no age label renders.

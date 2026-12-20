@@ -33,6 +33,10 @@ public sealed record EventStream : ISpondereEntity
     /// <value>Set at creation and updated on every append. Null when the entity carries no value.</value>
     public DateTimeOffset? LastEventDateTime { get; }
 
+    /// <summary>The name of the folder the stream is filed under in its instance's roster list.</summary>
+    /// <value>Null when the stream is unfiled. Must name a folder in the owning instance's registry when set.</value>
+    public string? Folder { get; }
+
     /// <summary>Creates an event stream.</summary>
     /// <param name="id">Server-minted stream id.</param>
     /// <param name="name">Display name given by the user.</param>
@@ -40,13 +44,15 @@ public sealed record EventStream : ISpondereEntity
     /// <param name="projectRef">Id of the project the stream belongs to.</param>
     /// <param name="paneLayout">Saved pane arrangement, or null for the factory arrangement.</param>
     /// <param name="lastEventDateTime">Timestamp of the last event on the stream's tape, or null when the entity carries no value.</param>
+    /// <param name="folder">Name of the folder the stream is filed under, or null when the stream is unfiled.</param>
     public EventStream(
         string id,
         string name,
         string instanceRef,
         string projectRef,
         string? paneLayout,
-        DateTimeOffset? lastEventDateTime)
+        DateTimeOffset? lastEventDateTime,
+        string? folder = null)
     {
         Id = id;
         Name = name;
@@ -54,5 +60,6 @@ public sealed record EventStream : ISpondereEntity
         ProjectRef = projectRef;
         PaneLayout = paneLayout;
         LastEventDateTime = lastEventDateTime;
+        Folder = folder;
     }
 }

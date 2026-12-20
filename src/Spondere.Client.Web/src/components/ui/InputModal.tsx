@@ -15,6 +15,8 @@ interface InputModalProps {
   initialValue?: string;
   // Called with the trimmed value. Never called with an empty one.
   onSubmit: (value: string) => void;
+  // A failure from the last submit, shown under the field. Omit when there is none.
+  error?: string | null;
 }
 
 // Modal for collecting a single short value the user has to supply - a name, an
@@ -33,6 +35,7 @@ export function InputModal({
   placeholder,
   initialValue = "",
   onSubmit,
+  error = null,
 }: InputModalProps) {
   const [draft, setDraft] = useState(initialValue);
   const [wasOpen, setWasOpen] = useState(open);
@@ -82,6 +85,7 @@ export function InputModal({
           }}
         />
       </label>
+      {error !== null && <span className="input-modal-error">{error}</span>}
     </Modal>
   );
 }

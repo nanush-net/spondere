@@ -17,6 +17,7 @@ public sealed partial class EntityService
     private readonly IEntityStore<Promoted> _promoted;
     private readonly IEntityStore<Project> _projects;
     private readonly RemoteEventStreamService _eventStreamService;
+    private readonly RemoteStreamFolders _streamFolders;
     private readonly Func<Guid?> _userIdProvider;
     private readonly NodeProvidedToolPolicy _nodeProvidedTools;
 
@@ -37,6 +38,9 @@ public sealed partial class EntityService
 
     /// <summary>Raised after a stream is renamed.</summary>
     public event Action<EventStream>? OnEventStreamRenamed;
+
+    /// <summary>Raised after a stream's folder is set or cleared.</summary>
+    public event Action<EventStream>? OnEventStreamFolderChanged;
 
     /// <summary>Raised after a promotion record is deleted.</summary>
     public event Action<string>? OnPromotedDeleted;
@@ -74,6 +78,7 @@ public sealed partial class EntityService
         IEntityStore<Promoted> promoted,
         IEntityStore<Project> projects,
         RemoteEventStreamService eventStreamService,
+        RemoteStreamFolders streamFolders,
         Func<Guid?> userIdProvider,
         NodeProvidedToolPolicy nodeProvidedTools)
     {
@@ -82,6 +87,7 @@ public sealed partial class EntityService
         _promoted = promoted;
         _projects = projects;
         _eventStreamService = eventStreamService;
+        _streamFolders = streamFolders;
         _userIdProvider = userIdProvider;
         _nodeProvidedTools = nodeProvidedTools;
     }
