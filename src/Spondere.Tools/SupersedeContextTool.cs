@@ -17,7 +17,7 @@ public sealed class SupersedeContextTool : ITool
     public ToolDescriptor Descriptor { get; } = new(
         ToolName: ToolNames.SupersedeContext,
         DisplayName: "Supersede Context",
-        Description: "Remove or replace context items by their seq number. Use the [seq: N] markers shown on each item. Replacements substitute the targeted items with a summary. Removals drop items entirely. All edits in one call apply as a batch.",
+        Description: "Remove or replace context items by their seq number. Each [seq: N] marker identifies one item's immutable, stable seq - it is an id assigned when the item was created, not a position in the visible window. The window may omit items (operational events do not appear), so seqs are not contiguous and gaps are normal. You may target a whole range, including seqs you have not seen - e.g. \"510-590\" is valid even if some seqs in it are not shown to you. Never invent a seq number: use only seqs shown in markers, or ranges anchored to seqs shown. Replacements substitute the targeted items with a summary. Removals drop items entirely. All edits in one call apply as a batch.",
         Parameters:
         [
             new ToolParameterDeclaration(
@@ -27,7 +27,7 @@ public sealed class SupersedeContextTool : ITool
                 Required: true,
                 Children:
                 [
-                    new ToolParameterDeclaration("targets", "Seq numbers to target. Comma-separated, dash for ranges. Example: \"12-45,78,100-110\"", typeof(string).FullName!, true),
+                    new ToolParameterDeclaration("targets", "Comma-separated seqs, dash for ranges. Example: \"12-45,78,100-110\". Seqs are stable ids, not positions - ranges may span unseen seqs; never invent one.", typeof(string).FullName!, true),
                     new ToolParameterDeclaration("mode", "remove or replace", typeof(string).FullName!, true),
                     new ToolParameterDeclaration("summary", "Replacement text. Required when mode is replace. Omit when mode is remove.", typeof(string).FullName!, false)
                 ])
