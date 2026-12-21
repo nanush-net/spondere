@@ -124,15 +124,17 @@ export function EdgeWithWaypoints(props: EdgeProps) {
     });
   };
 
-  // Where the badge sits: the canvas center for a straight edge, the middle
-  // route pin for a routed one (source, waypoints and target in order).
-  const routePointsForBadge =
+  // Where the badge sits: halfway between the last route point and the target
+  // port, so the badge rides the final approach instead of snapping onto a
+  // waypoint. With no waypoints the last route point is the source port.
+  const lastRoutePoint =
     drawnWaypoints.length === 0
-      ? null
-      : routePoints({ sourceX, sourceY, targetX, targetY, waypoints: drawnWaypoints });
-  const badgePoint = routePointsForBadge
-    ? routePointsForBadge[Math.floor(routePointsForBadge.length / 2)]
-    : { x: (sourceX + targetX) / 2, y: (sourceY + targetY) / 2 };
+      ? { x: sourceX, y: sourceY }
+      : drawnWaypoints[drawnWaypoints.length - 1];
+  const badgePoint = {
+    x: (lastRoutePoint.x + targetX) / 2,
+    y: (lastRoutePoint.y + targetY) / 2,
+  };
 
   const beginOrderEdit = () => {
     if (!onOrderChange) return;
