@@ -8,8 +8,10 @@ The three config questions a type answers:
 
 - **Embedded** - can a profile carry the value directly? The `value` object
   in a profile entry then uses the shape in this table.
-- **Pool** - does the value resolve through a pool? A pool-typed input
-  always surfaces, and its profile value is always a reference.
+- **Pool** - does the value resolve through a pool? A pool-only input
+  always surfaces, and its profile value is always a reference. A type that
+  is both pool and embedded is the graph author's choice: surface it for the
+  profile, or leave it unsurfaced and pin a fixed embedded value on the graph.
 - **Surfaces by default?** - whether an unconnected input of this type
   appears in the config surface on its own, or only when the graph author
   flags it. This matters to instance authors: it decides which keys exist to
@@ -19,8 +21,8 @@ The three config questions a type answers:
 | --- | --- | --- | --- | --- |
 | `ModelRef` | no | `{"pool_entry_id": "server/<id>"}` | yes | always |
 | `EndpointRef` | no | `{"pool_entry_id": "..."}` | yes | always |
-| `SystemPrompt` | yes | `{"text": "..."}` | yes | always |
-| `StringValue` | yes | `{"text": "..."}` | yes | always |
+| `SystemPrompt` | yes | `{"text": "..."}` | yes | author's choice |
+| `StringValue` | yes | `{"text": "..."}` | yes | author's choice |
 | `TriggerRef` | no | `{"pool_entry_id": "..."}` | yes | always |
 | `InferenceParameters` | yes | `{"temperature": 1, "max_tokens": 5000}` - both fields optional | no | author's choice |
 | `BoolFlag` | yes | `{"value": true}` | no | author's choice |
@@ -33,10 +35,10 @@ The three config questions a type answers:
 | `Payload` | no | runtime payload | no | no |
 | `ActivationSignal` | no | activation only | no | no |
 
-Read the table with the catalog in mind: the first five rows are the types
-whose inputs an instance profile sets (they appear as config keys), the
-three author's-choice rows appear as keys when the graph author flagged
-them, and the runtime rows never surface at all.
+Read the table with the catalog in mind: the pool-only rows (`ModelRef`,
+`EndpointRef`, `TriggerRef`) are always config keys, the author's-choice
+rows appear as keys when the graph author flagged them, and the runtime rows
+never surface at all.
 
 One special case: the profile entry for a pool-typed input that also
 carries an embedded shape (SystemPrompt, StringValue) can pick either

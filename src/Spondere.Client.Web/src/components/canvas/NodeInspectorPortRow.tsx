@@ -1,7 +1,8 @@
 import { Tooltip } from "../ui/Tooltip";
 import { Badge } from "../ui/Badge";
 import { CollapsibleCard } from "../ui/CollapsibleCard";
-import { FieldWidget, isPoolOnly } from "../config/FieldWidget";
+import { FieldWidget } from "../config/FieldWidget";
+import { isPoolOnly, isAuthorSurfaced } from "../../lib/typeDefinitions";
 import { humanizeName } from "../../lib/humanize";
 import { SurfaceToggle } from "./SurfaceToggle";
 import type { GraphEdge, NodeConfig } from "../../types/graph";
@@ -14,7 +15,7 @@ import type { PortDescriptorDto } from "../../types/editor";
 // port's state and its editing affordances.
 
 // How an input port reads in the inspector. Connected inputs are
-// wired on the canvas; pool-backed types surface unconditionally; the rest are
+// wired on the canvas; pool-only types surface unconditionally; the rest are
 // graph-author choices. A port whose type is not registered cannot be
 // classified - shown read-only (matches the extractor, which reports it as an
 // issue and skips it).
@@ -105,7 +106,6 @@ export interface PortView {
   port: PortDescriptorDto;
   state: PortState;
   connected: boolean;
-  isEmbedded: boolean;
   valueKind: ValueKind | null;
   kindMeaning: string;
   canToggle: boolean;
@@ -151,19 +151,6 @@ function portStateOf(facts: {
   return "NotSurfaced";
 }
 
-// Whether the graph author decides this type's surfacing. A pool type always
-// surfaces, so the author has no choice; a type with neither value kind never
-// surfaces, and a graph-only type is out of every profile's reach, so the author
-// has none either.
-function isAuthorSurfaced(typeDefinition: TypeDefinitionDto | null): boolean {
-  if (!typeDefinition) return false;
-  return (
-    !typeDefinition.supportsPool &&
-    typeDefinition.supportsEmbedded &&
-    !typeDefinition.isGraphOnly
-  );
-}
-
 // Derives every fact the row needs. Pure: same inputs, same view.
 export function derivePortView(
   port: PortDescriptorDto,
@@ -177,11 +164,9 @@ export function derivePortView(
   const surfaced = config?.surfacedInputs.includes(port.name) ?? false;
   const hasValue = config != null && Object.prototype.hasOwnProperty.call(config.values, port.name);
 
-  // Surfacing and defaultability are two axes read from the same two flags: a
-  // pool type surfaces itself and holds no author value, an embedded type leaves
-  // both to the author.
-  const selfSurfaced = typeDefinition?.supportsPool === true;
-  const isEmbedded = typeDefinition?.supportsEmbedded === true;
+  // A pool-only type surfaces itself and holds no author value; everything
+  // else leaves surfacing to the author.
+  const selfSurfaced = isPoolOnly(typeDefinition);
 
   const state = portStateOf({
     connected,
@@ -201,12 +186,11 @@ export function derivePortView(
     port,
     state,
     connected,
-    isEmbedded,
     valueKind,
     kindMeaning: kindMeaningOf(valueKind),
-    // The surfacing checkbox applies only to an embedded, unconnected input: the
-    // author decides whether it surfaces. A pool input always surfaces, so it
-    // has no choice to offer.
+    // The surfacing checkbox applies only to an embedded-carrying, unconnected
+    // input: the author decides whether it surfaces. A pool-only input always
+    // surfaces, so it has no choice to offer.
     canToggle: isAuthorSurfaced(typeDefinition) && !connected,
     // The graph value, falling back to the node default. An unset input shows
     // the value it inherits, so the author sees what the node would use.

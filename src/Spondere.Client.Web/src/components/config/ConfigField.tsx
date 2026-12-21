@@ -5,6 +5,7 @@ import { FieldWidget } from "./FieldWidget";
 import { PoolEntryPicker } from "./PoolEntryPicker";
 import { humanizeName } from "../../lib/humanize";
 import { isSetValue } from "../../lib/configUtils";
+import { isPoolOnly } from "../../lib/typeDefinitions";
 import type { ConfigInputDto, ConfigIssue } from "../../types/config";
 
 interface ConfigFieldProps {
@@ -76,7 +77,6 @@ export function ConfigField({
   const isSet = isSetValue(value);
   const shown = isSet ? value : (input.graphDefaultValue ?? input.nodeDefaultValue);
 
-  const isPoolOnly = typeDefinition.supportsPool && !typeDefinition.supportsEmbedded;
   const isBoth = typeDefinition.supportsPool && typeDefinition.supportsEmbedded;
 
   // The source in force: the stored entry's source when this level records one,
@@ -84,7 +84,7 @@ export function ConfigField({
   // every other type through an embedded value. The recorded source stands on
   // its own: switching to the pool before picking an entry records the source
   // with no value yet, and that state must read back as the pool choice.
-  const sourceInForce: string = source ?? (isPoolOnly ? "Pool" : "Embedded");
+  const sourceInForce: string = source ?? (isPoolOnly(typeDefinition) ? "Pool" : "Embedded");
   const usingPool = sourceInForce === "Pool";
 
   const handleChange = (next: unknown) => {

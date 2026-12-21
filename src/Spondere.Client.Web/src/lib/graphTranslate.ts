@@ -2,6 +2,7 @@ import type { Edge, Node } from "@xyflow/react";
 import type { EdgeWaypoint, GraphEdge, GraphNode, NodeConfig } from "../types/graph";
 import type { ArchetypeNote } from "../types/entities";
 import type { NodeDescriptorDto, ValidationIssueDto } from "../types/editor";
+import { isAuthorSurfaced } from "./typeDefinitions";
 
 // The seam between Spondere's graph model (GraphNode, GraphEdge) and React
 // Flow's node/edge types. Pure functions: no React, no state, no side effects -
@@ -430,23 +431,19 @@ export function generateNodeId(): string {
   return crypto.randomUUID();
 }
 
-// The config a freshly placed node starts with: every input whose type leaves
-// surfacing to the author starts surfaced, so a new node needs no authoring
-// before its values reach the config surface. A type that surfaces itself, never
-// surfaces, or is graph-only contributes nothing, so a node with no
-// author-decided input starts with no config at all. Returns null in that case.
+// The config a freshly placed node starts with: every input and value field whose
+// type leaves surfacing to the author starts surfaced, so a new node needs no
+// authoring before its values reach the config surface. A type that surfaces
+// itself, never surfaces, or is graph-only contributes nothing, so a node with no
+// author-decided input or field starts with no config at all. Returns null in
+// that case.
 export function initialSurfacingOf(descriptor: NodeDescriptorDto | null): NodeConfig | null {
   if (!descriptor) return null;
 
-  const surfacedInputs = descriptor.inputPorts
-    .filter(
-      (port) =>
-        port.typeDefinition != null &&
-        !port.typeDefinition.supportsPool &&
-        port.typeDefinition.supportsEmbedded &&
-        !port.typeDefinition.isGraphOnly,
-    )
-    .map((port) => port.name);
+  const surfacedInputs = [
+    ...descriptor.inputPorts.filter((port) => isAuthorSurfaced(port.typeDefinition)).map((port) => port.name),
+    ...descriptor.valueFields.filter((field) => isAuthorSurfaced(field.typeDefinition)).map((field) => field.name),
+  ];
 
   return surfacedInputs.length === 0 ? null : { surfacedInputs, values: {} };
 }

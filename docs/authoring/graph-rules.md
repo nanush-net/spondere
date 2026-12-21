@@ -39,8 +39,8 @@ input's type:
 - A value set on an input whose type is neither embedded nor pooled - the
   value has nowhere to be read. Remove it; the input is supplied by its
   port or not at all.
-- A surfacing choice on a pool-typed input - pool inputs surface without
-  being flagged. Remove the input from `surfaced_inputs`.
+- A surfacing choice on a pool-only input - pool-only inputs surface
+  without being flagged. Remove the input from `surfaced_inputs`.
 - A surfacing choice on a graph-only input (a variable node's `name` is the
   only one in this build) - a graph value never reaches a profile, so
   surfacing it promises an override that cannot happen.

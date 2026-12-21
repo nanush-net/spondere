@@ -29,13 +29,16 @@ resolved config maps each key to the value the profile resolves to.
 An input appears in the config surface - and gets a key an instance may
 write - under these rules:
 
-- A **pool-typed** input (`ModelRef`, `EndpointRef`, `TriggerRef`,
-  `SystemPrompt`, `StringValue`) always surfaces when unconnected. A pool
-  input is always configurable; surfacing is not optional.
-- An **author-surfaced** input (`InferenceParameters`, `BoolFlag`,
-  `IntValue`) surfaces when the graph author lists it in the node's
-  `surfaced_inputs`, or when the author set a value on it (as a fixed
-  value).
+- A **pool-only** input (`ModelRef`, `EndpointRef`, `TriggerRef`) always
+  surfaces when unconnected. A pool-only input is always configurable;
+  surfacing is not optional.
+- An **author-surfaced** input - any type carrying an embedded value that
+  is not graph-only (`InferenceParameters`, `BoolFlag`, `IntValue`,
+  `SystemPrompt`, `StringValue`) - surfaces when the graph author lists it
+  in the node's `surfaced_inputs`, or when the author set a value on it
+  (as a fixed value). Leaving one of these unsurfaced pins the value to
+  the graph; that is how a pool-and-embedded input stays out of the
+  instance config.
 - A **graph-only** input (`VariableName`) never reaches a profile. Its
   value is set on the graph and stays there.
 

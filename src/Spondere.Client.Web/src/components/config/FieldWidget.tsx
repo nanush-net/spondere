@@ -1,6 +1,7 @@
 import { FieldsInput } from "./FieldsInput";
 import { PoolEntryPicker } from "./PoolEntryPicker";
 import { VariableNameInput } from "./VariableNameInput";
+import { isPoolOnly } from "../../lib/typeDefinitions";
 import type { TypeDefinitionDto } from "../../types/config";
 
 interface FieldWidgetProps {
@@ -45,14 +46,6 @@ export function FieldWidget({ typeDefinition, typeName, value, onChange }: Field
   }
 
   return <FieldsInput fields={typeDefinition.fields} value={value} onChange={onChange} />;
-}
-
-// Whether a type resolves only through a pool. A pool-only value is a reference
-// to a pool entry, and the reference is completed by pool validation, so it is
-// profile data: a graph value would carry an unvalidated reference.
-export function isPoolOnly(typeDefinition: TypeDefinitionDto | null): boolean {
-  if (!typeDefinition) return false;
-  return typeDefinition.supportsPool && !typeDefinition.supportsEmbedded;
 }
 
 // Whether a type's value is chosen as a whole rather than entered member by

@@ -61,9 +61,11 @@ the second one at startup.
 
 `IsSurfaced` and `IsAuthorSurfaced` (both `bool`) are derived from the flags above. You
 do not set them. `IsSurfaced` is true when the type supports a pool or an
-embedded value; `IsAuthorSurfaced` is true only for an embedded type that
-is not graph-only - that is the case where the graph author decides whether
-the input appears in a profile.
+embedded value; `IsAuthorSurfaced` is true for a type that carries an
+embedded value and is not graph-only - that is the case where the graph
+author decides whether the input appears in a profile. A pool-only type
+always surfaces; a pool-and-embedded type is the author's choice, and an
+unsurfaced one resolves from the graph value as a fixed value.
 
 ### Choosing the flags
 

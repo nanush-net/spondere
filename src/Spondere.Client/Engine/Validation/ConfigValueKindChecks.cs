@@ -9,9 +9,9 @@ namespace Spondere.Client.Engine.Validation;
 /// <summary>Checks that a node's config choices fit the value kinds its types carry.</summary>
 /// <remarks>
 /// An input and a value field carry a type, and the type decides how a value reaches the pipeline: an embedded
-/// type leaves the choice to the author, a pool type always surfaces, and a type with no value kind never
-/// surfaces. A config choice that contradicts the type is a defect the author has to fix, so it is reported
-/// rather than silently ignored.
+/// type leaves the choice to the author, a pool-only type always surfaces, a type that is both leaves the
+/// choice to the author, and a type with no value kind never surfaces. A config choice that contradicts the
+/// type is a defect the author has to fix, so it is reported rather than silently ignored.
 /// </remarks>
 internal static class ConfigValueKindChecks
 {
@@ -120,8 +120,9 @@ internal static class ConfigValueKindChecks
     /// <summary>Checks one input's config choices against the value kind its type carries.</summary>
     /// <remarks>
     /// A type that carries no value kind never surfaces, so an author value on it has nowhere to be read. A
-    /// pool type always surfaces, so a surfacing choice on it is redundant and reports instead of silently
-    /// doing nothing. An embedded type leaves the choice to the author, so either shape is valid.
+    /// pool-only type always surfaces, so a surfacing choice on it is redundant and reports instead of silently
+    /// doing nothing. An embedded type leaves the choice to the author, so either shape is valid - and a type
+    /// that is both pool and embedded does too, the author choosing a fixed embedded value over a pool entry.
     /// </remarks>
     /// <param name="node">The node the input belongs to.</param>
     /// <param name="port">The input port to check.</param>
@@ -141,13 +142,13 @@ internal static class ConfigValueKindChecks
                 "Remove the value from the node config; this input is supplied by its port.");
         }
 
-        if (graphTypeDefinition.SupportsPool && authorSurfaced)
+        if (graphTypeDefinition.SupportsPool && !graphTypeDefinition.SupportsEmbedded && authorSurfaced)
         {
             return new ValidationIssue(
                 CheckNames.ConfigValueKind,
                 $"{node.NodeId}.{port.Name}",
-                $"node '{NodeLabel.Of(node)}' has input '{port.Name}' carrying pool type '{port.TypeName}', which always surfaces, but the node sets a surfacing choice",
-                "Remove the input from the node's surfaced inputs; a pool input surfaces without being flagged.");
+                $"node '{NodeLabel.Of(node)}' has input '{port.Name}' carrying pool-only type '{port.TypeName}', which always surfaces, but the node sets a surfacing choice",
+                "Remove the input from the node's surfaced inputs; a pool-only input surfaces without being flagged.");
         }
 
         if (graphTypeDefinition.IsGraphOnly && authorSurfaced)

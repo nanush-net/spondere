@@ -14,6 +14,7 @@ import { SurfaceToggle } from "./SurfaceToggle";
 import { FieldWidget } from "../config/FieldWidget";
 import { LabeledField } from "../config/LabeledField";
 import { humanizeName, descriptorHint } from "../../lib/humanize";
+import { isAuthorSurfaced } from "../../lib/typeDefinitions";
 import { Tooltip } from "../ui/Tooltip";
 import { VariableOptionsContext } from "../config/VariableNameInput";
 import { CollapsibleSection } from "../ui/CollapsibleSection";
@@ -35,6 +36,8 @@ const FIXED_FIELD_MEANING =
   "Fixed: the profile cannot set this value, so the node uses the value set here.";
 const GRAPH_ONLY_FIELD_MEANING =
   "Fixed on the graph: this value is part of the graph's structure, so no profile carries it or overrides it.";
+const POOL_ONLY_FIELD_MEANING =
+  "Configurable: a pool-only value resolves from the pool, so the profile always carries it.";
 
 interface NodeInspectorProps {
   editorKey: string;
@@ -430,9 +433,10 @@ interface ValueFieldRowProps {
 // The badge reports which of those is in force, so a field reads with the same
 // at-a-glance state a port card's badges give.
 //
-// A graph-only field carries no toggle at all: the type declares that no profile
-// reaches it, so offering the choice would offer a state validation rejects. The
-// badge stays, saying the value is fixed on the graph.
+// A field whose type is graph-only or pool-only carries no toggle at all: the
+// type declares whether a profile may reach it, so offering the choice would
+// offer a state the extractor ignores. The badge stays, saying which state is
+// forced. Every other field leaves the choice to the author, as ports do.
 // The name carries the same hover hint a port does: the field's name and type,
 // then what it carries; the hint is dropped when the field declares none.
 function ValueFieldRow({ field, config, applyEdit }: ValueFieldRowProps) {
@@ -440,7 +444,17 @@ function ValueFieldRow({ field, config, applyEdit }: ValueFieldRowProps) {
     ? config?.values[field.name]
     : field.defaultValue;
   const surfaced = config?.surfacedInputs.includes(field.name) === true;
+  const canToggle = isAuthorSurfaced(field.typeDefinition);
   const graphOnly = field.typeDefinition?.isGraphOnly === true;
+  // A field the author cannot toggle reads as what it is: fixed on the graph
+  // (graph-only) or always carried by the profile (pool-only).
+  const badge = canToggle
+    ? surfaced
+      ? { tone: "info" as const, tooltip: SURFACED_FIELD_MEANING, text: "configurable" }
+      : { tone: "detail" as const, tooltip: FIXED_FIELD_MEANING, text: "fixed" }
+    : graphOnly
+      ? { tone: "detail" as const, tooltip: GRAPH_ONLY_FIELD_MEANING, text: "fixed" }
+      : { tone: "info" as const, tooltip: POOL_ONLY_FIELD_MEANING, text: "configurable" };
 
   const tooltip = descriptorHint(field.name, field.typeName, field.tooltip);
 
@@ -453,23 +467,14 @@ function ValueFieldRow({ field, config, applyEdit }: ValueFieldRowProps) {
       }
       accessory={
         <div className="labeled-field__actions">
-          {!graphOnly && (
+          {canToggle && (
             <SurfaceToggle
               checked={surfaced}
               onChange={(checked) => applyEdit({ kind: checked ? "surface" : "unsurface" })}
             />
           )}
-          <Badge
-            tone={surfaced ? "info" : "detail"}
-            tooltip={
-              graphOnly
-                ? GRAPH_ONLY_FIELD_MEANING
-                : surfaced
-                  ? SURFACED_FIELD_MEANING
-                  : FIXED_FIELD_MEANING
-            }
-          >
-            {surfaced ? "configurable" : "fixed"}
+          <Badge tone={badge.tone} tooltip={badge.tooltip}>
+            {badge.text}
           </Badge>
         </div>
       }
