@@ -200,9 +200,9 @@ export function isCompactionItem(item: CollectionItem): boolean {
   return item.fields["kind"] === "compaction";
 }
 
-// A nudge item: an assistant-message item the projection derived from a
-// "nudge"-tagged instruction event. Rendered as a chip, never as a standalone
-// message bubble.
+// A nudge item is an assistant-message item the projection derived from a
+// "nudge"-tagged instruction event. The renderer shows the item as a chip,
+// never as a standalone message bubble.
 export function isNudgeItem(item: CollectionItem): boolean {
   return item.fields["kind"] === "nudge";
 }

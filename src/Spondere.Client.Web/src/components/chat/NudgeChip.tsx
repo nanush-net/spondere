@@ -6,9 +6,9 @@ interface NudgeChipProps {
   item: CollectionItem;
 }
 
-// An instruction nudge recorded on the stream as a chip: the instruction the
-// author injected, shown as a collapsible marker rather than a user turn.
-// Closed by default; the body is the instruction text the model received.
+// The chip renders an instruction the author injected, shown as a collapsible
+// marker rather than as a user turn. The chip is closed by default; the body
+// shows the instruction text the model received.
 export function NudgeChip({ item }: NudgeChipProps) {
   return (
     <CollapsibleChip

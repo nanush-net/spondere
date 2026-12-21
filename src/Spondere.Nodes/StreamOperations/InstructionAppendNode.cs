@@ -47,21 +47,21 @@ public sealed class InstructionAppendNode : INode
     /// <summary>The input port controlling whether the instruction is ephemeral.</summary>
     public static readonly InputPort<BoolFlag> Ephemeral = new("ephemeral",
         required: false,
-        tooltip: "Whether the instruction stays out of future context windows. Defaults to true. When false, the instruction is recorded to the tape and becomes a user-role window item on later builds. A persistent instruction that fires on every pass is appended and recorded on every pass");
+        tooltip: "The instruction stays out of future context windows by default. When false, the node records the instruction to the tape and it becomes a user-role window item on later builds. A persistent instruction that fires on every pass is appended and recorded on every pass");
 
     /// <summary>The input port controlling whether the outgoing window carries the appended turn.</summary>
     public static readonly InputPort<BoolFlag> AppendToInputContext = new("append_to_input_context",
         required: false,
-        tooltip: "Whether the outgoing window carries the appended turn. Defaults to true. When false, only the event is written and the window passes through unchanged");
+        tooltip: "The outgoing window carries the appended turn by default. When false, the node writes only the event and the window passes through unchanged");
 
     /// <summary>The input port carrying comma-separated tags stamped on the emitted event.</summary>
     public static readonly InputPort<StringValue> Tags = new("tags",
         required: false,
-        tooltip: "Comma-separated tags stamped on the emitted event. When unset or empty, the event carries no tags");
+        tooltip: "The node stamps these comma-separated tags on the emitted event. When unset or empty, the event carries no tags");
 
     /// <summary>The output port carrying the activation delivered when the instruction was acted on.</summary>
     public static readonly OutputPort<ActivationSignal> ActivationOut = new("activation",
-        tooltip: "Delivered only when the instruction was acted on");
+        tooltip: "The node delivers this activation only when the instruction was acted on");
 
     /// <summary>The output port carrying the context window.</summary>
     public static readonly OutputPort<LlmContext> ContextOut = new("context",
@@ -69,11 +69,11 @@ public sealed class InstructionAppendNode : INode
 
     /// <summary>The output port carrying whether an instruction was appended to the outgoing window.</summary>
     public static readonly OutputPort<BoolFlag> Appended = new("appended",
-        tooltip: "True when the instruction was appended to the outgoing window, false otherwise. Delivered on every fire");
+        tooltip: "The output is true when the instruction was appended to the outgoing window, and false otherwise. The node delivers it on every fire");
 
     /// <summary>The output port carrying whether the instruction event was recorded to the tape.</summary>
     public static readonly OutputPort<BoolFlag> Recorded = new("recorded",
-        tooltip: "True when the instruction event was written to the tape, false otherwise. Delivered on every fire");
+        tooltip: "The output is true when the instruction event was written to the tape, and false otherwise. The node delivers it on every fire");
 
     /// <summary>The node author's default values for free-form inputs.</summary>
     /// <value>Enabled, ephemeral, and append_to_input_context default to true. The instruction and the tags arrive on ports.</value>
@@ -84,7 +84,7 @@ public sealed class InstructionAppendNode : INode
         .Build();
 
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares seven input ports, four output ports, and the instruction events on its surface. Never null.</value>
+    /// <value>The descriptor declares seven input ports and four output ports, and lists both instruction events. It is never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Context Management",
@@ -102,9 +102,9 @@ public sealed class InstructionAppendNode : INode
     /// <item>Otherwise emits the instruction event selected by <see cref="Ephemeral"/>, appends the instruction turn to the outgoing window when <see cref="AppendToInputContext"/> is true, and delivers <c>appended</c>, <c>recorded</c> true, and the activation.</item>
     /// </list>
     /// </remarks>
-    /// <param name="context">The node's execution context. Carries the window and the instruction.</param>
+    /// <param name="context">The execution context carries the window and the instruction.</param>
     /// <param name="cancellationToken">Cancels the run.</param>
-    /// <returns>A completed result carrying the window, the appended and recorded flags, and, when the instruction was acted on, the activation. Or a failed result when an input cannot be read.</returns>
+    /// <returns>A completed result carrying the window, the appended and recorded flags, and, when the instruction was acted on, the activation. The node fails when an input cannot be read.</returns>
     public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

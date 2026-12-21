@@ -490,6 +490,7 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new PreRunAbortedTriggerNode());
             nodeRegistry.Register(new LlmNode());
             nodeRegistry.Register(new ContextWindowBuilderNode());
+            nodeRegistry.Register(new ContextSizeNode());
             nodeRegistry.Register(new CompactionNode());
             nodeRegistry.Register(new InstructionAppendNode());
             nodeRegistry.Register(new ContextManagementConfigNode());
@@ -507,6 +508,7 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new ActivationGateNode());
             nodeRegistry.Register(new BoolOrNode());
             nodeRegistry.Register(new BoolJoinNode());
+            nodeRegistry.Register(new IntervalGateNode());
             nodeRegistry.Register(new BoolConstant());
             nodeRegistry.Register(new WriteStringVariable());
             nodeRegistry.Register(new WriteIntVariable());
