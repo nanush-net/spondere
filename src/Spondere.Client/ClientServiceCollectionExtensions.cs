@@ -499,6 +499,7 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new RemoveImagesNode());
             nodeRegistry.Register(new RemoveTokensNode());
             nodeRegistry.Register(new ContextFanInNode());
+            nodeRegistry.Register(new ContextBranchNode());
             nodeRegistry.Register(new StringFanInNode());
             nodeRegistry.Register(new ContextGateNode());
             nodeRegistry.Register(new SupersedeNode());
