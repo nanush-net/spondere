@@ -4,21 +4,21 @@ using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Nodes.Logic;
 
-/// <summary>Feeds the window sources into one consumer. The node fires on every arrival.</summary>
+/// <summary>Fans the window sources into one consumer. The node fires on every arrival and does not wait for the other wired sources.</summary>
 /// <remarks>
 /// Each delivery from a wired source starts the node once, and the delivered window is passed on unchanged.
-/// When several sources deliver before the node starts, the first delivery wins. No delivery order is defined
-/// between sources. Which one delivers first is a property of the run.
-/// If more than one wired branch can fire, the consumer runs once per delivery. Wire mutually exclusive
-/// branches - for example two activation-gated branches - to route a single outcome onward. The node
-/// performs no selection of its own.
+/// The node does not wait for the other wired sources. No delivery order is defined between sources; which one
+/// delivers first is a property of the run.
+/// If a single node is wired into more than one of this node's inputs, the node fires once per delivery —
+/// twice when two of that node's outputs both deliver. Wire mutually exclusive branches — for example two
+/// activation-gated branches — when the consumer must run once. The node performs no selection of its own.
 /// </remarks>
-public sealed class ContextOrNode : INode
+public sealed class ContextFanInNode : INode
 {
     /// <summary>The input port carrying the window sources. Each delivery starts the node.</summary>
     public static readonly InputPort<LlmContext> Context = new("context",
         convergence: ConvergenceSemantics.Or,
-        tooltip: "Fires each time a source delivers. If several wired branches deliver, the node fires once per delivery.");
+        tooltip: "Fires once per delivery from any wired source. Does not wait for other sources, two outputs of one node wired here fire the node once each.");
 
     /// <summary>The output port carrying the window that arrived.</summary>
     public static readonly OutputPort<LlmContext> ContextOut = new("context",
@@ -29,7 +29,7 @@ public sealed class ContextOrNode : INode
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Logic",
-        Description: "Fires on every arrival and passes the delivered window on. If several wired branches can deliver, the node runs once per delivery.",
+        Description: "Fires once per delivery from any wired source and passes the delivered window on. Does not wait for other sources, two outputs from one source node wired in will fire it twice. Wire mutually exclusive branches.",
         InputPorts: [Context.ToDescriptor()],
         OutputPorts: [ContextOut.ToDescriptor()]);
 

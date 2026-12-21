@@ -4,20 +4,21 @@ using Spondere.Abstractions.Types.Resources;
 
 namespace Spondere.Nodes.Logic;
 
-/// <summary>Feeds the string sources into one consumer. The node fires on every arrival.</summary>
+/// <summary>Fans the string sources into one consumer. The node fires on every arrival and does not wait for the other wired sources.</summary>
 /// <remarks>
 /// Each delivery from a wired source starts the node once, and the delivered string is passed on unchanged.
-/// When several sources deliver before the node starts, the first delivery wins. No delivery order is defined
-/// between sources. Which one delivers first is a property of the run.
-/// If more than one wired branch can fire, the consumer runs once per delivery. Wire mutually exclusive
-/// branches to route a single outcome onward. The node performs no selection of its own.
+/// The node does not wait for the other wired sources. No delivery order is defined between sources; which one
+/// delivers first is a property of the run.
+/// If a single node is wired into more than one of this node's inputs, the node fires once per delivery —
+/// twice when two of that node's outputs both deliver. Wire mutually exclusive branches when the consumer must run once.
+/// The node performs no selection of its own.
 /// </remarks>
-public sealed class StringOrNode : INode
+public sealed class StringFanInNode : INode
 {
     /// <summary>The input port carrying the string sources. Each delivery starts the node.</summary>
     public static readonly InputPort<StringValue> StringIn = new("string",
         convergence: ConvergenceSemantics.Or,
-        tooltip: "Fires each time a source delivers. If several wired branches deliver, the node fires once per delivery.");
+        tooltip: "Fires once per delivery from any wired source. Does not wait for other sources, two outputs of one node wired here fire the node once each.");
 
     /// <summary>The output port carrying the string that arrived.</summary>
     public static readonly OutputPort<StringValue> StringOut = new("string",
@@ -32,7 +33,7 @@ public sealed class StringOrNode : INode
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Logic",
-        Description: "Fires on every arrival and passes the delivered string on. If several wired branches can deliver, the node runs once per delivery.",
+        Description: "Fires once per delivery from any wired source and passes the delivered string on. Does not wait for other sources, two outputs from one source node wired in will fire it twice. Wire mutually exclusive branches.",
         InputPorts: [StringIn.ToDescriptor()],
         OutputPorts: [StringOut.ToDescriptor()]);
 

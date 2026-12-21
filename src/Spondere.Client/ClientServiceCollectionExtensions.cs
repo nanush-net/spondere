@@ -498,8 +498,8 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new ContextThresholdsNode());
             nodeRegistry.Register(new RemoveImagesNode());
             nodeRegistry.Register(new RemoveTokensNode());
-            nodeRegistry.Register(new ContextOrNode());
-            nodeRegistry.Register(new StringOrNode());
+            nodeRegistry.Register(new ContextFanInNode());
+            nodeRegistry.Register(new StringFanInNode());
             nodeRegistry.Register(new ContextGateNode());
             nodeRegistry.Register(new SupersedeNode());
             nodeRegistry.Register(new DirectiveMergeNode());
@@ -508,7 +508,7 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new LoopExit());
             nodeRegistry.Register(new ActivationGateNode());
             nodeRegistry.Register(new BoolOrNode());
-            nodeRegistry.Register(new BoolJoinNode());
+            nodeRegistry.Register(new BoolFanInNode());
             nodeRegistry.Register(new IntervalGateNode());
             nodeRegistry.Register(new BoolConstant());
             nodeRegistry.Register(new WriteStringVariable());
