@@ -21,6 +21,8 @@ namespace Spondere.Nodes.ContextWindow.Helpers;
 /// tape as a <see cref="SemanticEventTypes.ContextExtractionIssue"/> event; the walk continues. A content
 /// reference that does not resolve is a defect: content is content-addressed and append-only, so the walk
 /// fails the build rather than skipping the item.
+/// The newest user input item in the working set (the anchor) is never removed, stripped, or replaced; an
+/// operation targeting it is recorded as a context extraction issue and skipped.
 /// </remarks>
 internal sealed class SupersedeWalk
 {
@@ -362,24 +364,26 @@ internal sealed class SupersedeWalk
             return;
         }
 
+        int? anchor = FindAnchorSeq();
+
         foreach (string compact in data.Removals)
         {
             List<int>? seqs = await TryParseSeqsAsync(compact, "removals", envelope, cancellationToken);
             if (seqs is not null)
-                ApplyItemRemovals(seqs);
+                await ApplyItemRemovalsAsync(seqs, anchor, "removals", envelope, cancellationToken);
         }
 
-        await ApplyPartRemovals(data.PartRemovals, envelope, cancellationToken);
+        await ApplyPartRemovals(data.PartRemovals, anchor, envelope, cancellationToken);
 
         foreach (string compact in data.Cleanups)
         {
             List<int>? seqs = await TryParseSeqsAsync(compact, "cleanups", envelope, cancellationToken);
             if (seqs is not null)
-                ApplyItemRemovals(seqs);
+                await ApplyItemRemovalsAsync(seqs, anchor, "cleanups", envelope, cancellationToken);
         }
 
         foreach (SupersedeReplacement replacement in data.Replacements)
-            await ApplyReplacementAsync(replacement, envelope, access, cancellationToken);
+            await ApplyReplacementAsync(replacement, anchor, envelope, access, cancellationToken);
     }
 
     /// <summary>Reads the ContentSuperseded payload off an event's data.</summary>
@@ -429,13 +433,44 @@ internal sealed class SupersedeWalk
         }
     }
 
+    /// <summary>Resolves the anchor: the newest user-input item in the working set.</summary>
+    /// <remarks>The anchor is the newest user input item; removing or rewriting it leaves the window with no instruction. Null when the working set carries no user input.</remarks>
+    /// <returns>The seq of the newest user-input item, or null when there is none.</returns>
+    private int? FindAnchorSeq()
+    {
+        int? anchor = null;
+        foreach (KeyValuePair<int, WorkingItem> entry in _workingSet)
+        {
+            if (entry.Value.Item.Type != LlmContextItemTypes.UserInput)
+                continue;
+            if (anchor is null || entry.Key > anchor)
+                anchor = entry.Key;
+        }
+
+        return anchor;
+    }
+
     /// <summary>Removes whole items from the working set, taking each removed tool item's pair partner with it.</summary>
-    /// <remarks>Used for both removals and cleanups; the two differ only in where they come from, not in how they apply.</remarks>
+    /// <remarks>Used for both removals and cleanups; the two differ only in where they come from, not in how they apply. The anchor, when one is set, is skipped and recorded as a context extraction issue; the rest apply.</remarks>
     /// <param name="seqs">The seqs to remove. Seqs absent from the working set are skipped.</param>
-    private void ApplyItemRemovals(IEnumerable<int> seqs)
+    /// <param name="anchor">The anchor seq, never removed. Null when the working set carries no user input.</param>
+    /// <param name="source">The payload field the seqs came from, used in the recorded issue.</param>
+    /// <param name="envelope">The ContentSuperseded event the removals came from, for the recorded issue.</param>
+    /// <param name="cancellationToken">Cancels the issue emission.</param>
+    private async Task ApplyItemRemovalsAsync(IEnumerable<int> seqs, int? anchor, string source, EventEnvelope envelope, CancellationToken cancellationToken)
     {
         foreach (int seq in seqs)
+        {
+            if (anchor is not null && seq == anchor.Value)
+            {
+                await ReportIssueAsync("anchor_protected",
+                    $"ContentSuperseded at seq {envelope.Seq}: {source} target seq {seq}, the newest user input; the removal was skipped.",
+                    cancellationToken);
+                continue;
+            }
+
             RemoveItem(seq);
+        }
     }
 
     /// <summary>Removes one item from the working set and removes its tool-call pair partner, when the item is one half of a pair.</summary>
@@ -472,15 +507,25 @@ internal sealed class SupersedeWalk
     /// whose image part was stripped keeps its place in the pair index.
     /// </remarks>
     /// <param name="partRemovals">The part-level removals to apply, in payload order.</param>
+    /// <param name="anchor">The anchor seq. A part-removal on the anchor is skipped and recorded as a context extraction issue. Null when the working set carries no user input.</param>
     /// <param name="envelope">The ContentSuperseded event the part-removals came from, for the recorded issues.</param>
     /// <param name="cancellationToken">Cancels the issue emission.</param>
     private async Task ApplyPartRemovals(
         IReadOnlyList<SupersedePartRemoval> partRemovals,
+        int? anchor,
         EventEnvelope envelope,
         CancellationToken cancellationToken)
     {
         foreach (SupersedePartRemoval removal in partRemovals)
         {
+            if (anchor is not null && removal.Seq == anchor.Value)
+            {
+                await ReportIssueAsync("anchor_protected",
+                    $"ContentSuperseded at seq {envelope.Seq}: part-removal targets seq {anchor.Value}, the newest user input; the entry was skipped.",
+                    cancellationToken);
+                continue;
+            }
+
             if (!_workingSet.TryGetValue(removal.Seq, out WorkingItem? working))
             {
                 await ReportIssueAsync("part_removal_seq_not_found",
@@ -543,11 +588,13 @@ internal sealed class SupersedeWalk
     /// entirely: the targeted items stay in the working set and the issue is recorded on the tape.
     /// </remarks>
     /// <param name="replacement">The replacement entry to apply.</param>
+    /// <param name="anchor">The anchor seq. A replacement range that includes the anchor is skipped whole and recorded as a context extraction issue. Null when the working set carries no user input.</param>
     /// <param name="envelope">The supersede event the replacement came from, for the recorded issue.</param>
     /// <param name="access">The stream access to read with, for resolving the replacement content.</param>
     /// <param name="cancellationToken">Cancels the content read.</param>
     private async Task ApplyReplacementAsync(
         SupersedeReplacement replacement,
+        int? anchor,
         EventEnvelope envelope,
         IEventStreamAccess access,
         CancellationToken cancellationToken)
@@ -555,6 +602,14 @@ internal sealed class SupersedeWalk
         List<int>? targetSeqs = await TryParseSeqsAsync(replacement.Targets, "replacements", envelope, cancellationToken);
         if (targetSeqs is null)
             return;
+
+        if (anchor is not null && targetSeqs.Contains(anchor.Value))
+        {
+            await ReportIssueAsync("anchor_protected",
+                $"ContentSuperseded at seq {envelope.Seq}: replacement targeting \"{replacement.Targets}\" includes seq {anchor.Value}, the newest user input; the replacement was skipped.",
+                cancellationToken);
+            return;
+        }
 
         if (replacement.ContentRef is null)
         {
@@ -576,7 +631,7 @@ internal sealed class SupersedeWalk
         int tailSeq = targetSeqs.Max();
         Guid? runId = ResolveReplacementRunId(targetSeqs);
 
-        ApplyItemRemovals(targetSeqs);
+        await ApplyItemRemovalsAsync(targetSeqs, anchor, "replacements", envelope, cancellationToken);
 
         string text = Encoding.UTF8.GetString(bytes.Value.Span);
         InferenceContentPart contentPart = new()

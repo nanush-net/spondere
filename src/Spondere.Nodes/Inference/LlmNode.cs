@@ -73,9 +73,10 @@ public sealed class LlmNode : INode
     /// reasoning content, the node emits a thinking-content event so the projection finalizes the live
     /// trace. The node reads reasoning content from the first reasoning part only.
     /// On cancellation or inference failure no completion event fires. The node persists whatever streamed
-    /// to the response and thinking channels, so partial content survives a restart.
+    /// to the response and thinking channels, so partial content survives a restart. A result whose finish
+    /// reason is 'load' carries no generated content; it is failed the same way as an inference failure.
     /// </remarks>
-    /// <returns>A completed result carrying the response on <see cref="InferenceResult"/> and the <see cref="HasContent"/> flag, or a failed result when a required input is missing, the inference capability is not granted, or inference fails.</returns>
+    /// <returns>A completed result carrying the response on <see cref="InferenceResult"/> and the <see cref="HasContent"/> flag, or a failed result when a required input is missing, the inference capability is not granted, inference fails, or the provider reports finish_reason 'load'.</returns>
     /// <exception cref="OperationCanceledException">The run is cancelled while inference is in flight. Partial content is persisted before the exception leaves the node.</exception>
     public async Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
@@ -121,6 +122,9 @@ public sealed class LlmNode : INode
             await EmitPartialContentAsync(context, contentStream, tags);
             return NodeResult.Fail($"Inference failed: {ex.Message}");
         }
+
+        if (string.Equals(result.FinishReason, "load", StringComparison.OrdinalIgnoreCase))
+            return NodeResult.Fail("The provider returned finish_reason 'load' with no content generated.");
 
         // Emitting event in the order they happened in inference. Tool calls are stamped with the
         // content reference of the bytes that were stored, so the result on the port and the tape event
