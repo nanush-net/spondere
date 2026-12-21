@@ -40,13 +40,11 @@ internal sealed class SupersedeWalk
     /// <summary>Walks the events in order and builds the window.</summary>
     /// <param name="events">The events to walk, in append order.</param>
     /// <param name="access">The stream access, for resolving content.</param>
-    /// <param name="stampSeqs">True to prefix every item's text with a <c>[seq: N]</c> marker.</param>
     /// <param name="cancellationToken">Cancels the content reads.</param>
     /// <returns>The built window, or the failure when a content reference did not resolve.</returns>
     public async Task<WindowBuildResult> ExecuteWalkAsync(
         IReadOnlyList<EventEnvelope> events,
         IEventStreamAccess access,
-        bool stampSeqs,
         CancellationToken cancellationToken)
     {
         foreach (EventEnvelope envelope in events)
@@ -72,10 +70,7 @@ internal sealed class SupersedeWalk
             AddItem(envelope, item);
         }
 
-        WindowBuildResult result = BuildResult();
-        if (stampSeqs)
-            result = result with { Runs = StampAll(result.Runs!) };
-        return result;
+        return BuildResult();
     }
 
     /// <summary>Adds a mapped item to the working set and records its tool-call pairing, if any.</summary>
@@ -341,56 +336,6 @@ internal sealed class SupersedeWalk
         EventStreamReaderNode.ReadEnvelopeDataField(envelope, EventDataFields.TriggerKey) is TriggerKeys.MessageInput or TriggerKeys.InstanceMessage
             ? LlmContextItemTypes.UserInput
             : null;
-
-    /// <summary>Prepends the seq marker to every item's content text across all runs.</summary>
-    /// <remarks>Runs after the walk so the replacement items the walk builds for superseded ranges are stamped too.</remarks>
-    /// <param name="runs">The built runs.</param>
-    /// <returns>The runs with stamped items.</returns>
-    private static IReadOnlyList<LlmContextRun> StampAll(IReadOnlyList<LlmContextRun> runs)
-        => [.. runs.Select(run => run with
-        {
-            Items = run.Items.Select(item => item.Seq is null ? item : StampSeq(item)).ToList()
-        })];
-
-    /// <summary>Prepends the seq marker to the item's content text.</summary>
-    /// <remarks>
-    /// The marker is the outermost prefix, ahead of any file marker, so the model sees the item's identity first.
-    /// The first text-bearing part is stamped; an item with no text part gets a marker text part inserted at the
-    /// front. Stamping builds a fresh entry for the stamped part, so the entry's reference matches its bytes.
-    /// </remarks>
-    /// <param name="item">The item to stamp. The item carries its own seq.</param>
-    /// <returns>The stamped item.</returns>
-    private static LlmContextItem StampSeq(LlmContextItem item)
-    {
-        string marker = $"[seq: {item.Seq}]";
-        List<InferenceContentPart> parts = new(item.Content.Count + 1);
-        bool stamped = false;
-
-        foreach (InferenceContentPart part in item.Content)
-        {
-            if (!stamped && part.Entry.Text is { } text)
-            {
-                string stampedText = $"{marker} {text}";
-                parts.Add(part with
-                {
-                    Entry = ContentEntry.FromText(stampedText, part.Entry.ContentInfo.FileName)
-                });
-                stamped = true;
-                continue;
-            }
-
-            parts.Add(part);
-        }
-
-        if (!stamped)
-            parts.Insert(0, new InferenceContentPart
-            {
-                Kind = InferencePartKind.Content,
-                Entry = ContentEntry.FromText(marker)
-            });
-
-        return item with { Content = parts };
-    }
 
     /// <summary>Applies one ContentSuperseded event to the working set.</summary>
     /// <remarks>

@@ -19,7 +19,7 @@ public sealed record LlmContext : IGraphType
     public required int TokenCount { get; init; }
 
     /// <summary>The portion of <see cref="TokenCount"/> attributable to items no measured report has settled.</summary>
-    /// <value>Null until the extractor measures the window. Null again after a transform node changes the window.</value>
+    /// <value>Null until the extractor measures the window. A transform that removes items nulls it; a transform that leaves the measured items intact keeps it.</value>
     public int? EstimatedTokenCount { get; init; }
 
     /// <summary>The window's image part count.</summary>
