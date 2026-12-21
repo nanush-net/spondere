@@ -2,7 +2,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes.StreamOperations;
+namespace Spondere.Nodes.ContextWindow;
 
 /// <summary>Holds the context management settings in one place and emits them as ports.</summary>
 /// <remarks>
@@ -52,7 +52,7 @@ public sealed class ContextManagementConfigNode : INode
     /// <value>Declares one activation input port, four output ports, and four value fields. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Context Management",
+        Category: "Context Window",
         Description: "Holds all context management settings in one place. Fires on activation and emits the configured values. Wire its threshold outputs to the threshold checker and its target outputs to the removal nodes.",
         InputPorts: [Activation.ToDescriptor()],
         OutputPorts: [TokenThresholdOut.ToDescriptor(), ImageCountThresholdOut.ToDescriptor(), TokenTargetOut.ToDescriptor(), ImageCountTargetOut.ToDescriptor()],

@@ -1,7 +1,7 @@
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 
-namespace Spondere.Nodes.StreamOperations;
+namespace Spondere.Nodes.ContextWindow.Helpers;
 
 /// <summary>Emits the ContextReduced event a strategy node writes when it shrinks the window.</summary>
 /// <remarks>

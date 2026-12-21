@@ -1,7 +1,7 @@
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes.StreamOperations;
+namespace Spondere.Nodes.ContextWindow.Helpers;
 
 /// <summary>Merges supersede directives into one.</summary>
 /// <remarks>

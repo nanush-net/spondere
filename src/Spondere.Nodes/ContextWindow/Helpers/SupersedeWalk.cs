@@ -7,8 +7,9 @@ using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Triggers;
 using Spondere.Abstractions.Types.Resources;
+using Spondere.Nodes.StreamOperations;
 
-namespace Spondere.Nodes.StreamOperations;
+namespace Spondere.Nodes.ContextWindow.Helpers;
 
 /// <summary>Builds a context window from an event stream in a single forward walk.</summary>
 /// <remarks>

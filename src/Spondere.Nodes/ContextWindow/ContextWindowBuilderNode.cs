@@ -4,8 +4,10 @@ using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
+using Spondere.Nodes.ContextWindow.Helpers;
+using Spondere.Nodes.StreamOperations;
 
-namespace Spondere.Nodes.StreamOperations;
+namespace Spondere.Nodes.ContextWindow;
 
 /// <summary>Reads the Event Stream and produces the conversation's Llm Context window.</summary>
 /// <remarks>
@@ -41,7 +43,7 @@ public sealed class ContextWindowBuilderNode : EventStreamReaderNode
     /// <value>Declares three input ports, one output port, and the stream-access capability. Never null.</value>
     public override NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Context Management",
+        Category: "Context Window",
         Description: "Reads the Event Stream and produces the Llm Context window.",
         InputPorts: [Activation.ToDescriptor(), IncludeThinking.ToDescriptor(), IncludeToolCalls.ToDescriptor()],
         OutputPorts: [Context.ToDescriptor()],

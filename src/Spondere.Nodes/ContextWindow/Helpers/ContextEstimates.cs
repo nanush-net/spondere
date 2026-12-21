@@ -2,7 +2,7 @@ using Spondere.Abstractions.Content;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes.StreamOperations;
+namespace Spondere.Nodes.ContextWindow.Helpers;
 
 /// <summary>Per-item cost estimates for context windows, shared by the extractor's walk, the measurement, and the threshold node.</summary>
 /// <remarks>

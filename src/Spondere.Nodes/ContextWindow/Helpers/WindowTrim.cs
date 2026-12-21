@@ -3,7 +3,7 @@ using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes.StreamOperations;
+namespace Spondere.Nodes.ContextWindow.Helpers;
 
 /// <summary>The trim rules shared by the removal strategies: pair snap, anchor, floor, oldest-first.</summary>
 /// <remarks>

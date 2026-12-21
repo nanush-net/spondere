@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace Spondere.Nodes.StreamOperations;
+namespace Spondere.Nodes.ContextWindow.Helpers;
 
 /// <summary>Parses and formats compact seq range strings.</summary>
 /// <remarks>

@@ -1,8 +1,9 @@
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
+using Spondere.Nodes.ContextWindow.Helpers;
 
-namespace Spondere.Nodes.StreamOperations;
+namespace Spondere.Nodes.ContextWindow;
 
 /// <summary>Merges the directives wired into its input into one folded directive.</summary>
 /// <remarks>
@@ -31,7 +32,7 @@ public sealed class DirectiveMergeNode : INode
     /// <value>Declares one input port and one output port. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Context Management",
+        Category: "Context Window",
         Description: "Merges the wired directives into one, in wiring order. Fires when every wired directive source has delivered.",
         InputPorts: [Directive.ToDescriptor()],
         OutputPorts: [DirectiveOut.ToDescriptor()]);

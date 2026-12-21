@@ -6,8 +6,10 @@ using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
+using Spondere.Nodes.ContextWindow.Helpers;
+using Spondere.Nodes.StreamOperations;
 
-namespace Spondere.Nodes.StreamOperations;
+namespace Spondere.Nodes.ContextWindow;
 
 /// <summary>Checks the merged supersede directive, removes the current run's events marked for cleanup, and writes one supersede event.</summary>
 /// <remarks>
@@ -74,7 +76,7 @@ public sealed class SupersedeNode : EventStreamReaderNode
     /// <value>Declares three input ports, two output ports, the stream-access capability, and the supersede event on its surface. Never null.</value>
     public override NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Context Management",
+        Category: "Context Window",
         Description: "Applies the merged supersede directive and writes one supersede event. When the condition is false, the directive is dropped; the refusal is recorded unless write_refusal is false.",
         InputPorts: [Condition.ToDescriptor(), WriteRefusal.ToDescriptor(), Directive.ToDescriptor()],
         OutputPorts: [ActivationOut.ToDescriptor(), Superseded.ToDescriptor()],

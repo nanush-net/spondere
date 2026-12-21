@@ -2,8 +2,9 @@ using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
+using Spondere.Nodes.ContextWindow.Helpers;
 
-namespace Spondere.Nodes.StreamOperations;
+namespace Spondere.Nodes.ContextWindow;
 
 /// <summary>Removes the oldest images to fit an image-count target and records the drops in a directive.</summary>
 /// <remarks>
@@ -69,7 +70,7 @@ public sealed class RemoveImagesNode : INode
     /// <value>Declares five input ports, four output ports, and the diagnostic event on its surface. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Context Management",
+        Category: "Context Window",
         Description: "Removes the oldest images to fit an image-count target. Delivers the window for the current pass and a directive recording the removals for the tape. A window within target passes through with an empty directive.",
         InputPorts: [Activation.ToDescriptor(), Context.ToDescriptor(), Directive.ToDescriptor(), Enabled.ToDescriptor(), ImageCountTarget.ToDescriptor()],
         OutputPorts: [ActivationOut.ToDescriptor(), ContextOut.ToDescriptor(), DirectiveOut.ToDescriptor(), ImagesRemoved.ToDescriptor()],

@@ -2,8 +2,9 @@ using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
+using Spondere.Nodes.ContextWindow.Helpers;
 
-namespace Spondere.Nodes.StreamOperations;
+namespace Spondere.Nodes.ContextWindow;
 
 /// <summary>Checks whether the context window has exceeded the configured thresholds and reports the outcomes.</summary>
 /// <remarks>
@@ -46,7 +47,7 @@ public sealed class ContextThresholdsNode : INode
     /// <value>Declares three input ports, two output ports, and the threshold-evaluation event on its surface. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Context Management",
+        Category: "Context Window",
         Description: "Checks whether the context window has grown past the configured thresholds. Delivers true on the matching output for each threshold crossed, false otherwise. Wire an output to gate a strategy node.",
         InputPorts: [Context.ToDescriptor(), TokenThreshold.ToDescriptor(), ImageCountThreshold.ToDescriptor()],
         OutputPorts: [TokensLimitReached.ToDescriptor(), ImagesLimitReached.ToDescriptor()],

@@ -2,8 +2,9 @@ using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
+using Spondere.Nodes.ContextWindow.Helpers;
 
-namespace Spondere.Nodes.StreamOperations;
+namespace Spondere.Nodes.ContextWindow;
 
 /// <summary>Picks the removal range for a compaction pass and emits the directive that makes the removals durable.</summary>
 /// <remarks>
@@ -71,7 +72,7 @@ public sealed class CompactionNode : INode
     /// <value>Declares five input ports, four output ports, and the reduction event on its surface. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Context Management",
+        Category: "Context Window",
         Description: "Selects the removal range when the node is enabled and the context window is over the token target, and emits the directive that makes the removals durable. The instruction append for the pass is the downstream InstructionAppendNode's job.",
         InputPorts: [Activation.ToDescriptor(), Context.ToDescriptor(), Directive.ToDescriptor(), Enabled.ToDescriptor(), TokenTarget.ToDescriptor()],
         OutputPorts: [ActivationOut.ToDescriptor(), ContextOut.ToDescriptor(), DirectiveOut.ToDescriptor(), Compacting.ToDescriptor()],

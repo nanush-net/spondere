@@ -2,7 +2,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes.StreamOperations;
+namespace Spondere.Nodes.ContextWindow;
 
 /// <summary>Outputs the token size of the context window.</summary>
 /// <remarks>The node reads the window's token count and emits it. The node emits no events.</remarks>
@@ -24,7 +24,7 @@ public sealed class ContextSizeNode : INode
     /// <value>The descriptor declares one input port and one output port. It is never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Context Management",
+        Category: "Context Window",
         Description: "Emits the context window's token count on the tokens port.",
         InputPorts: [Context.ToDescriptor()],
         OutputPorts: [Tokens.ToDescriptor()]);

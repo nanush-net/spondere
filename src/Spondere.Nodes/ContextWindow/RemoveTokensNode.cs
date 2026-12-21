@@ -2,8 +2,9 @@ using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
+using Spondere.Nodes.ContextWindow.Helpers;
 
-namespace Spondere.Nodes.StreamOperations;
+namespace Spondere.Nodes.ContextWindow;
 
 /// <summary>Drops the oldest items to fit a token target and records the drop in a directive.</summary>
 /// <remarks>
@@ -68,7 +69,7 @@ public sealed class RemoveTokensNode : INode
     /// <value>Declares five input ports, four output ports, and the diagnostic event on its surface. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Context Management",
+        Category: "Context Window",
         Description: "Drops the oldest items to fit a token target. Delivers the window for the current pass and a directive recording the drop for the tape. A window within target passes through with an empty directive.",
         InputPorts: [Activation.ToDescriptor(), Context.ToDescriptor(), Directive.ToDescriptor(), Enabled.ToDescriptor(), TokenTarget.ToDescriptor()],
         OutputPorts: [ActivationOut.ToDescriptor(), ContextOut.ToDescriptor(), DirectiveOut.ToDescriptor(), TokensRemoved.ToDescriptor()],

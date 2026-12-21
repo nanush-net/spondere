@@ -4,7 +4,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes.StreamOperations;
+namespace Spondere.Nodes.ContextWindow;
 
 /// <summary>Stamps each item in the context window with its seq.</summary>
 /// <remarks>
@@ -32,7 +32,7 @@ public sealed class StampSeqsNode : INode
     /// <value>The descriptor declares one input port and one output port. It is never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Context Management",
+        Category: "Context Window",
         Description: "Stamps each item in the context window with its seq, so the model can target items by seq.",
         InputPorts: [Context.ToDescriptor()],
         OutputPorts: [ContextOut.ToDescriptor()]);

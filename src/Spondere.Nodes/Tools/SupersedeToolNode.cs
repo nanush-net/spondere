@@ -10,7 +10,7 @@ using Spondere.Abstractions.Policy;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Tools;
 using Spondere.Abstractions.Types.Resources;
-using Spondere.Nodes.StreamOperations;
+using Spondere.Nodes.ContextWindow.Helpers;
 
 namespace Spondere.Nodes.Tools;
 

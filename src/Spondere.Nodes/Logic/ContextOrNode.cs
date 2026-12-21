@@ -2,7 +2,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes.StreamOperations;
+namespace Spondere.Nodes.Logic;
 
 /// <summary>Feeds the window sources into one consumer. The node fires on every arrival.</summary>
 /// <remarks>
@@ -28,7 +28,7 @@ public sealed class ContextOrNode : INode
     /// <value>Declares one input port and one output port. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Context Management",
+        Category: "Logic",
         Description: "Fires on every arrival and passes the delivered window on. If several wired branches can deliver, the node runs once per delivery.",
         InputPorts: [Context.ToDescriptor()],
         OutputPorts: [ContextOut.ToDescriptor()]);

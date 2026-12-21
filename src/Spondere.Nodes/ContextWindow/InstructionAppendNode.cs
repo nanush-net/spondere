@@ -4,8 +4,10 @@ using Spondere.Abstractions.Inference;
 using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
+using Spondere.Nodes.ContextWindow.Helpers;
+using Spondere.Nodes.StreamOperations;
 
-namespace Spondere.Nodes.StreamOperations;
+namespace Spondere.Nodes.ContextWindow;
 
 /// <summary>Appends an instruction turn to the context window as the last user-role turn.</summary>
 /// <remarks>
@@ -87,7 +89,7 @@ public sealed class InstructionAppendNode : INode
     /// <value>The descriptor declares seven input ports and four output ports, and lists both instruction events. It is never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Context Management",
+        Category: "Context Window",
         Description: "Appends an instruction turn to the context window and emits the instruction event. When disabled, the window passes through unchanged.",
         InputPorts: [Activation.ToDescriptor(), Context.ToDescriptor(), Instruction.ToDescriptor(), Enabled.ToDescriptor(), Ephemeral.ToDescriptor(), AppendToInputContext.ToDescriptor(), Tags.ToDescriptor()],
         OutputPorts: [ActivationOut.ToDescriptor(), ContextOut.ToDescriptor(), Appended.ToDescriptor(), Recorded.ToDescriptor()],

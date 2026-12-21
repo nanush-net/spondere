@@ -3,7 +3,7 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes.StreamOperations;
+namespace Spondere.Nodes.Logic;
 
 /// <summary>Passes a context window through only when a condition flag is true.</summary>
 /// <remarks>
@@ -36,7 +36,7 @@ public sealed class ContextGateNode : INode
     /// <value>Declares two input ports, one output port, one value field, and the condition-evaluated event on its surface. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Context Management",
+        Category: "Logic",
         Description: "Passes the context window through only when the condition flag is true (after the optional negation); when false, completes without emitting, so downstream nodes do not fire.",
         InputPorts: [Context.ToDescriptor(), Condition.ToDescriptor()],
         OutputPorts: [ContextOut.ToDescriptor()],

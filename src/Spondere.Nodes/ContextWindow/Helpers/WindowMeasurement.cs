@@ -1,6 +1,7 @@
 using Spondere.Abstractions.Events;
+using Spondere.Nodes.StreamOperations;
 
-namespace Spondere.Nodes.StreamOperations;
+namespace Spondere.Nodes.ContextWindow.Helpers;
 
 /// <summary>Attributes token costs to the window's items as the walk reports them.</summary>
 /// <remarks>
