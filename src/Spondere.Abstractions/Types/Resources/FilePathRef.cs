@@ -8,7 +8,7 @@ namespace Spondere.Abstractions.Types.Resources;
 public sealed record FilePathRef : IGraphType, IPoolReference
 {
     /// <summary>The qualified id of the file path pool entry this reference names.</summary>
-    /// <value><c>local/&lt;entry-id&gt;</c> or <c>server/&lt;entry-id&gt;</c>. Empty when the value is not a reference.</value>
+    /// <value><c>client/&lt;entry-id&gt;</c> or <c>server/&lt;entry-id&gt;</c>. Empty when the value is not a reference.</value>
     public required string PoolEntryId { get; init; }
 
     /// <summary>The file's path.</summary>

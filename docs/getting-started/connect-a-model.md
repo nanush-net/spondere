@@ -22,13 +22,13 @@ fails when you run it.
 Every pool has a scope, and the scope is a real choice. It decides which program
 sends the request and which machine holds the API key.
 
-|                                      | Local scope                                   | Server scope                                |
+|                                      | Client scope                                  | Server scope                                |
 | ------------------------------------ | --------------------------------------------- | ------------------------------------------- |
 | Which program dispatches the request | The client, on your machine                   | The server                                  |
 | Where the API key is stored          | On this machine, in the client's secret store | On the server, in the server's secret store |
 | Which instances can use the pool     | Any instance on this machine                  | Any instance served by that server          |
 
-Pick **Local** when the request should leave from your own machine, which is the
+Pick **Client** when the request should leave from your own machine, which is the
 usual case when you run a model locally with Ollama, LM Studio or
 llama.cpp-server. Pick **Server** when the key should live on the server, for
 example when one provider account is shared.
@@ -44,7 +44,7 @@ tries to resolve it, not when you save it.
 1. Select **Pools** in the left icon bar.
 2. Find the **Providers** group in the left column and click the **+** on its
    header.
-3. In the **New pool** dialog, choose a **Scope**, either Local or Server, and
+3. In the **New pool** dialog, choose a **Scope**, either Client or Server, and
    a **Name**. The pool type is the group you clicked + on; it is shown, not
    chosen.
 4. Select **Create**.

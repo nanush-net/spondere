@@ -102,7 +102,7 @@ public sealed class McpHub : Hub
 
         string secretKey = definition.AuthConfig?.SecretKey ?? $"mcp-{serverId}";
 
-        string? existing = await _secretService.GetAsync(ComponentScope.Local, secretKey, Context.ConnectionAborted);
+        string? existing = await _secretService.GetAsync(ComponentScope.Client, secretKey, Context.ConnectionAborted);
         JsonObject entry = new();
         string? existingClientId = null;
         string? existingClientSecret = null;
@@ -133,7 +133,7 @@ public sealed class McpHub : Hub
             entry.Remove("tokens");
         }
 
-        await _secretService.SetAsync(ComponentScope.Local, secretKey, entry.ToJsonString(), Context.ConnectionAborted);
+        await _secretService.SetAsync(ComponentScope.Client, secretKey, entry.ToJsonString(), Context.ConnectionAborted);
 
         if (definition.AuthConfig?.SecretKey == secretKey)
         {
@@ -155,7 +155,7 @@ public sealed class McpHub : Hub
     public async Task<bool> DeleteMcpServer(string id)
     {
         bool deleted = await _serverStore.DeleteAsync(id, Context.ConnectionAborted).ConfigureAwait(false);
-        await _secretService.DeleteAsync(ComponentScope.Local, $"mcp-{id}", Context.ConnectionAborted).ConfigureAwait(false);
+        await _secretService.DeleteAsync(ComponentScope.Client, $"mcp-{id}", Context.ConnectionAborted).ConfigureAwait(false);
         return deleted;
     }
 

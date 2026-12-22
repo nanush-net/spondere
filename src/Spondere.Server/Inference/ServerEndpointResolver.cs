@@ -29,7 +29,7 @@ internal sealed class ServerEndpointResolver
     /// <param name="request">The request as it arrived.</param>
     /// <param name="cancellationToken">Cancels the pool reads.</param>
     /// <returns>The request carrying this server's resolved endpoint and provider.</returns>
-    /// <exception cref="InvalidOperationException">The request carries no endpoint or provider, a reference is unqualified or names the local scope, or the server pool holds no such entry.</exception>
+    /// <exception cref="InvalidOperationException">The request carries no endpoint or provider, a reference is unqualified or names the client scope, or the server pool holds no such entry.</exception>
     internal async Task<LlmInferenceRequest> ResolveAsync(
         LlmInferenceRequest request,
         CancellationToken cancellationToken)

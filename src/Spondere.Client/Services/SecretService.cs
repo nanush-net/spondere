@@ -7,13 +7,13 @@ namespace Spondere.Client.Services;
 
 /// <summary>The single entry point for credential access.</summary>
 /// <remarks>
-/// A credential belongs to the host that dispatches with it. A local-scope credential dispatches in this process, so
+/// A credential belongs to the host that dispatches with it. A client-scope credential dispatches in this process, so
 /// it lives in this machine's directory; a server-scope credential dispatches on the server, so it lives there.
 /// This facade is the one place that routing decision is made, so no caller can write a credential to the wrong
 /// host.
 /// <para>
 /// The scope is supplied by the caller rather than parsed from an id: an entry id is not unique across scopes, so
-/// <c>local/gateway</c> and <c>server/gateway</c> are different credentials on different hosts. The caller that owns
+/// <c>client/gateway</c> and <c>server/gateway</c> are different credentials on different hosts. The caller that owns
 /// the credential - a pool descriptor, a tool configuration - is the authority on its scope.
 /// </para>
 /// <para>
@@ -77,7 +77,7 @@ public sealed class SecretService
 
     private ISecretStore StoreOf(ComponentScope scope) => scope switch
     {
-        ComponentScope.Local => _localStore,
+        ComponentScope.Client => _localStore,
         ComponentScope.Server => _serverStore,
         _ => throw new InvalidOperationException($"Unknown pool scope '{scope}'.")
     };

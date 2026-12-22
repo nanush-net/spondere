@@ -8,22 +8,22 @@ namespace Spondere.Client.Services.Inference;
 /// <summary>Routes a dispatch to the dispatcher that owns the endpoint's scope.</summary>
 /// <remarks>
 /// One routing mechanism, one discriminator: the scope the resolved endpoint reference on the request carries.
-/// A local-scope endpoint dispatches in this process; a server-scope endpoint dispatches through the server,
+/// A client-scope endpoint dispatches in this process; a server-scope endpoint dispatches through the server,
 /// which resolves the same reference against its own pool and credential store.
 /// The scope is per-request data, so the composition root registers this router rather than choosing a
 /// dispatcher up front.
 /// </remarks>
 internal sealed class RoutingDispatcher : IInferenceDispatcher
 {
-    private readonly IInferenceDispatcher _local;
+    private readonly IInferenceDispatcher _client;
     private readonly IInferenceDispatcher _server;
 
     /// <summary>Creates a router over the two dispatchers.</summary>
-    /// <param name="local">Dispatcher for a local-scope endpoint.</param>
+    /// <param name="client">Dispatcher for a client-scope endpoint.</param>
     /// <param name="server">Dispatcher for a server-scope endpoint.</param>
-    internal RoutingDispatcher(IInferenceDispatcher local, IInferenceDispatcher server)
+    internal RoutingDispatcher(IInferenceDispatcher client, IInferenceDispatcher server)
     {
-        _local = local;
+        _client = client;
         _server = server;
     }
 
@@ -39,7 +39,7 @@ internal sealed class RoutingDispatcher : IInferenceDispatcher
 
         IInferenceDispatcher dispatcher = endpoint.Scope switch
         {
-            ComponentScope.Local => _local,
+            ComponentScope.Client => _client,
             ComponentScope.Server => _server,
             _ => throw new InvalidOperationException(
                 $"Endpoint reference '{endpoint.PoolEntryId}' carries an unknown scope '{endpoint.Scope}'.")

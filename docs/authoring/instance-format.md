@@ -87,7 +87,7 @@ object's shape is the type's value shape: `{"text": "..."}` for a system
 prompt, `{"temperature": 1, "max_tokens": 5000}` for inference parameters.
 
 **Pool** - the value is a reference. A pool reference is a qualified id:
-`server/<entry-id>` for a server-scope pool or `local/<entry-id>` for one on
+`server/<entry-id>` for a server-scope pool or `client/<entry-id>` for one on
 this device. The reference is validated against the real pool entries at
 validation time, so a stale id reports as a validation issue naming the key.
 

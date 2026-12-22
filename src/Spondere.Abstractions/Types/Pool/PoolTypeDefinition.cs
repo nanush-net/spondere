@@ -81,7 +81,7 @@ public abstract class PoolTypeDefinition<T> : IPoolTypeDefinition where T : IGra
         if (!PoolReferenceId.TrySplit(qualifiedId, out ComponentScope referenceScope, out string entryId))
         {
             return Task.FromResult(PoolValidationResult.Invalid(
-                $"'{qualifiedId}' is not a qualified pool reference. Expected 'local/<entry-id>' or 'server/<entry-id>'; pick the entry again from the pool list."));
+                $"'{qualifiedId}' is not a qualified pool reference. Expected 'client/<entry-id>' or 'server/<entry-id>'; pick the entry again from the pool list."));
         }
 
         if (referenceScope != context.Scope)

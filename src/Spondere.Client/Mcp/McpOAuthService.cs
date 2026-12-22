@@ -45,7 +45,7 @@ internal sealed class McpOAuthService
     public async Task<McpAuthStatusResponse> GetAuthStatusAsync(string serverId, CancellationToken ct)
     {
         string key = SecretKeyFor(serverId);
-        string? raw = await _secretService.GetAsync(ComponentScope.Local, key, ct).ConfigureAwait(false);
+        string? raw = await _secretService.GetAsync(ComponentScope.Client, key, ct).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(raw))
         {
             return new McpAuthStatusResponse(McpAuthStatus.NotAuthorized, false, false);
@@ -101,7 +101,7 @@ internal sealed class McpOAuthService
     public async Task TriggerAuthAsync(string serverId, HttpContext httpContext, CancellationToken ct)
     {
         string key = SecretKeyFor(serverId);
-        string? raw = await _secretService.GetAsync(ComponentScope.Local, key, ct).ConfigureAwait(false);
+        string? raw = await _secretService.GetAsync(ComponentScope.Client, key, ct).ConfigureAwait(false);
 
         string? clientId = null;
         string? clientSecret = null;
@@ -332,7 +332,7 @@ internal sealed class McpOAuthService
         entry["resourceUrl"] = serverUrl;
         entry["scopes"] = new JsonArray(scopes.Select(s => (JsonNode)JsonValue.Create(s)!).ToArray());
 
-        await _secretService.SetAsync(ComponentScope.Local, key, entry.ToJsonString(), ct).ConfigureAwait(false);
+        await _secretService.SetAsync(ComponentScope.Client, key, entry.ToJsonString(), ct).ConfigureAwait(false);
 
         AuthenticationProperties properties = new()
         {
@@ -363,7 +363,7 @@ internal sealed class McpOAuthService
     public async Task PersistTokensAsync(string serverId, OAuthTokenResponse tokenResponse, CancellationToken ct)
     {
         string key = SecretKeyFor(serverId);
-        string? raw = await _secretService.GetAsync(ComponentScope.Local, key, ct).ConfigureAwait(false);
+        string? raw = await _secretService.GetAsync(ComponentScope.Client, key, ct).ConfigureAwait(false);
         JsonObject entry = ReadEntry(raw, key);
 
         // Google issues a refresh token only on the first consent. On re-authorization
@@ -387,7 +387,7 @@ internal sealed class McpOAuthService
             ["expiresAt"] = expiresAt.ToString("O"),
         };
 
-        await _secretService.SetAsync(ComponentScope.Local, key, entry.ToJsonString(), ct).ConfigureAwait(false);
+        await _secretService.SetAsync(ComponentScope.Client, key, entry.ToJsonString(), ct).ConfigureAwait(false);
     }
 
     /// <summary>Removes the stored tokens for the server, keeping its credentials and endpoints.</summary>
@@ -396,12 +396,12 @@ internal sealed class McpOAuthService
     public async Task LogoutAsync(string serverId, CancellationToken ct)
     {
         string key = SecretKeyFor(serverId);
-        string? raw = await _secretService.GetAsync(ComponentScope.Local, key, ct).ConfigureAwait(false);
+        string? raw = await _secretService.GetAsync(ComponentScope.Client, key, ct).ConfigureAwait(false);
         JsonObject entry = ReadEntry(raw, key);
 
         entry.Remove("tokens");
 
-        await _secretService.SetAsync(ComponentScope.Local, key, entry.ToJsonString(), ct).ConfigureAwait(false);
+        await _secretService.SetAsync(ComponentScope.Client, key, entry.ToJsonString(), ct).ConfigureAwait(false);
     }
 
     /// <summary>Validates that an OAuth endpoint uses HTTPS, allowing HTTP only for loopback addresses.</summary>

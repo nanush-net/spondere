@@ -412,7 +412,7 @@ internal static class ValidationEndpoints
                 new ApiErrorResponse(
                     "A server-backed read failed during validation: " + ex.Message
                     + ". The server-side data (server-scope pools and stored entities) could not be reached. "
-                    + "Confirm the server is running and that a user is signed in to this client. Local pool "
+                    + "Confirm the server is running and that a user is signed in to this client. Client pool "
                     + "validation and bundles without server-scope references work without the server."),
                 SpondereJson.Options,
                 statusCode: StatusCodes.Status502BadGateway);

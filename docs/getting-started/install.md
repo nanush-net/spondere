@@ -206,8 +206,8 @@ and you sign in again. Pairing is not repeated.
 Spondere does not know about any model provider until you describe one.
 Inference runs in two modes:
 
-- **Local.** The client dispatches the request to a local OpenAI-compatible
-  server, such as Ollama, LM Studio or llama.cpp-server, through a local-scope
+- **Client.** The client dispatches the request to a local OpenAI-compatible
+  server, such as Ollama, LM Studio or llama.cpp-server, through a client-scope
   provider. The API key stays on your machine.
 - **Cloud.** The server dispatches the request, using a server-scope endpoint
   and provider. The key lives on the server, which suits a provider account
@@ -217,7 +217,7 @@ You configure providers, endpoints, and models through the pool system in the
 interface, not through config files. A provider entry carries the base URL; an
 endpoint entry carries the adapter key; a model entry references a provider
 entry. Credentials belong to the provider entry and are stored per host:
-local-scope credentials in `~/.spondere/secrets`, server-scope credentials in
+client-scope credentials in `~/.spondere/secrets`, server-scope credentials in
 the server's secrets directory. The endpoint is bound per graph, not by the
 model.
 

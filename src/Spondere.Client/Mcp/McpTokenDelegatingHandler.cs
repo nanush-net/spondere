@@ -105,7 +105,7 @@ internal sealed class McpTokenDelegatingHandler : DelegatingHandler
     /// <returns>The token set, or null when the entry holds no usable tokens.</returns>
     private async Task<TokenSet?> ReadTokenSetAsync(CancellationToken ct)
     {
-        string? raw = await _secretService.GetAsync(ComponentScope.Local, _secretKey, ct).ConfigureAwait(false);
+        string? raw = await _secretService.GetAsync(ComponentScope.Client, _secretKey, ct).ConfigureAwait(false);
         if (string.IsNullOrWhiteSpace(raw))
         {
             return null;
@@ -231,7 +231,7 @@ internal sealed class McpTokenDelegatingHandler : DelegatingHandler
                 : 3600;
         DateTimeOffset expiresAt = DateTimeOffset.UtcNow.AddSeconds(expiresIn);
 
-        string? raw = await _secretService.GetAsync(ComponentScope.Local, _secretKey, ct).ConfigureAwait(false);
+        string? raw = await _secretService.GetAsync(ComponentScope.Client, _secretKey, ct).ConfigureAwait(false);
         JsonObject entry = new();
         if (!string.IsNullOrWhiteSpace(raw))
         {
@@ -253,7 +253,7 @@ internal sealed class McpTokenDelegatingHandler : DelegatingHandler
             ["expiresAt"] = expiresAt.ToString("O"),
         };
 
-        await _secretService.SetAsync(ComponentScope.Local, _secretKey, entry.ToJsonString(), ct).ConfigureAwait(false);
+        await _secretService.SetAsync(ComponentScope.Client, _secretKey, entry.ToJsonString(), ct).ConfigureAwait(false);
 
         return new TokenSet(newAccessToken, newRefreshToken, expiresAt, current.TokenEndpoint, current.ClientId, current.ClientSecret, current.ResourceUrl);
         }

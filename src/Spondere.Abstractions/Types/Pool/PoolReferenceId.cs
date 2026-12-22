@@ -4,7 +4,7 @@ namespace Spondere.Abstractions.Types;
 
 /// <summary>The qualified form of a pool reference id.</summary>
 /// <remarks>
-/// A reference names its scope, so <c>local/llama3</c> and <c>server/llama3</c> are different references to
+/// A reference names its scope, so <c>client/llama3</c> and <c>server/llama3</c> are different references to
 /// different entries. This type is the one place the format lives: the pool facade splits on it to select a
 /// store, and the config picker emits it. Nothing else parses the string.
 /// </remarks>
@@ -51,7 +51,7 @@ public static class PoolReferenceId
 
         ComponentScope? parsed = token switch
         {
-            "local" => ComponentScope.Local,
+            "client" => ComponentScope.Client,
             "server" => ComponentScope.Server,
             _ => null
         };
@@ -67,7 +67,7 @@ public static class PoolReferenceId
     /// <summary>Reports whether a string is a usable pool entry id.</summary>
     /// <remarks>
     /// An entry id has to serve as two things at once: a token inside a qualified reference
-    /// (<c>local/&lt;entry-id&gt;</c>) and a single path segment, because a credential file is named after it.
+    /// (<c>client/&lt;entry-id&gt;</c>) and a single path segment, because a credential file is named after it.
     /// One character set satisfies both - letters, digits, dot, underscore, hyphen - so a value that passes here
     /// cannot carry the reference separator and cannot traverse a path.
     /// A leading dot is refused: it names the directory itself or nothing, and it hides the file on disk.
@@ -120,7 +120,7 @@ public static class PoolReferenceId
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="scope"/> is not a known scope.</exception>
     public static string ScopeToken(ComponentScope scope) => scope switch
     {
-        ComponentScope.Local => "local",
+        ComponentScope.Client => "client",
         ComponentScope.Server => "server",
         _ => throw new ArgumentOutOfRangeException(nameof(scope), scope, "Unknown pool scope.")
     };

@@ -217,7 +217,7 @@ internal sealed class ConfigValuesResolver
             issues.Add(new ConfigIssue(
                 input.Key,
                 "unqualified-pool-reference",
-                $"Reference '{referenceId}' names no scope. Expected 'local/<entry-id>' or 'server/<entry-id>'; pick the entry again from the pool list."));
+                $"Reference '{referenceId}' names no scope. Expected 'client/<entry-id>' or 'server/<entry-id>'; pick the entry again from the pool list."));
             return;
         }
 

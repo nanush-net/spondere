@@ -72,7 +72,7 @@ export function PoolEntryPanel({
               tooltip={
                 pool.componentScope === "Server"
                   ? "Server scope: shared across every instance on this machine."
-                  : "Local scope: this machine only."
+                  : "Client scope: this machine only."
               }
             >
               {pool.componentScope}

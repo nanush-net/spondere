@@ -6,7 +6,7 @@ public enum ComponentScope
     /// <summary>
     /// Client side
     /// </summary>
-    Local,
+    Client,
     /// <summary>
     /// Server side
     /// </summary>

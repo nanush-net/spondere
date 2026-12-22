@@ -323,7 +323,7 @@ function PoolInventoryRow({
           tooltip={
             pool.componentScope === "Server"
               ? "Server scope: shared across every instance on this machine."
-              : "Local scope: this machine only."
+              : "Client scope: this machine only."
           }
         >
           {pool.componentScope}
@@ -367,7 +367,7 @@ interface CreatePoolModalProps {
 // the modal - the pool appears in that type's list, which is the confirmation
 // that the action landed.
 function CreatePoolModal({ typeName, displayName, onClose }: CreatePoolModalProps) {
-  const [scope, setScope] = useState("Local");
+  const [scope, setScope] = useState("Client");
   const [name, setName] = useState("");
   const createPool = useCreatePool();
 
@@ -377,13 +377,13 @@ function CreatePoolModal({ typeName, displayName, onClose }: CreatePoolModalProp
     if (!canCreate || typeName === null) return;
     createPool.mutate({ typeName, scope, name: name.trim() });
     setName("");
-    setScope("Local");
+    setScope("Client");
     onClose();
   };
 
   const handleClose = () => {
     setName("");
-    setScope("Local");
+    setScope("Client");
     onClose();
   };
 
@@ -409,7 +409,7 @@ function CreatePoolModal({ typeName, displayName, onClose }: CreatePoolModalProp
             value={scope}
             onChange={(event) => setScope(event.target.value)}
           >
-            <option value="Local">Local</option>
+            <option value="Client">Client</option>
             <option value="Server">Server</option>
           </select>
         </label>

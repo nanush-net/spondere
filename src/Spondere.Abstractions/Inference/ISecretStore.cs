@@ -6,7 +6,7 @@ namespace Spondere.Abstractions.Inference;
 /// <summary>Holds the credentials a provider entry dispatches with.</summary>
 /// <remarks>
 /// Each host reads the secret from its own store, and the store is chosen by the provider's pool scope: a
-/// local-scope provider dispatches in the client, a server-scope provider on the server. Entries are keyed by
+/// client-scope provider dispatches in the client, a server-scope provider on the server. Entries are keyed by
 /// provider entry id, so a pool entry carries no secret name and pool files are never secrets.
 /// <para>
 /// A credential value is never returned to a browser; a client reads only whether one exists. A write to the

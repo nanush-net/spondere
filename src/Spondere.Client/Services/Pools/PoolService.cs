@@ -111,7 +111,7 @@ public sealed class PoolService
 
         List<PoolDescriptor> merged = [];
 
-        if (scope is null or ComponentScope.Local)
+        if (scope is null or ComponentScope.Client)
             merged.AddRange(await _localStore.ListPoolsAsync(typeName, cancellationToken));
 
         if (scope is null or ComponentScope.Server)
@@ -322,7 +322,7 @@ public sealed class PoolService
 
     private IPoolStore StoreOf(ComponentScope scope) => scope switch
     {
-        ComponentScope.Local => _localStore,
+        ComponentScope.Client => _localStore,
         ComponentScope.Server => _serverStore,
         _ => throw new InvalidOperationException($"Unknown pool scope '{scope}'.")
     };

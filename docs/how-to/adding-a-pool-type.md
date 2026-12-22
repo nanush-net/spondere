@@ -47,7 +47,7 @@ public sealed record TriggerRef : IGraphType, IPoolReference
 ```
 
 `PoolEntryId` is the contract. It is empty in a profile that has not picked
-an entry yet, and qualified - `local/<entry-id>` or `server/<entry-id>` -
+an entry yet, and qualified - `client/<entry-id>` or `server/<entry-id>` -
 once it has. Anything else the record carries is pool-derived data: empty
 in a profile, filled by resolution, read by the node at run time.
 

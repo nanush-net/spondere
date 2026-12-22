@@ -5,7 +5,7 @@ namespace Spondere.Abstractions.Types;
 
 /// <summary>Reads and writes a set of pools in one scope.</summary>
 /// <remarks>
-/// One implementation per scope (Local, Server). Each implementation manages its own directory
+/// One implementation per scope (Client, Server). Each implementation manages its own directory
 /// and its own registry file. The facade merges across stores.
 /// </remarks>
 public interface IPoolStore

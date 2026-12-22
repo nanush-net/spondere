@@ -17,7 +17,7 @@ interface ProviderSecretFieldProps {
 //
 // The pool id goes with every call because the host writes the credential to the
 // store of that pool's scope. A server-scope provider dispatches on the server,
-// so its key belongs there; a local-scope provider dispatches here.
+// so its key belongs there; a client-scope provider dispatches here.
 //
 // The provider must be saved before a credential can be attached: the key is the
 // entry id, so an unsaved entry has nothing to attach to.

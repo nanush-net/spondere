@@ -44,7 +44,7 @@ public sealed class FilePathRefPoolTypeDefinition : PoolTypeDefinition<FilePathR
             && scope == ComponentScope.Server)
         {
             return Task.FromResult(PoolValidationResult.Invalid(
-                "File path references are local-scope only. Pick an entry from the local pool."));
+                "File path references are client-scope only. Pick an entry from the client pool."));
         }
 
         return base.ValidateAsync(reference, context, cancellationToken);

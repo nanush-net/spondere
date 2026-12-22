@@ -12,7 +12,7 @@ export interface PoolDescriptorDto {
   id: string;
   name: string;
   typeName: string;
-  componentScope: "Local" | "Server";
+  componentScope: "Client" | "Server";
 }
 
 // One editable property of a pool entry. The type declares these, so the entry
