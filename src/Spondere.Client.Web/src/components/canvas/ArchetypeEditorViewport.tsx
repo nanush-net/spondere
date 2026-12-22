@@ -16,8 +16,9 @@ import {
   type ClipboardPayload,
 } from "../../lib/editorClipboard";
 import { ArchetypeEditorHeader } from "./ArchetypeEditorHeader";
+import { edgeKey, waypointNodeId } from "../../lib/graphTranslate";
 import { NodePalette } from "./NodePalette";
-import { GraphCanvas, type PaneContextMenuInfo } from "./GraphCanvas";
+import { GraphCanvas, type CanvasSelection, type PaneContextMenuInfo } from "./GraphCanvas";
 import { NodeInspector } from "./NodeInspector";
 import { NoteInspector } from "./NoteInspector";
 import { PaneContextMenu } from "./PaneContextMenu";
@@ -36,23 +37,33 @@ const MAX_VALIDATION_HEIGHT = 480;
 
 // A fresh empty selection. Factories are used so no shared reference is ever
 // written into state.
-function emptySelection(): { nodeIds: string[]; noteIds: string[] } {
-  return { nodeIds: [], noteIds: [] };
+function emptySelection(): CanvasSelection {
+  return { nodeIds: [], noteIds: [], waypoints: [] };
+}
+
+function singleNodeSelection(nodeId: string): CanvasSelection {
+  return { nodeIds: [nodeId], noteIds: [], waypoints: [] };
+}
+
+function singleNoteSelection(noteId: string): CanvasSelection {
+  return { nodeIds: [], noteIds: [noteId], waypoints: [] };
 }
 
 // Order-insensitive: React Flow reports the selection in its own internal
 // order, which can change between emissions; comparing as sets avoids
 // treating a reordered-but-identical selection as a change.
-function sameSelection(
-  a: { nodeIds: string[]; noteIds: string[] },
-  b: { nodeIds: string[]; noteIds: string[] },
-): boolean {
+function sameSelection(a: CanvasSelection, b: CanvasSelection): boolean {
   if (a.nodeIds.length !== b.nodeIds.length || a.noteIds.length !== b.noteIds.length) {
     return false;
   }
+  if (a.waypoints.length !== b.waypoints.length) return false;
   const nodeIds = new Set(a.nodeIds);
   const noteIds = new Set(a.noteIds);
-  return b.nodeIds.every((id) => nodeIds.has(id)) && b.noteIds.every((id) => noteIds.has(id));
+  if (!b.nodeIds.every((id) => nodeIds.has(id)) || !b.noteIds.every((id) => noteIds.has(id))) {
+    return false;
+  }
+  const waypointKeys = new Set(a.waypoints.map((ref) => waypointNodeId(ref.edgeId, ref.index)));
+  return b.waypoints.every((ref) => waypointKeys.has(waypointNodeId(ref.edgeId, ref.index)));
 }
 
 // Archetype editor viewport (outer tab). Fixed flex layout: a header bar, a
@@ -69,9 +80,7 @@ export function ArchetypeEditorViewport({ archetypeId }: ArchetypeEditorViewport
   // The canvas selection, owned here and fed to the canvas as the single
   // source of truth: React Flow reports changes via onSelectionChange, the
   // canvas renders from this state. Inspector selection derives from it.
-  const [selection, setSelection] = useState<{ nodeIds: string[]; noteIds: string[] }>(() =>
-    emptySelection(),
-  );
+  const [selection, setSelection] = useState<CanvasSelection>(() => emptySelection());
   const selectedNoteId =
     selection.noteIds.length === 1 && selection.nodeIds.length === 0
       ? selection.noteIds[0]
@@ -113,30 +122,45 @@ export function ArchetypeEditorViewport({ archetypeId }: ArchetypeEditorViewport
 
   // Selection self-heal: drop selected ids that no longer exist (undo of a
   // paste, a delete through some other path). Keyed on the membership lists so
-  // this only runs when the set of ids actually changed, not on every edit.
+  // this only runs when the membership actually changed, not on every edit.
+  // Waypoint refs are checked against the edge list (edge gone, or index past
+  // the end after a removal); a shift that keeps both the edge and the index in
+  // range is not detectable here, which is why route edits drop waypoint refs
+  // at the source instead.
   const nodeKey = useEditorStore((s) =>
     (s.editors[archetypeId]?.nodes ?? []).map((n) => n.nodeId).join(","),
   );
   const noteKey = useEditorStore((s) =>
     (s.editors[archetypeId]?.notes ?? []).map((n) => n.id).join(","),
   );
+  const edgeKeyStr = useEditorStore((s) =>
+    (s.editors[archetypeId]?.edges ?? [])
+      .map((e) => `${edgeKey(e)}:${e.waypoints.length}`)
+      .join("|"),
+  );
   useEffect(() => {
     const doc = useEditorStore.getState().editors[archetypeId];
     if (!doc) return;
     const nodeIds = new Set(doc.nodes.map((n) => n.nodeId));
     const noteIds = new Set(doc.notes.map((n) => n.id));
+    const waypointCountByEdge = new Map(doc.edges.map((e) => [edgeKey(e), e.waypoints.length]));
     setSelection((prev) => {
       const nextNodeIds = prev.nodeIds.filter((id) => nodeIds.has(id));
       const nextNoteIds = prev.noteIds.filter((id) => noteIds.has(id));
+      const nextWaypoints = prev.waypoints.filter((ref) => {
+        const count = waypointCountByEdge.get(ref.edgeId);
+        return count !== undefined && ref.index < count;
+      });
       if (
         nextNodeIds.length === prev.nodeIds.length &&
-        nextNoteIds.length === prev.noteIds.length
+        nextNoteIds.length === prev.noteIds.length &&
+        nextWaypoints.length === prev.waypoints.length
       ) {
         return prev;
       }
-      return { nodeIds: nextNodeIds, noteIds: nextNoteIds };
+      return { nodeIds: nextNodeIds, noteIds: nextNoteIds, waypoints: nextWaypoints };
     });
-  }, [nodeKey, noteKey, archetypeId]);
+  }, [nodeKey, noteKey, edgeKeyStr, archetypeId]);
 
   // Seed the store once the fetched archetype is available. openEditor is a
   // no-op when the editor already exists, so a refetch never clobbers unsaved
@@ -162,9 +186,12 @@ export function ArchetypeEditorViewport({ archetypeId }: ArchetypeEditorViewport
 
   // React Flow selection (marquee or clicks), owned here: the canvas renders
   // from this state and reports changes through onSelectionChange.
-  const handleSelectionChange = useCallback((next: { nodeIds: string[]; noteIds: string[] }) => {
-    setSelection((prev) => (sameSelection(prev, next) ? prev : next));
-  }, []);
+  const handleSelectionChange = useCallback(
+    (next: CanvasSelection) => {
+      setSelection((prev) => (sameSelection(prev, next) ? prev : next));
+    },
+    [],
+  );
 
   // Right-click on the selection wrapper (React Flow routes it here instead
   // of to onNodeContextMenu). A single-node selection behaves like a node
@@ -182,12 +209,13 @@ export function ArchetypeEditorViewport({ archetypeId }: ArchetypeEditorViewport
   // The set the context menu acts on: the whole selection when the
   // right-clicked node belongs to it (notes included), otherwise just that
   // node. This is what makes every menu action work on a multi-selection.
-  const actionSet = (clickedNodeId: string): { nodeIds: string[]; noteIds: string[] } => {
+  // Waypoint refs ride along untouched; menu actions don't apply to them.
+  const actionSet = (clickedNodeId: string): CanvasSelection => {
     const inSelection = selection.nodeIds.includes(clickedNodeId);
     if (inSelection && selection.nodeIds.length + selection.noteIds.length > 1) {
       return selection;
     }
-    return { nodeIds: [clickedNodeId], noteIds: [] };
+    return singleNodeSelection(clickedNodeId);
   };
 
   // The set a menu action applies to: the selection when no nodeId is given
@@ -211,6 +239,7 @@ export function ArchetypeEditorViewport({ archetypeId }: ArchetypeEditorViewport
     setSelection({
       nodeIds: created.nodes.map((n) => n.nodeId),
       noteIds: created.notes.map((n) => n.id),
+      waypoints: [],
     });
   };
 
@@ -266,12 +295,12 @@ export function ArchetypeEditorViewport({ archetypeId }: ArchetypeEditorViewport
     if (!paneMenu) return;
     const noteId = editorHistory.addNote(archetypeId, paneMenu.flowX, paneMenu.flowY);
     setPaneMenu(null);
-    setSelection({ nodeIds: [], noteIds: [noteId] });
+    setSelection(singleNoteSelection(noteId));
     setInspectorVisible(true);
   };
 
   const handleRename = (nodeId: string) => {
-    setSelection({ nodeIds: [nodeId], noteIds: [] });
+    setSelection(singleNodeSelection(nodeId));
     setInspectorVisible(true);
     setRenameFocusToken((token) => token + 1);
   };
@@ -368,7 +397,7 @@ export function ArchetypeEditorViewport({ archetypeId }: ArchetypeEditorViewport
         <ValidationReportPanel
           editorKey={archetypeId}
           onSelectNode={(nodeId) => {
-            setSelection({ nodeIds: [nodeId], noteIds: [] });
+            setSelection(singleNodeSelection(nodeId));
             setInspectorVisible(true);
           }}
         />

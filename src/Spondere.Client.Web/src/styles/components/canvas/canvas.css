@@ -114,33 +114,38 @@
   stroke-width: 2;
 }
 
-/* A waypoint handle: an HTML dot over the SVG line, so it keeps its size at any
-   zoom. The hit area is larger than the dot, because a 7px target is a precision
-   task; the visible circle is drawn with the pseudo-element. */
-.spondere-edge__waypoint {
-  position: absolute;
+/* A waypoint dot: an HTML circle over the edge's route, rendered as a React
+   Flow node so the marquee and group drag see it. The node is sized to the
+   hit area (the reaction flow wraps it); the visible circle is the inner
+   dot. Selected state draws with the info accent, like a selected edge. */
+.spondere-waypoint {
   width: 16px;
   height: 16px;
   border-radius: var(--radius-pill);
   cursor: grab;
-  pointer-events: all;
+  position: relative;
 }
 
-.spondere-edge__waypoint::after {
+.spondere-waypoint::after {
   content: '';
   position: absolute;
-  inset: 4px;
+  inset: 3px;
   border-radius: var(--radius-pill);
   background: var(--color-bg-1);
   border: 1px solid var(--color-detail);
 }
 
-.spondere-edge__waypoint:hover::after {
+.spondere-waypoint:hover::after {
   background: var(--color-detail);
 }
 
-.spondere-edge__waypoint:active {
+.spondere-waypoint:active {
   cursor: grabbing;
+}
+
+.spondere-waypoint--selected::after {
+  background: var(--color-info);
+  border-color: var(--color-info);
 }
 
 /* An order badge: the delivery order of an edge into an AND-convergent input,

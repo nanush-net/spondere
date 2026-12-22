@@ -49,3 +49,12 @@ export interface EdgeWaypoint {
   x: number;
   y: number;
 }
+
+// A pointer at one edge waypoint, by position in the edge's waypoint list. The
+// list shifts when a waypoint is inserted or removed, so a ref is only valid
+// until the next route edit - the canvas drops waypoint refs on any such edit.
+// edgeId is the canvas key for the edge (the same string the edge store uses).
+export interface WaypointRef {
+  edgeId: string;
+  index: number;
+}

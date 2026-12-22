@@ -36,6 +36,28 @@ export interface GhostNodeData {
   [key: string]: unknown; // RF requires an index signature
 }
 
+// A waypoint rendered as a React Flow node so the marquee, multi-select and
+// group drag see it. Position on the RF node is the waypoint minus half the
+// dot size; the dot itself renders centered inside the node. edgeId is the
+// edge's canvas key; index is the waypoint's place in the edge's list.
+export interface WaypointNodeData {
+  edgeId: string;
+  index: number;
+  // Removes this waypoint from its edge (double-click). Provided by the canvas.
+  onRemove: ((edgeId: string, index: number) => void) | null;
+  [key: string]: unknown; // RF requires an index signature
+}
+
+// The RF node id for a waypoint: edge key plus the index, namespaced so it can
+// never collide with a node uuid (which contains no '#').
+export function waypointNodeId(edgeId: string, index: number): string {
+  return `${edgeId}#wp${index}`;
+}
+
+// The dot is 16px; the RF node is placed so the dot centers on the waypoint.
+export const WAYPOINT_NODE_SIZE = 16;
+export const WAYPOINT_NODE_OFFSET = WAYPOINT_NODE_SIZE / 2;
+
 // React Flow node data payload for a note node. Notes carry no descriptor,
 // config, or issues - just the markdown to render and the size to render it at.
 // Width/height ride on the node itself (RF width/height), not in the payload.
@@ -46,8 +68,12 @@ export interface NoteNodeData {
 
 // The node kinds the canvas renders. Graph nodes carry SpondereNodeData; notes
 // carry NoteNodeData; ghosts stand in for nodes the graph references but does
-// not contain.
-export type CanvasNode = Node<SpondereNodeData> | Node<NoteNodeData> | Node<GhostNodeData>;
+// not contain; waypoints carry WaypointNodeData.
+export type CanvasNode =
+  | Node<SpondereNodeData>
+  | Node<NoteNodeData>
+  | Node<GhostNodeData>
+  | Node<WaypointNodeData>;
 
 // Shared empty issue list. Every derive builds a fresh node payload, so a node
 // with no issues must not get a fresh array here - it would read as a content
@@ -58,22 +84,30 @@ const NO_PORTS: string[] = [];
 // What an edge's rendering needs beyond its own data: whether the author may move
 // its route, which edges close a loop, and the writer a route change goes through.
 // Read-only surfaces pass no view, so their edges are unrouted-but-drawn and
-// never editable.
+// never editable. onWaypointRemove is how a waypoint node removes itself; null
+// leaves double-click a no-op.
 export interface EdgeView {
   editable: boolean;
   backEdgeKeys: ReadonlySet<string>;
   onRouteChange: ((edgeId: string, waypoints: EdgeWaypoint[]) => void) | null;
   onOrderChange: ((edgeId: string, order: number | null) => void) | null;
+  onWaypointRemove: ((edgeId: string, index: number) => void) | null;
 }
 
 // The selection to render. The editor viewport owns the selection state; the
-// read-only canvas passes none.
+// read-only canvas passes none. waypointNodeIds are the RF node ids of the
+// selected waypoints (see waypointNodeId).
 export interface CanvasSelection {
   nodeIds: ReadonlySet<string>;
   noteIds: ReadonlySet<string>;
+  waypointNodeIds: ReadonlySet<string>;
 }
 
-const NO_SELECTION: CanvasSelection = { nodeIds: new Set(), noteIds: new Set() };
+const NO_SELECTION: CanvasSelection = {
+  nodeIds: new Set(),
+  noteIds: new Set(),
+  waypointNodeIds: new Set(),
+};
 
 // Spondere graph -> React Flow. Nodes carry position from the graph; edges map
 // ports to RF handles so React Flow can route and validate connections. The
@@ -93,6 +127,7 @@ export function toReactFlow(
 ): { rfNodes: CanvasNode[]; rfEdges: Edge[] } {
   const selectedNodes = selection?.nodeIds ?? NO_SELECTION.nodeIds;
   const selectedNotes = selection?.noteIds ?? NO_SELECTION.noteIds;
+  const selectedWaypoints = selection?.waypointNodeIds ?? NO_SELECTION.waypointNodeIds;
   const noteNodes: Node<NoteNodeData>[] = (notes ?? []).map((note) => ({
     id: note.id,
     type: "note",
@@ -133,6 +168,32 @@ export function toReactFlow(
     },
   }));
 
+  // Waypoints render as RF nodes so the marquee, Ctrl+click and group drag
+  // treat them like any other draggable dot on the canvas. Only the editing
+  // canvas emits them (the read view passes no editable edge view). Keyed by
+  // edge + index; a route edit re-creates them, which is why the selection
+  // drops waypoint refs on any route change.
+  const waypointNodes: Node<WaypointNodeData>[] = [];
+  if (edgeView?.editable === true) {
+    for (const edge of edges) {
+      const key = edgeKey(edge);
+      edge.waypoints.forEach((waypoint, index) => {
+        const id = waypointNodeId(key, index);
+        waypointNodes.push({
+          id,
+          type: "waypoint",
+          position: { x: waypoint.x - WAYPOINT_NODE_OFFSET, y: waypoint.y - WAYPOINT_NODE_OFFSET },
+          width: WAYPOINT_NODE_SIZE,
+          height: WAYPOINT_NODE_SIZE,
+          zIndex: 1,
+          connectable: false,
+          selected: selectedWaypoints.has(id),
+          data: { edgeId: key, index, onRemove: edgeView.onWaypointRemove },
+        });
+      });
+    }
+  }
+
   const rfNodes: CanvasNode[] = [
     ...noteNodes,
     ...nodes.map((node): Node<SpondereNodeData> => ({
@@ -151,6 +212,7 @@ export function toReactFlow(
       },
     })),
     ...ghostNodes,
+    ...waypointNodes,
   ];
 
   // An order badge is meaningful only where the buffer has a delivery order to
@@ -205,6 +267,8 @@ export function toReactFlow(
 const isNoteNode = (node: CanvasNode): node is Node<NoteNodeData> => node.type === "note";
 const isGraphNode = (node: CanvasNode): node is Node<SpondereNodeData> => node.type === "spondere";
 const isGhostNode = (node: CanvasNode): node is Node<GhostNodeData> => node.type === "ghost";
+export const isWaypointNode = (node: CanvasNode): node is Node<WaypointNodeData> =>
+  node.type === "waypoint";
 
 // Which edges cannot connect: an endpoint node or port that no longer exists.
 // React Flow drops such edges without rendering them, so the canvas derives
@@ -330,6 +394,17 @@ function sameNodeContent(a: CanvasNode, b: CanvasNode): boolean {
       a.data.nodeId === b.data.nodeId &&
       a.data.sourcePorts.join(",") === b.data.sourcePorts.join(",") &&
       a.data.targetPorts.join(",") === b.data.targetPorts.join(",")
+    );
+  }
+  // onRemove is a fresh closure per derive, so identity is compared on the
+  // coordinates that place the dot, not the callback.
+  if (isWaypointNode(a) && isWaypointNode(b)) {
+    return (
+      a.selected === b.selected &&
+      a.position.x === b.position.x &&
+      a.position.y === b.position.y &&
+      a.data.edgeId === b.data.edgeId &&
+      a.data.index === b.data.index
     );
   }
   return false;

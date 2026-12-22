@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, type DragEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent } from "react";
 import {
   Background,
   Controls,
@@ -14,18 +14,22 @@ import {
   type NodeTypes,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import type { ArchetypeGraph, EdgeWaypoint, GraphEdge, GraphNode } from "../../types/graph";
+import type { ArchetypeGraph, EdgeWaypoint, GraphEdge, GraphNode, WaypointRef } from "../../types/graph";
 import type { ArchetypeNote } from "../../types/entities";
 import type { NodeDescriptorDto, ValidationIssueDto } from "../../types/editor";
 import type { CanvasNode, EdgeView } from "../../lib/graphTranslate";
 import {
   canConnect,
+  edgeKey,
   groupIssuesByNode,
   initialSurfacingOf,
+  isWaypointNode,
   newEdge,
   reconcileNodes,
   sameNodeArray,
   toReactFlow,
+  waypointNodeId,
+  WAYPOINT_NODE_OFFSET,
 } from "../../lib/graphTranslate";
 import { useNodeDescriptors } from "../../queries/useNodeDescriptors";
 import { useEditorStore } from "../../store/editorStore";
@@ -34,10 +38,16 @@ import { editorHistory } from "../../lib/editorHistory";
 import { SpondereNode } from "./SpondereNode";
 import { NoteNode } from "./NoteNode";
 import { GhostNode } from "./GhostNode";
+import { WaypointNode } from "./WaypointNode";
 import { CanvasEditorContext } from "./CanvasEditorContext";
 import { EdgeWithWaypoints } from "./EdgeWithWaypoints";
 
-const nodeTypes: NodeTypes = { spondere: SpondereNode, note: NoteNode, ghost: GhostNode };
+const nodeTypes: NodeTypes = {
+  spondere: SpondereNode,
+  note: NoteNode,
+  ghost: GhostNode,
+  waypoint: WaypointNode,
+};
 const edgeTypes: EdgeTypes = { spondere: EdgeWithWaypoints };
 
 // Whether two derived edge lists are render-identical. Edge identity drives
@@ -100,12 +110,15 @@ export interface PaneContextMenuInfo {
   flowY: number;
 }
 
-// The canvas selection, owned by the viewport: which nodes and notes are
-// selected. The canvas renders nodes from it and reports changes upward -
-// there is no RF-internal selection state competing with it.
+// The canvas selection, owned by the viewport: which nodes, notes and
+// waypoints are selected. The canvas renders from it and reports changes
+// upward - there is no RF-internal selection state competing with it.
+// Waypoint refs point at (edge, index); the canvas drops them on any route
+// edit that would shift indices.
 export interface CanvasSelection {
   nodeIds: string[];
   noteIds: string[];
+  waypoints: WaypointRef[];
 }
 
 // Edit mode: the canvas reads from and writes to the edit store (single writer),
@@ -168,12 +181,26 @@ function GraphCanvasInner(props: GraphCanvasProps) {
   // Stable handler identities for React Flow. Fresh closures each render make
   // RF re-subscribe its listeners, which feeds the echo loop the reconcile
   // bail-out in the derive effect is designed to avoid.
+  // Maps a waypoint RF node id to its ref. Rebuilt whenever the edge list
+  // changes; read by the selection handler, which must stay referentially
+  // stable, through a ref.
+  const waypointRefByIdRef = useRef(new Map<string, WaypointRef>());
   const handleRfSelectionChange = useCallback(
     ({ nodes }: { nodes: Array<{ id: string; type?: string | null }> }) => {
-      onSelectionChange?.({
-        nodeIds: nodes.filter((n) => n.type !== "note").map((n) => n.id),
-        noteIds: nodes.filter((n) => n.type === "note").map((n) => n.id),
-      });
+      const nodeIds: string[] = [];
+      const noteIds: string[] = [];
+      const waypoints: WaypointRef[] = [];
+      for (const node of nodes) {
+        if (node.type === "note") {
+          noteIds.push(node.id);
+        } else if (node.type === "waypoint") {
+          const ref = waypointRefByIdRef.current.get(node.id);
+          if (ref) waypoints.push(ref);
+        } else {
+          nodeIds.push(node.id);
+        }
+      }
+      onSelectionChange?.({ nodeIds, noteIds, waypoints });
     },
     [onSelectionChange],
   );
@@ -185,11 +212,22 @@ function GraphCanvasInner(props: GraphCanvasProps) {
     [onSelectionContextMenu],
   );
   const handlePaneClick = useCallback(
-    () => onSelectionChange?.({ nodeIds: [], noteIds: [] }),
+    () => onSelectionChange?.({ nodeIds: [], noteIds: [], waypoints: [] }),
     [onSelectionChange],
   );
+  // Latest selection in a ref, so callbacks that must stay referentially
+  // stable (and would otherwise force the edge view to re-derive) can read it
+  // without depending on it.
+  const selectionRef = useRef(selection);
+  useEffect(() => {
+    selectionRef.current = selection;
+  });
   const selectionNodeIds = selection?.nodeIds;
   const selectionNoteIds = selection?.noteIds;
+  const selectionWaypointIds = useMemo(
+    () => new Set((selection?.waypoints ?? []).map((ref) => waypointNodeId(ref.edgeId, ref.index))),
+    [selection?.waypoints],
+  );
 
   // React Flow derives its SVG defs ids (background pattern, edge markers) from
   // this id, defaulting to "1". Two canvases without distinct ids both emit
@@ -230,6 +268,26 @@ function GraphCanvasInner(props: GraphCanvasProps) {
       ? (props.notes ?? EMPTY_NOTES)
       : (editorDocument?.notes ?? EMPTY_NOTES);
 
+  // The live positions of the waypoints under an active drag, keyed by edge.
+  // Non-null only mid-drag: the edge derive reads through this instead of the
+  // store so the route follows the cursor, and it is cleared on drag stop once
+  // the store holds the final positions.
+  const [liveWaypoints, setLiveWaypoints] = useState<Map<string, EdgeWaypoint[]> | null>(null);
+
+  // Drag-time lookups that must not re-subscribe RF listeners on every render.
+  const sourceEdgesRef = useRef(sourceEdges);
+  useEffect(() => {
+    sourceEdgesRef.current = sourceEdges;
+    const byId = new Map<string, WaypointRef>();
+    for (const edge of sourceEdges) {
+      const key = edgeKey(edge);
+      edge.waypoints.forEach((_, index) => {
+        byId.set(waypointNodeId(key, index), { edgeId: key, index });
+      });
+    }
+    waypointRefByIdRef.current = byId;
+  }, [sourceEdges]);
+
   // In edit mode the document is seeded from the fetched archetype after mount.
   // Mounting the canvas before it exists makes React Flow fit to an empty graph
   // (fitView runs once, on init), so the real nodes can land off-screen. Hold
@@ -250,16 +308,44 @@ function GraphCanvasInner(props: GraphCanvasProps) {
   );
   const backEdgeKeySet = useMemo(() => new Set(backEdgeKeys), [backEdgeKeys]);
 
+  // Drops the waypoint refs for edges whose routes changed shape. Refs hold
+  // list positions, so any insert/remove invalidates them; moves (same indices)
+  // keep them. Used after a route edit from the canvas UI.
+  const clearWaypointRefsForEdges = useCallback(
+    (edgeIds: ReadonlySet<string>) => {
+      const current = selectionRef.current;
+      if (!current || current.waypoints.length === 0) return;
+      const kept = current.waypoints.filter((ref) => !edgeIds.has(ref.edgeId));
+      if (kept.length === current.waypoints.length) return;
+      onSelectionChange?.({ ...current, waypoints: kept });
+    },
+    [onSelectionChange],
+  );
+
   // The route writer an edge calls. One transaction per route edit, so a bend is
-  // one undo unit.
+  // one undo unit. A route edit inserts or removes a waypoint, so indices shift:
+  // the waypoint refs for the edge are dropped from the selection.
   const writeEdgeRoute = useCallback(
     (edgeId: string, waypoints: EdgeWaypoint[]) => {
       if (!editorKey) return;
       editorHistory.beginTransaction(editorKey);
       editorHistory.setEdgeWaypoints(editorKey, edgeId, waypoints);
       editorHistory.commitTransaction(editorKey);
+      clearWaypointRefsForEdges(new Set([edgeId]));
     },
-    [editorKey],
+    [editorKey, clearWaypointRefsForEdges],
+  );
+
+  // Removes waypoints (double-click on a dot, or Delete with waypoints
+  // selected) as one undo unit, then drops the refs for the affected edges,
+  // whose indices shifted.
+  const removeWaypoints = useCallback(
+    (refs: WaypointRef[]) => {
+      if (!editorKey || refs.length === 0) return;
+      editorHistory.removeEdgeWaypoints(editorKey, refs);
+      clearWaypointRefsForEdges(new Set(refs.map((ref) => ref.edgeId)));
+    },
+    [editorKey, clearWaypointRefsForEdges],
   );
 
   const writeEdgeOrder = useCallback(
@@ -278,8 +364,11 @@ function GraphCanvasInner(props: GraphCanvasProps) {
       backEdgeKeys: backEdgeKeySet,
       onRouteChange: readOnly ? null : writeEdgeRoute,
       onOrderChange: readOnly ? null : writeEdgeOrder,
+      onWaypointRemove: readOnly
+        ? null
+        : (edgeId, index) => removeWaypoints([{ edgeId, index }]),
     }),
-    [readOnly, backEdgeKeySet, writeEdgeRoute, writeEdgeOrder],
+    [readOnly, backEdgeKeySet, writeEdgeRoute, writeEdgeOrder, removeWaypoints],
   );
 
   // Visual layer. React Flow renders these; during a drag they lead so the node
@@ -288,73 +377,134 @@ function GraphCanvasInner(props: GraphCanvasProps) {
   const [rfEdges, setRfEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const draggingRef = useRef(false);
 
-  // Source -> React Flow. Re-derive whenever the source changes for reasons
-  // other than a drag (add/remove/connect). Skipped mid-drag so the local
-  // visual state is not overwritten by the store's pre-drag position.
-  //
-  // Reconciled, not replaced: React Flow keeps a node's measured size on the
-  // node object and only preserves its internals while that object is the same
-  // reference. Handing it a fresh list every derive would drop every
-  // measurement, and an unmeasured node renders hidden - the whole canvas
-  // blanks until something resizes it. reconcileNodes reuses the previous
-  // object where the content did not change.
-  useEffect(() => {
-    if (draggingRef.current) return;
+  // Source -> React Flow. Node/note objects are reconciled, not replaced: React
+  // Flow keeps a node's measured size on the object and only preserves its
+  // internals while that object is the same reference, so a fresh list every
+  // derive would drop every measurement and blank the canvas. reconcileNodes
+  // reuses the previous object where the content did not change. Waypoint
+  // positions are the exception - during a drag they come from liveWaypoints
+  // (RF owns the drag), while the store is only written on drag stop.
+  const derived = useMemo(() => {
+    const effectiveEdges = liveWaypoints
+      ? sourceEdges.map((edge) => {
+          const live = liveWaypoints.get(edgeKey(edge));
+          return live ? { ...edge, waypoints: live } : edge;
+        })
+      : sourceEdges;
     const selectionSets = selectionNodeIds
-      ? { nodeIds: new Set(selectionNodeIds), noteIds: new Set(selectionNoteIds ?? []) }
+      ? {
+          nodeIds: new Set(selectionNodeIds),
+          noteIds: new Set(selectionNoteIds ?? []),
+          waypointNodeIds: selectionWaypointIds,
+        }
       : undefined;
-    const { rfNodes: nextNodes, rfEdges: nextEdges } = toReactFlow(
+    return toReactFlow(
       sourceNodes,
-      sourceEdges,
+      effectiveEdges,
       descriptorMap,
       selectionSets,
       issuesByNodeId,
       edgeView,
       sourceNotes,
     );
-    // Only hand React Flow a new nodes array when something actually changed.
-    // An identity-new-but-content-equal array re-syncs RF's store every time,
-    // which can cascade into an update storm with RF's selection handling.
-    setRfNodes((previous) => {
-      const reconciled = reconcileNodes(previous, nextNodes);
-      return sameNodeArray(previous, reconciled) ? previous : reconciled;
-    });
-    setRfEdges((previous) => (sameEdgeArray(previous, nextEdges) ? previous : nextEdges));
   }, [
     sourceNodes,
     sourceEdges,
-    sourceNotes,
+    liveWaypoints,
     descriptorMap,
     selectionNodeIds,
     selectionNoteIds,
+    selectionWaypointIds,
     issuesByNodeId,
     edgeView,
-    setRfNodes,
-    setRfEdges,
+    sourceNotes,
   ]);
+
+  // Node reconciliation is skipped mid-drag so React Flow keeps leading the
+  // nodes; edges always re-derive so the path tracks dragged waypoints. The
+  // arrays are re-created only when their content changed, so an unchanged
+  // derive is a no-op for RF's store.
+  useEffect(() => {
+    if (!draggingRef.current) {
+      setRfNodes((previous) => {
+        const reconciled = reconcileNodes(previous, derived.rfNodes);
+        return sameNodeArray(previous, reconciled) ? previous : reconciled;
+      });
+    }
+    setRfEdges((previous) =>
+      sameEdgeArray(previous, derived.rfEdges) ? previous : derived.rfEdges,
+    );
+  }, [derived, setRfNodes, setRfEdges]);
 
   const onNodeDragStart = useCallback(() => {
     draggingRef.current = true;
     if (editorKey) editorHistory.beginTransaction(editorKey);
   }, [editorKey]);
 
+  // Each frame of a drag that involves waypoints: mirror the dragged waypoint
+  // nodes' positions into liveWaypoints so the derived edge paths follow the
+  // cursor. Positions are the node origin (top-left); the waypoint is the
+  // node's center, so shift by half the dot size.
+  const onNodeDrag = useCallback((_event: unknown, _node: CanvasNode, draggedNodes: CanvasNode[]) => {
+    const moved = new Map<string, EdgeWaypoint[]>();
+    for (const dragged of draggedNodes) {
+      if (!isWaypointNode(dragged)) continue;
+      const data = dragged.data;
+      let list = moved.get(data.edgeId);
+      if (!list) {
+        const edge = sourceEdgesRef.current.find((e) => edgeKey(e) === data.edgeId);
+        if (!edge) continue;
+        list = edge.waypoints.map((waypoint) => ({ ...waypoint }));
+        moved.set(data.edgeId, list);
+      }
+      list[data.index] = {
+        x: dragged.position.x + WAYPOINT_NODE_OFFSET,
+        y: dragged.position.y + WAYPOINT_NODE_OFFSET,
+      };
+    }
+    if (moved.size > 0) setLiveWaypoints(moved);
+  }, []);
+
   // Drag stop is the only place position is written to the store - one write per
   // node per gesture, not one per frame. React Flow passes every dragged node
   // (a multi-selection moves as a group), so all of them are synced; syncing
   // only the grabbed node would let the rest snap back when the store re-derives.
-  // Notes route to the note mutations; a mixed selection moves both.
+  // Notes route to the note mutations; waypoints group per edge into a single
+  // route write each; a mixed selection moves everything.
   const onNodeDragStop = useCallback(
     (_event: unknown, _node: CanvasNode, nodes: CanvasNode[]) => {
       draggingRef.current = false;
-      if (!editorKey) return;
+      if (!editorKey) {
+        setLiveWaypoints(null);
+        return;
+      }
+      const waypointDrops = new Map<string, Map<number, EdgeWaypoint>>();
       for (const dragged of nodes) {
         if (dragged.type === "note") {
           editorHistory.moveNote(editorKey, dragged.id, dragged.position.x, dragged.position.y);
+        } else if (isWaypointNode(dragged)) {
+          const data = dragged.data;
+          let perEdge = waypointDrops.get(data.edgeId);
+          if (!perEdge) {
+            perEdge = new Map();
+            waypointDrops.set(data.edgeId, perEdge);
+          }
+          perEdge.set(data.index, {
+            x: dragged.position.x + WAYPOINT_NODE_OFFSET,
+            y: dragged.position.y + WAYPOINT_NODE_OFFSET,
+          });
         } else {
           editorHistory.moveNode(editorKey, dragged.id, dragged.position.x, dragged.position.y);
         }
       }
+      for (const [edgeId, drops] of waypointDrops) {
+        const edge = sourceEdgesRef.current.find((e) => edgeKey(e) === edgeId);
+        if (!edge) continue;
+        const next = edge.waypoints.map((waypoint, index) => drops.get(index) ?? waypoint);
+        editorHistory.setEdgeWaypoints(editorKey, edgeId, next);
+      }
       editorHistory.commitTransaction(editorKey);
+      setLiveWaypoints(null);
     },
     [editorKey],
   );
@@ -388,19 +538,37 @@ function GraphCanvasInner(props: GraphCanvasProps) {
     [editorKey, sourceNodes, descriptorMap],
   );
 
-  // Delete applies to both graph nodes and notes, as one undo unit. The
-  // deleted ids are also dropped from the selection so it never points at a
-  // node or note that no longer exists.
+  // Delete applies to graph nodes, notes and waypoints, as one undo unit.
+  // The deleted ids are also dropped from the selection so it never points at
+  // what no longer exists. Waypoint indices shift when waypoints are removed,
+  // so every ref into an affected edge is dropped, not only the deleted ones.
   const onNodesDelete = useCallback(
     (deleted: CanvasNode[]) => {
       if (!editorKey) return;
       const noteIds = deleted.filter((d) => d.type === "note").map((d) => d.id);
-      const nodeIds = deleted.filter((d) => d.type !== "note").map((d) => d.id);
-      editorHistory.removeSelection(editorKey, nodeIds, noteIds);
+      const waypointRefs = deleted.filter(isWaypointNode).map((d) => ({
+        edgeId: d.data.edgeId,
+        index: d.data.index,
+      }));
+      const nodeIds = deleted
+        .filter((d) => d.type !== "note" && !isWaypointNode(d))
+        .map((d) => d.id);
+      editorHistory.beginTransaction(editorKey);
+      if (nodeIds.length > 0 || noteIds.length > 0) {
+        editorHistory.removeSelection(editorKey, nodeIds, noteIds);
+      }
+      if (waypointRefs.length > 0) {
+        editorHistory.removeEdgeWaypoints(editorKey, waypointRefs);
+      }
+      editorHistory.commitTransaction(editorKey);
       if (selection) {
+        const affected = new Set(waypointRefs.map((ref) => ref.edgeId));
+        const deletedNodeIds = new Set(nodeIds);
+        const deletedNoteIds = new Set(noteIds);
         onSelectionChange?.({
-          nodeIds: selection.nodeIds.filter((id) => !nodeIds.includes(id)),
-          noteIds: selection.noteIds.filter((id) => !noteIds.includes(id)),
+          nodeIds: selection.nodeIds.filter((id) => !deletedNodeIds.has(id)),
+          noteIds: selection.noteIds.filter((id) => !deletedNoteIds.has(id)),
+          waypoints: selection.waypoints.filter((ref) => !affected.has(ref.edgeId)),
         });
       }
     },
@@ -411,8 +579,17 @@ function GraphCanvasInner(props: GraphCanvasProps) {
     (deleted: Edge[]) => {
       if (!editorKey) return;
       for (const edge of deleted) editorHistory.disconnectPorts(editorKey, edge.id);
+      if (selection && deleted.length > 0) {
+        const affected = new Set(deleted.map((edge) => edge.id));
+        if (selection.waypoints.some((ref) => affected.has(ref.edgeId))) {
+          onSelectionChange?.({
+            ...selection,
+            waypoints: selection.waypoints.filter((ref) => !affected.has(ref.edgeId)),
+          });
+        }
+      }
     },
-    [editorKey],
+    [editorKey, selection, onSelectionChange],
   );
 
   // Drop from the palette: create a node at the cursor. The payload rides the
@@ -475,7 +652,7 @@ function GraphCanvasInner(props: GraphCanvasProps) {
           readOnly
             ? undefined
             : (event, node) => {
-                if (node.type === "note") return;
+                if (node.type === "note" || node.type === "waypoint") return;
                 event.preventDefault();
                 onNodeContextMenu?.(node.id, event.clientX, event.clientY);
               }
@@ -486,6 +663,7 @@ function GraphCanvasInner(props: GraphCanvasProps) {
         multiSelectionKeyCode={["Control", "Meta"]}
         onSelectionChange={onSelectionChange ? handleRfSelectionChange : undefined}
         onNodeDragStart={onNodeDragStart}
+        onNodeDrag={onNodeDrag}
         onNodeDragStop={onNodeDragStop}
         onNodesDelete={onNodesDelete}
         onEdgesDelete={onEdgesDelete}
@@ -506,7 +684,9 @@ function GraphCanvasInner(props: GraphCanvasProps) {
       >
         <Background />
         <Controls showInteractive={false} />
-        <MiniMap />
+        {/* Waypoint dots are invisible in the overview: they are too small to
+            read as landmarks and would just clutter it. */}
+        <MiniMap nodeColor={(node) => (node.type === "waypoint" ? "transparent" : "#e2e2e2")} />
       </ReactFlow>
       </CanvasEditorContext.Provider>
     </div>

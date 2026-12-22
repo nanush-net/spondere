@@ -4,7 +4,7 @@ import { useHistoryStore, type UndoUnit } from "../store/historyStore";
 import { edgeKey } from "./graphTranslate";
 import type { ClipboardPayload, PasteResult } from "./editorClipboard";
 import type { RemovedNode } from "../store/editorStore";
-import type { EdgeWaypoint, GraphEdge, NodeConfig } from "../types/graph";
+import type { EdgeWaypoint, GraphEdge, NodeConfig, WaypointRef } from "../types/graph";
 
 // The bridge between the document model and the undo stack: every tracked
 // mutation runs through here, which calls the editorStore mutation and records
@@ -12,17 +12,16 @@ import type { EdgeWaypoint, GraphEdge, NodeConfig } from "../types/graph";
 // directly when undo should track. The document model stays ignorant
 // of undo; this module is the only place that knows both.
 //
-// Gesture transactions: while one is open, the first mutation's inverse is held
-// and pushed as a single unit on commit. The FIRST inverse wins - it restores
-// the state at gesture start; keeping a later inverse would only undo the last
-// step (the wrong artifact).
+// Gesture transactions: while one is open, every mutation's inverse is held
+// and folded into a single unit on commit. Undo replays the inverses in
+// reverse order, so one gesture (a group drag, a mixed delete) is one step.
 
 const openTransactions = new Set<string>();
-const pendingUnits: Record<string, UndoUnit> = {};
+const pendingUnits: Record<string, UndoUnit[]> = {};
 
 function record(editorKey: string, unit: UndoUnit): void {
   if (openTransactions.has(editorKey)) {
-    if (!pendingUnits[editorKey]) pendingUnits[editorKey] = unit;
+    (pendingUnits[editorKey] ??= []).push(unit);
     return;
   }
   useHistoryStore.getState().pushUnit(editorKey, unit);
@@ -146,6 +145,52 @@ export const editorHistory = {
     record(editorKey, {
       undo: () => useEditorStore.getState().setEdgeWaypoints(editorKey, edgeKeyStr, previous),
       redo: () => useEditorStore.getState().setEdgeWaypoints(editorKey, edgeKeyStr, waypoints),
+    });
+  },
+
+  // Delete waypoints across one or more edges as one undo unit. The waypoint
+  // lists are captured whole before the edit, so undo restores them exactly -
+  // indices shift on removal, and the captured lists are the only reliable
+  // record of where each waypoint sat.
+  removeEdgeWaypoints(editorKey: string, refs: WaypointRef[]): void {
+    const current = doc(editorKey);
+    if (!current || refs.length === 0) return;
+
+    const edgesById = new Map(current.edges.map((edge) => [edgeKey(edge), edge]));
+    const targets = new Map<string, { edge: GraphEdge; indices: Set<number> }>();
+    for (const ref of refs) {
+      const edge = edgesById.get(ref.edgeId);
+      if (!edge || ref.index < 0 || ref.index >= edge.waypoints.length) continue;
+      const target = targets.get(ref.edgeId) ?? { edge, indices: new Set<number>() };
+      target.indices.add(ref.index);
+      targets.set(ref.edgeId, target);
+    }
+    if (targets.size === 0) return;
+
+    const before = new Map<string, EdgeWaypoint[]>();
+    const after = new Map<string, EdgeWaypoint[]>();
+    for (const [edgeId, { edge, indices }] of targets) {
+      before.set(edgeId, edge.waypoints);
+      after.set(
+        edgeId,
+        edge.waypoints.filter((_, index) => !indices.has(index)),
+      );
+    }
+    for (const [edgeId, waypoints] of after) {
+      useEditorStore.getState().setEdgeWaypoints(editorKey, edgeId, waypoints);
+    }
+
+    record(editorKey, {
+      undo: () => {
+        for (const [edgeId, waypoints] of before) {
+          useEditorStore.getState().setEdgeWaypoints(editorKey, edgeId, waypoints);
+        }
+      },
+      redo: () => {
+        for (const [edgeId, waypoints] of after) {
+          useEditorStore.getState().setEdgeWaypoints(editorKey, edgeId, waypoints);
+        }
+      },
     });
   },
 
@@ -302,9 +347,21 @@ export const editorHistory = {
 
   commitTransaction(editorKey: string): void {
     openTransactions.delete(editorKey);
-    const unit = pendingUnits[editorKey];
+    const units = pendingUnits[editorKey];
     delete pendingUnits[editorKey];
-    if (unit) useHistoryStore.getState().pushUnit(editorKey, unit);
+    if (!units || units.length === 0) return;
+    if (units.length === 1) {
+      useHistoryStore.getState().pushUnit(editorKey, units[0]);
+      return;
+    }
+    useHistoryStore.getState().pushUnit(editorKey, {
+      undo: () => {
+        for (let i = units.length - 1; i >= 0; i -= 1) units[i].undo();
+      },
+      redo: () => {
+        for (const unit of units) unit.redo();
+      },
+    });
   },
 };
 

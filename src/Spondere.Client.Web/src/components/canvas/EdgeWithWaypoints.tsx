@@ -1,4 +1,4 @@
-import { useState, type MouseEvent, type PointerEvent } from "react";
+import { useState, type MouseEvent } from "react";
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -6,7 +6,7 @@ import {
   useReactFlow,
   type EdgeProps,
 } from "@xyflow/react";
-import { buildEdgePath, insertionIndex, routePoints } from "../../lib/edgePath";
+import { buildEdgePath, insertionIndex } from "../../lib/edgePath";
 import type { EdgeWaypoint } from "../../types/graph";
 
 // What an edge carries on the React Flow side: its route, whether the author can
@@ -36,18 +36,17 @@ const HIT_WIDTH = 20;
 // rounded polyline through them, so an edge can be bent around nodes it would
 // cross - the route hugs the points the author placed.
 //
-// Editing: double-clicking the line adds a point where it was clicked, and
-// double-clicking a point removes it. A point is dragged to move it. The gesture
-// lives here because the points are drawn here; the canvas owns the store write,
-// so this component reports the route it wants and never writes the graph.
+// Editing: double-clicking the line adds a point where it was clicked; the
+// point itself is a React Flow node (see WaypointNode) that the marquee can
+// select and RF drags as part of a multi-selection; double-clicking the dot
+// removes it. This component owns the path and the route math; the canvas
+// owns the store write, so this component reports the route it wants and
+// never writes the graph.
 //
 // The hit band is this component's own path rather than BaseEdge's, because
 // BaseEdge draws its band under the line and cannot carry a handler. A click on
 // the band still bubbles to the edge's group, so selecting and deleting an edge
 // work as they did.
-//
-// The points render through EdgeLabelRenderer rather than as SVG, because they are
-// HTML-sized dots that must not scale with the viewport zoom.
 export function EdgeWithWaypoints(props: EdgeProps) {
   const {
     id,
@@ -70,23 +69,16 @@ export function EdgeWithWaypoints(props: EdgeProps) {
   const onOrderChange = edgeData?.onOrderChange ?? null;
 
   const { screenToFlowPosition } = useReactFlow();
-  const [dragging, setDragging] = useState<{ index: number; point: EdgeWaypoint } | null>(null);
   const [editingOrder, setEditingOrder] = useState(false);
   const [orderDraft, setOrderDraft] = useState("");
-
-  // The route as drawn: the dragged point replaces its stored position while the
-  // gesture runs, so the line follows the cursor without a store write per frame.
-  const drawnWaypoints = waypoints.map((waypoint, index) =>
-    dragging?.index === index ? dragging.point : waypoint,
-  );
 
   // An unrouted edge is the curve React Flow draws by default, so a graph with no
   // waypoints looks exactly as it did before routing existed. A routed edge follows
   // the points the author placed, which is the whole reason for placing them.
   const path =
-    drawnWaypoints.length === 0
+    waypoints.length === 0
       ? getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition })[0]
-      : buildEdgePath({ sourceX, sourceY, targetX, targetY, waypoints: drawnWaypoints });
+      : buildEdgePath({ sourceX, sourceY, targetX, targetY, waypoints });
 
   // A double-click on the line adds a point where it landed. The point is spliced
   // into the segment it was clicked on, so a route bent twice keeps its bends in
@@ -100,37 +92,11 @@ export function EdgeWithWaypoints(props: EdgeProps) {
     onRouteChange(id, [...waypoints.slice(0, at), click, ...waypoints.slice(at)]);
   };
 
-  // A double-click on a point removes it.
-  const removePoint = (index: number) => {
-    if (!editable || !onRouteChange) return;
-    onRouteChange(
-      id,
-      waypoints.filter((_, at) => at !== index),
-    );
-  };
-
-  const startDrag = (event: PointerEvent<HTMLDivElement>, index: number) => {
-    if (!editable) return;
-    event.stopPropagation();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setDragging({ index, point: waypoints[index] });
-  };
-
-  const moveDrag = (event: PointerEvent<HTMLDivElement>, index: number) => {
-    if (dragging?.index !== index) return;
-    setDragging({
-      index,
-      point: screenToFlowPosition({ x: event.clientX, y: event.clientY }),
-    });
-  };
-
   // Where the badge sits: halfway between the last route point and the target
   // port, so the badge rides the final approach instead of snapping onto a
   // waypoint. With no waypoints the last route point is the source port.
   const lastRoutePoint =
-    drawnWaypoints.length === 0
-      ? { x: sourceX, y: sourceY }
-      : drawnWaypoints[drawnWaypoints.length - 1];
+    waypoints.length === 0 ? { x: sourceX, y: sourceY } : waypoints[waypoints.length - 1];
   const badgePoint = {
     x: (lastRoutePoint.x + targetX) / 2,
     y: (lastRoutePoint.y + targetY) / 2,
@@ -162,20 +128,6 @@ export function EdgeWithWaypoints(props: EdgeProps) {
     setOrderDraft("");
   };
 
-  // The release is the one write per gesture: the store sees the final position
-  // once, so undo takes back the whole move rather than every frame of it.
-  const endDrag = (event: PointerEvent<HTMLDivElement>, index: number) => {
-    if (dragging?.index !== index) return;
-    event.currentTarget.releasePointerCapture(event.pointerId);
-
-    const point = dragging.point;
-    setDragging(null);
-    onRouteChange?.(
-      id,
-      waypoints.map((waypoint, at) => (at === index ? point : waypoint)),
-    );
-  };
-
   return (
     <>
       <BaseEdge
@@ -202,29 +154,6 @@ export function EdgeWithWaypoints(props: EdgeProps) {
           strokeWidth={HIT_WIDTH}
           onDoubleClick={addPoint}
         />
-      )}
-
-      {editable && (
-        <EdgeLabelRenderer>
-          {routePoints({ sourceX, sourceY, targetX, targetY, waypoints: drawnWaypoints })
-            .slice(1, -1)
-            .map((point, index) => (
-              <div
-                key={index}
-                className="spondere-edge__waypoint nodrag nopan"
-                style={{
-                  transform: `translate(-50%, -50%) translate(${point.x}px, ${point.y}px)`,
-                }}
-                onDoubleClick={(event) => {
-                  event.stopPropagation();
-                  removePoint(index);
-                }}
-                onPointerDown={(event) => startDrag(event, index)}
-                onPointerMove={(event) => moveDrag(event, index)}
-                onPointerUp={(event) => endDrag(event, index)}
-              />
-            ))}
-        </EdgeLabelRenderer>
       )}
 
       {showOrderBadge && (
