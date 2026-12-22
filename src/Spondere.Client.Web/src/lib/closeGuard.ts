@@ -53,7 +53,7 @@ export interface TabSaveActions {
 }
 
 // Resolve a tab to its close target from the tab's component and config. Null
-// for tabs with no unsaved concept (roster, admin, catalog, the stream Chat and
+// for tabs with no unsaved concept (roster, admin, mcp, catalog, the stream Chat and
 // Live Graph panes). Only the outer layout is queried, so a 'viewport' tab is
 // the stream viewport whose stream config pane owns the unsaved state.
 export function resolveTabCloseTarget(model: Model, tabId: string): TabCloseTarget | null {

@@ -26,7 +26,7 @@ function newDraft(): DraftServer {
   };
 }
 
-// The MCP admin surface: every registered server as a card, plus the action
+// The MCP surface: every registered server as a card, plus the action
 // that registers another one.
 export function McpSection() {
   const { data: servers, isLoading, isError } = useMcpServers();

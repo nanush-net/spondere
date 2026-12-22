@@ -46,8 +46,8 @@ export interface PruneSources {
 // action, never by rewriting the tree: FlexLayout removes a tabset emptied by a
 // delete, so the arrangement of the surviving tabs is left alone.
 //
-// A catalog tab, the admin tab, and the roster border tab name no entity, so
-// they are never pruned.
+// A catalog tab, the mcp and admin tabs, and the roster border tab name no
+// entity, so they are never pruned.
 export function pruneOuter(model: Model, sources: PruneSources): void {
   const doomed: string[] = [];
 

@@ -1,4 +1,4 @@
-// Wire types for the MCP admin surface. Mirrors the C# entities the client
+// Wire types for the MCP surface. Mirrors the C# entities the client
 // process sends over the SignalR hub. The transport enum arrives as its name
 // ("Stdio" / "Http"), matching the string-enum converter on the hub.
 

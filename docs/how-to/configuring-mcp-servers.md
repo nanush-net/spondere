@@ -9,8 +9,8 @@ register its tools. It assumes you have Spondere running and an admin account.
 
 ## Where MCP servers live
 
-Open the **Admin** view from the left icon bar. It opens on the **MCP
-Servers** pane. Each server is a card. Use **Add Server** to create one.
+Open the **MCP** view (the Plug icon) from the left icon bar. It opens on the
+**MCP Servers** surface. Each server is a card. Use **Add Server** to create one.
 
 A server card holds everything for one server. How to reach it, how to sign
 in (if it needs it), and the tools it offers.
@@ -31,7 +31,7 @@ HTTP server.
 
 ## Add a Stdio server
 
-1. Open **Admin** → **MCP Servers** → **Add Server**.
+1. Open the **MCP** view from the left icon bar, then select **Add Server**.
 2. Give it a name.
 3. Set **Transport** to **Stdio**.
 4. Paste the startup config into **Startup Config**. It is JSON with three
@@ -55,7 +55,7 @@ HTTP server.
 
 ## Add an HTTP server
 
-1. Open **Admin** → **MCP Servers** → **Add Server**.
+1. Open the **MCP** view from the left icon bar, then select **Add Server**.
 2. Give it a name.
 3. Set **Transport** to **HTTP**.
 4. Paste the server URL into **Server URL**. It must be an `https://` URL.

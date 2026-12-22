@@ -6,6 +6,7 @@ import { ViewportContent } from '../viewport/ViewportContent';
 import { InstanceConfigPage } from '../config/InstanceConfigPage';
 import { ConfigUnsavedDot, ArchetypeUnsavedDot } from '../ui/UnsavedDot';
 import { AdminViewport } from '../admin/AdminViewport';
+import { McpViewport } from '../mcp/McpViewport';
 import { ArchetypesViewport } from '../catalog/ArchetypesViewport';
 import { InstancesViewport } from '../catalog/InstancesViewport';
 import { PoolsViewport } from '../catalog/PoolsViewport';
@@ -100,6 +101,10 @@ export function OuterLayout({ model, closeRequestRef, onModelChange }: OuterLayo
               title={config.title}
             />
           );
+        }
+
+        if (component === TabComponents.mcp) {
+          return <McpViewport />;
         }
 
         if (component === TabComponents.admin) {

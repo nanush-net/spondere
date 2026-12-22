@@ -17,14 +17,15 @@ import type { ITabRenderValues, TabNode } from "flexlayout-react";
 import { TabComponents, type TabComponent } from "../../layout/tabComponents";
 
 // Icon per FlexLayout tab component, keyed by component name. Used by both the
-// outer layout (stream / instance config / admin / catalog entity tabs) and the
-// inner layouts (stream viewport panes, admin panes). A component with no entry
+// outer layout (stream / instance config / admin / mcp / catalog entity tabs) and the
+// inner layouts (stream viewport panes). A component with no entry
 // renders without an icon.
 export const TAB_ICONS: Partial<Record<TabComponent, ComponentType<{ size?: number }>>> = {
   // Outer viewport tabs.
   [TabComponents.viewport]: CassetteTape,
   [TabComponents.config]: SlidersHorizontal,
   [TabComponents.admin]: ShieldUser,
+  [TabComponents.mcp]: Plug,
   [TabComponents.roster]: Users,
   [TabComponents.projects]: Folder,
   [TabComponents.projectDetail]: Folder,
@@ -33,7 +34,6 @@ export const TAB_ICONS: Partial<Record<TabComponent, ComponentType<{ size?: numb
   [TabComponents.catalogInstances]: Layers,
   [TabComponents.catalogPools]: Boxes,
   // Inner pane tabs.
-  [TabComponents.mcp]: Plug,
   [TabComponents.chat]: MessageSquare,
   [TabComponents.events]: ListTree,
   [TabComponents.liveGraph]: LayoutGrid,

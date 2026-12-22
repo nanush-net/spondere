@@ -23,6 +23,7 @@ From top to bottom:
 | ![workflow](/icons/workflow.svg){.icon} | **Archetypes** | The archetype list, where graphs are defined. |
 | ![layers](/icons/layers.svg){.icon} | **Instances** | The instance list, where a graph is given a configuration and run. |
 | ![boxes](/icons/boxes.svg){.icon} | **Pools** | The pools surface, where endpoints and models are described. |
+| ![plug](/icons/plug.svg){.icon} | **MCP** | The MCP Servers surface, where you register external tool servers. |
 | ![shield-user](/icons/shield-user.svg){.icon} | **Admin** | The admin view. |
 
 The roster and the projects panel are two tabs in the same left border. The
@@ -35,9 +36,10 @@ than opening a second copy. Each surface keeps one tab for as long as it is open
 At the bottom of the bar is a circle with initials. It is a placeholder for
 account settings and does not open anything yet.
 
-The admin view holds the **MCP Servers** pane, where you register external
+The **MCP** view holds the **MCP Servers** surface, where you register external
 tool servers. See [Configure MCP servers](/how-to/configuring-mcp-servers).
-Model providers and endpoints live in **Pools**.
+Model providers and endpoints live in **Pools**. The **Admin** view is
+currently empty.
 
 ## The roster panel
 
@@ -98,7 +100,8 @@ The tab titles you will see:
 |---|---|---|
 | ![cassette-tape](/icons/cassette-tape.svg){.icon} | The stream's name | One session of one instance - see [Inside a stream tab](#inside-a-stream-tab-the-viewport) |
 | ![sliders-horizontal](/icons/sliders-horizontal.svg){.icon} | **Config:** and the instance name | That instance's settings |
-| ![shield-user](/icons/shield-user.svg){.icon} | **Admin** | The admin view. MCP servers live here |
+| ![plug](/icons/plug.svg){.icon} | **MCP** | The MCP Servers surface |
+| ![shield-user](/icons/shield-user.svg){.icon} | **Admin** | The admin view |
 | ![workflow](/icons/workflow.svg){.icon} | **Archetypes** | The archetype list |
 | ![layers](/icons/layers.svg){.icon} | **Instances** | The instance list |
 | ![boxes](/icons/boxes.svg){.icon} | **Pools** | The pools surface |

@@ -59,7 +59,7 @@
 @import './components/canvas/node-context-menu.css';
 @import './components/canvas/validation-panel.css';
 @import './components/auth/auth-gate.css';
-@import './components/admin/admin.css';
+@import './components/mcp/mcp.css';
 
 /* -----------------------------------------------------------------------
    Font face declarations

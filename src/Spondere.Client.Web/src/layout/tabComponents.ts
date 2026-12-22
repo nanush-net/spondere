@@ -8,6 +8,7 @@ export const TabComponents = {
   viewport: 'viewport',
   config: 'config',
   admin: 'admin',
+  mcp: 'mcp',
   archetypeEditor: 'archetype-editor',
   // One per project, opened from the projects pane.
   projectDetail: 'project-detail',
@@ -16,7 +17,6 @@ export const TabComponents = {
   catalogInstances: 'catalog-instances',
   catalogPools: 'catalog-pools',
   // Inner pane tabs.
-  mcp: 'mcp',
   chat: 'chat',
   events: 'events',
   liveGraph: 'live-graph',

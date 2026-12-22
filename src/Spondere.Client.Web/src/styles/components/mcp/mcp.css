@@ -1,5 +1,5 @@
-/* Spondere UI - Admin surfaces (MCP servers)
-   The admin viewport's first surface: registered MCP servers, their transport
+/* Spondere UI - MCP surfaces
+   The MCP viewport: registered MCP servers, their transport
    configuration, and the parameter mapping for each discovered tool. */
 
 .mcp-surface {
@@ -110,8 +110,6 @@
   gap: var(--space-s);
   flex-wrap: wrap;
 }
-
-
 
 /* Mono text for raw config and identifiers. */
 .mcp-mono {

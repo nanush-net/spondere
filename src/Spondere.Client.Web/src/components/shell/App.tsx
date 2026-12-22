@@ -40,6 +40,9 @@ function isSidebarTabVisible(model: Model, tabId: string): boolean {
 // Tab id of the admin viewport. One tab, stable id.
 const ADMIN_TAB_ID = 'admin';
 
+// Tab id of the MCP viewport. One tab, stable id.
+const MCP_TAB_ID = 'mcp';
+
 // The selected outer tab's id. Every destination in the icon strip is an outer
 // tab, so one value drives all of their active states - and it follows every
 // path in: icon click, tab click, or a cross-pane jump. Derived from the model,
@@ -252,6 +255,16 @@ function AppShell({ appVersion }: { appVersion: string }) {
     });
   }, [requireModel]);
 
+  // Open the MCP viewport (outer tab). Single tab.
+  const openMcpViewport = useCallback(() => {
+    openTab(requireModel(), {
+      type: 'tab',
+      name: 'MCP',
+      component: TabComponents.mcp,
+      id: MCP_TAB_ID,
+    });
+  }, [requireModel]);
+
   // Open a catalog entity's viewport (outer tab). One tab per entity; the tab
   // id is stable, so a second click selects the open tab rather than adding a
   // duplicate. The catalog itself is not a tab - the entity is the surface.
@@ -357,6 +370,7 @@ function AppShell({ appVersion }: { appVersion: string }) {
                 onToggleProjects={toggleProjects}
                 selectedTabId={selectedTab}
                 onOpenCatalogEntity={openCatalogEntity}
+                onOpenMcp={openMcpViewport}
                 onOpenAdmin={openAdminViewport}
               />
               <div className="app-shell-flexlayout">

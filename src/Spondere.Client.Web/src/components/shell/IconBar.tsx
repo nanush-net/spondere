@@ -1,9 +1,10 @@
-import { Users, ShieldUser, Folder } from 'lucide-react';
+import { Users, ShieldUser, Folder, Plug } from 'lucide-react';
 import { IconButton } from '../ui/IconButton';
 import { CATALOG_ENTITIES, type CatalogEntity } from './catalogEntities';
 
-// Tab id of the admin viewport, matched against the selected tab for the
-// active state. Mirrors the id App opens the admin tab with.
+// Tab ids of the MCP and admin viewports, matched against the selected tab for
+// the active state. Mirrors the ids App opens the tabs with.
+const MCP_TAB_ID = 'mcp';
 const ADMIN_TAB_ID = 'admin';
 
 interface IconBarProps {
@@ -16,11 +17,12 @@ interface IconBarProps {
   // their active states - admin included.
   selectedTabId: string | null;
   onOpenCatalogEntity: (entity: CatalogEntity) => void;
+  onOpenMcp: () => void;
   onOpenAdmin: () => void;
 }
 
 // The left icon bar. Every icon is a destination: roster toggles its border,
-// the catalog entities and admin open their viewport. Active state comes from
+// the catalog entities, mcp, and admin open their viewport. Active state comes from
 // the selected tab, so an icon lights up whether the user got there by icon,
 // tab click, or a cross-pane jump. The catalog is not a destination of its own -
 // it is the entity icons, so picking one is a single step.
@@ -31,6 +33,7 @@ export function IconBar({
   onToggleProjects,
   selectedTabId,
   onOpenCatalogEntity,
+  onOpenMcp,
   onOpenAdmin,
 }: IconBarProps) {
   return (
@@ -68,6 +71,15 @@ export function IconBar({
           />
         ))}
         <div className="icon-bar-separator" />
+        <IconButton
+          icon={Plug}
+          tooltip="MCP"
+          tooltipSide="right"
+          active={selectedTabId === MCP_TAB_ID}
+          size={32}
+          iconSize={16}
+          onClick={onOpenMcp}
+        />
         <IconButton
           icon={ShieldUser}
           tooltip="Admin"
