@@ -443,7 +443,7 @@ internal static class ClientServiceCollectionExtensions
         services.AddSingleton<IInferenceAdapterRegistry>(sp =>
         {
             InferenceAdapterRegistry registry = new();
-            registry.Register("openai", new OpenAIAdapter(sp.GetRequiredService<ILogger<OpenAIAdapter>>()));
+            registry.Register("oai-v1-chat-completions", new OpenAIAdapter(sp.GetRequiredService<ILogger<OpenAIAdapter>>()));
             return registry;
         });
 
@@ -532,6 +532,7 @@ internal static class ClientServiceCollectionExtensions
 
             graphTypeRegistry.Register<ModelRef>();
             graphTypeRegistry.Register<EndpointRef>();
+            graphTypeRegistry.Register<ProviderRef>();
             graphTypeRegistry.Register<SystemPrompt>();
             graphTypeRegistry.Register<UserMessage>();
             graphTypeRegistry.Register<InferenceResult>();
@@ -550,6 +551,7 @@ internal static class ClientServiceCollectionExtensions
 
             graphTypeRegistry.RegisterValidator<ModelRef>(new ModelPoolTypeDefinition());
             graphTypeRegistry.RegisterValidator<EndpointRef>(new EndpointPoolTypeDefinition());
+            graphTypeRegistry.RegisterValidator<ProviderRef>(new ProviderPoolTypeDefinition());
             graphTypeRegistry.RegisterValidator<TriggerRef>(new TriggerRefPoolTypeDefinition());
             graphTypeRegistry.RegisterValidator<StringValue>(new StringValuePoolTypeDefinition());
             graphTypeRegistry.RegisterValidator<SystemPrompt>(new SystemPromptPoolTypeDefinition());

@@ -21,6 +21,7 @@ The three config questions a type answers:
 | --- | --- | --- | --- | --- |
 | `ModelRef` | no | `{"pool_entry_id": "server/<id>"}` | yes | always |
 | `EndpointRef` | no | `{"pool_entry_id": "..."}` | yes | always |
+| `ProviderRef` | no | `{"pool_entry_id": "..."}` | yes | always |
 | `SystemPrompt` | yes | `{"text": "..."}` | yes | author's choice |
 | `StringValue` | yes | `{"text": "..."}` | yes | author's choice |
 | `TriggerRef` | no | `{"pool_entry_id": "..."}` | yes | always |
@@ -36,9 +37,9 @@ The three config questions a type answers:
 | `ActivationSignal` | no | activation only | no | no |
 
 Read the table with the catalog in mind: the pool-only rows (`ModelRef`,
-`EndpointRef`, `TriggerRef`) are always config keys, the author's-choice
-rows appear as keys when the graph author flagged them, and the runtime rows
-never surface at all.
+`EndpointRef`, `ProviderRef`, `TriggerRef`) are always config keys, the
+author's-choice rows appear as keys when the graph author flagged them, and
+the runtime rows never surface at all.
 
 One special case: the profile entry for a pool-typed input that also
 carries an embedded shape (SystemPrompt, StringValue) can pick either

@@ -76,19 +76,19 @@ export function useAdapterKeys() {
   });
 }
 
-// Whether an endpoint entry has a stored credential. The credential value is
+// Whether a provider entry has a stored credential. The credential value is
 // never read here: the host keeps it and only reports presence.
 //
 // The pool id travels with the question because a credential belongs to the host
-// of that pool's scope - a server-scope endpoint's key lives on the server, and
+// of that pool's scope - a server-scope provider's key lives on the server, and
 // asking about it locally would report a credential the dispatcher does not have.
-export function useEndpointSecretPresence(poolId: string, endpointEntryId: string) {
+export function useProviderSecretPresence(poolId: string, providerEntryId: string) {
   const { pool } = useHubs();
 
   return useQuery<boolean>({
-    queryKey: queryKeys.endpointSecret(poolId, endpointEntryId),
-    queryFn: () => pool.invoke<boolean>("HasEndpointSecret", poolId, endpointEntryId),
-    enabled: endpointEntryId.length > 0,
+    queryKey: queryKeys.providerSecret(poolId, providerEntryId),
+    queryFn: () => pool.invoke<boolean>("HasProviderSecret", poolId, providerEntryId),
+    enabled: providerEntryId.length > 0,
   });
 }
 

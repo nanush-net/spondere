@@ -6,7 +6,7 @@ namespace Spondere.Server.Endpoints;
 
 /// <summary>The HTTP endpoints that serve the server-scope credential store.</summary>
 /// <remarks>
-/// A server-scope endpoint dispatches on this server, so its credential belongs to this server. The client writes
+/// A server-scope provider dispatches on this server, so its credential belongs to this server. The client writes
 /// it here rather than to its own directory, which is what keeps the credential on the host that uses it.
 /// <para>
 /// A credential crosses this boundary in a request body and is never returned: the exists route reports presence
@@ -76,7 +76,7 @@ internal static class SecretEndpoints
             return Results.Json(new SecretExistsBody(exists));
         });
 
-        // The move exists because the value never leaves this process. A client renaming an endpoint entry cannot
+        // The move exists because the value never leaves this process. A client renaming a provider entry cannot
         // carry the credential with it, so the server performs the rename on its own copy.
         secrets.MapPost("/{entryId}/move", async (string entryId, SecretMoveBody body, CancellationToken ct) =>
         {

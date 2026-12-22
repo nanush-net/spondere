@@ -89,39 +89,39 @@ export function useRemovePoolEntry() {
   );
 }
 
-// Credential writes for an endpoint entry. A credential is not an entry
+// Credential writes for a provider entry. A credential is not an entry
 // property: it lives outside the pool, keyed by the entry id, and the host never
 // returns its value. So these invalidate the presence query rather than the pool
 // root, and the field renders presence rather than content.
 //
 // The pool id travels with every call: the host writes the credential to the
-// store of that pool's scope, so a server-scope endpoint's key reaches the server
+// store of that pool's scope, so a server-scope provider's key reaches the server
 // that dispatches with it.
-export function useSetEndpointSecret() {
+export function useSetProviderSecret() {
   const { pool } = useHubs();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (params: { poolId: string; endpointEntryId: string; apiKey: string }) =>
-      pool.invoke("SetEndpointSecret", params.poolId, params.endpointEntryId, params.apiKey),
+    mutationFn: (params: { poolId: string; providerEntryId: string; apiKey: string }) =>
+      pool.invoke("SetProviderSecret", params.poolId, params.providerEntryId, params.apiKey),
     onSuccess: (_result, params) => {
       queryClient.invalidateQueries({
-        queryKey: queryKeys.endpointSecret(params.poolId, params.endpointEntryId),
+        queryKey: queryKeys.providerSecret(params.poolId, params.providerEntryId),
       });
     },
   });
 }
 
-export function useClearEndpointSecret() {
+export function useClearProviderSecret() {
   const { pool } = useHubs();
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (params: { poolId: string; endpointEntryId: string }) =>
-      pool.invoke("ClearEndpointSecret", params.poolId, params.endpointEntryId),
+    mutationFn: (params: { poolId: string; providerEntryId: string }) =>
+      pool.invoke("ClearProviderSecret", params.poolId, params.providerEntryId),
     onSuccess: (_result, params) => {
       queryClient.invalidateQueries({
-        queryKey: queryKeys.endpointSecret(params.poolId, params.endpointEntryId),
+        queryKey: queryKeys.providerSecret(params.poolId, params.providerEntryId),
       });
     },
   });

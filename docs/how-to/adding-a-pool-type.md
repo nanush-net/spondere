@@ -12,8 +12,8 @@ the record and its `GraphTypeDefinition` already exist.
 
 - One list, many references. A model is defined once and named by any
   number of instances.
-- A place to keep data that is not the instance author's to write - an
-  endpoint's base URL, a provider's model id.
+- A place to keep data that is not the instance author's to write - a
+  provider's base URL, a model's provider model id.
 - A validation step that runs before a run, so a broken reference fails at
   resolve time with a message naming the fix, not mid-run.
 
@@ -56,7 +56,7 @@ A type that supports both a pool and an embedded value declares both:
 The profile entry's config source picks which path applies.
 
 `ToString()` returning `PoolEntryId` is a convention, not a requirement.
-`ModelRef` and `EndpointRef` do it; `SystemPrompt` does not.
+`ModelRef`, `EndpointRef`, and `ProviderRef` do it; `SystemPrompt` does not.
 
 ## Step 2: the definition class
 
@@ -131,20 +131,20 @@ Never return null.
 ### Cross-type resolution
 
 An entry may name an entry in another pool. `ModelRef` is the case in this
-codebase: a model entry names an endpoint entry, and resolving the model
-means resolving that endpoint too.
+codebase: a model entry names a provider entry, and resolving the model
+means resolving that provider too.
 
 The context carries a lookup for this:
 
 ```csharp
-IReadOnlyList<PoolEntry> endpointEntries = await context.GetEntriesAsync(
-    nameof(EndpointRef), context.Scope, cancellationToken);
+IReadOnlyList<PoolEntry> providerEntries = await context.GetEntriesAsync(
+    nameof(ProviderRef), context.Scope, cancellationToken);
 
-PoolResolutionContext endpointContext = new(
-    nameof(EndpointRef), context.Scope, endpointEntries, context.GetEntriesAsync);
+PoolResolutionContext providerContext = new(
+    nameof(ProviderRef), context.Scope, providerEntries, context.GetEntriesAsync);
 
-PoolValidationResult endpointResult = await new EndpointPoolTypeDefinition()
-    .ValidateAsync(endpointReference, endpointContext, cancellationToken);
+PoolValidationResult providerResult = await new ProviderPoolTypeDefinition()
+    .ValidateAsync(providerReference, providerContext, cancellationToken);
 ```
 
 Note the shape: build a child context for the target type, then run that
@@ -186,7 +186,7 @@ is wrong with it, and what to do.
 The entry editor renders from `PoolEntryFields` and nothing else. It does
 not know your type. A field with `Widget = Widget.PoolEntry` renders a
 picker over another pool type's entries, named by `TargetTypeName` - that
-is how a model entry's endpoint field offers endpoints without any
+is how a model entry's provider field offers providers without any
 per-type UI code. `Widget.AdapterKey` offers the registered adapter keys.
 `Widget.Select` offers the field's `SelectOptions`.
 
@@ -195,8 +195,9 @@ as a token inside a qualified reference; `PoolReferenceId.IsValidEntryId`
 is the rule, and ids are rejected rather than rewritten. Entries are never
 silently renamed, because a profile bound to an id would break silently.
 
-Pool data is not secret storage. The endpoint credential lives outside the
-pool, keyed by entry id, so a pool file can be shared without leaking it.
+Pool data is not secret storage. The provider credential lives outside the
+pool, keyed by the provider entry's id, so a pool file can be shared without
+leaking it.
 Do not put secrets in an entry field.
 
 ## Checklist for a new pool type

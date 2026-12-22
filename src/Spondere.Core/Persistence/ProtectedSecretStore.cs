@@ -38,17 +38,17 @@ public sealed class ProtectedSecretStore : ISecretStore
         _keyProvider = keyProvider;
     }
 
-    /// <summary>Reads an endpoint's credential, decrypting it.</summary>
-    /// <param name="endpointEntryId">The endpoint entry's id, unqualified.</param>
+    /// <summary>Reads a provider's credential, decrypting it.</summary>
+    /// <param name="entryId">The provider entry's id, unqualified.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
-    /// <returns>The credential, or null when the endpoint has none.</returns>
+    /// <returns>The credential, or null when the provider has none.</returns>
     /// <exception cref="InvalidOperationException">No key is available, so the store is locked.</exception>
     /// <exception cref="InvalidDataException">The stored file is not a sealed credential.</exception>
     /// <exception cref="CryptographicException">The file does not decrypt under the current key.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is signalled.</exception>
-    public async Task<string?> GetAsync(string endpointEntryId, CancellationToken cancellationToken)
+    public async Task<string?> GetAsync(string entryId, CancellationToken cancellationToken)
     {
-        string path = _inner.SecretFilePath(endpointEntryId);
+        string path = _inner.SecretFilePath(entryId);
         if (!File.Exists(path))
             return null;
 
@@ -58,34 +58,34 @@ public sealed class ProtectedSecretStore : ISecretStore
         return Decrypt(sealedBytes, key);
     }
 
-    /// <summary>Reports whether an endpoint has a credential, without opening it.</summary>
+    /// <summary>Reports whether a provider has a credential, without opening it.</summary>
     /// <remarks>An id that cannot name a file has no credential, so that answers false rather than throwing.</remarks>
-    /// <param name="endpointEntryId">The endpoint entry's id, unqualified.</param>
+    /// <param name="entryId">The provider entry's id, unqualified.</param>
     /// <param name="cancellationToken">Cancels the check.</param>
-    /// <returns>True when a credential is stored for the endpoint.</returns>
-    public Task<bool> HasAsync(string endpointEntryId, CancellationToken cancellationToken)
+    /// <returns>True when a credential is stored for the provider.</returns>
+    public Task<bool> HasAsync(string entryId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (!PoolReferenceId.IsValidEntryId(endpointEntryId))
+        if (!PoolReferenceId.IsValidEntryId(entryId))
             return Task.FromResult(false);
 
-        return Task.FromResult(File.Exists(_inner.SecretFilePath(endpointEntryId)));
+        return Task.FromResult(File.Exists(_inner.SecretFilePath(entryId)));
     }
 
-    /// <summary>Seals an endpoint's credential and stores it, replacing any existing one.</summary>
-    /// <param name="endpointEntryId">The endpoint entry's id, unqualified.</param>
+    /// <summary>Seals a provider's credential and stores it, replacing any existing one.</summary>
+    /// <param name="entryId">The provider entry's id, unqualified.</param>
     /// <param name="apiKey">The credential. Cannot be null or empty.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <exception cref="ArgumentException"><paramref name="apiKey"/> is null or empty.</exception>
     /// <exception cref="InvalidOperationException">No key is available, so the store is locked.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is signalled.</exception>
-    public async Task SetAsync(string endpointEntryId, string apiKey, CancellationToken cancellationToken)
+    public async Task SetAsync(string entryId, string apiKey, CancellationToken cancellationToken)
     {
         if (string.IsNullOrEmpty(apiKey))
             throw new ArgumentException("A credential cannot be empty.", nameof(apiKey));
 
-        string path = _inner.SecretFilePath(endpointEntryId);
+        string path = _inner.SecretFilePath(entryId);
         byte[] key = RequireKey();
         byte[] sealedBytes = Encrypt(apiKey, key);
 
@@ -94,7 +94,7 @@ public sealed class ProtectedSecretStore : ISecretStore
         await AtomicWrite.WriteAllBytesAsync(path, sealedBytes, cancellationToken);
     }
 
-    /// <summary>Moves an endpoint's credential when its entry id changes.</summary>
+    /// <summary>Moves a provider's credential when its entry id changes.</summary>
     /// <remarks>
     /// A rename, so the value is never decrypted and never rewritten - which also means it works while the store
     /// is locked.
@@ -102,7 +102,7 @@ public sealed class ProtectedSecretStore : ISecretStore
     /// <param name="fromEntryId">The entry id the credential is stored under.</param>
     /// <param name="toEntryId">The entry id to store it under.</param>
     /// <param name="cancellationToken">Cancels the move.</param>
-    /// <returns>True when a credential was moved; false when the source endpoint had none.</returns>
+    /// <returns>True when a credential was moved; false when the source provider had none.</returns>
     public Task<bool> MoveAsync(string fromEntryId, string toEntryId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -119,12 +119,12 @@ public sealed class ProtectedSecretStore : ISecretStore
         return Task.FromResult(true);
     }
 
-    /// <summary>Removes an endpoint's credential.</summary>
-    /// <param name="endpointEntryId">The endpoint entry's id, unqualified.</param>
+    /// <summary>Removes a provider's credential.</summary>
+    /// <param name="entryId">The provider entry's id, unqualified.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
-    /// <returns>True when a credential was removed; false when the endpoint had none.</returns>
-    public Task<bool> DeleteAsync(string endpointEntryId, CancellationToken cancellationToken)
-        => _inner.DeleteAsync(endpointEntryId, cancellationToken);
+    /// <returns>True when a credential was removed; false when the provider had none.</returns>
+    public Task<bool> DeleteAsync(string entryId, CancellationToken cancellationToken)
+        => _inner.DeleteAsync(entryId, cancellationToken);
 
     private byte[] RequireKey()
         => _keyProvider() ?? throw new InvalidOperationException("secret store locked");

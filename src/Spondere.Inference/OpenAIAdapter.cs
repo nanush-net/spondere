@@ -41,7 +41,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
     /// An OpenAI-compatible endpoint takes a bearer token. No credential means no header, which is the normal
     /// case for a local inference server.
     /// </remarks>
-    /// <param name="apiKey">The endpoint's credential, or null when the endpoint has none.</param>
+    /// <param name="apiKey">The provider's credential, or null when the provider has none.</param>
     /// <returns>One authorization header, or an empty list when no credential was supplied. Never null.</returns>
     public IReadOnlyList<KeyValuePair<string, string>> RequestHeaders(string? apiKey)
         => string.IsNullOrEmpty(apiKey)

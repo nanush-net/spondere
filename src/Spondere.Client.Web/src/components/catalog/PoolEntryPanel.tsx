@@ -8,7 +8,7 @@ import { EditableName } from "../ui/EditableName";
 import { IconButton } from "../ui/IconButton";
 import { Tooltip } from "../ui/Tooltip";
 import { PoolEntryPicker } from "../config/PoolEntryPicker";
-import { EndpointSecretField } from "./EndpointSecretField";
+import { ProviderSecretField } from "./ProviderSecretField";
 import { useFolderPicker } from "../projects/useFolderPicker";
 import { FileSystemPickerModal } from "../projects/FileSystemPickerModal";
 import { useAddPoolEntry, useRenamePool, useUpdatePoolEntry } from "../../queries/usePoolMutations";
@@ -17,9 +17,9 @@ import type { PoolEntryDto, PoolEntryFieldDto } from "../../types/pools";
 import type { PoolGroup } from "../../queries/usePools";
 import type { PendingDelete } from "./CatalogPools";
 
-// The type name of the endpoint pool. The C# type is the pool key, so this is
+// The type name of the provider pool. The C# type is the pool key, so this is
 // the identity - not the display label the pane shows.
-const ENDPOINT_TYPE_NAME = "EndpointRef";
+const PROVIDER_TYPE_NAME = "ProviderRef";
 
 interface PoolEntryPanelProps {
   group: PoolGroup;
@@ -179,8 +179,8 @@ function PoolEntryRow({
   onRequestDelete,
 }: PoolEntryRowProps) {
   const updateEntry = useUpdatePoolEntry();
-  // An endpoint entry is the only kind that carries a credential.
-  const isEndpointPool = poolTypeName === ENDPOINT_TYPE_NAME;
+  // A provider entry is the only kind that carries a credential.
+  const isProviderPool = poolTypeName === PROVIDER_TYPE_NAME;
 
   const [id, setId] = useState(entry.id);
   const [values, setValues] = useState<EntryValues>(() => toValues(entry.properties));
@@ -261,8 +261,8 @@ function PoolEntryRow({
           {/* The credential is not a declared field: it lives outside the pool, and
               the host never returns its value. Only a saved entry has an id to
               attach one to. */}
-          {isEndpointPool && entry.id.length > 0 && (
-            <EndpointSecretField poolId={poolId} endpointEntryId={entry.id} />
+          {isProviderPool && entry.id.length > 0 && (
+            <ProviderSecretField poolId={poolId} providerEntryId={entry.id} />
           )}
           <div className="pool-entry-body-actions">
             <Button size="s" variant="solid" tone="primary" onClick={handleSave} disabled={!canSave}>

@@ -9,7 +9,7 @@ using Spondere.Client.Config;
 
 namespace Spondere.Client.Hubs;
 
-/// <summary>The hub the browser holds for pools and the endpoint credentials they carry.</summary>
+/// <summary>The hub the browser holds for pools and the provider credentials they carry.</summary>
 [Authorize]
 public sealed class PoolHub : Hub
 {
@@ -75,27 +75,27 @@ public sealed class PoolHub : Hub
     public Task<IReadOnlyList<string>> GetAdapterKeys()
         => Task.FromResult(_adapterRegistry.Keys);
 
-    /// <summary>Reports whether an endpoint has a stored credential.</summary>
+    /// <summary>Reports whether a provider has a stored credential.</summary>
     /// <remarks>The answer comes from the store belonging to the entry's pool scope.</remarks>
-    public async Task<bool> HasEndpointSecret(string poolId, string endpointEntryId)
+    public async Task<bool> HasProviderSecret(string poolId, string providerEntryId)
     {
         ComponentScope scope = await RequirePoolScopeAsync(poolId);
-        return await _secrets.HasAsync(scope, endpointEntryId, Context.ConnectionAborted);
+        return await _secrets.HasAsync(scope, providerEntryId, Context.ConnectionAborted);
     }
 
-    /// <summary>Stores an endpoint's credential where the endpoint dispatches.</summary>
+    /// <summary>Stores a provider's credential where the provider dispatches.</summary>
     /// <remarks>A server-scope credential leaves this process for the server in the clear.</remarks>
-    public async Task SetEndpointSecret(string poolId, string endpointEntryId, string apiKey)
+    public async Task SetProviderSecret(string poolId, string providerEntryId, string apiKey)
     {
         ComponentScope scope = await RequirePoolScopeAsync(poolId);
-        await _secrets.SetAsync(scope, endpointEntryId, apiKey, Context.ConnectionAborted);
+        await _secrets.SetAsync(scope, providerEntryId, apiKey, Context.ConnectionAborted);
     }
 
-    /// <summary>Removes an endpoint's credential from where the endpoint dispatches.</summary>
-    public async Task<bool> ClearEndpointSecret(string poolId, string endpointEntryId)
+    /// <summary>Removes a provider's credential from where the provider dispatches.</summary>
+    public async Task<bool> ClearProviderSecret(string poolId, string providerEntryId)
     {
         ComponentScope scope = await RequirePoolScopeAsync(poolId);
-        return await _secrets.DeleteAsync(scope, endpointEntryId, Context.ConnectionAborted);
+        return await _secrets.DeleteAsync(scope, providerEntryId, Context.ConnectionAborted);
     }
 
     /// <summary>Reads the scope of a pool.</summary>

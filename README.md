@@ -99,9 +99,9 @@ dotnet run --project src/Spondere.Client
 2. Pair the client & server - copy the code from the server terminal and paste it in the UI
 3. Create the first user - register the first user (this becomes the admin user)
 4. Click the Pool icon in the left side bar
-5. Create a new endpoint pool & model pool
-6. Create a new endpoint & model entries
-7. Select the model in the Instance config
+5. Create a provider pool, an endpoint pool and a model pool
+6. Add a provider entry (base URL), an endpoint entry (adapter) and a model entry (provider model id), and set the API key on the provider entry
+7. Select the model and the endpoint in the Instance config
 8. Open the built-in agent template
 9. Start working
 

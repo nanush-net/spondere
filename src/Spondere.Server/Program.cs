@@ -118,14 +118,14 @@ builder.Services.AddSingleton(sp => new ArchiveService(
     sp.GetRequiredService<EventStreamService>(),
     sp.GetRequiredService<ILogger<ArchiveService>>()));
 
-// Inference dispatch hosting. The endpoint, the adapter, and the credential all
-// come from the request's resolved model reference, looked up in this server's
+// Inference dispatch hosting. The provider, the endpoint, and the credential all
+// come from the request's resolved references, looked up in this server's
 // own pool. Nothing on the wire supplies a URL.
 builder.Services.AddSingleton<ISecretStore>(secretStore);
 builder.Services.AddSingleton<IInferenceAdapterRegistry>(sp =>
 {
     InferenceAdapterRegistry registry = new();
-    registry.Register("openai", new OpenAIAdapter(sp.GetRequiredService<ILogger<OpenAIAdapter>>()));
+    registry.Register("oai-v1-chat-completions", new OpenAIAdapter(sp.GetRequiredService<ILogger<OpenAIAdapter>>()));
     return registry;
 });
 

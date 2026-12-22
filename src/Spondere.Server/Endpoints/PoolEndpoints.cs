@@ -127,7 +127,7 @@ internal static class PoolEndpoints
     {
         try
         {
-            normalized = EndpointPoolTypeDefinition.NormalizeEntry(entry);
+            normalized = ProviderPoolTypeDefinition.NormalizeEntry(entry);
             rejected = null;
             return true;
         }

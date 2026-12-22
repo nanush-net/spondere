@@ -10,7 +10,7 @@ namespace Spondere.Client.Services.Pools;
 /// <remarks>
 /// Merges entries across scopes. Pool lifecycle routes to the store matching the scope. Rename and delete
 /// find the owning store by searching both registries. An internal cache invalidates on any write.
-/// An endpoint entry rename also moves the endpoint's stored credential, so a rename cannot silently orphan it.
+/// A provider entry rename also moves the provider's stored credential, so a rename cannot silently orphan it.
 /// </remarks>
 public sealed class PoolService
 {
@@ -184,12 +184,12 @@ public sealed class PoolService
         EnsureValidEntry(descriptor, entry);
 
         await StoreOf(descriptor.ComponentScope).AddEntryAsync(
-            poolId, EndpointPoolTypeDefinition.NormalizeEntry(entry), cancellationToken);
+            poolId, ProviderPoolTypeDefinition.NormalizeEntry(entry), cancellationToken);
         await InvalidateCacheAsync();
     }
 
     /// <summary>Replaces an entry in a pool, allowing its id to change.</summary>
-    /// <remarks>When the pool holds endpoint entries, the endpoint's stored credential moves with the id.</remarks>
+    /// <remarks>When the pool holds provider entries, the provider's stored credential moves with the id.</remarks>
     /// <param name="poolId">The pool's immutable id.</param>
     /// <param name="originalId">The id of the entry being replaced.</param>
     /// <param name="entry">The entry to store in its place.</param>
@@ -201,10 +201,10 @@ public sealed class PoolService
         EnsureValidEntry(descriptor, entry);
 
         await StoreOf(descriptor.ComponentScope).UpdateEntryAsync(
-            poolId, originalId, EndpointPoolTypeDefinition.NormalizeEntry(entry), cancellationToken);
+            poolId, originalId, ProviderPoolTypeDefinition.NormalizeEntry(entry), cancellationToken);
         await InvalidateCacheAsync();
 
-        if (descriptor.TypeName == nameof(EndpointRef) && entry.Id != originalId)
+        if (descriptor.TypeName == nameof(ProviderRef) && entry.Id != originalId)
             await _secrets.MoveAsync(descriptor.ComponentScope, originalId, entry.Id, cancellationToken);
     }
 
@@ -222,7 +222,7 @@ public sealed class PoolService
         return await StoreOf(descriptor.ComponentScope).GetEntryAsync(poolId, entryId, cancellationToken);
     }
 
-    /// <summary>Removes an entry from a pool and, for an endpoint, its stored credential.</summary>
+    /// <summary>Removes an entry from a pool and, for a provider, its stored credential.</summary>
     /// <remarks>
     /// The credential is keyed by the entry id, so an entry removed without it leaves a key on disk that nothing
     /// references and nothing will overwrite. The order is entry first, credential second: a credential left
@@ -239,7 +239,7 @@ public sealed class PoolService
         await StoreOf(descriptor.ComponentScope).RemoveEntryAsync(poolId, entryId, cancellationToken);
         await InvalidateCacheAsync();
 
-        if (descriptor.TypeName == nameof(EndpointRef))
+        if (descriptor.TypeName == nameof(ProviderRef))
             await _secrets.DeleteAsync(descriptor.ComponentScope, entryId, cancellationToken);
     }
 
@@ -256,7 +256,7 @@ public sealed class PoolService
     /// <summary>Finds a pool in whichever scope holds it.</summary>
     /// <remarks>
     /// A pool id is unique across scopes, so it is the one thing a caller can hold without knowing where the pool
-    /// lives. The hub reads an endpoint entry's scope through this for credential routing.
+    /// lives. The hub reads a provider entry's scope through this for credential routing.
     /// </remarks>
     /// <param name="poolId">The pool's immutable id.</param>
     /// <param name="cancellationToken">Cancels the read.</param>

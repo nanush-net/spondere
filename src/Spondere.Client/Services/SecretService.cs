@@ -35,28 +35,28 @@ public sealed class SecretService
 
     /// <summary>Reads a credential from the store for its scope.</summary>
     /// <param name="scope">The scope the credential belongs to.</param>
-    /// <param name="endpointEntryId">The entry id the credential is stored under, unqualified.</param>
+    /// <param name="entryId">The entry id the credential is stored under, unqualified.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The credential, or null when the entry has none.</returns>
-    public Task<string?> GetAsync(ComponentScope scope, string endpointEntryId, CancellationToken cancellationToken)
-        => StoreOf(scope).GetAsync(endpointEntryId, cancellationToken);
+    public Task<string?> GetAsync(ComponentScope scope, string entryId, CancellationToken cancellationToken)
+        => StoreOf(scope).GetAsync(entryId, cancellationToken);
 
     /// <summary>Reports whether a credential exists in the store for its scope.</summary>
     /// <param name="scope">The scope the credential belongs to.</param>
-    /// <param name="endpointEntryId">The entry id the credential is stored under, unqualified.</param>
+    /// <param name="entryId">The entry id the credential is stored under, unqualified.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>True when the entry has a credential stored.</returns>
-    public Task<bool> HasAsync(ComponentScope scope, string endpointEntryId, CancellationToken cancellationToken)
-        => StoreOf(scope).HasAsync(endpointEntryId, cancellationToken);
+    public Task<bool> HasAsync(ComponentScope scope, string entryId, CancellationToken cancellationToken)
+        => StoreOf(scope).HasAsync(entryId, cancellationToken);
 
     /// <summary>Stores a credential in the store for its scope.</summary>
     /// <param name="scope">The scope the credential belongs to.</param>
-    /// <param name="endpointEntryId">The entry id to store the credential under, unqualified.</param>
+    /// <param name="entryId">The entry id to store the credential under, unqualified.</param>
     /// <param name="apiKey">The credential to store.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <exception cref="ArgumentException"><paramref name="apiKey"/> is null or empty, or the id is unusable.</exception>
-    public Task SetAsync(ComponentScope scope, string endpointEntryId, string apiKey, CancellationToken cancellationToken)
-        => StoreOf(scope).SetAsync(endpointEntryId, apiKey, cancellationToken);
+    public Task SetAsync(ComponentScope scope, string entryId, string apiKey, CancellationToken cancellationToken)
+        => StoreOf(scope).SetAsync(entryId, apiKey, cancellationToken);
 
     /// <summary>Moves a credential when its entry id changes.</summary>
     /// <param name="scope">The scope the credential belongs to.</param>
@@ -69,11 +69,11 @@ public sealed class SecretService
 
     /// <summary>Removes a credential from the store for its scope.</summary>
     /// <param name="scope">The scope the credential belongs to.</param>
-    /// <param name="endpointEntryId">The entry id the credential is stored under, unqualified.</param>
+    /// <param name="entryId">The entry id the credential is stored under, unqualified.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>True when a credential was removed; false when the entry had none.</returns>
-    public Task<bool> DeleteAsync(ComponentScope scope, string endpointEntryId, CancellationToken cancellationToken)
-        => StoreOf(scope).DeleteAsync(endpointEntryId, cancellationToken);
+    public Task<bool> DeleteAsync(ComponentScope scope, string entryId, CancellationToken cancellationToken)
+        => StoreOf(scope).DeleteAsync(entryId, cancellationToken);
 
     private ISecretStore StoreOf(ComponentScope scope) => scope switch
     {

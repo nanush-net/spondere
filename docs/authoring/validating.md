@@ -96,7 +96,8 @@ my instance".
 `resolved_config_values` - present only on a full pass. Each key and the value
 the profile resolves to: an embedded value comes back as written, a pool
 reference comes back resolved to its full entry (a model reference carries
-its provider model id and endpoint). This is the proof the pair works.
+its provider model id and its provider; an endpoint reference carries the
+adapter it names). This is the proof the pair works.
 
 ## The finish line
 

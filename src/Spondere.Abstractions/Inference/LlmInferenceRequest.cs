@@ -15,6 +15,10 @@ public sealed record LlmInferenceRequest : IGraphType
     /// <value>Never null. Carries the model id and the provider binding.</value>
     public required ModelRef Model { get; init; }
 
+    /// <summary>The endpoint the request travels through.</summary>
+    /// <value>Never null. Filled by the request builder from the endpoint input port.</value>
+    public required EndpointRef Endpoint { get; init; }
+
     /// <summary>The system prompt.</summary>
     /// <value>Null when the request carries no system prompt. Inline for alpha; becomes a content reference resolved before the adapter.</value>
     public string? SystemPrompt { get; init; }

@@ -1,7 +1,7 @@
 # Worked example: a chat pair
 
 One complete pair, written by hand, validated, annotated. The archetype is a
-four-node chat graph; the instance selects the model, prompt, and
+four-node chat graph; the instance selects the model, the adapter endpoint, the prompt, and the
 parameters. This is the exact pair used to exercise the [validation
 API](../validating) end to end.
 
@@ -107,10 +107,12 @@ What each choice does:
   reads the conversation from the stream and hands the context window
   forward by edge.
 - **`RequestBuilderNode` with `surfaced_inputs: ["parameters"]`.**
-  `context` arrives by edge, so it does not surface. `model` and
-  `system_prompt` are pool-typed types, which surface on their own without
-  a flag. `parameters` is an author-surfaced type, so listing it is what
-  creates the key instances may write.
+  `context` arrives by edge, so it does not surface. `model` and `endpoint`
+  are pool-only types, which surface on their own without a flag - the model
+  names the provider to dispatch to, the endpoint names the adapter that
+  serializes the request. `system_prompt` is pool-typed, which surfaces on
+  its own as well. `parameters` is an author-surfaced type, so listing it is
+  what creates the key instances may write.
 - **`LlmNode` takes the composed request.** It carries no config inputs.
 - **`projections: ["chat", "events"]`** declares the chat view and the raw
   event tape. Declaring `chat` is what makes the `message-input` binding
@@ -130,6 +132,10 @@ What each choice does:
       "1b5c3f96-7d40-4e9b-a13f-4d5e6f708b93.model": {
         "source": "Pool",
         "value": { "pool_entry_id": "server/ds410" }
+      },
+      "1b5c3f96-7d40-4e9b-a13f-4d5e6f708b93.endpoint": {
+        "source": "Pool",
+        "value": { "pool_entry_id": "server/oai" }
       },
       "1b5c3f96-7d40-4e9b-a13f-4d5e6f708b93.system_prompt": {
         "source": "Embedded",
@@ -153,22 +159,26 @@ What each choice does:
 - **`archetype_ref`** names the archetype above. In the bare-instance
   validation form this must be an *imported* archetype; for a hand-written
   pair, validate in the bundle form instead.
-- **Three profile keys, one per surfaced input**, keyed by the request
+- **Four profile keys, one per surfaced input**, keyed by the request
   builder's node id. This is the whole key-format rule:
   `<node-id>.<input-name>`.
 - **The model as a `Pool` source.** `server/ds410` names an entry in the
   server models pool; the pool reference is validated against real entries,
-  and a stale id is the classic failure here. Use an id your machine
-  actually holds.
+  and a stale id is the classic failure here. The model entry names the
+  provider it dispatches through. Use an id your machine actually holds.
+- **The endpoint as a `Pool` source.** `server/oai` names an entry in the
+  server endpoints pool; the entry names the adapter that serializes the
+  request. The endpoint is bound per graph, not by the model - the same
+  model can be served through different adapters.
 - **The prompt and parameters as `Embedded` sources** - written directly,
   shapes from the [type catalog](../types): `{"text": ...}` and
   `{"temperature": ..., "max_tokens": ...}`.
 
 ## What validation said
 
-The archetype passed with zero issues and a surface carrying four inputs:
+The archetype passed with zero issues and a surface carrying five inputs:
 the trigger's `binding` (carrying the control claim), and the request
-builder's `model`, `system_prompt`, `parameters`.
+builder's `model`, `endpoint`, `system_prompt`, `parameters`.
 
 The bundle passed and returned resolved config:
 
@@ -177,18 +187,25 @@ The bundle passed and returned resolved config:
   "1b5c3f96-7d40-4e9b-a13f-4d5e6f708b93.model": {
     "pool_entry_id": "server/ds410",
     "provider_model_id": "deepseek-v4.1-flash:1017-cloud",
-    "endpoint": {
-      "pool_entry_id": "server/server",
+    "provider": {
+      "pool_entry_id": "server/ollama",
       "base_url": "http://localhost:11434",
-      "adapter_key": "openai",
       "scope": "Server"
     }
+  },
+  "1b5c3f96-7d40-4e9b-a13f-4d5e6f708b93.endpoint": {
+    "pool_entry_id": "server/oai",
+    "adapter_key": "oai-v1-chat-completions",
+    "scope": "Server"
   }
 }
 ```
 
-The model reference came back resolved to its full dispatch target - the
-proof the pool reference named a real entry and the pair runs.
+The model reference came back resolved with its provider attached, and the
+endpoint with the adapter it names - the dispatch takes the adapter from the
+endpoint, the base URL from the provider, and the credential from the
+secret store under the provider entry's id. That is the proof the pool
+references named real entries and the pair runs.
 
 One deliberate mistake, to see the failure shape: pointing the model at
 `server/ds41` when the pool holds `ds410` reports

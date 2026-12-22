@@ -8,13 +8,13 @@ using Spondere.Inference;
 
 namespace Spondere.Server.Inference;
 
-/// <summary>Replaces a request's endpoint with the one this server's own pool holds.</summary>
+/// <summary>Replaces a request's endpoint and provider with the ones this server's own pool holds.</summary>
 /// <remarks>
 /// A reference crosses the component boundary; a URL and a credential never do. The request arrives carrying
-/// the reference the client resolved, and this replaces that endpoint with the server's own entry for the same
-/// id - so a client cannot point the server's outbound HTTP at an address of its choosing.
-/// The check is a membership check and a scope check, not a validation pipeline: the entry must exist in the
-/// server pool and the reference must name the server scope.
+/// the references the client resolved, and this replaces them with the server's own entries for the same
+/// ids - so a client cannot point the server's outbound HTTP at an address of its choosing.
+/// The check is a membership check and a scope check, not a validation pipeline: the entries must exist in the
+/// server pool and the references must name the server scope.
 /// </remarks>
 internal sealed class ServerEndpointResolver
 {
@@ -25,63 +25,87 @@ internal sealed class ServerEndpointResolver
         _poolStore = poolStore;
     }
 
-    /// <summary>Rewrites a request's endpoint from this server's pool.</summary>
+    /// <summary>Rewrites a request's endpoint and provider from this server's pool.</summary>
     /// <param name="request">The request as it arrived.</param>
     /// <param name="cancellationToken">Cancels the pool reads.</param>
-    /// <returns>The request carrying this server's resolved endpoint.</returns>
-    /// <exception cref="InvalidOperationException">The request carries no endpoint, the reference is unqualified or names the local scope, or the server pool holds no such entry.</exception>
+    /// <returns>The request carrying this server's resolved endpoint and provider.</returns>
+    /// <exception cref="InvalidOperationException">The request carries no endpoint or provider, a reference is unqualified or names the local scope, or the server pool holds no such entry.</exception>
     internal async Task<LlmInferenceRequest> ResolveAsync(
         LlmInferenceRequest request,
         CancellationToken cancellationToken)
     {
-        EndpointRef incoming = request.Model.Endpoint
+        cancellationToken.ThrowIfCancellationRequested();
+
+        EndpointRef incomingEndpoint = request.Endpoint;
+        ValidateServerScope(incomingEndpoint.PoolEntryId, nameof(EndpointRef));
+
+        ProviderRef incomingProvider = request.Model.Provider
             ?? throw new InvalidOperationException(
-                $"Model '{request.Model}' carries no endpoint. A server-scope request must name one.");
+                $"Model '{request.Model}' carries no provider. A server-scope request must name one.");
+        ValidateServerScope(incomingProvider.PoolEntryId, nameof(ProviderRef));
 
-        if (!PoolReferenceId.TrySplit(incoming.PoolEntryId, out ComponentScope scope, out string entryId))
-            throw new InvalidOperationException(
-                $"Endpoint reference '{incoming.PoolEntryId}' is not qualified. Expected 'server/<entry-id>'.");
+        IReadOnlyList<PoolEntry> endpointEntries = await ReadEntriesAsync(
+            nameof(EndpointRef), ComponentScope.Server, cancellationToken);
 
-        if (scope != ComponentScope.Server)
-            throw new InvalidOperationException(
-                $"Endpoint reference '{incoming.PoolEntryId}' names the {PoolReferenceId.ScopeToken(scope)} scope. The server dispatches server-scope endpoints only.");
-
-        IReadOnlyList<PoolDescriptor> pools = await _poolStore.ListPoolsAsync(
-            nameof(EndpointRef), cancellationToken);
-
-        List<PoolEntry> entries = [];
-        foreach (PoolDescriptor pool in pools)
-            entries.AddRange(await _poolStore.GetEntriesAsync(pool.Id, cancellationToken));
-
-        PoolResolutionContext context = new(
+        PoolResolutionContext endpointContext = new(
             nameof(EndpointRef),
             ComponentScope.Server,
-            entries,
+            endpointEntries,
             ReadEntriesAsync);
 
-        EndpointPoolTypeDefinition definition = new();
-        EndpointRef reference = new() { PoolEntryId = incoming.PoolEntryId };
+        PoolValidationResult endpointResult = await new EndpointPoolTypeDefinition().ValidateAsync(
+            new EndpointRef { PoolEntryId = incomingEndpoint.PoolEntryId }, endpointContext, cancellationToken);
 
-        PoolValidationResult result = await definition.ValidateAsync(
-            reference, context, cancellationToken);
-
-        if (!result.IsValid)
+        if (!endpointResult.IsValid)
             throw new InvalidOperationException(
-                $"The server cannot dispatch endpoint '{incoming.PoolEntryId}': {result.Error}");
+                $"The server cannot dispatch endpoint '{incomingEndpoint.PoolEntryId}': {endpointResult.Error}");
+
+        IReadOnlyList<PoolEntry> providerEntries = await ReadEntriesAsync(
+            nameof(ProviderRef), ComponentScope.Server, cancellationToken);
+
+        PoolResolutionContext providerContext = new(
+            nameof(ProviderRef),
+            ComponentScope.Server,
+            providerEntries,
+            ReadEntriesAsync);
+
+        PoolValidationResult providerResult = await new ProviderPoolTypeDefinition().ValidateAsync(
+            new ProviderRef { PoolEntryId = incomingProvider.PoolEntryId }, providerContext, cancellationToken);
+
+        if (!providerResult.IsValid)
+            throw new InvalidOperationException(
+                $"The server cannot dispatch provider '{incomingProvider.PoolEntryId}': {providerResult.Error}");
 
         return request with
         {
-            Model = request.Model with { Endpoint = (EndpointRef)result.ResolvedValue! }
+            Endpoint = (EndpointRef)endpointResult.ResolvedValue!,
+            Model = request.Model with { Provider = (ProviderRef)providerResult.ResolvedValue! }
         };
+    }
+
+    /// <summary>Checks a reference names the server scope and is qualified.</summary>
+    /// <param name="poolEntryId">The qualified pool entry id to check.</param>
+    /// <param name="typeName">The reference's type name, for the error message.</param>
+    /// <exception cref="InvalidOperationException">The id is unqualified, or names a scope other than the server's.</exception>
+    private static void ValidateServerScope(string poolEntryId, string typeName)
+    {
+        if (!PoolReferenceId.TrySplit(poolEntryId, out ComponentScope scope, out _))
+            throw new InvalidOperationException(
+                $"{typeName} reference '{poolEntryId}' is not qualified. Expected 'server/<entry-id>'.");
+
+        if (scope != ComponentScope.Server)
+            throw new InvalidOperationException(
+                $"{typeName} reference '{poolEntryId}' names the {PoolReferenceId.ScopeToken(scope)} scope. The server dispatches server-scope references only.");
     }
 
     /// <summary>Reads another type's entries from this server's pool.</summary>
     /// <remarks>
-    /// The server pool holds endpoint entries only, so a cross-type lookup during endpoint resolution has
-    /// nothing to read. The delegate exists because the resolution context requires one.
+    /// The server pool holds both endpoint and provider entries, so one reader serves both resolutions and
+    /// backs the cross-type lookup every resolution context carries. A scope is applied when given, so a
+    /// non-server pool is never read.
     /// </remarks>
     /// <param name="typeName">The type name to read.</param>
-    /// <param name="scope">The scope to read, or null for both.</param>
+    /// <param name="scope">The scope to read, or null for every pool of the type.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The entries. Never null.</returns>
     private async Task<IReadOnlyList<PoolEntry>> ReadEntriesAsync(
@@ -93,7 +117,12 @@ internal sealed class ServerEndpointResolver
 
         List<PoolEntry> entries = [];
         foreach (PoolDescriptor pool in pools)
+        {
+            if (scope is { } wanted && pool.ComponentScope != wanted)
+                continue;
+
             entries.AddRange(await _poolStore.GetEntriesAsync(pool.Id, cancellationToken));
+        }
 
         return entries;
     }

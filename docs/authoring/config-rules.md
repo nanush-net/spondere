@@ -29,7 +29,7 @@ resolved config maps each key to the value the profile resolves to.
 An input appears in the config surface - and gets a key an instance may
 write - under these rules:
 
-- A **pool-only** input (`ModelRef`, `EndpointRef`, `TriggerRef`) always
+- A **pool-only** input (`ModelRef`, `EndpointRef`, `ProviderRef`, `TriggerRef`) always
   surfaces when unconnected. A pool-only input is always configurable;
   surfacing is not optional.
 - An **author-surfaced** input - any type carrying an embedded value that
@@ -78,7 +78,8 @@ The value kinds themselves are checked at the graph level: see
 When config validation passes, resolution runs the same chain to the end
 and reports **resolved config**: each key and the value the profile
 actually resolves to. A pool reference resolves to its full pool entry - a
-model reference carries the provider model id and the endpoint it dispatches
-to. That resolved config is the proof the pair works; a passing validation
+model reference carries the provider model id and the provider it dispatches
+through, and an endpoint reference carries the adapter it names. That
+resolved config is the proof the pair works; a passing validation
 with resolved config in its response is the finish line of any authoring
 session. See [Validating](validating).

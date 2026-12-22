@@ -43,4 +43,4 @@ composition root.
 If you only need an embedded value in a profile - an integer, a flag, a
 string - stop after [Adding a graph type](adding-a-graph-type). If the
 value must be picked from a shared list maintained by the user - models,
-endpoints, prompts, triggers - continue to [Adding a pool type](adding-a-pool-type).
+providers, endpoints, prompts, triggers - continue to [Adding a pool type](adding-a-pool-type).

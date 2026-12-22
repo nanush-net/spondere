@@ -10,8 +10,8 @@ namespace Spondere.Nodes.Inference;
 
 /// <summary>Combines the context window with the inference inputs into a request.</summary>
 /// <remarks>
-/// Takes the context window and the config-surfaced inputs for model, system prompt, parameters, and
-/// tool choice, and produces the request the inference node dispatches.
+/// Takes the context window and the config-surfaced inputs for model, endpoint, system prompt, parameters,
+/// and tool choice, and produces the request the inference node dispatches.
 /// A processing node: it transforms content that already exists, so it writes no content to the Event
 /// Stream and emits no event.
 /// </remarks>
@@ -24,6 +24,10 @@ public sealed class RequestBuilderNode : INode
     /// <summary>The input port carrying the model to invoke.</summary>
     public static readonly InputPort<ModelRef> Model = new("model",
         tooltip: "The model the request is dispatched to, resolved from the model pool");
+
+    /// <summary>The input port carrying the endpoint the request travels through.</summary>
+    public static readonly InputPort<EndpointRef> Endpoint = new("endpoint",
+        tooltip: "The endpoint the request is dispatched through, resolved from the endpoint pool");
 
     /// <summary>The input port carrying the system prompt.</summary>
     public static readonly InputPort<SystemPrompt> SystemPrompt = new("system_prompt",
@@ -47,12 +51,12 @@ public sealed class RequestBuilderNode : INode
     public NodeDefaults? Defaults => null;
 
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares five input ports, one output port, and the tool list provider capability. Never null.</value>
+    /// <value>Declares six input ports, one output port, and the tool list provider capability. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Inference",
-        Description: "Combines the LlmContext with model, system prompt, parameters and tool choice into an LlmInferenceRequest.",
-        InputPorts: [Context.ToDescriptor(), Model.ToDescriptor(), SystemPrompt.ToDescriptor(), Parameters.ToDescriptor(), ToolChoice.ToDescriptor()],
+        Description: "Combines the LlmContext with model, endpoint, system prompt, parameters and tool choice into an LlmInferenceRequest.",
+        InputPorts: [Context.ToDescriptor(), Model.ToDescriptor(), Endpoint.ToDescriptor(), SystemPrompt.ToDescriptor(), Parameters.ToDescriptor(), ToolChoice.ToDescriptor()],
         OutputPorts: [Request.ToDescriptor()],
         Capabilities: Capability.Use<IToolListProvider>());
 
@@ -70,6 +74,7 @@ public sealed class RequestBuilderNode : INode
         InputReader inputReader = this.ReadInputs(context)
             .GetFirst(Context, out LlmContext llmContext)
             .GetFirst(Model, out ModelRef model)
+            .GetFirst(Endpoint, out EndpointRef endpoint)
             .GetFirst(SystemPrompt, out SystemPrompt systemPrompt)
             .GetFirst(Parameters, out InferenceParameters parameters)
             .GetFirst(ToolChoice, out ToolChoice? toolChoice);
@@ -84,6 +89,7 @@ public sealed class RequestBuilderNode : INode
         LlmInferenceRequest request = new()
         {
             Model = model,
+            Endpoint = endpoint,
             SystemPrompt = systemPrompt.Text,
             Parameters = parameters,
             LlmContext = llmContext,
