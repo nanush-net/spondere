@@ -1,0 +1,7 @@
+{
+  "id": "ollama-local",
+  "properties": {
+    "display_name": "Ollama Local",
+    "base_url": "http://localhost:11434"
+  }
+}

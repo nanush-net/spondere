@@ -1,0 +1,7 @@
+{
+  "id": "oai-v1-chat-completions",
+  "properties": {
+    "display_name": "chat completions",
+    "adapter_key": "oai-v1-chat-completions"
+  }
+}

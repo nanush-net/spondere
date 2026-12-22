@@ -1,0 +1,7 @@
+{
+  "id": "ollama-cloud",
+  "properties": {
+    "display_name": "Ollama Cloud",
+    "base_url": "https://ollama.com"
+  }
+}

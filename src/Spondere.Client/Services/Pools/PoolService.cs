@@ -137,6 +137,14 @@ public sealed class PoolService
     public async Task<IReadOnlyList<PoolDescriptor>> ListPoolsAsync<T>(CancellationToken cancellationToken) where T : IGraphType
         => await ListPoolsAsync(typeof(T).Name, null, cancellationToken);
 
+    /// <summary>Lists every pool in one scope, of every type.</summary>
+    /// <remarks>Reads through to the store. The type-filtered cache is not used.</remarks>
+    /// <param name="scope">The scope to read.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The pools. Empty when none exist. Never null.</returns>
+    public async Task<IReadOnlyList<PoolDescriptor>> ListAllPoolsAsync(ComponentScope scope, CancellationToken cancellationToken)
+        => await StoreOf(scope).ListAllPoolsAsync(cancellationToken);
+
     /// <summary>Creates a pool in the store matching the scope.</summary>
     /// <param name="typeName">The type name the pool holds entries for.</param>
     /// <param name="scope">The pool's scope.</param>

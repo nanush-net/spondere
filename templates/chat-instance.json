@@ -26,6 +26,12 @@
         "source": "Embedded",
         "value": { "value": 500 }
       },
+      "aadf4e5c-bc6b-4629-a4c1-b292c8a5210c.endpoint": {
+        "source": "Pool",
+        "value": {
+          "pool_entry_id": "server/oai-v1-chat-completions"
+        }
+      },
       "aadf4e5c-bc6b-4629-a4c1-b292c8a5210c.parameters": {
         "source": "Embedded",
         "value": {

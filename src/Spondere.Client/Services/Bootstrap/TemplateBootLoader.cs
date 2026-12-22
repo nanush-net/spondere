@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Spondere.Abstractions.Infrastructure;
+using Spondere.Abstractions.Types;
 using Spondere.Client.Services.Entities;
+using Spondere.Client.Services.Pools;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
@@ -10,23 +12,123 @@ namespace Spondere.Client.Services.Bootstrap;
 
 /// <summary>Creates what a new user starts with on a first run.</summary>
 /// <remarks>
-/// Two content-idempotent steps: the default project, then the shipped templates. The project is created through
-/// the same path a user action takes, and a template is no different.
-/// <para>
-/// Creates the template entities through the same create paths the UI uses: save the archetype, save its
-/// instance, then promote the instance. Nothing is bypassed; a template file drives the pipeline instead of a
-/// user action.
-/// A template is an archetype file and an instance file in the entity wire format. The archetype carries no
-/// graph hash: the client mints the id and stores an empty validation hash, so a template cannot ship a stale
-/// hash and every runtime build validates the graph in full.
-/// The graph and the profile save unvalidated by design: validation happens where the runtime already does it,
-/// and a template's profile deliberately omits the model, so a missing model fails at stream start rather than
-/// here.
+/// Creates the default project, the shipped pools, then the shipped templates. Each step is content-idempotent.
+/// The project and the templates are per user; the pools are server-wide.
+/// Steps run through the same paths a user action takes.
+/// A template archetype carries no graph hash; the client stores an empty validation hash and the runtime build validates the graph in full.
+/// A template profile saves unvalidated; a missing model fails at stream start.
 /// </remarks>
 internal static class TemplateBootLoader
 {
     private const int MaxServerAttempts = 20;
     private static readonly TimeSpan ServerRetryDelay = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>Creates the shipped pools when the server holds none.</summary>
+    /// <remarks>
+    /// All-or-nothing: when any server pool exists, no pool is created.
+    /// The server mints the pool ids. Entry ids are kept as shipped.
+    /// A pool without a directory ships empty.
+    /// An entry file that does not parse is logged and skipped; the remaining pools are still created.
+    /// </remarks>
+    /// <param name="poolService">The facade that creates pools and entries.</param>
+    /// <param name="templatesRoot">Directory the template files live under.</param>
+    /// <param name="logger">Logger for the bootstrap outcome.</param>
+    /// <param name="cancellationToken">Cancels the bootstrap.</param>
+    /// <exception cref="HttpRequestException">The server is unreachable mid-creation. The next sign-in retries.</exception>
+    /// <exception cref="InvalidOperationException">The pool facade rejects a pool name or an entry.</exception>
+    internal static async Task EnsurePoolsAsync(
+        PoolService poolService,
+        string templatesRoot,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        string poolsRoot = Path.Combine(templatesRoot, "pools");
+        string registryPath = Path.Combine(poolsRoot, "pools.json");
+
+        if (!File.Exists(registryPath))
+        {
+            logger.LogWarning("Pool templates not found: {RegistryPath}", registryPath);
+            return;
+        }
+
+        bool? anyPools = await TryServerQueryAsync(
+            async ct => (await poolService.ListAllPoolsAsync(ComponentScope.Server, ct)).Count > 0,
+            logger,
+            cancellationToken);
+
+        if (anyPools is null)
+        {
+            logger.LogError("Spondere server unreachable; skipping pool bootstrap");
+            return;
+        }
+
+        if (anyPools.Value)
+        {
+            logger.LogDebug("Server pools already exist; skipping pool bootstrap");
+            return;
+        }
+
+        List<TemplatePool>? templates;
+        try
+        {
+            templates = JsonSerializer.Deserialize<List<TemplatePool>>(
+                await File.ReadAllTextAsync(registryPath, cancellationToken), SpondereJson.Options);
+        }
+        catch (JsonException ex)
+        {
+            logger.LogError(ex, "Pool templates at {RegistryPath} did not parse; skipping pool bootstrap", registryPath);
+            return;
+        }
+
+        if (templates is null)
+        {
+            logger.LogError("Pool templates at {RegistryPath} did not parse; skipping pool bootstrap", registryPath);
+            return;
+        }
+
+        foreach (TemplatePool template in templates)
+        {
+            PoolDescriptor created = await poolService.CreatePoolAsync(
+                template.TypeName, template.ComponentScope, template.Name, cancellationToken);
+
+            int entryCount = 0;
+            if (template.Directory is not null)
+            {
+                string entriesRoot = Path.Combine(poolsRoot, template.Directory);
+                if (Directory.Exists(entriesRoot))
+                {
+                    foreach (string entryPath in Directory.EnumerateFiles(entriesRoot, "*.json")
+                                 .OrderBy(p => p, StringComparer.Ordinal))
+                    {
+                        PoolEntry? entry;
+                        try
+                        {
+                            entry = JsonSerializer.Deserialize<PoolEntry>(
+                                await File.ReadAllTextAsync(entryPath, cancellationToken), SpondereJson.Options);
+                        }
+                        catch (JsonException ex)
+                        {
+                            logger.LogError(ex, "Pool entry file {EntryPath} did not parse; skipping it", entryPath);
+                            continue;
+                        }
+
+                        if (entry is null)
+                        {
+                            logger.LogError("Pool entry file {EntryPath} did not parse; skipping it", entryPath);
+                            continue;
+                        }
+
+                        await poolService.AddEntryAsync(created.Id, entry, cancellationToken);
+                        entryCount++;
+                    }
+                }
+            }
+
+            logger.LogInformation(
+                "Bootstrapped pool {PoolName} ({PoolId}) with {EntryCount} entries",
+                created.Name, created.Id, entryCount);
+        }
+    }
 
     /// <summary>Loads the templates when none are loaded yet.</summary>
     /// <remarks>
@@ -214,6 +316,13 @@ internal static class TemplateBootLoader
             "Bootstrapped template {BaseName}: archetype {ArchetypeId}, instance {InstanceId}",
             baseName, archetype.Id, instance.Id);
     }
+
+    /// <summary>A pool template's registry entry.</summary>
+    /// <param name="Name">The pool's display name.</param>
+    /// <param name="TypeName">The type name the pool holds entries for.</param>
+    /// <param name="ComponentScope">The scope the pool is created in.</param>
+    /// <param name="Directory">Entry file directory, relative to the pools template root. Null ships an empty pool.</param>
+    private sealed record TemplatePool(string Name, string TypeName, ComponentScope ComponentScope, string? Directory = null);
 
     /// <summary>A template's archetype file, in the entity wire format.</summary>
     /// <remarks>The file carries no id and no graph hash: the client mints the id and stores an empty validation

@@ -1,0 +1,25 @@
+[
+  {
+    "name": "Shared Providers",
+    "type_name": "ProviderRef",
+    "component_scope": "Server",
+    "directory": "shared-providers"
+  },
+  {
+    "name": "Shared Endpoints",
+    "type_name": "EndpointRef",
+    "component_scope": "Server",
+    "directory": "shared-endpoints"
+  },
+  {
+    "name": "Shared Models",
+    "type_name": "ModelRef",
+    "component_scope": "Server"
+  },
+  {
+    "name": "Compaction",
+    "type_name": "StringValue",
+    "component_scope": "Server",
+    "directory": "compaction"
+  }
+]
