@@ -2,22 +2,22 @@ using Spondere.Abstractions.Nodes;
 using Spondere.Abstractions.Ports;
 using Spondere.Abstractions.Types.Resources;
 
-namespace Spondere.Nodes.Inference;
+namespace Spondere.Nodes.Operations;
 
-/// <summary>Composes text parts into a system prompt.</summary>
+/// <summary>Composes text parts into a single string.</summary>
 /// <remarks>
 /// The parts arrive on one input port under And convergence, so the node starts once every connected source
 /// has delivered. Parts concatenate in edge order, separated by a newline. The node holds no per-run state.
 /// </remarks>
-public sealed class SystemPromptComposer : INode
+public sealed class StringComposer : INode
 {
     /// <summary>The input port carrying the text parts to compose.</summary>
     public static readonly InputPort<StringValue> TextParts = new("text_parts",
-        tooltip: "Text parts to compose into a system prompt, ordered by edge order", convergence: ConvergenceSemantics.And);
+        tooltip: "Text parts to compose into a single string, ordered by edge order", convergence: ConvergenceSemantics.And);
 
-    /// <summary>The output port carrying the composed prompt.</summary>
-    public static readonly OutputPort<SystemPrompt> SystemPromptOut = new("system_prompt",
-        tooltip: "The composed system prompt");
+    /// <summary>The output port carrying the composed string.</summary>
+    public static readonly OutputPort<StringValue> StringOut = new("string",
+        tooltip: "The composed string");
 
     /// <summary>The node author's default values for free-form inputs.</summary>
     /// <value>Always null. The node takes no free-form inputs.</value>
@@ -27,16 +27,16 @@ public sealed class SystemPromptComposer : INode
     /// <value>Declares one input port and one output port. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
-        Category: "Inference",
-        Description: "Composes text parts into a system prompt.",
+        Category: "Operations",
+        Description: "Composes text parts into a single string.",
         InputPorts: [TextParts.ToDescriptor()],
-        OutputPorts: [SystemPromptOut.ToDescriptor()]);
+        OutputPorts: [StringOut.ToDescriptor()]);
 
-    /// <summary>Composes the delivered parts into a system prompt.</summary>
+    /// <summary>Composes the delivered parts into a single string.</summary>
     /// <remarks>The parts concatenate in delivery order, separated by a newline.</remarks>
     /// <param name="context">The node's execution context. Carries the delivered text parts.</param>
     /// <param name="cancellationToken">Cancels the run. Signalled when the run is stopped.</param>
-    /// <returns>A completed result carrying the composed prompt on <see cref="SystemPromptOut"/>, or a failed result when a required input is missing.</returns>
+    /// <returns>A completed result carrying the composed string on <see cref="StringOut"/>, or a failed result when a required input is missing.</returns>
     /// <exception cref="OperationCanceledException">The run is cancelled before the node emits.</exception>
     public Task<NodeResult> ExecuteAsync(INodeContext context, CancellationToken cancellationToken)
     {
@@ -49,6 +49,6 @@ public sealed class SystemPromptComposer : INode
             return Task.FromResult(fail);
 
         string composed = string.Join('\n', parts.Select(part => part.Text));
-        return Task.FromResult(NodeResult.SetOutputPort(SystemPromptOut, new SystemPrompt { Text = composed }).Complete());
+        return Task.FromResult(NodeResult.SetOutputPort(StringOut, new StringValue { Text = composed }).Complete());
     }
 }

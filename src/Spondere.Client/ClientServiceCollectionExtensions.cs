@@ -48,6 +48,7 @@ using Spondere.Nodes.ContextWindow;
 using Spondere.Nodes.Inference;
 using Spondere.Nodes.Logic;
 using Spondere.Nodes.Loops;
+using Spondere.Nodes.Operations;
 using Spondere.Nodes.Triggers;
 using Spondere.Nodes.Variables;
 using Spondere.Tools;
@@ -553,6 +554,7 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new StringConstant());
             nodeRegistry.Register(new FileReader());
             nodeRegistry.Register(new SystemPromptComposer());
+            nodeRegistry.Register(new StringComposer());
             return nodeRegistry;
         });
 
