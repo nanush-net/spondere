@@ -4,6 +4,27 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Applies the cached theme before first paint to avoid a flash of the
+      // wrong theme. The preferences file on the client process is the source
+      // of truth; this cache is reconciled against it once the app boots.
+      // Keep in sync with src/lib/theme.ts and the data-theme values the CSS understands.
+      (function () {
+        var id = 'dark';
+        try { id = localStorage.getItem('spondere-theme') || 'dark'; } catch (e) { /* private mode */ }
+        var root = document.documentElement;
+        if (id.indexOf('user:') === 0) {
+          root.setAttribute('data-theme', 'user');
+          var link = document.createElement('link');
+          link.id = 'user-theme';
+          link.rel = 'stylesheet';
+          link.href = '/user-themes/' + encodeURIComponent(id.slice(5));
+          document.head.appendChild(link);
+        } else {
+          root.setAttribute('data-theme', id === 'light' ? 'light' : 'dark');
+        }
+      })();
+    </script>
     <title>Spondere</title>
   </head>
   <body>

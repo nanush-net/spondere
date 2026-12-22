@@ -23,6 +23,8 @@ import { useInstances } from '../../queries/useInstances';
 import { useArchetypes } from '../../queries/useArchetypes';
 import type { EventStream } from '../../types/entities';
 import type { EditorLayoutDto } from '../../types/editor';
+import type { PreferencesDto } from '../../types/preferences';
+import { applyAndCacheTheme, storedTheme, DEFAULT_THEME } from '../../lib/theme';
 import '../../styles/global.css';
 
 // Debounce window for the layout save. onModelChange fires per drag frame, so
@@ -79,7 +81,7 @@ export function App({ appVersion }: { appVersion: string }) {
 // lives here, because a model the children hold separately would drift from the
 // one being saved.
 function AppShell({ appVersion }: { appVersion: string }) {
-  const { editor, entity } = useHubs();
+  const { editor, entity, preferences } = useHubs();
   const { data: rosterData, isFetched: rosterFetched } = useRoster();
   const { data: instances } = useInstances();
   const { data: archetypes } = useArchetypes();
@@ -142,6 +144,25 @@ function AppShell({ appVersion }: { appVersion: string }) {
         readSettledRef.current = true;
       });
   }, [editor, rosterFetched]);
+
+  // The inline script in index.html paints with the cached theme before first
+  // paint; this reconciles the cache against the preferences file, which is
+  // the source of truth. A theme the server no longer knows (e.g. the file was
+  // deleted) comes back null and reverts to the default.
+  useEffect(() => {
+    let cancelled = false;
+    preferences
+      .invoke<PreferencesDto>('GetPreferences')
+      .then((prefs) => {
+        if (cancelled) return;
+        const target = prefs?.theme ?? DEFAULT_THEME;
+        if (target !== storedTheme()) applyAndCacheTheme(target);
+      })
+      .catch((error) => console.error('GetPreferences failed:', error));
+    return () => {
+      cancelled = true;
+    };
+  }, [preferences]);
 
   // Drop tabs whose stream, instance, or archetype is gone. Runs by action, once
   // per data arrival and once when the model lands; FlexLayout removes a tabset

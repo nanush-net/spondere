@@ -19,6 +19,7 @@ using Spondere.Client.Services.Bootstrap;
 using Spondere.Client.Services.Config;
 using Spondere.Client.Services.Content;
 using Spondere.Client.Services.Editor;
+using Spondere.Client.Services.Preferences;
 using Spondere.Client.Services.Entities;
 using Spondere.Client.Services.Inference;
 using Spondere.Client.Services.Orchestration;
@@ -79,6 +80,7 @@ internal static class ClientServiceCollectionExtensions
         AddGate(services);
         AddPathPicker(services);
         AddLocalFileServices(services);
+        AddPreferencesServices(services);
         AddTemplateBootstrap(services);
         AddStuckRunScan(services);
         AddConfigServices(services);
@@ -368,6 +370,16 @@ internal static class ClientServiceCollectionExtensions
         services.AddSingleton(sp => new EditorLayoutService(
             sp.GetRequiredService<ClientDataLayout>().EditorLayoutFilePath,
             sp.GetRequiredService<ILogger<EditorLayoutService>>()));
+    }
+
+    /// <summary>Registers the client preferences service. The preferences file and the themes directory live per device under the device root.</summary>
+    /// <param name="services">The service collection to add to.</param>
+    private static void AddPreferencesServices(IServiceCollection services)
+    {
+        services.AddSingleton(sp => new ClientPreferencesService(
+            sp.GetRequiredService<ClientDataLayout>().PreferencesFilePath,
+            sp.GetRequiredService<ClientDataLayout>().ThemesRoot,
+            sp.GetRequiredService<ILogger<ClientPreferencesService>>()));
     }
 
     /// <summary>Registers the service that creates the shipped templates after a sign-in.</summary>

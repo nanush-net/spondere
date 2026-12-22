@@ -43,3 +43,8 @@
 .overflow-menu-item--danger {
   color: var(--color-danger);
 }
+
+.overflow-menu-check {
+  margin-left: auto;
+  color: var(--color-primary);
+}

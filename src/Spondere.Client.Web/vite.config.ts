@@ -14,8 +14,16 @@ export default defineConfig({
   server: {
     proxy: {
       '/hubs': {
-        target: 'http://localhost:9191',
+        target: 'http://localhost:10091',
         ws: true,
+        changeOrigin: true,
+      },
+      '/auth': {
+        target: 'http://localhost:10091',
+        changeOrigin: true,
+      },
+      '/user-themes': {
+        target: 'http://localhost:10091',
         changeOrigin: true,
       },
     },

@@ -8,6 +8,9 @@
   height: 100%;
   width: 100%;
   background: var(--color-bg-0);
+  /* React Flow resolves the default edge stroke - and its markers - through
+     this variable; without it the xyflow stock default (#b1b1b7) ships. */
+  --xy-edge-stroke: var(--color-edge);
 }
 
 /* React Flow theme overrides - Moss & Stone. */

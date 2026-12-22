@@ -23,6 +23,8 @@ internal sealed class ClientDataLayout
     private const string ContentFolderName = "content";
     private const string ServerPinFileName = "server-pin.txt";
     private const string EditorLayoutFileName = "editor-layout.json";
+    private const string PreferencesFileName = "preferences.json";
+    private const string ThemesFolderName = "themes";
     private const string DumpsFolderName = "dumps";
     private const string TempFolderName = "temp";
 
@@ -63,6 +65,13 @@ internal sealed class ClientDataLayout
     /// <summary>File the editor layout is saved in.</summary>
     /// <value>The layout of this device's editor: which viewports are open and how they are arranged.</value>
     internal string EditorLayoutFilePath => Path.Combine(_deviceRoot, EditorLayoutFileName);
+
+    /// <summary>File the client preferences are saved in.</summary>
+    internal string PreferencesFilePath => Path.Combine(_deviceRoot, PreferencesFileName);
+
+    /// <summary>Directory holding the user's theme files.</summary>
+    /// <remarks>One CSS file per theme. The directory is served to the browser as static files.</remarks>
+    internal string ThemesRoot => Path.Combine(_deviceRoot, ThemesFolderName);
 
     /// <summary>Directory holding the client policy folder: filesystem rules now, command configs when their phase lands.</summary>
     /// <remarks>

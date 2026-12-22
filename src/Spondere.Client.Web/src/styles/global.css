@@ -4,6 +4,7 @@
    ========================================================================= */
 
 @import './tokens.css';
+@import './themes/light.css';
 @import 'flexlayout-react/style/dark.css';
 @import 'react-day-picker/style.css';
 @import './layout/flexlayout-tokens.css';

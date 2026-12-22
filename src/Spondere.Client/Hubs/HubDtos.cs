@@ -98,3 +98,13 @@ public sealed record ResolvedContentDto(
 /// <summary>Every node type's descriptor on the wire.</summary>
 public sealed record NodeDescriptorListDto(
     IReadOnlyList<NodeDescriptorDto> Descriptors);
+
+/// <summary>The client preferences on the wire.</summary>
+public sealed record PreferencesDto(string? Theme);
+
+/// <summary>One selectable theme on the wire.</summary>
+/// <param name="Id">The stable identifier passed back to the setter. Built-ins are <c>dark</c> and <c>light</c>; a user theme is <c>user:</c> followed by its file name.</param>
+public sealed record ThemeDto(string Id, string DisplayName, bool BuiltIn);
+
+/// <summary>The outcome of a theme change request on the wire.</summary>
+public sealed record SetThemeResultDto(bool Accepted, string? Reason);

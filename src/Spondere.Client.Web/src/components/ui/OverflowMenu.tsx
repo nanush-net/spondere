@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent } from "react";
-import { MoreHorizontal } from "lucide-react";
+import { Check, MoreHorizontal } from "lucide-react";
 import { IconButton } from "./IconButton";
 import { cx } from "../../lib/cx";
 
@@ -7,6 +7,9 @@ export interface OverflowMenuItem {
   label: string;
   icon?: ComponentType<{ size?: number }>;
   danger?: boolean;
+  // Renders a trailing check mark. For menus whose items are a set of mutually
+  // exclusive choices (e.g. the theme picker), not for actions.
+  checked?: boolean;
   onSelect: () => void;
 }
 
@@ -15,13 +18,17 @@ interface OverflowMenuProps {
   items: OverflowMenuItem[];
   // Accessible name for the trigger button.
   label?: string;
+  // Trigger glyph. Defaults to the ellipsis.
+  triggerIcon?: ComponentType<{ size?: number }>;
+  // Called each time the menu opens. Use for menus whose items are read from a source that can change behind the app's back.
+  onOpen?: () => void;
 }
 
 // The "..." menu: a trigger button and a popover panel anchored to its bottom
 // end. Closes on outside click, Escape, or item selection; focus returns to
 // the trigger. Arrow keys move between items, Enter activates; Home and End
 // jump to the ends.
-export function OverflowMenu({ items, label = "More actions" }: OverflowMenuProps) {
+export function OverflowMenu({ items, label = "More actions", triggerIcon: TriggerIcon = MoreHorizontal, onOpen }: OverflowMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLSpanElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -88,12 +95,15 @@ export function OverflowMenu({ items, label = "More actions" }: OverflowMenuProp
     <span ref={rootRef} className="overflow-menu">
       <span ref={triggerRef}>
         <IconButton
-          icon={MoreHorizontal}
+          icon={TriggerIcon}
           tooltip={label}
           size={20}
           iconSize={14}
           active={open}
-          onClick={() => setOpen((value) => !value)}
+          onClick={() => {
+            if (!open) onOpen?.();
+            setOpen((value) => !value);
+          }}
         />
       </span>
       {open && (
@@ -116,6 +126,7 @@ export function OverflowMenu({ items, label = "More actions" }: OverflowMenuProp
               >
                 {Icon && <Icon size={13} />}
                 <span>{item.label}</span>
+                {item.checked && <Check size={13} className="overflow-menu-check" aria-hidden="true" />}
               </button>
             );
           })}

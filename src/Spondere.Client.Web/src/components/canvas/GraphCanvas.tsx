@@ -685,8 +685,10 @@ function GraphCanvasInner(props: GraphCanvasProps) {
         <Background />
         <Controls showInteractive={false} />
         {/* Waypoint dots are invisible in the overview: they are too small to
-            read as landmarks and would just clutter it. */}
-        <MiniMap nodeColor={(node) => (node.type === "waypoint" ? "transparent" : "#e2e2e2")} />
+            read as landmarks and would just clutter it. The minimap fill is a
+            mid-gray that stays legible against both themes (it cannot read a
+            CSS variable, so it is not derived from the tokens). */}
+        <MiniMap nodeColor={(node) => (node.type === "waypoint" ? "transparent" : "#8a8a85")} />
       </ReactFlow>
       </CanvasEditorContext.Provider>
     </div>

@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.FileProviders;
 using Spondere.Client;
 using Spondere.Client.Auth;
 using Spondere.Client.Configuration;
@@ -47,6 +48,11 @@ if (dataRoot.StartsWith("~/", StringComparison.Ordinal) || dataRoot == "~")
 }
 dataRoot = Path.GetFullPath(dataRoot, builder.Environment.ContentRootPath);
 Directory.CreateDirectory(dataRoot);
+
+// The user themes folder. Served read-only as static files so the browser can
+// link a theme without a round trip through a hub.
+string themesRoot = Path.Combine(dataRoot, "themes");
+Directory.CreateDirectory(themesRoot);
 
 // The client-to-server hop is TLS with a pinned certificate, and the server never serves plaintext, so the
 // configured address must carry the https scheme. A settings file omitting it (or naming http://) would
@@ -148,6 +154,14 @@ else
 // Static files (production: Vite build output in artifacts/wwwroot).
 app.UseStaticFiles();
 
+// User themes: raw CSS files from the device's themes folder, served as-is.
+// The browser links exactly one of these at a time; the file is the user's own.
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(themesRoot),
+    RequestPath = "/user-themes",
+});
+
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -173,6 +187,7 @@ app.MapHub<PolicyHub>("/hubs/policy").RequireAuthorization();
 app.MapHub<StreamHub>("/hubs/stream").RequireAuthorization();
 app.MapHub<GateHub>("/hubs/gate").RequireAuthorization();
 app.MapHub<McpHub>("/hubs/mcp").RequireAuthorization();
+app.MapHub<PreferencesHub>("/hubs/preferences").RequireAuthorization();
 
 // SPA fallback for deep links.
 app.MapFallbackToFile("index.html");

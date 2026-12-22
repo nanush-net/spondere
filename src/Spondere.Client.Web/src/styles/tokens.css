@@ -5,6 +5,8 @@
    ========================================================================= */
 
 :root {
+  color-scheme: dark;
+
   /* -----------------------------------------------------------------------
      Fonts
      ----------------------------------------------------------------------- */
@@ -13,7 +15,7 @@
   --font-mono: 'JetBrains Mono', 'Cascadia Mono', monospace;
 
   /* -----------------------------------------------------------------------
-     Color - Backgrounds (warm brown-black ladder, higher = more raised)
+     Color - Backgrounds (neutral ladder, higher = more raised)
      ----------------------------------------------------------------------- */
   --color-bg-0: #080808;
   --color-bg-1: #0f0f0f;
@@ -38,7 +40,7 @@
   --color-primary-bright: #A8D93C;
   --color-primary-deep: #7FA82C;
   --color-primary-wash: rgba(157, 189, 74, 0.18);  /* #2E9DBD4A */
-  --color-on-primary: #14100B;                     /* alias: bg-0 */
+  --color-on-primary: #14100B;                     /* warm near-black, fixed */
 
   /* -----------------------------------------------------------------------
      Color - Info (steel blue, the water)
@@ -55,6 +57,11 @@
      Color - Detail (orchid, the mineral)
      ----------------------------------------------------------------------- */
   --color-detail: #CCADD0;
+
+  /* -----------------------------------------------------------------------
+     Color - Canvas edges (default/unselected edge stroke)
+     ----------------------------------------------------------------------- */
+  --color-edge: #b1b1b7;
 
   /* -----------------------------------------------------------------------
      Color - Semantic states
@@ -76,7 +83,7 @@
   /* -----------------------------------------------------------------------
      Color - Code editor
      ----------------------------------------------------------------------- */
-  --color-editor-bg: var(--color-bg-2);            /* alias: bg-0 */
+  --color-editor-bg: var(--color-bg-2);            /* alias: bg-2 */
   --color-editor-text: #bfbfbf;
 
   /* -----------------------------------------------------------------------

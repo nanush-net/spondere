@@ -19,6 +19,7 @@ import { createPolicyConnection } from "./policyHub";
 import { createGateConnection } from "./gateHub";
 import { createStreamConnection } from "./streamHub";
 import { createMcpConnection } from "./mcpHub";
+import { createPreferencesConnection } from "./preferencesHub";
 import { queryKeys } from "../queries/keys";
 
 export interface HubConnections {
@@ -32,11 +33,12 @@ export interface HubConnections {
   gate: HubConnection;
   stream: HubConnection;
   mcp: HubConnection;
+  preferences: HubConnection;
 }
 
 export const HubContext = createContext<HubConnections | null>(null);
 
-// Takes QueryClient, creates all ten connections on mount, starts them,
+// Takes QueryClient, creates all eleven connections on mount, starts them,
 // provides via context. On unmount, stops all ten connections - this makes
 // StrictMode's double-mount safe: first mount creates + starts, unmount
 // stops, second mount creates + starts again. No orphaned connections.
@@ -61,7 +63,16 @@ export function HubProvider({
     const gate = createGateConnection(queryClient);
     const stream = createStreamConnection(queryClient);
     const mcp = createMcpConnection(queryClient);
-    ref.current = { entity, run, editor, config, pool, filesystem, policy, gate, stream, mcp };
+    const preferences = createPreferencesConnection(queryClient);
+    ref.current = { entity, run, editor, config, pool, filesystem, policy, gate, stream, mcp, preferences };
+
+    // The preferences hub is non-critical: a failure (e.g. the client process
+    // predates the hub) must not take down boot. The theme falls back to the
+    // cached choice and the menu to the built-ins. The rest are load-bearing:
+    // if one of those fails, the app does not come up.
+    preferences.start().catch((error: unknown) => {
+      console.error("Preferences hub failed to start:", error);
+    });
 
     void Promise.all([
       entity.start(),
@@ -78,10 +89,10 @@ export function HubProvider({
       // Seed the initial connection state. onreconnected/onclose only fire on
       // a change, so the first successful start must set Connected explicitly.
       queryClient.setQueryData(queryKeys.connection(), "Connected");
-      setHubs({ entity, run, editor, config, pool, filesystem, policy, gate, stream, mcp });
+      setHubs({ entity, run, editor, config, pool, filesystem, policy, gate, stream, mcp, preferences });
     });
 
-    // Cleanup: stop all ten connections on unmount. StrictMode will unmount
+    // Cleanup: stop all eleven connections on unmount. StrictMode will unmount
     // and remount once on initial render - this ensures the first set of
     // connections is properly stopped before the second set is created.
     return () => {
@@ -97,6 +108,7 @@ export function HubProvider({
       void gate.stop();
       void stream.stop();
       void mcp.stop();
+      void preferences.stop();
     };
   }, [queryClient]);
 
