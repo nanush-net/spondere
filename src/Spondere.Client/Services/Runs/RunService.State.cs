@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Spondere.Abstractions.Events;
 using Spondere.Abstractions.Infrastructure;
+using Spondere.Abstractions.Triggers;
 using Spondere.Core.Entities;
 using Spondere.Core.Events;
 
@@ -195,11 +196,75 @@ public sealed partial class RunService // State
         if (status is null)
             return;
 
-        if (envelope.RunId is { } runId && IsTerminal(envelope.Type))
-            _gate.CleanupRun(runId);
+        if (envelope.Type == StructuralEventTypes.RunStarted)
+        {
+            string? initiator = TryGetStreamRuntime(eventStreamId, out StreamRuntime? started)
+                ? started.Runtime.CurrentRunInitiatorKey
+                : null;
+            _runInitiators[eventStreamId] = initiator;
+        }
+        else if (IsTerminal(envelope.Type))
+        {
+            if (envelope.RunId is { } runId)
+                _gate.CleanupRun(runId);
+
+            string? initiator = _runInitiators.TryRemove(eventStreamId, out string? key) ? key : null;
+            MarkUnreadOnRunEnd(eventStreamId, envelope, initiator);
+        }
 
         _streamStatuses[eventStreamId] = status;
         RunStateChanged?.Invoke(eventStreamId, status);
+    }
+
+    /// <summary>Flags a stream unread after its run ends, unless the run is exempt.</summary>
+    /// <remarks>
+    /// Agent-dispatched runs never flag the stream. A user-initiated stop (a stop request carries no reason,
+    /// so the abort carries none either) never flags the stream. Any other ending - a completed run, or an abort
+    /// carrying a reason such as a startup recovery - flags the stream unread. The flag is cleared when the user
+    /// focuses the stream's tab. The write is fire-and-forget: the run lifecycle must not block on it.
+    /// </remarks>
+    /// <param name="eventStreamId">Id of the stream whose run ended.</param>
+    /// <param name="envelope">The terminal envelope the stream emitted.</param>
+    /// <param name="initiator">The trigger key of the trigger that started the run, or null when it carried none.</param>
+    private void MarkUnreadOnRunEnd(string eventStreamId, EventEnvelope envelope, string? initiator)
+    {
+        if (initiator == TriggerKeys.InstanceMessage)
+            return;
+
+        if (envelope.Type == StructuralEventTypes.RunAborted && RunAbortReason(envelope) is null)
+            return;
+
+        _ = MarkUnreadAsync(eventStreamId);
+    }
+
+    /// <summary>Marks a stream unread on the server.</summary>
+    /// <remarks>Fire-and-forget: the run lifecycle does not wait on the write. A failure is logged and the flag stays as it was.</remarks>
+    /// <param name="eventStreamId">Id of the stream to mark unread.</param>
+    private async Task MarkUnreadAsync(string eventStreamId)
+    {
+        try
+        {
+            await _entityService.SetStreamUnreadAsync(eventStreamId, true, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to mark stream {EventStreamId} unread after its run ended; the roster may not show the unread dot", eventStreamId);
+        }
+    }
+
+    /// <summary>Reads the abort reason from a RunAborted envelope.</summary>
+    /// <remarks>The envelope reaches subscribers with its payload as a JsonElement, so the reason is read structurally.</remarks>
+    /// <param name="envelope">The terminal envelope to read.</param>
+    /// <returns>The reason, or null when the abort carried none - a user-initiated stop.</returns>
+    private static string? RunAbortReason(EventEnvelope envelope)
+    {
+        if (envelope.Data is not JsonElement data || data.ValueKind != JsonValueKind.Object)
+            return null;
+
+        if (!data.TryGetProperty("reason", out JsonElement reason))
+            return null;
+
+        return reason.ValueKind == JsonValueKind.String ? reason.GetString() : null;
     }
 
     private static bool IsTerminal(string eventType) =>

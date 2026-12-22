@@ -43,6 +43,9 @@ export interface EventStream {
   // set at creation and updated on every append. Null when the stream carries
   // no stored value, in which case no age label renders.
   lastEventDateTime: string | null;
+  // A finished run's outcome has not been seen yet. Set when a run ends,
+  // cleared when the stream's tab is focused.
+  unread: boolean;
 }
 
 // A user-owned unit of work: organizes streams and carries the work's standing

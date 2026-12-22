@@ -112,7 +112,7 @@ internal sealed class EventStreamService
 
         EventStream renamed = new(
             existing.Id, name, existing.InstanceRef, existing.ProjectRef,
-            existing.PaneLayout, existing.LastEventDateTime, existing.Folder);
+            existing.PaneLayout, existing.LastEventDateTime, existing.Folder, existing.Unread);
         return await entityStore.UpdateAsync(renamed, cancellationToken);
     }
 
@@ -137,7 +137,7 @@ internal sealed class EventStreamService
 
         EventStream updated = new(
             existing.Id, existing.Name, existing.InstanceRef, existing.ProjectRef,
-            paneLayout, existing.LastEventDateTime, existing.Folder);
+            paneLayout, existing.LastEventDateTime, existing.Folder, existing.Unread);
 
         return await entityStore.UpdateAsync(updated, cancellationToken);
     }
@@ -180,9 +180,38 @@ internal sealed class EventStreamService
 
         EventStream updated = new(
             existing.Id, existing.Name, existing.InstanceRef, existing.ProjectRef,
-            existing.PaneLayout, existing.LastEventDateTime, folderToStore);
+            existing.PaneLayout, existing.LastEventDateTime, folderToStore, existing.Unread);
 
         return new SetFolderResult(SetFolderOutcome.Updated, await entityStore.UpdateAsync(updated, cancellationToken));
+    }
+
+    /// <summary>Sets a stream's unread flag.</summary>
+    /// <remarks>Reads the metadata entity, replaces the flag, and writes it back, preserving every other field. A no-op write is skipped when the flag already holds the requested value.</remarks>
+    /// <param name="userId">Id of the user the stream belongs to.</param>
+    /// <param name="eventStreamId">Id of the stream to update.</param>
+    /// <param name="unread">The flag to set.</param>
+    /// <param name="cancellationToken">Cancels the read and the write.</param>
+    /// <returns>The updated stream, or null when it does not exist, as a concurrent delete leaves it.</returns>
+    internal async ValueTask<EventStream?> SetUnreadAsync(
+        string userId,
+        string eventStreamId,
+        bool unread,
+        CancellationToken cancellationToken)
+    {
+        IEntityStore<EventStream> entityStore = _storeRegistry.GetEventStreamStore(userId);
+        EventStream? existing = await entityStore.ReadAsync(eventStreamId, cancellationToken);
+
+        if (existing is null)
+            return null;
+
+        if (existing.Unread == unread)
+            return existing;
+
+        EventStream updated = new(
+            existing.Id, existing.Name, existing.InstanceRef, existing.ProjectRef,
+            existing.PaneLayout, existing.LastEventDateTime, existing.Folder, unread);
+
+        return await entityStore.UpdateAsync(updated, cancellationToken);
     }
 
     /// <summary>Lists a user's streams.</summary>
@@ -254,7 +283,7 @@ internal sealed class EventStreamService
         {
             EventStream updated = new(
                 existing.Id, existing.Name, existing.InstanceRef, existing.ProjectRef, existing.PaneLayout,
-                persisted.Timestamp, existing.Folder);
+                persisted.Timestamp, existing.Folder, existing.Unread);
 
             await entityStore.UpdateAsync(updated, cancellationToken);
         }

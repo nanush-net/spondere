@@ -200,6 +200,10 @@ public sealed class EntityHub : Hub
     public Task<bool> ArchiveStream(string streamId)
         => _entityService.ArchiveEventStreamAsync(streamId, Context.ConnectionAborted);
 
+    /// <summary>Sets a stream's unread flag.</summary>
+    public Task<EventStream?> SetStreamUnread(string streamId, bool unread)
+        => _entityService.SetStreamUnreadAsync(streamId, unread, Context.ConnectionAborted);
+
     /// <summary>Files a stream under a folder, or clears its folder.</summary>
     public Task<EventStream?> SetStreamFolder(string streamId, string? folder)
         => _entityService.SetStreamFolderAsync(streamId, folder, Context.ConnectionAborted);

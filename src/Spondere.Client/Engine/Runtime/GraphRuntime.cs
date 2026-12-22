@@ -192,14 +192,18 @@ internal sealed class GraphRuntime : IDisposable
         }
 
         if (_run is null)
-            StartRun(suppressPreTerminalTriggers);
+            StartRun(suppressPreTerminalTriggers, triggerKey);
 
         _nodeInputStates[nodeId].FireTrigger();
     }
 
-    private void StartRun(bool suppressPreTerminalTriggers = false)
+    /// <summary>The trigger key of the trigger that started the current run.</summary>
+    /// <value>Null when no run is active or the starting trigger carried no key.</value>
+    internal string? CurrentRunInitiatorKey => _run?.InitiatorTriggerKey;
+
+    private void StartRun(bool suppressPreTerminalTriggers = false, string? initiatorTriggerKey = null)
     {
-        GraphRunState run = new(Guid.NewGuid(), _eventStreamId, suppressPreTerminalTriggers);
+        GraphRunState run = new(Guid.NewGuid(), _eventStreamId, suppressPreTerminalTriggers, initiatorTriggerKey);
         _capabilityProviders = new NodeCapabilityProviders(run, _nodeBinder);
         _run = run;
         _ = RunUntilCompletedAsync(run);

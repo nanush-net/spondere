@@ -67,3 +67,20 @@
   background: var(--color-warning);
   flex: none;
 }
+
+/* -----------------------------------------------------------------------
+   Unread dot: shown on a stream tab whose stream holds an unseen finished
+   run. Primary color; red when the run failed.
+   ----------------------------------------------------------------------- */
+
+.viewport-tab-unread {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  flex: none;
+}
+
+.viewport-tab-unread--aborted {
+  background: var(--color-danger);
+}

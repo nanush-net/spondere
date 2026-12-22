@@ -3,9 +3,9 @@ import { useInstance } from '../../queries/useInstance';
 import { useProjects } from '../../queries/useProjects';
 import { useStreamConfigIssues } from '../../queries/useStreamConfigIssues';
 import { useHubs } from '../../connection/HubContext';
-import { useStreamStatus, isHeldStatus } from '../../queries/useStreamStatus';
+import { useStreamStatus, isHeldStatus, streamPill } from '../../queries/useStreamStatus';
 import { EditableName } from '../ui/EditableName';
-import { Badge, type BadgeTone } from '../ui/Badge';
+import { Badge } from '../ui/Badge';
 import { ConfigIssueBadge } from '../ui/ConfigIssueBadge';
 import { RuntimeToggleButton } from '../ui/RuntimeToggleButton';
 import { StaleRuntimeBadge } from './StaleRuntimeBadge';
@@ -32,9 +32,11 @@ export function ViewportHeader({ stream, runStatus }: ViewportHeaderProps) {
   // Warns when an override left the config invalid, mirroring the catalog's
   // instance-row indicator.
   const { data: configIssues } = useStreamConfigIssues(stream.id);
-  // A pending gate hold outranks the run status in the pill: the run is
-  // blocked on the user, not progressing.
-  const held = isHeldStatus(useStreamStatus(stream.id));
+  // A pending gate hold lives in the status cache, not the run projection, so
+  // the hold is folded in here before the pill is resolved. The hold outranks
+  // the run status and the unread flag.
+  const statusCache = useStreamStatus(stream.id);
+  const pill = streamPill(isHeldStatus(statusCache) ? statusCache : runStatus, stream.unread);
 
   return (
     <div className="viewport-header">
@@ -67,23 +69,9 @@ export function ViewportHeader({ stream, runStatus }: ViewportHeaderProps) {
       <ConfigIssueBadge issues={configIssues ?? []} />
       <StaleRuntimeBadge streamId={stream.id} />
       <RuntimeToggleButton streamId={stream.id} />
-      <Badge tone={held ? 'danger' : statusTone(runStatus)} shape="pill">
-        {held ? 'Held' : runStatus ?? 'Idle'}
+      <Badge tone={pill.tone} shape="pill">
+        {pill.label}
       </Badge>
     </div>
   );
-}
-
-// Run status -> badge tone. Running takes the primary accent; a completed run
-// is neutral; aborted/failed take danger.
-function statusTone(runStatus: string | null): BadgeTone {
-  switch ((runStatus ?? 'idle').toLowerCase()) {
-    case 'running':
-      return 'primary';
-    case 'aborted':
-    case 'failed':
-      return 'danger';
-    default:
-      return 'neutral';
-  }
 }

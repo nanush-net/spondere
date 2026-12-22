@@ -10,7 +10,7 @@ import { useState, type MouseEvent } from 'react';
 import { NewStreamModal } from './NewStreamModal';
 import { StreamRow } from './StreamRow';
 import { useInstance } from '../../queries/useInstance';
-import { useStreamStatuses, isActiveStatus, isHeldStatus } from '../../queries/useStreamStatus';
+import { useStreamStatuses, instancePill } from '../../queries/useStreamStatus';
 import { useHubs } from '../../connection/HubContext';
 import { moveStreamsToFolder } from '../../lib/streamMove';
 import type { Promoted, EventStream } from '../../types/entities';
@@ -37,12 +37,14 @@ interface RosterInstanceRowProps {
 // list. Two instances never share a selection.
 //
 // An instance has no run of its own: it runs through its streams, so the row
-// reports running while any of its streams has a run in flight. The status cache
-// is filled by the always-mounted status bar.
+// reports running while any of its streams has a run in flight, and Done while
+// any of them holds an unseen finished run. A hold on any stream outranks both.
+// The status cache is filled by the always-mounted status bar.
 export function RosterInstanceRow({ promoted, streams, onOpenStream, onOpenConfig }: RosterInstanceRowProps) {
   const { entity } = useHubs();
   const { data: instance } = useInstance(promoted.instanceRef);
   const statuses = useStreamStatuses();
+  const pill = instancePill(streams, statuses);
   const [expanded, setExpanded] = useState(false);
   const [namingStream, setNamingStream] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
@@ -56,8 +58,6 @@ export function RosterInstanceRow({ promoted, streams, onOpenStream, onOpenConfi
 
   const displayName = instance?.name ?? 'Unnamed instance';
   const folders = instance?.streamFolders ?? [];
-  const isRunning = streams.some((stream) => isActiveStatus(statuses[stream.id] ?? null));
-  const isHeld = streams.some((stream) => isHeldStatus(statuses[stream.id] ?? null));
 
   // Selection is read against the current stream list, so ids of streams that
   // disappeared (archived, unfiled elsewhere) are ignored without bookkeeping.
@@ -191,8 +191,8 @@ export function RosterInstanceRow({ promoted, streams, onOpenStream, onOpenConfi
             {expanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
           </span>
           <span className="instance-row-name">{displayName}</span>
-          <Badge tone={isHeld ? 'danger' : isRunning ? 'info' : 'neutral'} shape="pill" className="instance-row-badge">
-            {isHeld ? 'Held' : isRunning ? 'Running' : 'Idle'}
+          <Badge tone={pill.tone} shape="pill" className="instance-row-badge">
+            {pill.label}
           </Badge>
         </div>
         <div className="instance-row-actions" onClick={stopToggle}>

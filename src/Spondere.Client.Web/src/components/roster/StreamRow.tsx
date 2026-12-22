@@ -7,7 +7,7 @@ import { RuntimeToggleButton } from '../ui/RuntimeToggleButton';
 import { StaleRuntimeBadge } from '../viewport/StaleRuntimeBadge';
 import type { EventStream } from '../../types/entities';
 import { useHubs } from '../../connection/HubContext';
-import { useStreamStatus, isActiveStatus, isHeldStatus } from '../../queries/useStreamStatus';
+import { useStreamStatus, streamPill } from '../../queries/useStreamStatus';
 import { EditableName } from '../ui/EditableName';
 import { useState } from 'react';
 import { formatStreamTime } from '../../lib/formatStreamTime';
@@ -30,6 +30,7 @@ interface StreamRowProps {
 export function StreamRow({ stream, onOpen, folders, selected, onToggleSelected }: StreamRowProps) {
   const { entity } = useHubs();
   const status = useStreamStatus(stream.id);
+  const pill = streamPill(status, stream.unread);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [pickingFolder, setPickingFolder] = useState(false);
   const [pickerError, setPickerError] = useState<string | null>(null);
@@ -92,8 +93,8 @@ export function StreamRow({ stream, onOpen, folders, selected, onToggleSelected 
           editRequestToken={renameToken}
         />
         {time && <span className="stream-row-time">{time}</span>}
-        <Badge tone={isHeldStatus(status) ? 'danger' : isActiveStatus(status) ? 'info' : 'neutral'} shape="pill">
-          {isHeldStatus(status) ? 'Held' : isActiveStatus(status) ? 'Running' : 'Idle'}
+        <Badge tone={pill.tone} shape="pill">
+          {pill.label}
         </Badge>
       </div>
       <div className="stream-row-actions">

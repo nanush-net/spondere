@@ -35,6 +35,10 @@ internal sealed record GraphRunState
     /// </remarks>
     public bool SuppressPreTerminalTriggers { get; }
 
+    /// <summary>The trigger key of the trigger whose invocation started the run.</summary>
+    /// <value>Null when the starting trigger carried no key.</value>
+    public string? InitiatorTriggerKey { get; }
+
     /// <summary>The run's lifecycle phase.</summary>
     public RunPhase Phase { get; private set; } = RunPhase.Active;
 
@@ -61,11 +65,13 @@ internal sealed record GraphRunState
     /// <param name="runId">The run's id.</param>
     /// <param name="streamId">The stream the run belongs to.</param>
     /// <param name="suppressPreTerminalTriggers">True to suppress the pre-terminal phase when this run ends; a cleanup run passes true.</param>
-    public GraphRunState(Guid runId, string streamId, bool suppressPreTerminalTriggers = false)
+    /// <param name="initiatorTriggerKey">The trigger key of the trigger whose invocation started the run, or null when it carried none.</param>
+    public GraphRunState(Guid runId, string streamId, bool suppressPreTerminalTriggers = false, string? initiatorTriggerKey = null)
     {
         RunId = runId;
         StreamId = streamId;
         SuppressPreTerminalTriggers = suppressPreTerminalTriggers;
+        InitiatorTriggerKey = initiatorTriggerKey;
         _cancellationSource = new CancellationTokenSource();
         CancellationToken = _cancellationSource.Token;
         Completion = new TaskCompletionSource();

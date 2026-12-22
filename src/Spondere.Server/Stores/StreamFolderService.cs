@@ -91,7 +91,7 @@ internal sealed class StreamFolderService
             await streamStore.UpdateAsync(
                 new EventStream(
                     stream.Id, stream.Name, stream.InstanceRef, stream.ProjectRef,
-                    stream.PaneLayout, stream.LastEventDateTime, toTrimmed),
+                    stream.PaneLayout, stream.LastEventDateTime, toTrimmed, stream.Unread),
                 cancellationToken);
             rewritten++;
         }

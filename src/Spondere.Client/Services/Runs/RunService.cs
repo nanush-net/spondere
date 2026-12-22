@@ -46,6 +46,7 @@ public sealed partial class RunService
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _runtimeGuards = [];
 
     private readonly ConcurrentDictionary<string, string> _streamStatuses = [];
+    private readonly ConcurrentDictionary<string, string?> _runInitiators = [];
 
     /// <summary>Raised on every run lifecycle transition for a stream.</summary>
     /// <remarks>Carries the stream id and the new status. The status vocabulary matches the projection's run status, so the roster and the viewport agree on the names.</remarks>

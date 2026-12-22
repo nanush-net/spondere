@@ -107,6 +107,27 @@ internal sealed class RemoteEventStreamService
         return JsonSerializer.Deserialize<EventStream>(response, SpondereJson.Options);
     }
 
+    /// <summary>Sets a stream's unread flag.</summary>
+    /// <remarks>The server mutates the metadata entity and preserves its other fields.</remarks>
+    /// <param name="eventStreamId">Id of the stream to update.</param>
+    /// <param name="unread">The flag to set.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The updated stream, or null when the stream does not exist.</returns>
+    /// <exception cref="System.Net.Http.HttpRequestException">The response reports a failure status other than not found.</exception>
+    internal async Task<EventStream?> SetUnreadAsync(
+        string eventStreamId,
+        bool unread,
+        CancellationToken cancellationToken)
+    {
+        string body = JsonSerializer.Serialize(new { unread }, SpondereJson.Options);
+        string? response = await _transport.TryPostAsync($"/streams/{eventStreamId}/unread", body, cancellationToken);
+
+        if (response is null)
+            return null;
+
+        return JsonSerializer.Deserialize<EventStream>(response, SpondereJson.Options);
+    }
+
     /// <summary>Reads a stream's metadata.</summary>
     /// <param name="eventStreamId">Id of the stream to read.</param>
     /// <param name="cancellationToken">Cancels the request.</param>

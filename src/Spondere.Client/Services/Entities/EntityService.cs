@@ -42,6 +42,9 @@ public sealed partial class EntityService
     /// <summary>Raised after a stream's folder is set or cleared.</summary>
     public event Action<EventStream>? OnEventStreamFolderChanged;
 
+    /// <summary>Raised after a stream's unread flag is set.</summary>
+    public event Action<EventStream>? OnEventStreamUnreadChanged;
+
     /// <summary>Raised after a promotion record is deleted.</summary>
     public event Action<string>? OnPromotedDeleted;
 

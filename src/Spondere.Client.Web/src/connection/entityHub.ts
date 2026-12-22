@@ -27,6 +27,8 @@ import type { RosterDto, Promoted, Instance, EventStream, Project } from "../typ
 //     stream entry's folder
 //   "StreamLastEventChanged" (streamId, timestamp) -> merge the time into the
 //     stream entry's lastEventDateTime
+//   "StreamUnreadChanged" (streamId, unread) -> merge the flag into the
+//     stream entry's unread
 //
 // Reconnect:
 //   onreconnected -> queryClient.invalidateQueries() (refetch all active)
@@ -180,6 +182,24 @@ export function createEntityConnection(
           ...old,
           streams: old.streams.map((s) =>
             s.id === streamId ? { ...s, lastEventDateTime: timestamp } : s,
+          ),
+        };
+      });
+    },
+  );
+
+  // Unread flag: merge the flag into the stream entry by id. Same merge shape
+  // as StreamFolderChanged. StreamDeleted drops the entry, so a push for an
+  // archived stream finds nothing to merge into.
+  connection.on(
+    "StreamUnreadChanged",
+    (streamId: string, unread: boolean) => {
+      queryClient.setQueryData<RosterDto>(queryKeys.roster(), (old) => {
+        if (!old) return old;
+        return {
+          ...old,
+          streams: old.streams.map((s) =>
+            s.id === streamId ? { ...s, unread } : s,
           ),
         };
       });

@@ -37,6 +37,10 @@ public sealed record EventStream : ISpondereEntity
     /// <value>Null when the stream is unfiled. Must name a folder in the owning instance's registry when set.</value>
     public string? Folder { get; }
 
+    /// <summary>Whether the stream holds a finished run the user has not yet looked at.</summary>
+    /// <value>Set when a run finishes without its outcome being seen; cleared when the user focuses the stream's tab.</value>
+    public bool Unread { get; }
+
     /// <summary>Creates an event stream.</summary>
     /// <param name="id">Server-minted stream id.</param>
     /// <param name="name">Display name given by the user.</param>
@@ -45,6 +49,7 @@ public sealed record EventStream : ISpondereEntity
     /// <param name="paneLayout">Saved pane arrangement, or null for the factory arrangement.</param>
     /// <param name="lastEventDateTime">Timestamp of the last event on the stream's tape, or null when the entity carries no value.</param>
     /// <param name="folder">Name of the folder the stream is filed under, or null when the stream is unfiled.</param>
+    /// <param name="unread">Whether the stream holds an unseen finished run. Defaults to false.</param>
     public EventStream(
         string id,
         string name,
@@ -52,7 +57,8 @@ public sealed record EventStream : ISpondereEntity
         string projectRef,
         string? paneLayout,
         DateTimeOffset? lastEventDateTime,
-        string? folder = null)
+        string? folder = null,
+        bool unread = false)
     {
         Id = id;
         Name = name;
@@ -61,5 +67,6 @@ public sealed record EventStream : ISpondereEntity
         PaneLayout = paneLayout;
         LastEventDateTime = lastEventDateTime;
         Folder = folder;
+        Unread = unread;
     }
 }

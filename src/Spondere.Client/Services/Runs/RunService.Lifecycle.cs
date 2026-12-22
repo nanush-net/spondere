@@ -108,6 +108,7 @@ public sealed partial class RunService // Lifecycle
 
         _runtimeGuards.TryRemove(eventStreamId, out SemaphoreSlim? _);
         _streamStatuses.TryRemove(eventStreamId, out _);
+        _runInitiators.TryRemove(eventStreamId, out _);
 
         return Task.CompletedTask;
     }

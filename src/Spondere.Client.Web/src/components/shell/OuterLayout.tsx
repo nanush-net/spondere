@@ -5,6 +5,7 @@ import { ProjectDetail } from '../projects/ProjectDetail';
 import { ViewportContent } from '../viewport/ViewportContent';
 import { InstanceConfigPage } from '../config/InstanceConfigPage';
 import { ConfigUnsavedDot, ArchetypeUnsavedDot } from '../ui/UnsavedDot';
+import { UnreadDot } from '../ui/UnreadDot';
 import { AdminViewport } from '../admin/AdminViewport';
 import { McpViewport } from '../mcp/McpViewport';
 import { ArchetypesViewport } from '../catalog/ArchetypesViewport';
@@ -61,6 +62,14 @@ export function OuterLayout({ model, closeRequestRef, onModelChange }: OuterLayo
         if (node.getComponent() === TabComponents.archetypeEditor && config?.archetypeId) {
           renderValues.buttons.push(
             <ArchetypeUnsavedDot key="unsaved" editorKey={config.archetypeId} />,
+          );
+        }
+
+        // Unread indicator on a stream viewport tab: shown while the stream
+        // holds a finished run the user has not looked at.
+        if (node.getComponent() === TabComponents.viewport && config?.streamId) {
+          renderValues.buttons.push(
+            <UnreadDot key="unread" streamId={config.streamId} />,
           );
         }
       }}

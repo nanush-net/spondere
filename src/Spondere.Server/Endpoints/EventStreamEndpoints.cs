@@ -28,6 +28,7 @@ internal static class EventStreamEndpoints
         app.MapGet("/streams/{eventStreamId}", ReadAsync);
         app.MapPost("/streams/{eventStreamId}/rename", RenameAsync);
         app.MapPost("/streams/{eventStreamId}/layout", UpdateLayoutAsync);
+        app.MapPost("/streams/{eventStreamId}/unread", SetUnreadAsync);
         app.MapPost("/streams/{eventStreamId}/folder", SetFolderAsync);
         app.MapPost("/streams/{eventStreamId}/append", AppendAsync);
         app.MapGet("/streams/{eventStreamId}/read-after/{seq}", ReadAfterAsync);
@@ -111,6 +112,18 @@ internal static class EventStreamEndpoints
             FolderRenameOutcome.InvalidName => Results.BadRequest(),
             _ => Results.NotFound(),
         };
+    }
+
+    private static async Task<IResult> SetUnreadAsync(
+        string eventStreamId,
+        SetUnreadRequest request,
+        EventStreamService service,
+        HttpContext context,
+        CancellationToken cancellationToken)
+    {
+        string userId = AuthTokenValidator.UserIdOf(context);
+        EventStream? updated = await service.SetUnreadAsync(userId, eventStreamId, request.Unread, cancellationToken);
+        return updated is not null ? Results.Json(updated) : Results.NotFound();
     }
 
     private static async Task<IResult> SetFolderAsync(
@@ -235,6 +248,14 @@ internal static class EventStreamEndpoints
 
         /// <summary>The new folder name.</summary>
         public string To { get; set; } = string.Empty;
+    }
+
+    /// <summary>The request body for setting a stream's unread flag.</summary>
+    /// <remarks>Only the flag is caller-supplied; the service preserves the entity's other fields.</remarks>
+    private sealed class SetUnreadRequest
+    {
+        /// <summary>The flag to set.</summary>
+        public bool Unread { get; set; }
     }
 
     /// <summary>The request body for setting a stream's folder.</summary>

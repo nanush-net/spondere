@@ -5,7 +5,7 @@ import { IconButton } from '../ui/IconButton';
 import { NewStreamModal } from '../roster/NewStreamModal';
 import { StreamRow } from '../roster/StreamRow';
 import { GroupedStreamList } from '../roster/GroupedStreamList';
-import { useStreamStatuses, isActiveStatus, isHeldStatus } from '../../queries/useStreamStatus';
+import { useStreamStatuses, instancePill } from '../../queries/useStreamStatus';
 import type { EventStream, Instance } from '../../types/entities';
 
 interface ProjectInstanceRowProps {
@@ -24,6 +24,7 @@ interface ProjectInstanceRowProps {
 //
 // The row reports running while any of its streams has a run in flight, the same
 // rule the roster's instance row follows: an instance has no run of its own.
+// A hold outranks running; an unseen finished run shows Done.
 export function ProjectInstanceRow({
   projectId,
   instance,
@@ -32,12 +33,11 @@ export function ProjectInstanceRow({
   onOpenConfig,
 }: ProjectInstanceRowProps) {
   const statuses = useStreamStatuses();
+  const pill = instancePill(streams, statuses);
   const [expanded, setExpanded] = useState(false);
   const [namingStream, setNamingStream] = useState(false);
 
   const displayName = instance?.name ?? 'Unnamed instance';
-  const isRunning = streams.some((stream) => isActiveStatus(statuses[stream.id] ?? null));
-  const isHeld = streams.some((stream) => isHeldStatus(statuses[stream.id] ?? null));
 
   const handleOpenConfig = () => {
     if (instance) onOpenConfig(instance.id, instance.archetypeRef, displayName);
@@ -74,8 +74,8 @@ export function ProjectInstanceRow({
             {expanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
           </span>
           <span className="instance-row-name">{displayName}</span>
-          <Badge tone={isHeld ? 'danger' : isRunning ? 'info' : 'neutral'} shape="pill" className="instance-row-badge">
-            {isHeld ? 'Held' : isRunning ? 'Running' : 'Idle'}
+          <Badge tone={pill.tone} shape="pill" className="instance-row-badge">
+            {pill.label}
           </Badge>
         </div>
         <div className="instance-row-actions" onClick={stopToggle}>

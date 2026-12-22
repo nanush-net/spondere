@@ -79,7 +79,7 @@ export function App({ appVersion }: { appVersion: string }) {
 // lives here, because a model the children hold separately would drift from the
 // one being saved.
 function AppShell({ appVersion }: { appVersion: string }) {
-  const { editor } = useHubs();
+  const { editor, entity } = useHubs();
   const { data: rosterData, isFetched: rosterFetched } = useRoster();
   const { data: instances } = useInstances();
   const { data: archetypes } = useArchetypes();
@@ -187,6 +187,22 @@ function AppShell({ appVersion }: { appVersion: string }) {
       void editor.invoke('SaveEditorLayout', JSON.stringify(current.toJson()));
     }, LAYOUT_SAVE_DEBOUNCE_MS);
   }, [editor]);
+
+  // Focusing a stream's tab marks its unread flag seen. Covers the three ways
+  // a tab ends up focused: it was opened, the user switched to it, and a run
+  // finishing while it was already focused. The flag lives on the stream
+  // entity; the push clears it everywhere.
+  const focusedStreamId = selectedTab?.startsWith('stream-') ? selectedTab.slice('stream-'.length) : null;
+  const focusedStreamUnread = focusedStreamId
+    ? (rosterData?.streams.find((stream) => stream.id === focusedStreamId)?.unread ?? false)
+    : false;
+  useEffect(() => {
+    if (!focusedStreamId || !focusedStreamUnread) return;
+    entity.invoke('SetStreamUnread', focusedStreamId, false).catch((err: unknown) => {
+      // The dot stays until the next focus; the flag is still set server-side.
+      console.error('SetStreamUnread failed:', err);
+    });
+  }, [entity, focusedStreamId, focusedStreamUnread]);
 
   // Toggle the roster border. selectTab flips the border's selected tab between
   // shown and hidden.

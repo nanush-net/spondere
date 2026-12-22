@@ -74,6 +74,23 @@ public sealed partial class EntityService // Event Streams
         CancellationToken cancellationToken)
         => _eventStreamService.UpdatePaneLayoutAsync(eventStreamId, paneLayout, cancellationToken);
 
+    /// <summary>Sets a stream's unread flag.</summary>
+    /// <remarks>Raises the unread-changed event so browsers can merge the flag into the roster.</remarks>
+    /// <param name="eventStreamId">Id of the stream to update.</param>
+    /// <param name="unread">The flag to set.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The updated stream, or null when it no longer exists, as a concurrent archive leaves it.</returns>
+    public async Task<EventStream?> SetStreamUnreadAsync(
+        string eventStreamId,
+        bool unread,
+        CancellationToken cancellationToken)
+    {
+        EventStream? updated = await _eventStreamService.SetUnreadAsync(eventStreamId, unread, cancellationToken);
+        if (updated is not null)
+            OnEventStreamUnreadChanged?.Invoke(updated);
+        return updated;
+    }
+
     /// <summary>Archives an event stream's metadata entity and its tape.</summary>
     /// <remarks>Both files move to the archive mirror, so nothing is removed. Raises the stream-deleted event so the roster can drop it.</remarks>
     /// <param name="eventStreamId">Id of the stream to archive.</param>

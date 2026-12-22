@@ -49,6 +49,7 @@ internal sealed class EntityNotifier
         _entityService.OnEventStreamDeleted += OnEventStreamDeleted;
         _entityService.OnEventStreamRenamed += OnEventStreamRenamed;
         _entityService.OnEventStreamFolderChanged += OnEventStreamFolderChanged;
+        _entityService.OnEventStreamUnreadChanged += OnEventStreamUnreadChanged;
         _entityService.OnPromotedDeleted += OnPromotedDeleted;
         _entityService.OnInstanceDeleted += OnInstanceDeleted;
         _entityService.OnArchetypeDeleted += OnArchetypeDeleted;
@@ -117,6 +118,16 @@ internal sealed class EntityNotifier
             .SendAsync("StreamFolderChanged", eventStream.Id, eventStream.Folder, CancellationToken.None);
 
         _logger.LogDebug("Pushed stream folder change for {StreamId}", eventStream.Id);
+    }
+
+    /// <summary>Broadcasts a stream's unread-flag change to every browser.</summary>
+    private void OnEventStreamUnreadChanged(EventStream eventStream)
+    {
+        _ = _hubContext.Clients
+            .All
+            .SendAsync("StreamUnreadChanged", eventStream.Id, eventStream.Unread, CancellationToken.None);
+
+        _logger.LogDebug("Pushed unread change for {StreamId}: {Unread}", eventStream.Id, eventStream.Unread);
     }
 
     /// <summary>Broadcasts an un-promote to every browser.</summary>
