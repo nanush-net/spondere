@@ -23,7 +23,7 @@ export interface PoolEntryFieldDto {
   tooltip: string | null;
   placeholder: string | null;
   required: boolean;
-  widget: string | null; // "TextField" | "TextBox" | "MdBox" | "CheckBox" | "PoolEntry" | "AdapterKey" | "FilePath"
+  widget: string | null; // "TextField" | "TextBox" | "MdBox" | "CheckBox" | "PoolEntry" | "AdapterKey" | "FilePath" | "ModelList"
   // Set only on a "PoolEntry" field: the pool type whose entries the picker
   // offers, so a cross-pool reference needs no per-field UI code.
   targetTypeName: string | null;
@@ -32,6 +32,14 @@ export interface PoolEntryFieldDto {
 // A graph type that can hold pools, with the entry fields it declares. The pool
 // creation flow picks from these, so a type that gains pool support appears
 // without a UI change.
+// The outcome of probing a provider's model list endpoint, as the host reports it.
+// "Ok" carries the ids; every other outcome carries a user-presentable reason instead.
+export interface ModelListResultDto {
+  outcome: "Ok" | "Unauthorized" | "NotFound" | "Unreachable" | "Unexpected";
+  models: string[];
+  reason: string | null;
+}
+
 export interface PoolTypeSummaryDto {
   typeName: string;
   // The label the pools pane shows for the type. Falls back to the type name,

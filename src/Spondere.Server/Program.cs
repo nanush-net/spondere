@@ -129,6 +129,17 @@ builder.Services.AddSingleton<IInferenceAdapterRegistry>(sp =>
     return registry;
 });
 
+builder.Services.AddSingleton(sp => new ProviderModelProbe(
+    new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+    {
+        Timeout = TimeSpan.FromSeconds(5),
+    },
+    sp.GetRequiredService<ILogger<ProviderModelProbe>>()));
+builder.Services.AddSingleton(sp => new ServerProviderModelService(
+    poolStore,
+    secretStore,
+    sp.GetRequiredService<ProviderModelProbe>(),
+    sp.GetRequiredService<ILogger<ServerProviderModelService>>()));
 builder.Services.AddSingleton<InferenceSessionManager>();
 builder.Services.AddSingleton<InferenceRequestHandler>();
 builder.Services.AddSingleton<ServerEndpointResolver>();
@@ -165,6 +176,7 @@ app.MapArchiveEndpoints(app.Services.GetRequiredService<ArchiveService>());
 app.MapPoolEndpoints(poolStore);
 app.MapPairingEndpoints(pairingTokens, userStore, serverCertificate);
 app.MapSecretEndpoints(secretStore, userStore);
+app.MapProviderEndpoints(app.Services.GetRequiredService<ServerProviderModelService>());
 
 // The first pairing token is issued once the listener is up, because the address it carries is the one the
 // listener actually bound. A server that already has a user has an admin who can issue tokens, so nothing is

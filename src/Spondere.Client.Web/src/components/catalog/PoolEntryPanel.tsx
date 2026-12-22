@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import * as Select from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronRight, Info, Plus, Trash2, X } from "lucide-react";
 
@@ -13,7 +13,8 @@ import { useFolderPicker } from "../projects/useFolderPicker";
 import { FileSystemPickerModal } from "../projects/FileSystemPickerModal";
 import { useAddPoolEntry, useRenamePool, useUpdatePoolEntry } from "../../queries/usePoolMutations";
 import { useAdapterKeys } from "../../queries/usePools";
-import type { PoolEntryDto, PoolEntryFieldDto } from "../../types/pools";
+import { useFetchProviderModels } from "../../queries/useProviderModels";
+import type { ModelListResultDto, PoolEntryDto, PoolEntryFieldDto } from "../../types/pools";
 import type { PoolGroup } from "../../queries/usePools";
 import type { PendingDelete } from "./CatalogPools";
 
@@ -324,6 +325,7 @@ function EntryFields({
           key={field.key}
           field={field}
           value={values[field.key] ?? ""}
+          allValues={values}
           onChange={(value) => onChangeValue(field.key, value)}
         />
       ))}
@@ -334,6 +336,7 @@ function EntryFields({
 interface FieldInputProps {
   field: PoolEntryFieldDto;
   value: string;
+  allValues: EntryValues;
   onChange: (value: string) => void;
 }
 
@@ -343,7 +346,7 @@ interface FieldInputProps {
 // target type's entries, and an adapter as a picker over the keys this host
 // registered. A long-form field takes the full width of the form; the short
 // ones sit two to a row.
-function FieldInput({ field, value, onChange }: FieldInputProps) {
+function FieldInput({ field, value, allValues, onChange }: FieldInputProps) {
   const isLongForm = field.widget === "MdBox" || field.widget === "TextBox";
 
   let input;
@@ -358,6 +361,16 @@ function FieldInput({ field, value, onChange }: FieldInputProps) {
     );
   } else if (field.widget === "AdapterKey") {
     input = <AdapterKeyPicker value={value} onChange={onChange} />;
+  } else if (field.widget === "ModelList") {
+    // The fetch targets the provider the entry names; the sibling field is the
+    // one contract this widget relies on.
+    input = (
+      <ModelListInput
+        value={value}
+        onChange={onChange}
+        providerRef={(allValues["provider_ref"] ?? "").trim()}
+      />
+    );
   } else if (field.widget === "FilePath") {
     input = <FilePathInput value={value} placeholder={field.placeholder ?? undefined} onChange={onChange} />;
   } else if (field.widget === "MdBox") {
@@ -511,6 +524,124 @@ function AdapterKeyPicker({
         </Select.Content>
       </Select.Portal>
     </Select.Root>
+  );
+}
+
+// The provider model id is a combobox: the list is fetched automatically when a
+// provider is picked (and on mount), the field filters it as you type, and it
+// behaves like a search field - clicking away closes the list, focusing it
+// again reopens the filtered list. Free text is always valid input, so the
+// control degrades to a plain text box for providers with no list endpoint.
+// The fetch runs on the host that holds the credential; the browser only ever
+// sees ids.
+function ModelListInput({
+  value,
+  onChange,
+  providerRef,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  providerRef: string;
+}) {
+  const fetchModels = useFetchProviderModels();
+  const [result, setResult] = useState<ModelListResultDto | null>(null);
+  const [open, setOpen] = useState(false);
+
+  const query = value.trim().toLowerCase();
+  const offered =
+    result?.outcome === "Ok"
+      ? result.models.filter((id) => query.length === 0 || id.toLowerCase().includes(query))
+      : [];
+
+  // openOnSuccess: the list opens only when the user is interacting with the
+  // field (focus retry); the background fetch on mount/provider change never
+  // opens it.
+  const runFetch = (ref: string, openOnSuccess: boolean) => {
+    if (!ref || fetchModels.isPending) return;
+    fetchModels.mutate(ref, {
+      onSuccess: (outcome) => {
+        setResult(outcome);
+        setOpen(openOnSuccess && outcome.outcome === "Ok");
+      },
+      // A transport failure is reported like any other outcome, not thrown:
+      // this field is a convenience over free text and never blocks it.
+      onError: () => {
+        setResult({ outcome: "Unreachable", models: [], reason: "The host did not answer." });
+        setOpen(false);
+      },
+    });
+  };
+
+  // Auto-fetch whenever the chosen provider changes (mount included). The
+  // effect resets the view so a stale list never shows for a different provider.
+  useEffect(() => {
+    setResult(null);
+    setOpen(false);
+    if (providerRef) runFetch(providerRef, false);
+    // fetchModels is stable across renders; runFetch closes over the latest ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [providerRef]);
+
+  return (
+    <div className="model-list-input">
+      <input
+        className="pool-input"
+        value={value}
+        placeholder="llama3:latest"
+        role="combobox"
+        aria-expanded={open && result?.outcome === "Ok"}
+        aria-autocomplete="list"
+        onChange={(event) => {
+          onChange(event.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => {
+          if (result?.outcome === "Ok") {
+            setOpen(true);
+          } else if (providerRef && !fetchModels.isPending) {
+            // No usable result yet (first focus, or the last fetch failed):
+            // each focus is a retry. Focus with a good result just reopens the list.
+            runFetch(providerRef, true);
+          }
+        }}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setOpen(false);
+        }}
+      />
+
+      {providerRef.length === 0 && (
+        <p className="pool-field-hint">Choose a provider above to fetch its model list.</p>
+      )}
+      {fetchModels.isPending && (
+        <p className="pool-field-hint">Fetching models…</p>
+      )}
+      {result && result.outcome !== "Ok" && (
+        <p className="pool-field-hint">
+          {result.reason ?? "The provider did not return a model list."} You can type the id instead.
+        </p>
+      )}
+      {open && result?.outcome === "Ok" && (
+        <ul className="model-list-list" role="listbox">
+          {offered.length === 0 && <li className="model-list-option model-list-option--empty">No match</li>}
+          {offered.map((id) => (
+            <li key={id} role="option" aria-selected={id === value}>
+              <button
+                type="button"
+                className="model-list-option"
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  onChange(id);
+                  setOpen(false);
+                }}
+              >
+                {id}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

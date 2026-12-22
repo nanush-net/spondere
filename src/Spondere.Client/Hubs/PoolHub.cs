@@ -6,6 +6,7 @@ using Spondere.Abstractions.Types;
 using Spondere.Client.Services;
 using Spondere.Client.Services.Pools;
 using Spondere.Client.Config;
+using Spondere.Inference;
 
 namespace Spondere.Client.Hubs;
 
@@ -17,17 +18,20 @@ public sealed class PoolHub : Hub
     private readonly SecretService _secrets;
     private readonly GraphTypeRegistry _graphTypeRegistry;
     private readonly IInferenceAdapterRegistry _adapterRegistry;
+    private readonly ProviderModelService _modelList;
 
     public PoolHub(
         PoolService poolService,
         SecretService secrets,
         GraphTypeRegistry graphTypeRegistry,
-        IInferenceAdapterRegistry adapterRegistry)
+        IInferenceAdapterRegistry adapterRegistry,
+        ProviderModelService modelList)
     {
         _poolService = poolService;
         _secrets = secrets;
         _graphTypeRegistry = graphTypeRegistry;
         _adapterRegistry = adapterRegistry;
+        _modelList = modelList;
     }
 
     /// <summary>Lists the types that can hold pools.</summary>
@@ -97,6 +101,15 @@ public sealed class PoolHub : Hub
         ComponentScope scope = await RequirePoolScopeAsync(poolId);
         return await _secrets.DeleteAsync(scope, providerEntryId, Context.ConnectionAborted);
     }
+
+    /// <summary>Lists the models a provider reports, for the model entry's fill-from-provider affordance.</summary>
+    /// <remarks>The credential stays on the host that dispatches with it: a server-scope provider is probed by
+    /// the server, everything else in this process. The request names the provider entry; the response carries
+    /// model ids and an outcome, never a credential.</remarks>
+    /// <param name="qualifiedProviderRef">The provider reference, scope-qualified, as stored in the model entry.</param>
+    /// <returns>The probe outcome. The browser renders the ids or the failure reason. Never null.</returns>
+    public Task<ModelListResult> ListProviderModels(string qualifiedProviderRef)
+        => _modelList.ListAsync(qualifiedProviderRef, Context.ConnectionAborted);
 
     /// <summary>Reads the scope of a pool.</summary>
     private async Task<ComponentScope> RequirePoolScopeAsync(string poolId)

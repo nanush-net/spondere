@@ -45,4 +45,8 @@ public enum Widget
 
     /// <summary>A file path with a browse button that opens the system file picker.</summary>
     FilePath,
+
+    /// <summary>A provider model id, with a fill-from-provider affordance.</summary>
+    /// <remarks>The control offers a free-text field plus a fetch that asks the selected provider for its model list. The fetch runs where the provider's credential lives; the browser never sees it.</remarks>
+    ModelList,
 }

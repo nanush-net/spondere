@@ -171,6 +171,24 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<RemotePoolStore>(),
             sp.GetRequiredService<GraphTypeRegistry>(),
             sp.GetRequiredService<SecretService>()));
+
+        // A separate client so the probe never shares the inference dispatcher's redirect policy: a redirect
+        // off the configured provider address gets the credential nowhere.
+        services.AddSingleton(sp => new ProviderModelProbe(
+            new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+            {
+                Timeout = TimeSpan.FromSeconds(5),
+            },
+            sp.GetRequiredService<ILogger<ProviderModelProbe>>()));
+
+        services.AddSingleton(sp => new RemoteProviderModelProbe(
+            sp.GetRequiredService<ServerTransport>()));
+
+        services.AddSingleton(sp => new ProviderModelService(
+            sp.GetRequiredService<PoolService>(),
+            sp.GetRequiredService<SecretService>(),
+            sp.GetRequiredService<ProviderModelProbe>(),
+            sp.GetRequiredService<RemoteProviderModelProbe>()));
     }
 
     /// <summary>Registers the credential stores and the facade that routes a read or write to the right scope.</summary>

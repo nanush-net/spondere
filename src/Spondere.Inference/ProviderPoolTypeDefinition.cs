@@ -13,7 +13,8 @@ namespace Spondere.Inference;
 public sealed class ProviderPoolTypeDefinition : PoolTypeDefinition<ProviderRef>
 {
     /// <summary>The entry property holding the base URL.</summary>
-    private const string BaseUrlKey = "base_url";
+    /// <remarks>Public because server-side probes resolve the entry the same way resolution does; the key is the entry's stored contract.</remarks>
+    public const string BaseUrlKey = "base_url";
 
     private static readonly PoolEntryField BaseUrlField = new()
     {

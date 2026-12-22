@@ -24,8 +24,9 @@ public sealed class ModelPoolTypeDefinition : PoolTypeDefinition<ModelRef>
     {
         Key = ProviderModelIdKey,
         Label = "Provider model id",
-        Tooltip = "The exact model name the inference provider endpoint expects. This is what gets sent to the inference engine/server.",
-        Placeholder = "llama3:latest"
+        Tooltip = "The exact model name the inference provider endpoint expects. This is what is sent to the inference engine/server. Use the fetch button to list the provider's models.",
+        Placeholder = "llama3:latest",
+        Widget = Widget.ModelList
     };
 
     private static readonly PoolEntryField ProviderRefField = new()
