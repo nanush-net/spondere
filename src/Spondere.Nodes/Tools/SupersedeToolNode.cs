@@ -18,7 +18,7 @@ namespace Spondere.Nodes.Tools;
 /// <remarks>
 /// Handles the supersede_context calls only; <see cref="ToolCallNode"/> skips them. For each tool call in the
 /// inference result, the node builds a tool-call gate request and dispatches it through
-/// <see cref="IToolExecution"/>; the gate evaluates the seeded allow rule and runs the tool. The node consumes the
+/// <see cref="IToolExecution"/>; the gate evaluates the tool's effective rule and runs the tool. The node consumes the
 /// returned content payloads, creates a content entry per payload, and emits one ToolCallCompleted event per tool
 /// call. The directive is built from the edits on the tool calls' arguments, validated independently of the tool:
 ///

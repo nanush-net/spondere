@@ -8,7 +8,7 @@ namespace Spondere.Client.Capabilities;
 /// <summary>Provides the tool list for the current stream.</summary>
 /// <remarks>
 /// The list is the stream's effective tool policy: the instance's rules narrowed by the stream's overrides.
-/// A tool the graph provides appears through its seeded rule; a tool the policy denies does not appear.
+/// A tool the graph provides appears under its declared or stored rule; a tool the policy denies does not appear.
 /// </remarks>
 internal sealed class ToolListProvider : IToolListProvider
 {

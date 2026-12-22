@@ -45,17 +45,6 @@ public sealed partial class EntityService // Instance
             tags: []);
 
         instance = await _instances.CreateAsync(instance, cancellationToken).AsTask();
-        try
-        {
-            await _nodeProvidedTools.SeedInstanceRulesAsync(instance.Id, archetypeRef, cancellationToken);
-        }
-        catch
-        {
-            // Seeding is part of instance creation: an instance whose provided tools were never seeded
-            // is broken, so it is removed rather than left behind half-initialized.
-            await _instances.DeleteAsync(instance.Id, CancellationToken.None);
-            throw;
-        }
 
         OnEntityCreated?.Invoke(instance);
         return instance;

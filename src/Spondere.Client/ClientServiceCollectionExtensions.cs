@@ -144,8 +144,7 @@ internal static class ClientServiceCollectionExtensions
                 sp.GetRequiredService<IEntityStore<Project>>(),
                 eventStreamService,
                 streamFolders,
-                () => sp.GetRequiredService<AuthService>().GetUserId(),
-                sp.GetRequiredService<NodeProvidedToolPolicy>());
+                () => sp.GetRequiredService<AuthService>().GetUserId());
         });
 
         services.AddSingleton(sp => new ArchetypeImportService(
@@ -239,8 +238,7 @@ internal static class ClientServiceCollectionExtensions
         services.AddSingleton(sp => new NodeProvidedToolPolicy(
             sp.GetRequiredService<IEntityStore<Instance>>(),
             sp.GetRequiredService<IEntityStore<Archetype>>(),
-            sp.GetRequiredService<NodeRegistry>(),
-            sp.GetRequiredService<IPolicyStore<ToolRule>>()));
+            sp.GetRequiredService<NodeRegistry>()));
 
         services.AddSingleton<IPolicyStore<DispatchRule>>(sp => new RemoteDispatchPolicyStore(
             sp.GetRequiredService<ServerTransport>()));
@@ -280,6 +278,7 @@ internal static class ClientServiceCollectionExtensions
             sp.GetRequiredService<IEventStreamStore>(),
             sp.GetRequiredService<EventBusRegistry>(),
             sp.GetRequiredService<ToolRegistry>(),
+            sp.GetRequiredService<NodeProvidedToolPolicy>(),
             sp.GetRequiredService<ILogger<PolicyProvider>>()));
 
         if (OperatingSystem.IsWindows())
