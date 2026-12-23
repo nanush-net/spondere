@@ -101,6 +101,65 @@ internal sealed class AuthTokenRegistry
         }
     }
 
+    /// <summary>Lists the issued tokens without their secrets.</summary>
+    /// <remarks>
+    /// The entry id is a URL-safe encoding of the stored token hash: it identifies the entry without revealing
+    /// the token, it can travel in a query string untouched, and it is the value <see cref="RevokeByIdAsync"/>
+    /// takes. The raw token is never recoverable from the listing.
+    /// </remarks>
+    /// <returns>One summary per issued token. Empty when none are held. Never null.</returns>
+    internal Task<IReadOnlyList<AuthTokenSummary>> ListAsync()
+    {
+        lock (_entriesByHash)
+        {
+            List<AuthTokenSummary> summaries = _entriesByHash.Values
+                .OrderBy(entry => entry.CreatedAt)
+                .ThenBy(entry => entry.TokenHash, StringComparer.Ordinal)
+                .Select(entry => new AuthTokenSummary(
+                    EncodeSessionId(Convert.FromBase64String(entry.TokenHash)),
+                    entry.UserId,
+                    entry.CreatedAt))
+                .ToList();
+
+            return Task.FromResult<IReadOnlyList<AuthTokenSummary>>(summaries);
+        }
+    }
+
+    /// <summary>Revokes one issued token by its listed id.</summary>
+    /// <remarks>
+    /// An id that matches no entry, or one that is not a well-formed session id, is an expected outcome, not a
+    /// failure: the caller wanted it gone and it is.
+    /// </remarks>
+    /// <param name="id">The id from <see cref="ListAsync"/>.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>True when the registry held the id; false when it did not.</returns>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> is signalled.</exception>
+    internal async Task<bool> RevokeByIdAsync(string id, CancellationToken cancellationToken)
+    {
+        if (!TryDecodeSessionId(id, out string entryKey))
+            return false;
+
+        await _writeGate.WaitAsync(cancellationToken);
+        try
+        {
+            List<AuthTokenEntry> snapshot;
+            lock (_entriesByHash)
+            {
+                if (!_entriesByHash.Remove(entryKey))
+                    return false;
+
+                snapshot = [.. _entriesByHash.Values];
+            }
+
+            await PersistAsync(snapshot, cancellationToken);
+            return true;
+        }
+        finally
+        {
+            _writeGate.Release();
+        }
+    }
+
     /// <summary>Revokes one issued token.</summary>
     /// <remarks>A token that is not in the registry is an expected outcome, not a failure: the caller wanted it gone and it is.</remarks>
     /// <param name="token">The token to revoke.</param>
@@ -179,6 +238,53 @@ internal sealed class AuthTokenRegistry
     private static string Hash(string token)
         => Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
+    /// <summary>Encodes a 32-byte hash as unpadded base64url, safe to carry in a URL or query string.</summary>
+    private static string EncodeSessionId(byte[] hash)
+        => Convert.ToBase64String(hash).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+
+    /// <summary>Decodes a session id back to the stored hash string, rejecting anything malformed.</summary>
+    private static bool TryDecodeSessionId(string id, out string tokenHash)
+    {
+        tokenHash = string.Empty;
+
+        if (id.Length == 0 || id.Any(c => !IsBase64UrlChar(c)))
+            return false;
+
+        string padded = id.Replace('-', '+').Replace('_', '/');
+        switch (padded.Length % 4)
+        {
+            case 2:
+                padded += "==";
+                break;
+            case 3:
+                padded += "=";
+                break;
+            case 0:
+                break;
+            default:
+                return false;
+        }
+
+        byte[] bytes;
+        try
+        {
+            bytes = Convert.FromBase64String(padded);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+
+        if (bytes.Length != 32)
+            return false;
+
+        tokenHash = Convert.ToBase64String(bytes);
+        return true;
+    }
+
+    private static bool IsBase64UrlChar(char c)
+        => c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '-' or '_';
+
     private async Task PersistAsync(IReadOnlyList<AuthTokenEntry> entries, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_registryFilePath)!);
@@ -186,6 +292,9 @@ internal sealed class AuthTokenRegistry
         await AtomicWrite.WriteAllTextAsync(_registryFilePath, json, cancellationToken);
     }
 }
+
+/// <summary>One listed auth token, identified by a URL-safe id derived from its stored hash.</summary>
+internal sealed record AuthTokenSummary(string Id, Guid UserId, DateTimeOffset CreatedAt);
 
 /// <summary>One issued auth token, stored as its hash.</summary>
 internal sealed class AuthTokenEntry

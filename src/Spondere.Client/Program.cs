@@ -177,6 +177,8 @@ app.MapMcpAuthEndpoints();
 app.MapValidationEndpoints();
 
 // Hub endpoints. Every hub requires a session: the browser has no business invoking one before it has signed in.
+app.MapHub<AdminHub>("/hubs/admin").RequireAuthorization();
+app.MapHub<UserHub>("/hubs/user").RequireAuthorization();
 app.MapHub<EntityHub>("/hubs/entity").RequireAuthorization();
 app.MapHub<RunHub>("/hubs/run").RequireAuthorization();
 app.MapHub<EditorHub>("/hubs/editor").RequireAuthorization();

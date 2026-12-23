@@ -32,10 +32,14 @@ internal static class AuthEndpoints
         {
             bool sessionValid = context.User.Identity?.IsAuthenticated == true;
 
+            // The role is only meaningful while the session is live; a closed session reports none.
+            string? role = sessionValid ? auth.GetRole() : null;
+
             return Results.Json(new AuthStatusBody(
                 await auth.IsOnboardedAsync(ct),
                 sessionValid,
-                ClientAppInfo.AppVersion));
+                ClientAppInfo.AppVersion,
+                role));
         });
 
         app.MapPost("/auth/onboard", async (OnboardBody body, AuthService auth, CancellationToken ct) =>
@@ -91,8 +95,8 @@ internal static class AuthEndpoints
     /// <summary>Request body for login.</summary>
     private sealed record LoginBody(string Email, string Password);
 
-    /// <summary>Response body reporting whether onboarding has happened, whether the caller's session is live, and the client's version.</summary>
-    private sealed record AuthStatusBody(bool Onboarded, bool SessionValid, string AppVersion);
+    /// <summary>Response body reporting whether onboarding has happened, whether the caller's session is live, the client's version, and the caller's role when signed in.</summary>
+    private sealed record AuthStatusBody(bool Onboarded, bool SessionValid, string AppVersion, string? Role);
 
     /// <summary>Response body carrying the browser's session token.</summary>
     private sealed record SessionBody(string SessionToken);

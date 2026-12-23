@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 
@@ -9,11 +10,19 @@ namespace Spondere.Client.Server;
 /// client was issued, which is what names the user on the server side.
 /// A call whose absence is an expected outcome has a try variant that returns null on a not-found response
 /// instead of throwing.
+/// <para>
+/// Any 401 the server returns raises <see cref="SessionExpired"/>. Subscribers tear down the local session;
+/// nothing here retries or re-authenticates.
+/// </para>
 /// </remarks>
 internal sealed class ServerTransport
 {
     private readonly HttpClient _httpClient;
     private readonly Func<string?> _tokenProvider;
+
+    /// <summary>Raised when the server answers 401 to any request this transport makes.</summary>
+    /// <remarks>Handlers run inline on the request path; they must be cheap and must not call back into the server.</remarks>
+    internal event EventHandler? SessionExpired;
 
     internal ServerTransport(HttpClient httpClient, Func<string?> tokenProvider)
     {
@@ -29,13 +38,9 @@ internal sealed class ServerTransport
     /// <exception cref="HttpRequestException">The response reports a failure status.</exception>
     internal async Task<string> PostAsync(string path, string jsonBody, CancellationToken cancellationToken)
     {
-        using StringContent content = new(jsonBody);
-        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        using HttpRequestMessage request = JsonRequest(HttpMethod.Post, path, jsonBody);
 
-        using HttpRequestMessage request = new(HttpMethod.Post, path) { Content = content };
-        Authorize(request);
-
-        using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
+        using HttpResponseMessage response = await SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
 
         return await response.Content.ReadAsStringAsync(cancellationToken);
@@ -50,15 +55,11 @@ internal sealed class ServerTransport
     /// <exception cref="HttpRequestException">The response reports a failure status other than not found.</exception>
     internal async Task<string?> TryPostAsync(string path, string jsonBody, CancellationToken cancellationToken)
     {
-        using StringContent content = new(jsonBody);
-        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        using HttpRequestMessage request = JsonRequest(HttpMethod.Post, path, jsonBody);
 
-        using HttpRequestMessage request = new(HttpMethod.Post, path) { Content = content };
-        Authorize(request);
+        using HttpResponseMessage response = await SendAsync(request, cancellationToken);
 
-        using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
-
-        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+        if (response.StatusCode == HttpStatusCode.NotFound)
             return null;
 
         response.EnsureSuccessStatusCode();
@@ -73,10 +74,9 @@ internal sealed class ServerTransport
     /// <exception cref="HttpRequestException">The response reports a failure status.</exception>
     internal async Task<string> GetAsync(string path, CancellationToken cancellationToken)
     {
-        using HttpRequestMessage request = new(HttpMethod.Get, path);
-        Authorize(request);
+        using HttpRequestMessage request = Request(HttpMethod.Get, path);
 
-        using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
+        using HttpResponseMessage response = await SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
 
         return await response.Content.ReadAsStringAsync(cancellationToken);
@@ -90,12 +90,11 @@ internal sealed class ServerTransport
     /// <exception cref="HttpRequestException">The response reports a failure status other than not found.</exception>
     internal async Task<string?> TryGetAsync(string path, CancellationToken cancellationToken)
     {
-        using HttpRequestMessage request = new(HttpMethod.Get, path);
-        Authorize(request);
+        using HttpRequestMessage request = Request(HttpMethod.Get, path);
 
-        using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
+        using HttpResponseMessage response = await SendAsync(request, cancellationToken);
 
-        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+        if (response.StatusCode == HttpStatusCode.NotFound)
             return null;
 
         response.EnsureSuccessStatusCode();
@@ -111,13 +110,9 @@ internal sealed class ServerTransport
     /// <exception cref="HttpRequestException">The response reports a failure status.</exception>
     internal async Task<string> PutAsync(string path, string jsonBody, CancellationToken cancellationToken)
     {
-        using StringContent content = new(jsonBody);
-        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        using HttpRequestMessage request = JsonRequest(HttpMethod.Put, path, jsonBody);
 
-        using HttpRequestMessage request = new(HttpMethod.Put, path) { Content = content };
-        Authorize(request);
-
-        using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
+        using HttpResponseMessage response = await SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
 
         return await response.Content.ReadAsStringAsync(cancellationToken);
@@ -129,10 +124,9 @@ internal sealed class ServerTransport
     /// <returns>True when the response reports success; false otherwise. A not-found response reports false.</returns>
     internal async Task<bool> DeleteAsync(string path, CancellationToken cancellationToken)
     {
-        using HttpRequestMessage request = new(HttpMethod.Delete, path);
-        Authorize(request);
+        using HttpRequestMessage request = Request(HttpMethod.Delete, path);
 
-        using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
+        using HttpResponseMessage response = await SendAsync(request, cancellationToken);
 
         return response.IsSuccessStatusCode;
     }
@@ -145,12 +139,11 @@ internal sealed class ServerTransport
     /// <exception cref="HttpRequestException">The response reports a failure status other than not found.</exception>
     internal async Task<string?> TryDeleteAsync(string path, CancellationToken cancellationToken)
     {
-        using HttpRequestMessage request = new(HttpMethod.Delete, path);
-        Authorize(request);
+        using HttpRequestMessage request = Request(HttpMethod.Delete, path);
 
-        using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
+        using HttpResponseMessage response = await SendAsync(request, cancellationToken);
 
-        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+        if (response.StatusCode == HttpStatusCode.NotFound)
             return null;
 
         response.EnsureSuccessStatusCode();
@@ -165,13 +158,12 @@ internal sealed class ServerTransport
     /// <exception cref="HttpRequestException">The response reports a failure status.</exception>
     internal async Task PostBytesAsync(string path, ReadOnlyMemory<byte> body, CancellationToken cancellationToken)
     {
+        using HttpRequestMessage request = Request(HttpMethod.Post, path);
         using ByteArrayContent content = new(body.ToArray());
         content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        request.Content = content;
 
-        using HttpRequestMessage request = new(HttpMethod.Post, path) { Content = content };
-        Authorize(request);
-
-        using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
+        using HttpResponseMessage response = await SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
     }
 
@@ -182,10 +174,9 @@ internal sealed class ServerTransport
     /// <exception cref="HttpRequestException">The response reports a failure status.</exception>
     internal async Task<ReadOnlyMemory<byte>> GetBytesAsync(string path, CancellationToken cancellationToken)
     {
-        using HttpRequestMessage request = new(HttpMethod.Get, path);
-        Authorize(request);
+        using HttpRequestMessage request = Request(HttpMethod.Get, path);
 
-        using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
+        using HttpResponseMessage response = await SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
 
         byte[] bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
@@ -200,18 +191,69 @@ internal sealed class ServerTransport
     /// <exception cref="HttpRequestException">The response reports a failure status other than not found.</exception>
     internal async Task<ReadOnlyMemory<byte>?> TryGetBytesAsync(string path, CancellationToken cancellationToken)
     {
-        using HttpRequestMessage request = new(HttpMethod.Get, path);
-        Authorize(request);
+        using HttpRequestMessage request = Request(HttpMethod.Get, path);
 
-        using HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
+        using HttpResponseMessage response = await SendAsync(request, cancellationToken);
 
-        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+        if (response.StatusCode == HttpStatusCode.NotFound)
             return null;
 
         response.EnsureSuccessStatusCode();
 
         byte[] bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
         return bytes;
+    }
+
+    /// <summary>Sends a request and returns the status code and body without throwing on a failure status.</summary>
+    /// <remarks>
+    /// For call sites where a failure status carries a meaning the caller must read, such as a uniform refusal
+    /// whose body the caller reports verbatim. A 401 still raises <see cref="SessionExpired"/>.
+    /// </remarks>
+    /// <param name="method">The HTTP method.</param>
+    /// <param name="path">Request path.</param>
+    /// <param name="jsonBody">JSON request body, or null for no body.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The response status and body. Never null.</returns>
+    internal async Task<ServerReply> SendForStatusAsync(
+        HttpMethod method,
+        string path,
+        string? jsonBody,
+        CancellationToken cancellationToken)
+    {
+        using HttpRequestMessage request = jsonBody is null
+            ? Request(method, path)
+            : JsonRequest(method, path, jsonBody);
+
+        using HttpResponseMessage response = await SendAsync(request, cancellationToken);
+
+        string body = await response.Content.ReadAsStringAsync(cancellationToken);
+        return new ServerReply(response.StatusCode, body);
+    }
+
+    private HttpRequestMessage Request(HttpMethod method, string path)
+    {
+        HttpRequestMessage request = new(method, path);
+        Authorize(request);
+        return request;
+    }
+
+    private HttpRequestMessage JsonRequest(HttpMethod method, string path, string jsonBody)
+    {
+        HttpRequestMessage request = Request(method, path);
+        StringContent content = new(jsonBody);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        request.Content = content;
+        return request;
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        HttpResponseMessage response = await _httpClient.SendAsync(request, cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+            SessionExpired?.Invoke(this, EventArgs.Empty);
+
+        return response;
     }
 
     /// <summary>Attaches this client's auth token to a request.</summary>

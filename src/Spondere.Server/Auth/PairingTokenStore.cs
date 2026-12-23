@@ -57,6 +57,64 @@ internal sealed class PairingTokenStore
         return new PairingTokenStore(filePath, entriesById);
     }
 
+    /// <summary>Lists the issued, unexpired pairing tokens.</summary>
+    /// <remarks>
+    /// Expired entries are dropped from the in-memory set and from future reads, but this read never writes to
+    /// disk: persisting happens on the mutating operations only. Expired entries left in the file are filtered on
+    /// every load, so the file converges on the next write.
+    /// </remarks>
+    /// <returns>One summary per unexpired issued token. Empty when none are held. Never null.</returns>
+    internal Task<IReadOnlyList<PairingTokenSummary>> ListAsync()
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        lock (_entriesById)
+        {
+            string[] expired = _entriesById.Values
+                .Where(entry => entry.ExpiresAt <= now)
+                .Select(entry => entry.TokenId)
+                .ToArray();
+
+            foreach (string id in expired)
+                _entriesById.Remove(id);
+
+            List<PairingTokenSummary> summaries = _entriesById.Values
+                .OrderBy(entry => entry.CreatedAt)
+                .ThenBy(entry => entry.TokenId, StringComparer.Ordinal)
+                .Select(entry => new PairingTokenSummary(entry.TokenId, entry.CreatedAt, entry.ExpiresAt))
+                .ToList();
+
+            return Task.FromResult<IReadOnlyList<PairingTokenSummary>>(summaries);
+        }
+    }
+
+    /// <summary>Revokes an issued pairing token by id.</summary>
+    /// <remarks>An id that matches no entry, or an entry that has expired, is an expected outcome, not a failure: the revocation is a no-op success.</remarks>
+    /// <param name="id">The entry's own id, as listed by <see cref="ListAsync"/>.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    internal async Task RevokeAsync(string id, CancellationToken cancellationToken)
+    {
+        await _writeGate.WaitAsync(cancellationToken);
+        try
+        {
+            bool removed;
+            List<PairingTokenEntry> snapshot;
+
+            lock (_entriesById)
+            {
+                removed = _entriesById.Remove(id);
+                snapshot = removed ? [.. _entriesById.Values] : [];
+            }
+
+            if (removed)
+                await PersistAsync(snapshot, cancellationToken);
+        }
+        finally
+        {
+            _writeGate.Release();
+        }
+    }
+
     /// <summary>Issues a pairing token for a server address and certificate.</summary>
     /// <remarks>The fingerprint reaches the client through the token string, not through the stored entry.</remarks>
     /// <param name="address">The address the client should reach, as host and port.</param>
@@ -155,6 +213,9 @@ internal sealed class PairingTokenStore
         await AtomicWrite.WriteAllTextAsync(_filePath, json, cancellationToken);
     }
 }
+
+/// <summary>One listed pairing token, carrying metadata only.</summary>
+internal sealed record PairingTokenSummary(string TokenId, DateTimeOffset CreatedAt, DateTimeOffset ExpiresAt);
 
 /// <summary>One issued pairing token, stored as its secret's hash.</summary>
 internal sealed class PairingTokenEntry

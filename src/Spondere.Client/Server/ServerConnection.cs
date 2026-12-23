@@ -28,6 +28,10 @@ internal static class ServerConnection
 
         return new HttpClientHandler
         {
+            // A redirect would silently follow to another URL with this request's semantics changed
+            // and the auth token reattached by same-host redirect handling. Every route called here is
+            // known, so a redirect is an error, not a detour.
+            AllowAutoRedirect = false,
             ServerCertificateCustomValidationCallback = (_, certificate, chain, errors) =>
                 Validate(pin, isLoopback, certificate, chain, errors)
         };

@@ -15,6 +15,7 @@ internal sealed class ClientDataLayout
     private const string SpondereFolderName = ".spondere";
     private const string PoolsFolderName = "pools";
     private const string SecretsFolderName = "secrets";
+    private const string VaultKeyFileName = "vault.key";
     private const string DraftsFolderName = "drafts";
     private const string BackupsFolderName = "backups";
     private const string CertsFolderName = "certs";
@@ -52,6 +53,9 @@ internal sealed class ClientDataLayout
 
     /// <summary>Directory holding this device's local credential store.</summary>
     internal string SecretsRoot => Path.Combine(_deviceRoot, SecretsFolderName);
+
+    /// <summary>File holding the key that seals this device's credential store, next to the store itself.</summary>
+    internal string VaultKeyPath => Path.Combine(_deviceRoot, VaultKeyFileName);
 
     /// <summary>Directory holding the in-progress archetype drafts.</summary>
     internal string DraftsRoot => Path.Combine(_deviceRoot, DraftsFolderName);

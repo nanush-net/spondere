@@ -85,18 +85,18 @@ ProtectedSecretStore secretStore = new(
     new FileSecretStore(folderLayout.SecretsRoot),
     () => serverKeyProvider.Key);
 
-UserStore userStore = await UserStore.LoadAsync(folderLayout.UsersFilePath, CancellationToken.None);
+UserStore userStore = await UserStore.LoadAsync(folderLayout, CancellationToken.None);
 AuthTokenRegistry authTokenRegistry = await AuthTokenRegistry.LoadAsync(
     folderLayout.AuthTokensFilePath, CancellationToken.None);
 PairingTokenStore pairingTokens = await PairingTokenStore.LoadAsync(
     folderLayout.PairingTokensFilePath, CancellationToken.None);
-LoginThrottle loginThrottle = new();
+FailureThrottle loginThrottle = new();
+FailureThrottle passwordThrottle = new();
 
 builder.Services.AddSingleton(userStore);
 builder.Services.AddSingleton(pairingTokens);
 builder.Services.AddSingleton(serverKeyProvider);
 builder.Services.AddSingleton(authTokenRegistry);
-builder.Services.AddSingleton(loginThrottle);
 builder.Services.AddSingleton(sequencer);
 builder.Services.AddSingleton(contentStoreRegistry);
 builder.Services.AddSingleton(poolStore);
@@ -174,7 +174,18 @@ app.MapStoreEndpoints(app.Services.GetRequiredService<StoreRegistry>());
 app.MapPolicyEndpoints(app.Services.GetRequiredService<PolicyStoreRegistry>());
 app.MapArchiveEndpoints(app.Services.GetRequiredService<ArchiveService>());
 app.MapPoolEndpoints(poolStore);
-app.MapPairingEndpoints(pairingTokens, userStore, serverCertificate);
+app.MapPairingEndpoints(pairingTokens);
+app.MapAdminEndpoints(
+    userStore,
+    authTokenRegistry,
+    pairingTokens,
+    serverCertificate,
+    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("AdminEndpoints"));
+app.MapUserEndpoints(
+    userStore,
+    authTokenRegistry,
+    passwordThrottle,
+    app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("UserEndpoints"));
 app.MapSecretEndpoints(secretStore, userStore);
 app.MapProviderEndpoints(app.Services.GetRequiredService<ServerProviderModelService>());
 

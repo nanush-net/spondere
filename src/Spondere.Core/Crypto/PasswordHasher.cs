@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 
 namespace Spondere.Core.Crypto;
@@ -44,6 +45,72 @@ public static class PasswordHasher
             Convert.ToBase64String(verifier));
 
         return new PasswordHashResult(encryptionKey, hashString, salt);
+    }
+
+    /// <summary>Derives a verifier string from a password and a caller-supplied salt.</summary>
+    /// <remarks>
+    /// The output format is identical to <see cref="Hash"/>, so a string produced here verifies the same way.
+    /// The salt length is fixed by the scheme; a salt of any other length produces a string that still verifies,
+    /// but callers are expected to pass <c>SaltLength</c> bytes.
+    /// </remarks>
+    /// <param name="password">The password to derive from. Cannot be null or empty.</param>
+    /// <param name="salt">The salt to derive with. Cannot be null or empty.</param>
+    /// <returns>The self-describing string the password verifies against. Never null.</returns>
+    /// <exception cref="ArgumentException"><paramref name="password"/> is null or empty.</exception>
+    /// <exception cref="ArgumentException"><paramref name="salt"/> is null or empty.</exception>
+    public static string HashWithSalt(string password, byte[] salt)
+    {
+        if (string.IsNullOrEmpty(password))
+            throw new ArgumentException("A password cannot be empty.", nameof(password));
+
+        if (salt is null || salt.Length == 0)
+            throw new ArgumentException("A salt cannot be null or empty.", nameof(salt));
+
+        byte[] derived = Derive(password, salt);
+        string hashString = string.Join(
+            '$',
+            Scheme,
+            Iterations.ToString(),
+            Convert.ToBase64String(salt),
+            Convert.ToBase64String(derived[KeyLength..]));
+        CryptographicOperations.ZeroMemory(derived);
+
+        return hashString;
+    }
+
+    /// <summary>Reports whether a string is shaped exactly like a hash this scheme produces.</summary>
+    /// <remarks>
+    /// This checks shape, not correctness: scheme, iteration count, salt and verifier lengths, and canonical base64.
+    /// A string this accepts is safe to store and to pass to <see cref="Verify"/>. Callers storing a verifier they
+    /// did not derive themselves must check it here first, so a malformed string cannot reach the store.
+    /// </remarks>
+    /// <param name="value">The candidate verifier string.</param>
+    /// <returns>True when every part parses and matches the scheme's fixed parameters.</returns>
+    public static bool IsWellFormed(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+            return false;
+
+        string[] parts = value.Split('$');
+        if (parts.Length != 4 || parts[0] != Scheme)
+            return false;
+
+        if (!string.Equals(parts[1], Iterations.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal))
+            return false;
+
+        return TryDecodeCanonical(parts[2], SaltLength, out _) && TryDecodeCanonical(parts[3], KeyLength, out _);
+    }
+
+    /// <summary>Decodes the salt from a string previously accepted by <see cref="IsWellFormed"/>.</summary>
+    /// <param name="value">The candidate verifier string.</param>
+    /// <returns>The salt bytes, or null when the string is not well formed.</returns>
+    public static byte[]? TryReadSalt(string value)
+    {
+        if (!IsWellFormed(value))
+            return null;
+
+        byte[] salt = Convert.FromBase64String(value.Split('$')[2]);
+        return salt;
     }
 
     /// <summary>Reads the salt out of a stored hash string.</summary>
@@ -113,6 +180,29 @@ public static class PasswordHasher
     /// <returns>The 32-byte key. Never null.</returns>
     public static byte[] DeriveKey(string password, byte[] salt)
         => Rfc2898DeriveBytes.Pbkdf2(password, salt, Iterations, HashAlgorithmName.SHA256, KeyLength);
+
+    /// <summary>Decodes canonical base64 (round-trips byte-for-byte) to an exact-length array.</summary>
+    private static bool TryDecodeCanonical(string value, int expectedLength, out byte[] bytes)
+    {
+        bytes = [];
+
+        try
+        {
+            byte[] decoded = Convert.FromBase64String(value);
+            if (decoded.Length != expectedLength)
+                return false;
+
+            if (Convert.ToBase64String(decoded) != value)
+                return false;
+
+            bytes = decoded;
+            return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
 
     private static byte[] Derive(string password, byte[] salt)
     {

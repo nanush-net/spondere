@@ -23,8 +23,6 @@ namespace Spondere.Server.Endpoints;
 /// </remarks>
 internal static class SecretEndpoints
 {
-    private const string AdminRole = "admin";
-
     /// <summary>Maps the credential endpoints.</summary>
     /// <param name="app">The application to map onto.</param>
     /// <param name="store">The server-scope credential store.</param>
@@ -43,7 +41,7 @@ internal static class SecretEndpoints
             Guid userId = Guid.Parse(AuthTokenValidator.UserIdOf(http));
             UserRecord? user = users.FindById(userId);
 
-            if (user is not null && user.Role == AdminRole)
+            if (user is not null && user.Role == UserRoles.Admin)
                 return await next(context);
 
             return Results.Json(

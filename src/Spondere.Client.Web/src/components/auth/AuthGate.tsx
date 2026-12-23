@@ -26,6 +26,7 @@ type GateState =
 export function AuthGate(): ReactElement {
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const clearSessionToken = useAuthStore((s) => s.clearSessionToken);
+  const setRole = useAuthStore((s) => s.setRole);
   const [state, setState] = useState<GateState>({ kind: "checking" });
   const [paired, setPaired] = useState<boolean | null>(null);
 
@@ -74,11 +75,13 @@ export function AuthGate(): ReactElement {
           onboarded: boolean;
           sessionValid: boolean;
           appVersion: string;
+          role?: string | null;
         };
 
         if (cancelled) return;
 
         if (body.sessionValid) {
+          setRole(body.role === "admin" || body.role === "user" ? body.role : null);
           setState({ kind: "signed-in", appVersion: body.appVersion });
           return;
         }
@@ -97,7 +100,7 @@ export function AuthGate(): ReactElement {
     return () => {
       cancelled = true;
     };
-  }, [paired, sessionToken, clearSessionToken]);
+  }, [paired, sessionToken, clearSessionToken, setRole]);
 
   // Pairing succeeded. The pin exists now, so the sign-in surface is one call
   // away; no reload, and the user sees the form rather than a blank gate.

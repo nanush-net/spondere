@@ -3,7 +3,7 @@ using Spondere.Core.Crypto;
 
 namespace Spondere.Server.Auth;
 
-/// <summary>The server's auth endpoints: onboarding, login, and onboarding status.</summary>
+/// <summary>The server's auth endpoints: onboarding, login, onboarding status, and identity.</summary>
 /// <remarks>
 /// These three routes are reachable without a token by necessity - a caller has no token before it logs in. They
 /// are the only such routes; every other endpoint requires one.
@@ -24,10 +24,12 @@ internal static class AuthEndpoints
         this WebApplication app,
         UserStore users,
         AuthTokenRegistry tokens,
-        LoginThrottle throttle,
+        FailureThrottle throttle,
         ILogger logger)
     {
         app.MapGet("/auth/status", () => Results.Json(new AuthStatusBody(users.HasUsers())));
+
+        app.MapGet("/auth/me", (HttpContext context) => MapMe(context, users));
 
         app.MapPost("/auth/onboard", async (OnboardBody body, CancellationToken ct) =>
         {
@@ -100,6 +102,22 @@ internal static class AuthEndpoints
                 user.UserId,
                 Convert.ToBase64String(PasswordHasher.ReadSalt(user.PasswordHash))));
         });
+    }
+
+    /// <summary>Answers the identity route for the calling user.</summary>
+    /// <remarks>The record is read from the store, so the role reflects the record as it stands now.</remarks>
+    /// <param name="context">The request context; the middleware has already authenticated it.</param>
+    /// <param name="users">The user records.</param>
+    /// <returns>The caller's id, display name, email, and role; 401 when the caller's record no longer exists.</returns>
+    private static IResult MapMe(HttpContext context, UserStore users)
+    {
+        Guid userId = Guid.Parse(AuthTokenValidator.UserIdOf(context));
+        UserRecord? user = users.FindById(userId);
+
+        if (user is null)
+            return Results.Unauthorized();
+
+        return Results.Json(new AuthMeBody(user.UserId, user.Username, user.Email, user.Role));
     }
 
     /// <summary>Request body for onboarding.</summary>

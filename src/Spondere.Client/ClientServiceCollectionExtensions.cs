@@ -74,6 +74,7 @@ internal static class ClientServiceCollectionExtensions
         AddAuth(services, settings);
         AddMcpOAuth(services);
         AddTransport(services, settings);
+        AddRemoteProxies(services);
         AddEntityStores(services);
         AddPoolServices(services);
         AddSecretServices(services);
@@ -677,9 +678,22 @@ internal static class ClientServiceCollectionExtensions
                 sp.GetRequiredService<CertificatePin>(),
                 settings.ServerUrl)),
             settings.ServerUrl));
+        services.AddSingleton(sp => new VaultKeyFile(sp.GetRequiredService<ClientDataLayout>().VaultKeyPath));
         services.AddSingleton(sp => new AuthService(
             sp.GetRequiredService<AuthClient>(),
-            sp.GetRequiredService<SessionTokenProvider>()));
+            sp.GetRequiredService<SessionTokenProvider>(),
+            sp.GetRequiredService<VaultKeyFile>(),
+            sp.GetRequiredService<ServerTransport>(),
+            sp.GetRequiredService<ILogger<AuthService>>()));
+    }
+
+    /// <summary>Registers the proxies the browser-facing hubs call into: one per server-route family.</summary>
+    /// <remarks>The proxies carry no logic beyond their route; the server enforces authorization and validation.</remarks>
+    /// <param name="services">The service collection to add to.</param>
+    private static void AddRemoteProxies(IServiceCollection services)
+    {
+        services.AddSingleton(sp => new AdminClient(sp.GetRequiredService<ServerTransport>()));
+        services.AddSingleton(sp => new UserClient(sp.GetRequiredService<ServerTransport>()));
     }
 
     /// <summary>Registers the MCP server stores and the client manager.</summary>

@@ -9,11 +9,19 @@ import { persist, createJSONStorage } from "zustand/middleware";
 // next request comes back 401. That is the intended lifetime: the session
 // belongs to a running client process.
 //
+// The role is a display hint only: it decides which affordances the shell
+// renders. Authorization itself is always enforced by the server; the role the
+// client holds is whatever /auth/status last reported.
+//
 // Not TanStack Query: this is not server data with a cache, it is the browser's
 // own credential. UI-only state is Zustand + sessionStorage.
+export type AuthRole = "admin" | "user";
+
 interface AuthState {
   sessionToken: string | null;
+  role: AuthRole | null;
   setSessionToken: (token: string) => void;
+  setRole: (role: AuthRole | null) => void;
   clearSessionToken: () => void;
 }
 
@@ -21,8 +29,10 @@ export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
       sessionToken: null,
+      role: null,
       setSessionToken: (token) => set({ sessionToken: token }),
-      clearSessionToken: () => set({ sessionToken: null }),
+      setRole: (role) => set({ role }),
+      clearSessionToken: () => set({ sessionToken: null, role: null }),
     }),
     {
       name: "spondere-auth",

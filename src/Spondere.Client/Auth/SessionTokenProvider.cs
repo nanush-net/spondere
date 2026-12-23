@@ -50,6 +50,14 @@ internal sealed class SessionTokenProvider
             _userIdsByHash.Remove(Hash(token));
     }
 
+    /// <summary>Ends every session this provider has issued.</summary>
+    /// <remarks>Used when the server has revoked the client itself; leaving any browser session standing would contradict that.</remarks>
+    internal void RevokeAll()
+    {
+        lock (_gate)
+            _userIdsByHash.Clear();
+    }
+
     private static string Hash(string token)
         => Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 }
