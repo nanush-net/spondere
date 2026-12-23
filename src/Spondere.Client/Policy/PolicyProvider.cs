@@ -114,16 +114,18 @@ internal sealed class PolicyProvider : IPolicyProvider
     /// <summary>Gathers the tool restrictions for the stream's instance, narrowed by the stream's tape.</summary>
     /// <remarks>
     /// Reads the instance tool rules from the tool policy store, merged with the tools the instance's archetype
-    /// graph declares as provided: a locked provided tool takes its declared default rule and ignores any stored
-    /// rule, an overridable provided tool takes the stored rule when one exists and its declared default otherwise.
-    /// Allow means the tool is assigned, Deny means it is not assigned to the instance, Hitl means it is assigned but need supervision. Then reads the
-    /// stream's tool policy override events from the tape in order and applies them on top: a stream
+    /// graph declares as provided. A locked provided tool takes its declared default rule and ignores any stored rule.
+    /// An overridable provided tool takes the stored rule when one exists, and its declared default otherwise.
+    /// Allow means the tool is assigned. Deny means it is not assigned to the instance. Hitl means it is assigned but needs supervision.
+    /// The stream's tool policy override events are read from the tape in order and applied on top. A stream
     /// can only narrow (Deny or Hitl) or remove its own narrowing (null restriction reverts to the instance base).
-    /// A stream cannot widen what the instance denied, and a stream override never applies to a locked provided tool.
+    /// A stream cannot widen what the instance denied. A stream override never applies to a locked provided tool.
+    /// <see cref="StreamEffectiveToolsPolicy.UserOverridable"/> is false for a locked provided tool.
     /// </remarks>
     /// <param name="streamId">The stream whose instance holds the tool rules.</param>
     /// <param name="cancellationToken">Cancels the gather.</param>
-    /// <returns>The stream's tool policy view: the registry descriptors, the instance base rules, the stream overrides, and the effective policy. Never null.</returns>
+    /// <exception cref="InvalidOperationException">The stream was not found, the stream has no instance reference, or the instance was not found.</exception>
+    /// <returns>The stream's tool policy view: the registry descriptors, the instance base rules, the stream overrides, the effective policy, and per-tool editability. Never null.</returns>
     public async Task<StreamEffectiveToolsPolicy> GatherStreamEffectiveToolsPolicyAsync(
         string streamId,
         CancellationToken cancellationToken)
@@ -165,8 +167,12 @@ internal sealed class PolicyProvider : IPolicyProvider
         }
 
         IReadOnlyList<ToolDescriptor> descriptors = _toolRegistry.GetAllDescriptors();
+        Dictionary<string, bool> userOverridable = descriptors.ToDictionary(
+            d => d.ToolName,
+            d => !lockedProvided.Contains(d.ToolName),
+            StringComparer.Ordinal);
 
-        return new StreamEffectiveToolsPolicy(descriptors, instanceBase, streamOverrides, effectiveToolPolicies);
+        return new StreamEffectiveToolsPolicy(descriptors, instanceBase, streamOverrides, effectiveToolPolicies, userOverridable);
     }
 
     /// <summary>Gathers the instance tool policy view: every registered tool with its effective rule.</summary>
@@ -178,6 +184,7 @@ internal sealed class PolicyProvider : IPolicyProvider
     /// </remarks>
     /// <param name="instanceId">The instance whose tool rules are read.</param>
     /// <param name="cancellationToken">Cancels the gather.</param>
+    /// <exception cref="InvalidOperationException">The instance does not exist.</exception>
     /// <returns>The merged rules, one per registered tool, and the registry descriptors. Never null.</returns>
     public async Task<(IReadOnlyList<ToolRule> Rules, IReadOnlyList<ToolDescriptor> Descriptors)> GatherInstanceToolsPolicyAsync(string instanceId, CancellationToken cancellationToken)
     {

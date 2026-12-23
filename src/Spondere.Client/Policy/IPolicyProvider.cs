@@ -35,10 +35,20 @@ public interface IPolicyProvider
         string streamId,
         CancellationToken cancellationToken);
 
+    /// <summary>Gathers the tool restrictions for a stream, narrowed by the stream's tape.</summary>
+    /// <param name="streamId">Id of the stream whose instance holds the tool rules.</param>
+    /// <param name="cancellationToken">Cancels the gather.</param>
+    /// <exception cref="InvalidOperationException">The stream was not found, the stream has no instance reference, or the instance was not found.</exception>
+    /// <returns>The stream's tool policy view. Never null.</returns>
     Task<StreamEffectiveToolsPolicy> GatherStreamEffectiveToolsPolicyAsync(
         string streamId,
         CancellationToken cancellationToken);
 
+    /// <summary>Gathers the tool restrictions for an instance.</summary>
+    /// <param name="instanceId">Id of the instance whose tool rules are read.</param>
+    /// <param name="cancellationToken">Cancels the gather.</param>
+    /// <exception cref="InvalidOperationException">The instance does not exist.</exception>
+    /// <returns>The merged rules, one per registered tool, and the registry descriptors. Never null.</returns>
     Task<(IReadOnlyList<ToolRule> Rules, IReadOnlyList<ToolDescriptor> Descriptors)> GatherInstanceToolsPolicyAsync(
         string instanceId,
         CancellationToken cancellationToken);

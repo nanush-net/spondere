@@ -8,13 +8,15 @@ interface BudgetControlsProps {
   kind: "total" | "tool";
   channel: BudgetChannel | undefined;
   onChange: (channel: BudgetChannel | undefined) => void;
+  // Locked rows render the same controls disabled; the values stay visible.
+  disabled?: boolean;
 }
 
 // The three budget controls shared by the total row and each tool card: the
 // Set Budget checkbox, the Budget limit, and the Limit Rule select, laid out
 // in one line. The limit and the rule stay muted until the checkbox is on; an
 // unchecked channel is absent from the stored budget.
-export function BudgetControls({ idPrefix, kind, channel, onChange }: BudgetControlsProps) {
+export function BudgetControls({ idPrefix, kind, channel, onChange, disabled }: BudgetControlsProps) {
   const enabled = channel !== undefined;
   const scope = kind === "total" ? "total" : "this tool";
 
@@ -39,6 +41,7 @@ export function BudgetControls({ idPrefix, kind, channel, onChange }: BudgetCont
           type="checkbox"
           className="budget-checkbox"
           checked={enabled}
+          disabled={disabled}
           onChange={(event) => toggle(event.target.checked)}
         />
       </label>
@@ -50,7 +53,7 @@ export function BudgetControls({ idPrefix, kind, channel, onChange }: BudgetCont
         <BudgetLimitInput
           id={`${idPrefix}-limit`}
           value={channel?.limit}
-          disabled={!enabled}
+          disabled={disabled || !enabled}
           onCommit={(limit) => channel && onChange({ ...channel, limit })}
         />
       </label>
@@ -62,7 +65,7 @@ export function BudgetControls({ idPrefix, kind, channel, onChange }: BudgetCont
         <select
           id={`${idPrefix}-rule`}
           className="fs-access-select budget-rule-select"
-          disabled={!enabled}
+          disabled={disabled || !enabled}
           value={channel?.rule ?? "Deny"}
           onChange={(event) => channel && onChange({ ...channel, rule: event.target.value as BudgetRule })}
         >

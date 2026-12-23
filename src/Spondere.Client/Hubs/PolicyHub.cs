@@ -53,7 +53,8 @@ public sealed class PolicyHub : Hub
 
     /// <summary>Reads an instance's tool policy: every registered tool with its current rule and descriptor.</summary>
     /// <param name="instanceId">Id of the instance.</param>
-    /// <returns>One entry per registered tool. Tools with no saved rule carry Deny. <see cref="ToolPolicyDto.UserOverridable"/> is false for provided tools the user may not edit. Never null.</returns>
+    /// <exception cref="InvalidOperationException">The instance does not exist.</exception>
+    /// <returns>One entry per registered tool. A tool with no saved rule carries Deny, except a provided tool: a locked provided tool carries its declared default rule, an overridable provided tool carries the stored rule or its declared default. <see cref="ToolPolicyDto.UserOverridable"/> is false for provided tools the user may not edit. Never null.</returns>
     public async Task<IReadOnlyList<ToolPolicyDto>> GetInstanceToolPolicy(string instanceId)
     {
         (IReadOnlyList<ToolRule> rules, IReadOnlyList<ToolDescriptor> descriptors) =
@@ -83,7 +84,8 @@ public sealed class PolicyHub : Hub
 
     /// <summary>Reads a stream's effective tool policy: every tool the instance allows, with its override and effective rule.</summary>
     /// <param name="streamId">Id of the stream.</param>
-    /// <returns>One entry per tool the instance does not deny. Tools with no stream override carry null StreamOverride. Never null.</returns>
+    /// <exception cref="InvalidOperationException">The stream was not found, the stream has no instance reference, or the instance was not found.</exception>
+    /// <returns>One entry per tool the instance does not deny. Tools with no stream override carry null StreamOverride. <see cref="ToolPolicyDto.UserOverridable"/> is false for provided tools the user may not edit. Never null.</returns>
     public async Task<IReadOnlyList<ToolPolicyDto>> GetStreamToolPolicy(string streamId)
     {
         StreamEffectiveToolsPolicy policy = await _policyProvider.GatherStreamEffectiveToolsPolicyAsync(streamId, Context.ConnectionAborted);
@@ -102,13 +104,15 @@ public sealed class PolicyHub : Hub
                     d?.Category ?? "Uncategorized",
                     policy.InstanceBase.GetValueOrDefault(toolName, PolicyRuleType.Deny),
                     streamOverride,
-                    kvp.Value);
+                    kvp.Value,
+                    policy.UserOverridable.GetValueOrDefault(toolName, true));
             })
             .ToList();
     }
 
     /// <summary>Replaces an instance's tool rules as one atomic write.</summary>
-    /// <exception cref="HubException">A rule for a tool the graph provides with overrides disabled differs from the stored rule.</exception>
+    /// <exception cref="HubException">A rule for a tool the graph provides with overrides disabled differs from the tool's declared default rule.</exception>
+    /// <exception cref="InvalidOperationException">The instance does not exist.</exception>
     public async Task WriteInstanceToolRules(string instanceId, IReadOnlyList<ToolRule> rules)
     {
         await RejectLockedRuleChangesAsync(instanceId, rules, Context.ConnectionAborted);
@@ -117,28 +121,24 @@ public sealed class PolicyHub : Hub
 
     /// <summary>Rejects a rule write that would change a tool the graph provides with overrides disabled.</summary>
     /// <remarks>
-    /// The config surface round-trips the full rule set on every save, so an unchanged rule for a locked tool
-    /// passes; only a difference from the stored rule is rejected. A locked tool with no stored rule compares
-    /// against Deny.
+    /// The config surface round-trips the full rule set on every save.
+    /// An unchanged rule for a locked tool passes.
+    /// A rule that differs from the tool's declared default is rejected.
+    /// Locked tools resolve to their declared default, so that is the value the config surface displays and round-trips.
     /// </remarks>
     private async Task RejectLockedRuleChangesAsync(string instanceId, IReadOnlyList<ToolRule> rules, CancellationToken cancellationToken)
     {
         IReadOnlyList<NodeProvidedToolDeclaration> provided =
             await _nodeProvidedToolPolicy.GetProvidedToolsForInstanceAsync(instanceId, cancellationToken);
-        HashSet<string> locked = provided
+        Dictionary<string, PolicyRuleType> lockedDefaults = provided
             .Where(p => !p.UserOverridable)
-            .Select(p => p.ToolName)
-            .ToHashSet(StringComparer.Ordinal);
-        if (locked.Count == 0)
+            .ToDictionary(p => p.ToolName, p => p.DefaultRule, StringComparer.Ordinal);
+        if (lockedDefaults.Count == 0)
             return;
 
-        Dictionary<string, PolicyRuleType> stored = (await _toolPolicyStore.ReadAsync(instanceId, cancellationToken))
-            .Where(rule => locked.Contains(rule.ToolName))
-            .ToDictionary(rule => rule.ToolName, rule => rule.PolicyRule, StringComparer.Ordinal);
-
         List<string> changed = rules
-            .Where(rule => locked.Contains(rule.ToolName)
-                && stored.GetValueOrDefault(rule.ToolName, PolicyRuleType.Deny) != rule.PolicyRule)
+            .Where(rule => lockedDefaults.TryGetValue(rule.ToolName, out PolicyRuleType declared)
+                && declared != rule.PolicyRule)
             .Select(rule => rule.ToolName)
             .ToList();
 
@@ -147,9 +147,13 @@ public sealed class PolicyHub : Hub
     }
 
     /// <summary>Records a tool policy override on the stream's tape.</summary>
+    /// <remarks>
+    /// An override for a tool the graph provides with overrides disabled has no effect on the effective policy.
+    /// </remarks>
     /// <param name="streamId">Id of the stream.</param>
     /// <param name="toolName">The tool the override applies to.</param>
     /// <param name="restriction">The restriction to apply ("Allow", "Hitl", "Deny"), or null to remove the stream's narrowing for the tool.</param>
+    /// <exception cref="ArgumentException"><paramref name="restriction"/> is not "Allow", "Hitl", or "Deny".</exception>
     public Task WriteStreamToolPolicyOverride(string streamId, string toolName, string? restriction)
         => _policyProvider.RecordToolPolicyOverrideAsync(
             streamId,

@@ -79,7 +79,7 @@ export interface DispatchRule {
 // instancePolicyRule only. The stream surface reads all three: streamOverride is
 // null when the stream has no override for the tool, streamEffective is the
 // strictest of the instance base and the stream override. Tools the instance's
-// graph provides with userOverridable false are not shown as editable rows.
+// graph provides with userOverridable false render locked: visible, but not editable.
 export interface ToolPolicyDto {
   toolName: string;
   displayName: string;

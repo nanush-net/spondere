@@ -133,10 +133,11 @@ export function StreamToolPolicySection({ streamId }: StreamToolPolicySectionPro
                 const rule = shownRule(tool.toolName, effective);
                 const overridden = tool.streamOverride !== null;
                 const channel = budget.tools[tool.toolName];
+                const locked = tool.userOverridable === false;
                 return (
                   <div
                     key={tool.toolName}
-                    className={`tool-policy-row${overridden ? " config-field--set" : ""}`}
+                    className={`tool-policy-row${overridden ? " config-field--set" : ""}${locked ? " tool-policy-row--locked" : ""}`}
                   >
                     <div className="tool-policy-line1">
                       <span className="tool-policy-text">
@@ -144,12 +145,19 @@ export function StreamToolPolicySection({ streamId }: StreamToolPolicySectionPro
                         <span className="tool-policy-description">{tool.description}</span>
                       </span>
                       <label className="tool-access">
-                        <Tooltip content="What this tool may do. Deny blocks it entirely; HITL holds each call for approval. Picking the instance value clears the override.">
+                        <Tooltip
+                          content={
+                            locked
+                              ? "The graph provides this tool and it cannot be changed."
+                              : "What this tool may do. Deny blocks it entirely; HITL holds each call for approval. Picking the instance value clears the override."
+                          }
+                        >
                           <span className="tool-access-label">Tool Access</span>
                         </Tooltip>
                         <select
                           className={`fs-access-select fs-access-select--${rule.toLowerCase()} tool-policy-select`}
                           value={rule}
+                          disabled={locked}
                           onChange={(event) =>
                             setToolRule("stream", streamId, tool.toolName, event.target.value as ToolPolicyRuleType)
                           }
@@ -164,13 +172,20 @@ export function StreamToolPolicySection({ streamId }: StreamToolPolicySectionPro
                     </div>
 
                     <div className="tool-policy-line2">
-                      <Tooltip content="Per-run call budget for this tool. Unchecked, the tool draws from the total budget.">
+                      <Tooltip
+                        content={
+                          locked
+                            ? "The graph provides this tool and its budget cannot be changed."
+                            : "Per-run call budget for this tool. Unchecked, the tool draws from the total budget."
+                        }
+                      >
                         <span className="tool-budget-label">Budget</span>
                       </Tooltip>
                       <BudgetControls
                         idPrefix={`budget-tool-${tool.toolName}`}
                         kind="tool"
                         channel={channel}
+                        disabled={locked}
                         onChange={(next) => setTool(tool.toolName, next)}
                       />
                     </div>

@@ -16,12 +16,10 @@ interface InstanceToolPolicySectionProps {
 // The instance's tool policy: every registered tool with its rule. Rule edits
 // land in the tool draft and persist on the page's Save, which replaces the
 // whole rule set. The budget lives in the config draft (reserved budget key)
-// and rides the same Save.
+// and rides the same Save. Tools the graph provides without user override
+// render locked: the row shows the declared rule and every control is disabled.
 export function InstanceToolPolicySection({ instanceId }: InstanceToolPolicySectionProps) {
   const { data: tools, isLoading } = useInstanceToolPolicy(instanceId);
-  // Tools the graph provides without user override do not render as editable rows.
-  // The draft still seeds from the full list so hidden rows round-trip their rules on save.
-  const visibleTools = tools?.filter((tool) => tool.userOverridable !== false);
   const initToolDraft = useConfigStore((s) => s.initInstanceToolDraft);
   const setToolRule = useConfigStore((s) => s.setToolRule);
   const toolDraft = useConfigStore((s) => s.instanceToolDrafts[instanceId]);
@@ -36,12 +34,12 @@ export function InstanceToolPolicySection({ instanceId }: InstanceToolPolicySect
     );
   }, [tools, instanceId, initToolDraft]);
 
-  const groupedTools = visibleTools ? [...groupBy(visibleTools, (tool) => tool.category).entries()] : [];
+  const groupedTools = tools ? [...groupBy(tools, (tool) => tool.category).entries()] : [];
 
   const shownRule = (toolName: string, stored: ToolPolicyRuleType) =>
     toolDraft?.rules[toolName] ?? stored;
 
-  const allowedCount = visibleTools?.filter(
+  const allowedCount = tools?.filter(
     (tool) => shownRule(tool.toolName, tool.instancePolicyRule) !== "Deny",
   ).length;
 
@@ -58,7 +56,7 @@ export function InstanceToolPolicySection({ instanceId }: InstanceToolPolicySect
         <p className="project-section-empty">No tools registered.</p>
       )}
 
-      {visibleTools && visibleTools.length > 0 && (
+      {tools && tools.length > 0 && (
         <div className="tool-policy">
           <div className="tool-budget-total">
             <span className="tool-policy-text">
@@ -80,20 +78,31 @@ export function InstanceToolPolicySection({ instanceId }: InstanceToolPolicySect
               {categoryTools.map((tool) => {
                 const rule = shownRule(tool.toolName, tool.instancePolicyRule);
                 const channel = budget.tools[tool.toolName];
+                const locked = tool.userOverridable === false;
                 return (
-                  <div key={tool.toolName} className="tool-policy-row">
+                  <div
+                    key={tool.toolName}
+                    className={`tool-policy-row${locked ? " tool-policy-row--locked" : ""}`}
+                  >
                     <div className="tool-policy-line1">
                       <span className="tool-policy-text">
                         <span className="tool-policy-name">{tool.displayName}</span>
                         <span className="tool-policy-description">{tool.description}</span>
                       </span>
                       <label className="tool-access">
-                        <Tooltip content="What this tool may do. Deny blocks it entirely; HITL holds each call for approval.">
+                        <Tooltip
+                          content={
+                            locked
+                              ? "The graph provides this tool and it cannot be changed."
+                              : "What this tool may do. Deny blocks it entirely; HITL holds each call for approval."
+                          }
+                        >
                           <span className="tool-access-label">Tool Access</span>
                         </Tooltip>
                         <select
                           className={`fs-access-select fs-access-select--${rule.toLowerCase()} tool-policy-select`}
                           value={rule}
+                          disabled={locked}
                           onChange={(event) =>
                             setToolRule("instance", instanceId, tool.toolName, event.target.value as ToolPolicyRuleType)
                           }
@@ -108,13 +117,20 @@ export function InstanceToolPolicySection({ instanceId }: InstanceToolPolicySect
                     </div>
 
                     <div className="tool-policy-line2">
-                      <Tooltip content="Per-run call budget for this tool. Unchecked, the tool draws from the total budget.">
+                      <Tooltip
+                        content={
+                          locked
+                            ? "The graph provides this tool and its budget cannot be changed."
+                            : "Per-run call budget for this tool. Unchecked, the tool draws from the total budget."
+                        }
+                      >
                         <span className="tool-budget-label">Budget</span>
                       </Tooltip>
                       <BudgetControls
                         idPrefix={`budget-tool-${tool.toolName}`}
                         kind="tool"
                         channel={channel}
+                        disabled={locked}
                         onChange={(next) => setTool(tool.toolName, next)}
                       />
                     </div>
