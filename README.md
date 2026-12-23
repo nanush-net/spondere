@@ -42,6 +42,8 @@ Spondere is open source because AI tools are becoming fundamental infrastructure
 
 ## Getting Started
 
+If you are using Ollama, see [first run with Ollama](https://spondere.net/getting-started/first-run-with-ollama).
+
 ### Install the released version
 
 [Releases](https://github.com/nanush-net/spondere/releases)
@@ -107,7 +109,9 @@ dotnet run --project src/Spondere.Client
 
 ## Docs
 
-See the [Docs](https://nanush-net.github.io/spondere/) for detailed installation, setup and more.
+See the [Docs](https://spondere.net/) for detailed installation, setup and more.
+
+Spondere ships with Ollama endpoints pre-defined, see [first run with Ollama](https://spondere.net/getting-started/first-run-with-ollama).
 
 ---
 
@@ -120,11 +124,13 @@ See the [Docs](https://nanush-net.github.io/spondere/) for detailed installation
 - Works with any OpenAI-compatible endpoint, local or cloud, and is built to add more provider protocols easily
 - Simple C# API for custom nodes, tools, inference providers adapters with an Apache 2.0 contracts assembly so your code stays under your license.
 - Internal triggers exist now, with external triggers like cron and webhooks coming soon
-- Pools for parameters and resources access control 
+- Pools for parameters and resources access control
 - Every agent action passes through a hard gate that denies by default unless you define it as allowed
 - Guardrails, access rules, and budgets per user, team, and agent, with policy authored centrally and enforced structurally
 - Agent to agent messages & sub-agents dispatching.
 - Vision models support
+- Agents templates with self-managed context, context compaction and context truncation
+- Grounding nudge template, to ground long-running agents on important directives and guidelines
 - MCP - stdio & HTTP with OAuth 2.0 flow
 
 ---
@@ -148,7 +154,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full project layout and dependenc
 - Memory system
 - Knowledge base systems
 - Agents Evaluation suite
-- built-in sandboxing (dedicated OS user or internal containers) for agents actions and tools 
+- built-in sandboxing (dedicated OS user or internal containers) for agents actions and tools
 - Projections authoring UI pane & Projections primitives for live data visualization & controls
 - Standalone builds (self-contained runnable files)
 - File viewers - PDF, HTML, Code files, image
