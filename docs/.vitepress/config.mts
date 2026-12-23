@@ -61,7 +61,8 @@ export default defineConfig({
         collapsed: true,
         items: [
           { text: 'Install Spondere', link: '/getting-started/install' },
-          { text: 'Connect a model', link: '/getting-started/connect-a-model' }
+          { text: 'Connect a model', link: '/getting-started/connect-a-model' },
+          { text: 'First run with Ollama', link: '/getting-started/first-run-with-ollama' }
         ]
       },
       {

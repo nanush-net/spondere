@@ -45,13 +45,13 @@ tries to resolve it, not when you save it.
 2. Find the **Providers** group in the left column and click the **+** on its
    header.
 3. In the **New pool** dialog, choose a **Scope**, either Client or Server, and
-   a **Name**. The pool type is the group you clicked + on; it is shown, not
+   a **Name**. The pool type is the group you clicked + on. It is shown, not
    chosen.
 4. Select **Create**.
 
 The dialog closes and the new pool appears under the provider heading, with a
 scope tag and a count of 0. Pools are grouped by the type they hold. You can
-rename a pool later by double-clicking its name; renaming changes the label
+rename a pool later by double-clicking its name. Renaming changes the label
 only, and everything pointing at it keeps working.
 
 ## Add a provider entry
@@ -87,7 +87,7 @@ browser. The screen can only tell you whether one exists.
    The provider dispatches unauthenticated."
 3. Type the key into the **API key** box and select **Save**.
 
-* If Ollama is installed on your machine, and you are logged in, you can point the provider directly at the Ollama endpoint without providing the API key.
+* If Ollama is installed on your machine and signed in (`ollama signin`), you can point the provider directly at the local Ollama endpoint without providing an API key - for local models and for cloud models, using a `:cloud` suffix on the model id. See [First run with Ollama](first-run-with-ollama) for both paths.
 
 The line changes to "A credential is stored for this provider.", the box empties,
 its placeholder becomes "Replace credential", and a **Clear** button appears.
@@ -139,7 +139,9 @@ A pool appears under the model type heading.
 4. Type a **Display name**.
 5. Type the **Provider model id**. This is the exact name the provider expects,
    not a label of your own. For a local Ollama server this is the model as Ollama
-   knows it, for example `llama3:latest`.
+   knows it, for example `llama3:latest`. For cloud models through a signed-in
+   local Ollama, append `:cloud`, for example `gpt-oss:120b-cloud`. For direct
+   Ollama Cloud access with an API key, use the plain name, with no suffix.
 6. Choose a **Provider**. The picker lists provider entries grouped by pool, each
    group labelled with the pool name and its scope.
 7. Select **Add entry**.
@@ -160,8 +162,8 @@ scopes, the entry saves and then fails when the run resolves it.
 
 1. Open the instance's configuration page. From the roster clicking the gear icon
    on the instance row, or the sidebar in the instances viewport.
-2. Find the model field. On the shipped example every field sits in a **Default**
-   group, because that graph does not define a page layout of its own.
+2. Find the model field. On the shipped archetypes the model and endpoint
+   fields sit in the **Inference** section of the instance configuration page.
 3. Open the model picker and choose the model entry you created.
 4. Find the endpoint field and choose the endpoint entry you created. The endpoint
    is a per-graph binding on the request builder - it is not part of the model -

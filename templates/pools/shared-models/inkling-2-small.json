@@ -1,0 +1,8 @@
+{
+  "id": "inkling-2-small",
+  "properties": {
+    "display_name": "Inkling 2 Small",
+    "provider_model_id": "inkling-2-small",
+    "provider_ref": "server/ollama-cloud"
+  }
+}

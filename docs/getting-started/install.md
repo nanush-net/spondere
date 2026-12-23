@@ -97,33 +97,26 @@ browser later, the build did not run from this folder.
 
 ### Start the server and client
 
-The repository includes `Tooling/dev.sh`, which manages both processes:
-
-```bash
-bash Tooling/dev.sh start
-```
-
-This launches the server and the client in the background and writes their
-output to `server.log` and `client.log` in the repository root. To manage them
-separately:
-
-```bash
-bash Tooling/dev.sh server start
-bash Tooling/dev.sh client start
-bash Tooling/dev.sh stop
-```
-
-If you would rather run them in the foreground, open two terminals at the
-repository root:
+Open two terminals at the repository root. In the first, start the server:
 
 ```bash
 dotnet run --project src/Spondere.Server
+```
+
+In the second, start the client:
+
+```bash
 dotnet run --project src/Spondere.Client
 ```
 
-The server reports that it is listening on `https://localhost:9192`. The client
-reports that it is listening on `http://localhost:9191`. Both terminals must
-stay open while you use Spondere.
+Running from source uses different ports than the released version. The
+server listens on `https://localhost:10092` and keeps its data in
+`artifacts/server-data` inside the repository. The client listens on
+`http://localhost:10091` and keeps its data in `artifacts/client-data`.
+
+Unlike the released version, the client does not open a browser when it
+starts from source. Open `http://localhost:10091` yourself. Both terminals
+must stay open while you use Spondere.
 
 ## First run
 
@@ -186,13 +179,14 @@ You are signed in and the workspace opens.
 The password is used for two separate jobs. The client derives an encryption
 key from it to protect the credentials stored on this machine, and the server
 keeps a verifier rather than the password itself. This form is the only place
-your password exists in the browser; it is sent once and not kept there.
+your password exists in the browser. It is sent once and not kept there.
 
 ![](../images/user-creation.png)
 
 ### Sign in on later runs
 
-1. Open `http://localhost:9191`
+1. Open `http://localhost:9191` (or `http://localhost:10091` if you are
+   running from source)
 2. Enter your email and password.
 3. Select **Sign in**.
 
@@ -214,8 +208,8 @@ Inference runs in two modes:
   shared across the installation.
 
 You configure providers, endpoints, and models through the pool system in the
-interface, not through config files. A provider entry carries the base URL; an
-endpoint entry carries the adapter key; a model entry references a provider
+interface, not through config files. A provider entry carries the base URL. An
+endpoint entry carries the adapter key. A model entry references a provider
 entry. Credentials belong to the provider entry and are stored per host:
 client-scope credentials in `~/.spondere/secrets`, server-scope credentials in
 the server's secrets directory. The endpoint is bound per graph, not by the
@@ -225,14 +219,16 @@ The archetype template ships without a model bound. You select the model and
 the endpoint on the instance's configuration page, after the provider, endpoint,
 and model entries exist.
 
-See [Connect a model](connect-a-model) for the full walkthrough.
+See [Connect a model](connect-a-model) for the full walkthrough. If you are
+setting up Ollama, [First run with Ollama](first-run-with-ollama) covers the
+whole path in one page, from install to a working model.
 
 ## When something does not come up
 
 | What you see                                   | What to check                                                                                                                                                                                                          |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The page does not load at all                  | The client must be running and listening on port 9191. If the port is taken, an older copy is probably still running; stop it and start again.                                                                         |
-| The page loads but nothing works               | The server must be running and listening on port 9192. The client expects it there.                                                                                                                                    |
+| The page does not load at all                  | The client must be running and listening (port 9191 for the released version, 10091 from source). If the port is taken, an older copy is probably still running. Stop it and start again.                                  |
+| The page loads but nothing works               | The server must be running and listening (port 9192 for the released version, 10092 from source). The client expects it there.                                                                                          |
 | The interface loads with no styling            | The interface was not built, or the build did not write to `Spondere.Client/wwwroot`. Rebuild it.                                                                                                                      |
 | The pairing screen appears again after pairing | The client lost its stored trust, which happens if the server was reinstalled and generated a new certificate. Get a fresh token from the server terminal, or from the administrator if accounts already exist.        |
 | Pairing is refused                             | The message names the reason. A malformed token means part of the string was missed. A refused token means it expired or was already used. A certificate mismatch means the server is not the one the token describes. |
@@ -245,4 +241,5 @@ server.
 ## Next
 
 The workspace opens with no models configured. Continue to
-[Connect a model](connect-a-model) to add one.
+[Connect a model](connect-a-model) to add one, or
+[First run with Ollama](first-run-with-ollama) if Ollama is your provider.

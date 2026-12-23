@@ -14,12 +14,19 @@
   {
     "name": "Shared Models",
     "type_name": "ModelRef",
-    "component_scope": "Server"
+    "component_scope": "Server",
+    "directory": "shared-models"
   },
   {
     "name": "Compaction",
     "type_name": "StringValue",
     "component_scope": "Server",
     "directory": "compaction"
+  },
+  {
+    "name": "Directives",
+    "type_name": "StringValue",
+    "component_scope": "Server",
+    "directory": "directives"
   }
 ]

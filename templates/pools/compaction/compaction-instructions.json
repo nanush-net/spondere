@@ -1,7 +1,0 @@
-{
-  "id": "compaction-instructions",
-  "properties": {
-    "display_name": "Compaction Instructions",
-    "text": "Your context window has reached its limit. Write a dense, structured handoff summary of this session so that work can resume seamlessly with zero loss of critical state.  Omit conversational filler and pleasantries. Preserve exact names, file paths, constraints, values, and user preferences verbatim where they matter.  Use the following structure:  ## 1. Primary Goal The user's overarching objective and any hard constraints or preferences they specified.  ## 2. Completed Work & Key Artifacts What has already been accomplished, including exact references (files created/modified, outputs, IDs, or key findings).  ## 3. Decisions & Rationale Key decisions made during the session and *why* they were made.  ## 4. Failed Approaches / Do Not Repeat Anything tried that failed, dead ends, or approaches explicitly ruled out (and why).  ## 5. Open Questions & Blockers Unresolved questions, assumptions that need confirmation, or missing information.  ## 6. Additional Context Any other critical details, nuances, edge cases, or session-specific information that does not fit neatly into the sections above. Omit this section if there is nothing to add.  ## 7. Remaining Steps A brief, ordered list of what still needs to be done.  ## 8. Immediate Next Step State the single, definitive next action to take.  --- **Execution Rule:** Output ONLY the summary above, then stop. Do not attempt to continue the task; the system will resume from this summary."
-  }
-}

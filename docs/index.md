@@ -18,6 +18,7 @@ Follow these in order. Each one assumes the one before it is done.
 | [What Spondere is](getting-started/what-is-spondere) | The ideas the rest of the manual builds on                              |
 | [Install Spondere](getting-started/install)          | A running installation, paired to its server, with your account created |
 | [Connect a model](getting-started/connect-a-model)   | A provider, an endpoint, a credential, and a model, ready to select     |
+| [First run with Ollama](getting-started/first-run-with-ollama) | The whole path from install to a working Ollama-backed agent |
 | [Getting around the interface](using/interface-tour) | Where everything lives in the window                                    |
 
 # 

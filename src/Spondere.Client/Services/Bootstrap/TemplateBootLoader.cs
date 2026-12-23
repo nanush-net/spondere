@@ -256,11 +256,12 @@ internal static class TemplateBootLoader
             cancellationToken);
     }
 
-    /// <summary>Loads one template pair and creates its entities.</summary>
+    /// <summary>Loads one template and creates its entities.</summary>
     /// <remarks>
     /// The entities go through the same create paths the UI uses, so nothing is bypassed. The graph and the
     /// profile save unvalidated by design: the graph stores an empty validation hash, so the runtime build
     /// validates it in full, and a missing model fails at stream start rather than here.
+    /// A template without an instance file ships its archetype only; no instance is created or promoted.
     /// </remarks>
     /// <param name="archetypePath">Path of the template's archetype file.</param>
     /// <param name="entityService">The service that creates the entities.</param>
@@ -275,20 +276,12 @@ internal static class TemplateBootLoader
         string baseName = Path.GetFileName(archetypePath)[..^"-archetype.json".Length];
         string instancePath = Path.Combine(Path.GetDirectoryName(archetypePath)!, $"{baseName}-instance.json");
 
-        if (!File.Exists(instancePath))
-        {
-            logger.LogWarning("Skipping template {BaseName}: matching instance file {InstancePath} missing", baseName, instancePath);
-            return;
-        }
-
         TemplateArchetype? templateArchetype = JsonSerializer.Deserialize<TemplateArchetype>(
             await File.ReadAllTextAsync(archetypePath, cancellationToken), SpondereJson.Options);
-        TemplateInstance? templateInstance = JsonSerializer.Deserialize<TemplateInstance>(
-            await File.ReadAllTextAsync(instancePath, cancellationToken), SpondereJson.Options);
 
-        if (templateArchetype is null || templateInstance is null)
+        if (templateArchetype is null)
         {
-            logger.LogError("Skipping template {BaseName}: file did not parse", baseName);
+            logger.LogError("Skipping template {BaseName}: archetype file did not parse", baseName);
             return;
         }
 
@@ -305,10 +298,28 @@ internal static class TemplateBootLoader
             cancellationToken,
             templateArchetype.Projections,
             templateArchetype.ControlTriggerBindings,
-            templateArchetype.EntryNodeId);
+            templateArchetype.EntryNodeId,
+            templateArchetype.Notes);
+
+        if (!File.Exists(instancePath))
+        {
+            logger.LogInformation(
+                "Bootstrapped template {BaseName}: archetype {ArchetypeId} (no instance file; archetype only)",
+                baseName, archetype.Id);
+            return;
+        }
+
+        TemplateInstance? templateInstance = JsonSerializer.Deserialize<TemplateInstance>(
+            await File.ReadAllTextAsync(instancePath, cancellationToken), SpondereJson.Options);
+
+        if (templateInstance is null)
+        {
+            logger.LogError("Skipping instance for template {BaseName}: instance file did not parse", baseName);
+            return;
+        }
 
         Instance instance = await entityService.CreateInstanceAsync(
-            templateInstance.Name, archetype.Id, templateInstance.Profile, description: null, cancellationToken);
+            templateInstance.Name, archetype.Id, templateInstance.Profile, templateInstance.Description, cancellationToken);
 
         await entityService.CreatePromotedAsync(instance.Id, cancellationToken);
 
@@ -333,13 +344,15 @@ internal static class TemplateBootLoader
     /// <param name="Projections">Projection ids the archetype uses, or null when it declares none.</param>
     /// <param name="ControlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
     /// <param name="EntryNodeId">The entry node's trigger node id, or null when the archetype declares none.</param>
+    /// <param name="Notes">The author-placed canvas notes to carry onto the archetype, or null when it declares none.</param>
     private sealed record TemplateArchetype(
         string? Name,
         TemplateGraph Graph,
         ConfigPageLayout Layout,
         IReadOnlyList<string>? Projections,
         ControlTriggerBindings? ControlTriggerBindings,
-        string? EntryNodeId = null);
+        string? EntryNodeId = null,
+        IReadOnlyList<ArchetypeNote>? Notes = null);
 
     /// <summary>A template's graph, in the entity wire format.</summary>
     /// <param name="Nodes">The graph's nodes.</param>
@@ -354,5 +367,6 @@ internal static class TemplateBootLoader
     /// <remarks>The file carries no id and no archetype reference: the loader assigns both.</remarks>
     /// <param name="Name">The instance's name, or null.</param>
     /// <param name="Profile">The instance's config values.</param>
-    private sealed record TemplateInstance(string? Name, Profile Profile);
+    /// <param name="Description">The instance's description, or null when the file carries none.</param>
+    private sealed record TemplateInstance(string? Name, Profile Profile, string? Description = null);
 }
