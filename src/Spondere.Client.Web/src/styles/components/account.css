@@ -1,0 +1,132 @@
+/* Spondere UI - Account surfaces
+   The self-service user viewport and the admin viewport. One shape: a
+   scrollable body of stacked sections under the viewport header. */
+
+.account-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-xl) var(--space-4xl) var(--space-4xl);
+}
+
+/* Same cap the hand-rolled sections had: lines of prose and tables should not
+   stretch across a wide screen. */
+.account-body > .section {
+  max-width: 880px;
+}
+
+.account-section-note {
+  font-size: var(--font-size-s);
+  color: var(--color-text-subtle);
+}
+
+.account-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  max-width: 32rem;
+}
+
+.account-form-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+}
+
+.account-error {
+  font-size: var(--font-size-s);
+  color: var(--color-danger);
+}
+
+.account-saved {
+  font-size: var(--font-size-s);
+  color: var(--color-text-muted);
+}
+
+/* A two-line-per-record list: a primary line and a quiet secondary line. */
+.account-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+}
+
+.account-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  padding: var(--space-s) var(--space-m);
+  background: var(--color-bg-1);
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.account-row:last-child {
+  border-bottom: none;
+}
+
+.account-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.account-row-primary {
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+}
+
+.account-row-secondary {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxs);
+  color: var(--color-text-subtle);
+}
+
+.account-row-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex: none;
+}
+
+/* The one-time display of an issued pairing token. */
+.account-token-box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  padding: var(--space-s) var(--space-m);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-s);
+  background: var(--color-bg-2);
+}
+
+.account-token-value {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+  user-select: all;
+}
+
+.account-token-meta {
+  font-size: var(--font-size-s);
+  color: var(--color-text-muted);
+}
+
+.account-create-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-s);
+  flex-wrap: wrap;
+}
+
+.account-create-row .labeled-field {
+  min-width: 10rem;
+}
+
+.account-create-row .labeled-field:has(.text-input) {
+  min-width: 14rem;
+}

@@ -65,4 +65,14 @@ export const queryKeys = {
   mcpTools: (serverId: string) => ["mcp", serverId, "tools"] as const,
   mcpRunningServers: () => ["mcp", "running"] as const,
   mcpAuthStatus: (serverId: string) => ["mcp", serverId, "authStatus"] as const,
+  // The caller's own identity (UserHub). One entry per client session.
+  userProfile: () => ["user", "profile"] as const,
+  // Admin surface (AdminHub). Sessions and pairing tokens are keyed under one
+  // root each so a revocation invalidates the whole list in one call.
+  adminUsers: () => ["admin", "users"] as const,
+  // Unfiltered call is the root of the sessions subtree, so invalidating it
+  // catches every per-user listing too.
+  adminSessions: (userId?: string) =>
+    userId ? (["admin", "sessions", userId] as const) : (["admin", "sessions"] as const),
+  adminPairingTokens: () => ["admin", "pairingTokens"] as const,
 };

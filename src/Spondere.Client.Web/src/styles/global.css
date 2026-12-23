@@ -61,6 +61,7 @@
 @import './components/canvas/validation-panel.css';
 @import './components/auth/auth-gate.css';
 @import './components/mcp/mcp.css';
+@import './components/account.css';
 
 /* -----------------------------------------------------------------------
    Font face declarations

@@ -20,6 +20,8 @@ import { createGateConnection } from "./gateHub";
 import { createStreamConnection } from "./streamHub";
 import { createMcpConnection } from "./mcpHub";
 import { createPreferencesConnection } from "./preferencesHub";
+import { createAdminConnection } from "./adminHub";
+import { createUserConnection } from "./userHub";
 import { queryKeys } from "../queries/keys";
 
 export interface HubConnections {
@@ -34,12 +36,14 @@ export interface HubConnections {
   stream: HubConnection;
   mcp: HubConnection;
   preferences: HubConnection;
+  admin: HubConnection;
+  user: HubConnection;
 }
 
 export const HubContext = createContext<HubConnections | null>(null);
 
-// Takes QueryClient, creates all eleven connections on mount, starts them,
-// provides via context. On unmount, stops all ten connections - this makes
+// Takes QueryClient, creates all thirteen connections on mount, starts them,
+// provides via context. On unmount, stops all thirteen connections - this makes
 // StrictMode's double-mount safe: first mount creates + starts, unmount
 // stops, second mount creates + starts again. No orphaned connections.
 export function HubProvider({
@@ -64,7 +68,9 @@ export function HubProvider({
     const stream = createStreamConnection(queryClient);
     const mcp = createMcpConnection(queryClient);
     const preferences = createPreferencesConnection(queryClient);
-    ref.current = { entity, run, editor, config, pool, filesystem, policy, gate, stream, mcp, preferences };
+    const admin = createAdminConnection(queryClient);
+    const user = createUserConnection(queryClient);
+    ref.current = { entity, run, editor, config, pool, filesystem, policy, gate, stream, mcp, preferences, admin, user };
 
     // The preferences hub is non-critical: a failure (e.g. the client process
     // predates the hub) must not take down boot. The theme falls back to the
@@ -85,14 +91,16 @@ export function HubProvider({
       gate.start(),
       stream.start(),
       mcp.start(),
+      admin.start(),
+      user.start(),
     ]).then(() => {
       // Seed the initial connection state. onreconnected/onclose only fire on
       // a change, so the first successful start must set Connected explicitly.
       queryClient.setQueryData(queryKeys.connection(), "Connected");
-      setHubs({ entity, run, editor, config, pool, filesystem, policy, gate, stream, mcp, preferences });
+      setHubs({ entity, run, editor, config, pool, filesystem, policy, gate, stream, mcp, preferences, admin, user });
     });
 
-    // Cleanup: stop all eleven connections on unmount. StrictMode will unmount
+    // Cleanup: stop all thirteen connections on unmount. StrictMode will unmount
     // and remount once on initial render - this ensures the first set of
     // connections is properly stopped before the second set is created.
     return () => {
@@ -109,6 +117,8 @@ export function HubProvider({
       void stream.stop();
       void mcp.stop();
       void preferences.stop();
+      void admin.stop();
+      void user.stop();
     };
   }, [queryClient]);
 

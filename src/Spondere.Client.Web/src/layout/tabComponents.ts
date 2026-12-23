@@ -8,6 +8,7 @@ export const TabComponents = {
   viewport: 'viewport',
   config: 'config',
   admin: 'admin',
+  user: 'user',
   mcp: 'mcp',
   archetypeEditor: 'archetype-editor',
   // One per project, opened from the projects pane.

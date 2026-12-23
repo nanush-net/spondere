@@ -7,6 +7,7 @@ import { InstanceConfigPage } from '../config/InstanceConfigPage';
 import { ConfigUnsavedDot, ArchetypeUnsavedDot } from '../ui/UnsavedDot';
 import { UnreadDot } from '../ui/UnreadDot';
 import { AdminViewport } from '../admin/AdminViewport';
+import { UserViewport } from '../user/UserViewport';
 import { McpViewport } from '../mcp/McpViewport';
 import { ArchetypesViewport } from '../catalog/ArchetypesViewport';
 import { InstancesViewport } from '../catalog/InstancesViewport';
@@ -15,6 +16,7 @@ import { ArchetypeEditorViewport } from '../canvas/ArchetypeEditorViewport';
 import { renderTabIcon } from './tabIcons';
 import { TabComponents } from '../../layout/tabComponents';
 import { scopeKey } from '../../lib/scopeKey';
+import { useAuthStore } from '../../store/authStore';
 
 interface OuterLayoutProps {
   model: Model;
@@ -31,6 +33,10 @@ interface OuterLayoutProps {
 // navigation callback from here: every one of them reads the shell's navigation
 // from context. The factory decides which surface a tab is, and nothing more.
 export function OuterLayout({ model, closeRequestRef, onModelChange }: OuterLayoutProps) {
+  // Cosmetic only: the server enforces the admin role on every admin route.
+  // This only keeps the surface from rendering for a non-admin session.
+  const role = useAuthStore((s) => s.role);
+
   return (
     <Layout
       model={model}
@@ -117,7 +123,11 @@ export function OuterLayout({ model, closeRequestRef, onModelChange }: OuterLayo
         }
 
         if (component === TabComponents.admin) {
-          return <AdminViewport />;
+          return role === 'admin' ? <AdminViewport /> : <div className="viewport-content" />;
+        }
+
+        if (component === TabComponents.user) {
+          return <UserViewport />;
         }
 
         if (component === TabComponents.catalogArchetypes) {

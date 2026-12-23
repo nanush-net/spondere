@@ -324,6 +324,7 @@ public sealed class AuthService
 
         byte[] loginKey = PasswordHasher.DeriveKey(password, attempt.Salt!);
         byte[]? vaultKey = null;
+        string? previousToken = null;
 
         try
         {
@@ -331,6 +332,15 @@ public sealed class AuthService
             // all from here. Sign-in still completes with the vault locked: credentials stay unreadable, which
             // is the safe failure, and the rest of the app keeps working.
             vaultKey = await OpenOrHealVaultAsync(loginKey, cancellationToken);
+
+            // The transport reads the token per request, so the new token must be in place before
+            // /auth/me goes out or the call is refused. The previous value is kept so a failure can
+            // restore it; a session-expired clear during the call wins over the restore.
+            lock (_gate)
+            {
+                previousToken = _serverToken;
+                _serverToken = attempt.AuthToken;
+            }
 
             // One round trip, one identity source: the browser asks /auth/status, which asks here.
             string meJson = await _transport.GetAsync("/auth/me", cancellationToken);
@@ -348,7 +358,6 @@ public sealed class AuthService
                 _vaultKey = vaultKey;
                 vaultKey = null;
                 _salt = attempt.Salt;
-                _serverToken = attempt.AuthToken;
                 _userId = attempt.UserId;
                 _role = me.Role;
             }
@@ -360,6 +369,15 @@ public sealed class AuthService
         }
         catch
         {
+            // Roll back only this attempt's token write, and only if nothing else touched it
+            // (a session-expired clear during the call wins). The vault key and user state were
+            // never committed on this path, so they need no rollback.
+            lock (_gate)
+            {
+                if (_serverToken == attempt.AuthToken)
+                    _serverToken = previousToken;
+            }
+
             if (vaultKey is not null)
                 ZeroMemory(vaultKey);
             throw;

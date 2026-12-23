@@ -1,11 +1,9 @@
-import { Users, ShieldUser, Folder, Plug } from 'lucide-react';
+import { Users, Folder } from 'lucide-react';
 import { IconButton } from '../ui/IconButton';
 import { CATALOG_ENTITIES, type CatalogEntity } from './catalogEntities';
-
-// Tab ids of the MCP and admin viewports, matched against the selected tab for
-// the active state. Mirrors the ids App opens the tabs with.
-const MCP_TAB_ID = 'mcp';
-const ADMIN_TAB_ID = 'admin';
+import { ADMIN_TAB_ICON, MCP_TAB_ICON, USER_TAB_ICON } from './tabIcons';
+import { TabComponents } from '../../layout/tabComponents';
+import { useAuthStore } from '../../store/authStore';
 
 interface IconBarProps {
   rosterVisible: boolean;
@@ -18,14 +16,18 @@ interface IconBarProps {
   selectedTabId: string | null;
   onOpenCatalogEntity: (entity: CatalogEntity) => void;
   onOpenMcp: () => void;
+  onOpenUser: () => void;
   onOpenAdmin: () => void;
 }
 
 // The left icon bar. Every icon is a destination: roster toggles its border,
-// the catalog entities, mcp, and admin open their viewport. Active state comes from
-// the selected tab, so an icon lights up whether the user got there by icon,
-// tab click, or a cross-pane jump. The catalog is not a destination of its own -
-// it is the entity icons, so picking one is a single step.
+// the catalog entities open their catalog viewports, and mcp, user, and admin
+// open their viewports. Active state comes from the selected tab, so an icon
+// lights up whether the user got there by icon, tab click, or a cross-pane
+// jump. The catalog is not a destination of its own - it is the entity icons,
+// so picking one is a single step.
+// The admin icon is rendered for the admin role only. This is a cosmetic
+// gate - the server enforces the role on every admin route regardless.
 export function IconBar({
   rosterVisible,
   onToggleRoster,
@@ -34,8 +36,10 @@ export function IconBar({
   selectedTabId,
   onOpenCatalogEntity,
   onOpenMcp,
+  onOpenUser,
   onOpenAdmin,
 }: IconBarProps) {
+  const role = useAuthStore((s) => s.role);
   return (
     <div className="icon-bar">
       <div className="icon-bar-nav">
@@ -72,23 +76,34 @@ export function IconBar({
         ))}
         <div className="icon-bar-separator" />
         <IconButton
-          icon={Plug}
+          icon={MCP_TAB_ICON}
           tooltip="MCP"
           tooltipSide="right"
-          active={selectedTabId === MCP_TAB_ID}
+          active={selectedTabId === TabComponents.mcp}
           size={32}
           iconSize={16}
           onClick={onOpenMcp}
         />
         <IconButton
-          icon={ShieldUser}
-          tooltip="Admin"
+          icon={USER_TAB_ICON}
+          tooltip="User"
           tooltipSide="right"
-          active={selectedTabId === ADMIN_TAB_ID}
+          active={selectedTabId === TabComponents.user}
           size={32}
           iconSize={16}
-          onClick={onOpenAdmin}
+          onClick={onOpenUser}
         />
+        {role === 'admin' && (
+          <IconButton
+            icon={ADMIN_TAB_ICON}
+            tooltip="Admin"
+            tooltipSide="right"
+            active={selectedTabId === TabComponents.admin}
+            size={32}
+            iconSize={16}
+            onClick={onOpenAdmin}
+          />
+        )}
       </div>
     </div>
   );

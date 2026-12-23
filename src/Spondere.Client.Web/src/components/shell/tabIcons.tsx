@@ -4,6 +4,7 @@ import {
   SlidersHorizontal,
   Boxes,
   ShieldUser,
+  CircleUserRound,
   Users,
   CassetteTape,
   Layers,
@@ -16,6 +17,12 @@ import type { ComponentType } from "react";
 import type { ITabRenderValues, TabNode } from "flexlayout-react";
 import { TabComponents, type TabComponent } from "../../layout/tabComponents";
 
+// Icons shared with the icon bar, exported so both render the same glyph for
+// the same destination.
+export const ADMIN_TAB_ICON = ShieldUser;
+export const USER_TAB_ICON = CircleUserRound;
+export const MCP_TAB_ICON = Plug;
+
 // Icon per FlexLayout tab component, keyed by component name. Used by both the
 // outer layout (stream / instance config / admin / mcp / catalog entity tabs) and the
 // inner layouts (stream viewport panes). A component with no entry
@@ -24,8 +31,9 @@ export const TAB_ICONS: Partial<Record<TabComponent, ComponentType<{ size?: numb
   // Outer viewport tabs.
   [TabComponents.viewport]: CassetteTape,
   [TabComponents.config]: SlidersHorizontal,
-  [TabComponents.admin]: ShieldUser,
-  [TabComponents.mcp]: Plug,
+  [TabComponents.admin]: ADMIN_TAB_ICON,
+  [TabComponents.user]: USER_TAB_ICON,
+  [TabComponents.mcp]: MCP_TAB_ICON,
   [TabComponents.roster]: Users,
   [TabComponents.projects]: Folder,
   [TabComponents.projectDetail]: Folder,

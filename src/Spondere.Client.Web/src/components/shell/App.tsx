@@ -16,6 +16,7 @@ import { fromJsonSafe, pruneOuter } from '../../layout/layoutPersistence';
 import { openTab } from '../../layout/tabs';
 import { TabComponents } from '../../layout/tabComponents';
 import { useCatalogNavStore } from '../../store/catalogNavStore';
+import { useAuthStore } from '../../store/authStore';
 import { HubProvider, useHubs } from '../../connection/HubContext';
 import { useRoster } from '../../queries/useRoster';
 import { useProjects } from '../../queries/useProjects';
@@ -39,11 +40,7 @@ function isSidebarTabVisible(model: Model, tabId: string): boolean {
   return node instanceof TabNode && node.isSelected();
 }
 
-// Tab id of the admin viewport. One tab, stable id.
-const ADMIN_TAB_ID = 'admin';
-
-// Tab id of the MCP viewport. One tab, stable id.
-const MCP_TAB_ID = 'mcp';
+// The mcp, user, and admin tab ids are TabComponents.mcp / .user / .admin.
 
 // The selected outer tab's id. Every destination in the icon strip is an outer
 // tab, so one value drives all of their active states - and it follows every
@@ -82,6 +79,7 @@ export function App({ appVersion }: { appVersion: string }) {
 // one being saved.
 function AppShell({ appVersion }: { appVersion: string }) {
   const { editor, entity, preferences } = useHubs();
+  const role = useAuthStore((s) => s.role);
   const { data: rosterData, isFetched: rosterFetched } = useRoster();
   const { data: instances } = useInstances();
   const { data: archetypes } = useArchetypes();
@@ -282,13 +280,25 @@ function AppShell({ appVersion }: { appVersion: string }) {
     [requireModel],
   );
 
-  // Open the admin viewport (outer tab). Single tab.
+  // Open the admin viewport (outer tab). Single tab. Admin role only - a
+  // cosmetic gate on top of the hidden icon; the server enforces the role.
   const openAdminViewport = useCallback(() => {
+    if (role !== 'admin') return;
     openTab(requireModel(), {
       type: 'tab',
       name: 'Admin',
       component: TabComponents.admin,
-      id: ADMIN_TAB_ID,
+      id: TabComponents.admin,
+    });
+  }, [requireModel, role]);
+
+  // Open the user (self-service) viewport (outer tab). Single tab.
+  const openUserViewport = useCallback(() => {
+    openTab(requireModel(), {
+      type: 'tab',
+      name: 'User',
+      component: TabComponents.user,
+      id: TabComponents.user,
     });
   }, [requireModel]);
 
@@ -298,7 +308,7 @@ function AppShell({ appVersion }: { appVersion: string }) {
       type: 'tab',
       name: 'MCP',
       component: TabComponents.mcp,
-      id: MCP_TAB_ID,
+      id: TabComponents.mcp,
     });
   }, [requireModel]);
 
@@ -408,6 +418,7 @@ function AppShell({ appVersion }: { appVersion: string }) {
                 selectedTabId={selectedTab}
                 onOpenCatalogEntity={openCatalogEntity}
                 onOpenMcp={openMcpViewport}
+                onOpenUser={openUserViewport}
                 onOpenAdmin={openAdminViewport}
               />
               <div className="app-shell-flexlayout">
