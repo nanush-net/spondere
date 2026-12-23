@@ -539,6 +539,8 @@ internal static class ClientServiceCollectionExtensions
             nodeRegistry.Register(new LoopExit());
             nodeRegistry.Register(new ActivationGateNode());
             nodeRegistry.Register(new BoolOrNode());
+            nodeRegistry.Register(new BoolAndNode());
+            nodeRegistry.Register(new BoolInvertNode());
             nodeRegistry.Register(new BoolFanInNode());
             nodeRegistry.Register(new IntervalGateNode());
             nodeRegistry.Register(new BoolConstant());
