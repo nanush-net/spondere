@@ -2,6 +2,100 @@
 
 All notable changes to Spondere are recorded here.
 
+## [0.3.0] - 2026-12-22
+
+### Added
+
+- Provider pools are now separate from endpoint pools and model pools. A
+  provider entry holds the base URL and the API key. An endpoint entry holds
+  the adapter. A model entry holds the provider model id. An instance selects
+  one entry of each.
+- The model picker fetches the model list from the provider when a model entry
+  is added.
+- The bootstrap ships pre-defined Ollama endpoints and provider models. It
+  also ships archetype-only templates with archetype notes and instance
+  descriptions.
+- New built-in archetypes ship in the bootstrap: Agent Managed Context,
+  Agent - Compaction, and Agent - Truncation. New built-in instances Codi and
+  Spondi ship alongside them. They replace the old chat templates.
+- Context management nodes were added. The set includes a compaction node, a
+  thresholds node, a remove-tokens node, a remove-images node, a stamp-seq
+  node, an instruction append node, a directive merge node, and an interval
+  gate node that fires when a value passes a multiple of a configured
+  interval.
+- The agent can manage its own context. A supersede-context tool lets the
+  model supersede its own context. The supersede node applies the result.
+- A context size node outputs the token count of the context window on a
+  port.
+- A context branch node routes a window on a condition flag.
+- The instruction append node supports a persistent instruction mode.
+  Nudge-tagged instruction events render as a nudge chip in the chat
+  projection.
+- The chat projection shows a compaction chip for each tagged inference
+  pass. The chip folds in the pass's tagged thinking traces and tool calls.
+  The header shows the provider-reported usage.
+- Streams can be organized into folders per instance in the roster and the
+  project pane. Folder assignment and collapse state are per device.
+- A light theme was added, with a theme menu, built-in themes, and user CSS
+  themes from the themes folder. Theme preferences are stored per device in a
+  preferences file and served by a preferences hub.
+- Streams show an unread dot on their tab. A Done pill appears when the
+  stream is done. The flag clears when the tab is focused.
+- The canvas supports marquee selection and group dragging. Nodes, notes, and
+  internal edges can be copied and pasted with remapped ids and waypoints
+  (ctrl/cmd+c, ctrl/cmd+v, right-click menu). A multi-select context menu is
+  added. Undo treats a multi-delete or paste as one unit.
+- MCP servers moved from the admin panel to a dedicated MCP viewport.
+- Archetypes can be exported and imported through the entity hub. Exporting
+  with unsaved changes prompts a save first. The catalog has an archetype
+  duplicate button.
+- Value fields accept an optional tooltip, shown in the inspector.
+- The events filter accepts comma-separated lists.
+- The events tape supports sequence-range filtering.
+- New nodes: `StringComposer`, `BoolAndNode`, `BoolInvertNode`, and a
+  context fan-in family.
+- The login, onboarding and pairing pages carry Spondere branding.
+- `Widget.TextField` is a single-line field. `Widget.TextBox` is now the
+  resizable text box.
+- The node palette is resizable, and its category headers are restyled.
+- The canvas zooms out to 0.1.
+- Unresolvable edges render dashed with ghost endpoints. They can be selected
+  and deleted from the canvas.
+
+### Changed
+
+- `ComponentScope.Local` is renamed to `Client`. `local/` pool references are
+  now `client/`. Stored pool references must be updated.
+- `BoolJoinNode`, `StringOrNode` and `ContextOrNode` are renamed to
+  `BoolFanInNode`, `StringFanInNode` and `ContextFanInNode`. Archetypes that
+  use the old node types must be updated.
+- Graph convergence defaults to OR instead of AND.
+- Pool-and-embedded value types are surfaced to config only when the graph
+  author chooses. They are no longer surfaced automatically.
+- The event `ContextTruncated` is renamed to `ContextReduced`. It now carries
+  method, target, measured tokens and estimated share. The event
+  `SummaryPromptInserted` is renamed to `InstructionInserted`.
+- The docs moved out of this repository to a separate docs site. The README
+  and install guides now link to spondere.net. The getting-started flow uses
+  a provider, an endpoint and a model pool.
+- The context supersession walk keeps the newest user message regardless of
+  the supersede directive.
+- An LLM finish reason of `load` now fails the node instead of completing it.
+- Loops gain a default max iteration count.
+
+### Fixed
+
+- Locked tools no longer fail the tool policy save. Locked tools render as
+  disabled in the policy UI.
+- Graph tools from dedicated tool nodes are now added to an instance when the
+  tool node is added to an existing instance.
+- The event stream file reader no longer denies a stream when a corrupt or
+  half-written tape line is present during policy gathering.
+- The connection order input box no longer snaps to waypoints. Routed edges
+  draw as rounded polylines.
+- Archetype deletion works. The delete refusal modal shows instance names
+  instead of ids.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added
