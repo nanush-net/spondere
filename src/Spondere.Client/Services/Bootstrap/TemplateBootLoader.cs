@@ -13,10 +13,12 @@ namespace Spondere.Client.Services.Bootstrap;
 /// <summary>Creates what a new user starts with on a first run.</summary>
 /// <remarks>
 /// Creates the default project, the shipped pools, then the shipped templates. Each step is content-idempotent.
-/// The project and the templates are per user; the pools are server-wide.
+/// The project is per user; the pools are server-wide. The shipped templates are created once, by the first
+/// admin, and the caller publishes what was created here so every user sees them.
 /// Steps run through the same paths a user action takes.
 /// A template archetype carries no graph hash; the client stores an empty validation hash and the runtime build validates the graph in full.
 /// A template profile saves unvalidated; a missing model fails at stream start.
+/// Template loading reports the bundles it created (an archetype plus its instances) so the caller can share them.
 /// </remarks>
 internal static class TemplateBootLoader
 {
@@ -135,46 +137,69 @@ internal static class TemplateBootLoader
     /// Does nothing when the templates directory is absent or an archetype already exists. The client reaches the
     /// server over HTTP and the two processes can start together, so the first store call waits for the server
     /// within a bounded window; when the server stays unreachable the client keeps running and the templates
-    /// load on a later start.
+    /// load on a later start. A template that cannot be read is reported as a failure, never as a partial bundle.
     /// </remarks>
     /// <param name="entityService">The service that creates the entities.</param>
     /// <param name="templatesRoot">Directory the template files live under.</param>
     /// <param name="logger">Logger for the bootstrap outcome.</param>
     /// <param name="cancellationToken">Cancels the bootstrap.</param>
-    internal static async Task EnsureTemplatesAsync(
+    /// <returns>The bundles created this run, one per archetype file, and the templates that failed. The caller shares the bundles and reports the failures.</returns>
+    internal static async Task<TemplateSeedResult> EnsureTemplatesAsync(
         EntityService entityService,
         string templatesRoot,
         ILogger logger,
         CancellationToken cancellationToken)
     {
+        List<TemplateBundle> bundles = [];
+        List<TemplateShareFailure> failures = [];
+
         if (!Directory.Exists(templatesRoot))
         {
             logger.LogWarning("Templates directory not found: {TemplatesRoot}", templatesRoot);
-            return;
+            return new TemplateSeedResult(bundles, failures);
         }
 
         bool? anyArchetypes = await AnyArchetypesAsync(entityService, logger, cancellationToken);
         if (anyArchetypes is null)
         {
             logger.LogError("Spondere server unreachable; skipping first-run template bootstrap");
-            return;
+            return new TemplateSeedResult(bundles, failures);
         }
 
         if (anyArchetypes.Value)
         {
             logger.LogDebug("Templates already loaded; skipping first-run bootstrap");
-            return;
+            return new TemplateSeedResult(bundles, failures);
         }
 
         foreach (string archetypePath in Directory.EnumerateFiles(templatesRoot, "*-archetype.json")
                      .OrderBy(p => p, StringComparer.Ordinal))
         {
-            await LoadTemplateAsync(
-                archetypePath,
-                entityService,
-                logger,
-                cancellationToken);
+            string baseName = Path.GetFileNameWithoutExtension(archetypePath).Replace("-archetype", string.Empty, StringComparison.Ordinal);
+
+            try
+            {
+                TemplateBundle? bundle = await LoadTemplateAsync(
+                    archetypePath,
+                    entityService,
+                    logger,
+                    failures,
+                    cancellationToken);
+
+                if (bundle is not null)
+                    bundles.Add(bundle.Value);
+            }
+            catch (HttpRequestException ex)
+            {
+                // The server went away mid-seed. Return what was created so the caller can still share it,
+                // and report the template that could not be created.
+                logger.LogError(ex, "Template bootstrap stopped partway; sharing what was created this run");
+                failures.Add(new TemplateShareFailure(baseName, "The template could not be created because the server could not be reached."));
+                break;
+            }
         }
+
+        return new TemplateSeedResult(bundles, failures);
     }
 
     /// <summary>Creates the default project when the user has none.</summary>
@@ -266,11 +291,14 @@ internal static class TemplateBootLoader
     /// <param name="archetypePath">Path of the template's archetype file.</param>
     /// <param name="entityService">The service that creates the entities.</param>
     /// <param name="logger">Logger for the template outcome.</param>
+    /// <param name="failures">Collects the templates that failed to load, for the caller to report.</param>
     /// <param name="cancellationToken">Cancels the load.</param>
-    private static async Task LoadTemplateAsync(
+    /// <returns>The bundle the template created — the archetype plus its instance, if any — or null when the template failed and was recorded in <paramref name="failures"/>.</returns>
+    private static async Task<TemplateBundle?> LoadTemplateAsync(
         string archetypePath,
         EntityService entityService,
         ILogger logger,
+        List<TemplateShareFailure> failures,
         CancellationToken cancellationToken)
     {
         string baseName = Path.GetFileName(archetypePath)[..^"-archetype.json".Length];
@@ -281,8 +309,9 @@ internal static class TemplateBootLoader
 
         if (templateArchetype is null)
         {
-            logger.LogError("Skipping template {BaseName}: archetype file did not parse", baseName);
-            return;
+            logger.LogError("Template {BaseName}: archetype file did not parse", baseName);
+            failures.Add(new TemplateShareFailure(baseName, "The template file could not be read, so the template was not created or shared."));
+            return null;
         }
 
         ArchetypeGraph graph = new(
@@ -301,12 +330,14 @@ internal static class TemplateBootLoader
             templateArchetype.EntryNodeId,
             templateArchetype.Notes);
 
+        string bundleName = archetype.Name ?? baseName;
+
         if (!File.Exists(instancePath))
         {
             logger.LogInformation(
                 "Bootstrapped template {BaseName}: archetype {ArchetypeId} (no instance file; archetype only)",
                 baseName, archetype.Id);
-            return;
+            return new TemplateBundle(archetype.Id, bundleName, []);
         }
 
         TemplateInstance? templateInstance = JsonSerializer.Deserialize<TemplateInstance>(
@@ -314,8 +345,11 @@ internal static class TemplateBootLoader
 
         if (templateInstance is null)
         {
-            logger.LogError("Skipping instance for template {BaseName}: instance file did not parse", baseName);
-            return;
+            // The archetype stays behind as a private draft; the bundle fails whole rather than shipping
+            // half a template. The admin is told so it can be shared by hand once fixed.
+            logger.LogError("Template {BaseName}: instance file did not parse; the template was not shared", baseName);
+            failures.Add(new TemplateShareFailure(bundleName, "The instance file could not be read, so the template was not shared."));
+            return null;
         }
 
         Instance instance = await entityService.CreateInstanceAsync(
@@ -326,7 +360,20 @@ internal static class TemplateBootLoader
         logger.LogInformation(
             "Bootstrapped template {BaseName}: archetype {ArchetypeId}, instance {InstanceId}",
             baseName, archetype.Id, instance.Id);
+
+        return new TemplateBundle(archetype.Id, bundleName, [instance.Id]);
     }
+
+    /// <summary>A template bundle created during this run: an archetype and the instances created with it.</summary>
+    /// <param name="ArchetypeId">Id of the created archetype.</param>
+    /// <param name="Name">The archetype's display name, for reporting.</param>
+    /// <param name="InstanceIds">Ids of the instances created with the archetype, possibly empty.</param>
+    internal readonly record struct TemplateBundle(string ArchetypeId, string Name, IReadOnlyList<string> InstanceIds);
+
+    /// <summary>What one bootstrap run produced: the bundles created, one per template, and the templates that failed.</summary>
+    /// <param name="Bundles">The bundles to share, in template order.</param>
+    /// <param name="Failures">The templates that failed to load and could not be shared, in template order.</param>
+    internal sealed record TemplateSeedResult(IReadOnlyList<TemplateBundle> Bundles, IReadOnlyList<TemplateShareFailure> Failures);
 
     /// <summary>A pool template's registry entry.</summary>
     /// <param name="Name">The pool's display name.</param>

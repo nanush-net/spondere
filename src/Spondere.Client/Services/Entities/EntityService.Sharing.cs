@@ -32,6 +32,20 @@ public sealed partial class EntityService
         return published;
     }
 
+    /// <summary>Publishes an archetype and its instances as one all-or-nothing bundle.</summary>
+    /// <remarks>Raises the archetype and instance update events once the bundle is in place, so catalog subscribers refetch.</remarks>
+    /// <param name="archetypeId">Id of the archetype to publish.</param>
+    /// <param name="instanceIds">Ids of the instances to publish with it.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <exception cref="ServerRefusedException">The server refused the bundle and said why. Nothing was published.</exception>
+    public async Task PublishBundleAsync(string archetypeId, IReadOnlyList<string> instanceIds, CancellationToken cancellationToken)
+    {
+        PublishBundleOutcome published = await _sharing.PublishBundleAsync(archetypeId, instanceIds, cancellationToken);
+        OnArchetypeUpdated?.Invoke(published.Archetype);
+        foreach (Instance instance in published.Instances)
+            OnInstanceUpdated?.Invoke(instance);
+    }
+
     /// <summary>Copies a shared instance into the caller's private store.</summary>
     /// <remarks>Raises the created event for the copy, so catalog subscribers refetch. Does not raise an event for the archetype copy; the archetypes list refreshes on the next archetype event.</remarks>
     /// <param name="id">Id of the shared instance to copy.</param>

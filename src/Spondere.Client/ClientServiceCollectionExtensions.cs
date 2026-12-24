@@ -389,7 +389,10 @@ internal static class ClientServiceCollectionExtensions
     /// <remarks>Hosted rather than started inline, so it runs beside the host rather than in front of it.</remarks>
     /// <param name="services">The service collection to add to.</param>
     private static void AddTemplateBootstrap(IServiceCollection services)
-        => services.AddHostedService<TemplateBootstrapper>();
+    {
+        services.AddSingleton<TemplateShareReport>();
+        services.AddHostedService<TemplateBootstrapper>();
+    }
 
     /// <summary>Registers the stuck-run scan that runs once per sign-in.</summary>
     /// <remarks>Runs on the sign-in event, after the client is ready to serve requests; the sign-in itself never waits on it.</remarks>

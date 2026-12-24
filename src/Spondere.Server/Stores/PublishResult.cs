@@ -18,4 +18,8 @@ public abstract record PublishResult
 
     /// <summary>The private entity carries an owner id that names a different user.</summary>
     public sealed record NotOwner : PublishResult;
+
+    /// <summary>The publish failed mid-commit. Carries a message for the person who acted.</summary>
+    /// <param name="Reason">What failed, whether everything was rolled back, and what to do next.</param>
+    public sealed record Failed(string Reason) : PublishResult;
 }

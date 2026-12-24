@@ -10,6 +10,7 @@ import { ViewportTabSync } from '../viewport/ViewportTabSync';
 import { OuterLayout } from './OuterLayout';
 import { NavigationProvider, type Navigation } from './NavigationContext';
 import { CloseGuardHost } from './CloseGuardHost';
+import { TemplateShareFailureModal } from './TemplateShareFailureModal';
 import { CrashDraftRecovery } from '../canvas/CrashDraftRecovery';
 import { createOuterModel } from '../../layout/outerModel';
 import { fromJsonSafe, pruneOuter } from '../../layout/layoutPersistence';
@@ -403,6 +404,7 @@ function AppShell({ appVersion }: { appVersion: string }) {
   return (
     <>
       <CloseGuardHost getModel={requireModel} closeRequestRef={closeRequestRef} />
+      <TemplateShareFailureModal />
       <CrashDraftRecovery onOpenEditor={openArchetypeEditor} />
       <AutoLanding openViewport={openViewport} />
       <NavigationProvider navigation={navigation}>

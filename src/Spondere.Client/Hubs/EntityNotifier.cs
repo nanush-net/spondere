@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.SignalR;
 using Spondere.Abstractions.Events;
 using Spondere.Client.Server;
 using Spondere.Client.Services;
+using Spondere.Client.Services.Bootstrap;
 using Spondere.Client.Services.Entities;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
@@ -148,6 +149,18 @@ internal sealed class EntityNotifier
             .SendAsync("InstanceDeleted", instanceId, CancellationToken.None);
 
         _logger.LogDebug("Pushed instance deletion for {InstanceId}", instanceId);
+    }
+
+    /// <summary>Pushes the template share failures to every browser.</summary>
+    /// <remarks>Browsers that missed the push read the pending report from the hub; only admins render it.</remarks>
+    /// <param name="failures">The bundles that failed to publish, with the reason for each.</param>
+    public void PushTemplateShareFailures(IReadOnlyList<TemplateShareFailure> failures)
+    {
+        _ = _hubContext.Clients
+            .All
+            .SendAsync("TemplateShareReport", failures, CancellationToken.None);
+
+        _logger.LogDebug("Pushed template share report: {FailureCount} failure(s)", failures.Count);
     }
 
     /// <summary>Broadcasts an archetype deletion to every browser.</summary>

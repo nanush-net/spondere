@@ -7,6 +7,7 @@ using Spondere.Client.Services;
 using Spondere.Client.Services.Editor;
 using Spondere.Client.Services.Config;
 using Spondere.Client.Services.Entities;
+using Spondere.Client.Services.Bootstrap;
 using Spondere.Client.Services.Runs;
 using Spondere.Client.Server;
 using Spondere.Core.Config;
@@ -26,6 +27,7 @@ public sealed class EntityHub : Hub
     private readonly ArchetypeImportService _archetypeImportService;
     private readonly AuthService _auth;
     private readonly UserDirectoryClient _directory;
+    private readonly TemplateShareReport _templateShareReport;
     private readonly ILogger<EntityHub> _logger;
 
     public EntityHub(
@@ -36,6 +38,7 @@ public sealed class EntityHub : Hub
         ArchetypeImportService archetypeImportService,
         AuthService auth,
         UserDirectoryClient directory,
+        TemplateShareReport templateShareReport,
         ILogger<EntityHub> logger)
     {
         _entityService = entityService;
@@ -45,6 +48,7 @@ public sealed class EntityHub : Hub
         _archetypeImportService = archetypeImportService;
         _auth = auth;
         _directory = directory;
+        _templateShareReport = templateShareReport;
         _logger = logger;
     }
 
@@ -320,5 +324,18 @@ public sealed class EntityHub : Hub
     {
         Instance? updated = await _entityService.RenameStreamFolderAsync(instanceId, from, to, Context.ConnectionAborted);
         return updated is null ? null : InstanceViewMapper.From(updated, Viewer, await OwnerNamesAsync(updated.OwnerId));
+    }
+
+    /// <summary>Returns the template share failures from the last bootstrap run.</summary>
+    /// <remarks>Admin-only; an empty list for everyone else and when nothing failed. Browsers that missed the push call this on mount.</remarks>
+    public IReadOnlyList<TemplateShareFailure> GetTemplateShareFailures()
+        => Viewer.IsAdmin ? _templateShareReport.Current : [];
+
+    /// <summary>Dismisses the pending template share failures.</summary>
+    /// <remarks>Admin-only. Clears the report every browser pulls, so a dismissed report stays dismissed.</remarks>
+    public void DismissTemplateShareFailures()
+    {
+        if (Viewer.IsAdmin)
+            _templateShareReport.Clear();
     }
 }

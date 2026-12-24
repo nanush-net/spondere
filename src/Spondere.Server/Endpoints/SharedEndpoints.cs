@@ -1,3 +1,4 @@
+using Spondere.Core.Entities;
 using Spondere.Server.Auth;
 using Spondere.Server.Stores;
 
@@ -22,6 +23,9 @@ internal static class SharedEndpoints
 
         app.MapPost("/shared/instances/{id}/publish", (string id, HttpContext ctx, CancellationToken ct)
             => Publish(sharing, ctx, SharedEntityKind.Instance, id, ct));
+
+        app.MapPost("/shared/bundles/publish", (PublishBundleRequest body, HttpContext ctx, CancellationToken ct)
+            => PublishBundle(sharing, ctx, body, ct));
 
         app.MapPost("/shared/archetypes/{id}/copy", (string id, HttpContext ctx, CancellationToken ct)
             => Copy(sharing, ctx, SharedEntityKind.Archetype, id, copyArchetype: false, ct));
@@ -76,7 +80,39 @@ internal static class SharedEndpoints
             PublishResult.NotOwner => Results.Json(
                 new SharedError($"The {Label(kind)} carries an owner id naming another user."),
                 statusCode: StatusCodes.Status403Forbidden),
+            PublishResult.Failed failed => Results.Json(
+                new SharedError(failed.Reason),
+                statusCode: StatusCodes.Status500InternalServerError),
             _ => throw new InvalidOperationException("Unknown publish outcome."),
+        };
+    }
+
+    /// <summary>Runs a bundle publish and maps the outcome to a response.</summary>
+    /// <param name="sharing">The sharing service.</param>
+    /// <param name="ctx">The request context.</param>
+    /// <param name="body">The bundle to publish: the archetype and the instances to publish with it.</param>
+    /// <param name="ct">Cancels the publish.</param>
+    /// <returns>The published bundle, or the refusal that applies.</returns>
+    private static async Task<IResult> PublishBundle(
+        SharingService sharing, HttpContext ctx, PublishBundleRequest body, CancellationToken ct)
+    {
+        string userId = AuthTokenValidator.UserIdOf(ctx);
+        PublishBundleResult result = await sharing.PublishBundleAsync(userId, body.ArchetypeId, body.InstanceIds ?? [], ct);
+
+        return result switch
+        {
+            PublishBundleResult.Published published => Results.Json(
+                new PublishBundleResponse(published.Archetype, published.Instances)),
+            PublishBundleResult.Refused refused => Results.Json(
+                new SharedError(refused.Reason),
+                statusCode: StatusCodes.Status422UnprocessableEntity),
+            PublishBundleResult.RolledBack rolledBack => Results.Json(
+                new SharedError(rolledBack.Reason),
+                statusCode: StatusCodes.Status422UnprocessableEntity),
+            PublishBundleResult.RollbackFailed rollbackFailed => Results.Json(
+                new SharedError(rollbackFailed.Reason),
+                statusCode: StatusCodes.Status500InternalServerError),
+            _ => throw new InvalidOperationException("Unknown bundle publish outcome."),
         };
     }
 
@@ -142,6 +178,16 @@ internal static class SharedEndpoints
     /// <summary>Request body for copying a shared entity into the caller's private store.</summary>
     /// <param name="CopyArchetype">Whether an instance copy also copies the referenced archetype.</param>
     internal sealed record CopyToPrivateRequest(bool CopyArchetype);
+
+    /// <summary>Request body for publishing a bundle.</summary>
+    /// <param name="ArchetypeId">Id of the archetype to publish.</param>
+    /// <param name="InstanceIds">Ids of the instances to publish with it. May be empty.</param>
+    internal sealed record PublishBundleRequest(string ArchetypeId, string[]? InstanceIds);
+
+    /// <summary>Response body for a published bundle.</summary>
+    /// <param name="Archetype">The published archetype, with its owner stamped.</param>
+    /// <param name="Instances">The published instances, with their owners stamped.</param>
+    private sealed record PublishBundleResponse(Archetype Archetype, IReadOnlyList<Instance> Instances);
 
     /// <summary>Response body carrying a refusal message.</summary>
     /// <param name="Error">What was refused and why.</param>

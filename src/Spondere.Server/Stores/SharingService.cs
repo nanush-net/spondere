@@ -12,7 +12,9 @@ namespace Spondere.Server.Stores;
 /// Publishing moves the entity file from the caller's private store to the shared store. The move is the only
 /// ownership transfer: the entity's id, and everything referencing it, survives. The owner id is stamped before
 /// the move, so an interrupted publish leaves a private entity carrying an owner id rather than a shared file
-/// without one.
+/// without one. A publish that fails partway through rolls back everything that already moved.
+/// A bundle is an archetype and the instances that reference it, published as one unit so a shared instance never
+/// points at a private archetype. Single-entity publishes run the same machinery with one entity.
 /// <para>
 /// Publishing an instance is refused when its profile references client-scope pool entries, because those
 /// references resolve only on the authoring machine. Archetypes carry no profile and publish unconditionally.
@@ -46,60 +48,245 @@ internal sealed class SharingService
     /// <remarks>
     /// The entity is read from the caller's private store, so the caller owns it by location. A stamped owner id
     /// naming a different user refuses the publish. Instances are scanned for client-scope pool references and
-    /// refused when any are found. The owner id is stamped and persisted before the file moves.
+    /// refused when any are found. The owner id is stamped and persisted before the file moves; a publish that
+    /// fails partway through is rolled back as if nothing moved.
     /// </remarks>
     /// <param name="userId">Id of the publishing user.</param>
     /// <param name="kind">The kind of entity to publish.</param>
     /// <param name="id">Id of the entity to publish.</param>
     /// <param name="cancellationToken">Cancels the publish.</param>
     /// <returns>The outcome of the publish. Never null.</returns>
-    internal ValueTask<PublishResult> PublishAsync(
+    internal async ValueTask<PublishResult> PublishAsync(
         string userId,
         SharedEntityKind kind,
         string id,
         CancellationToken cancellationToken)
-        => kind switch
+    {
+        PublishCoreOutcome outcome = kind switch
         {
-            SharedEntityKind.Archetype => PublishEntityAsync(
-                _registry.GetArchetypeStore(userId),
-                userId,
-                id,
-                Path.Combine(_layout.ArchetypesRoot(userId), $"{id}.json"),
-                Path.Combine(_layout.SharedArchetypesRoot, $"{id}.json"),
-                static _ => (IReadOnlyList<string>)[],
-                static (archetype, owner) => new Archetype(
-                    archetype.Id,
-                    archetype.Name,
-                    archetype.Graph,
-                    archetype.Layout,
-                    archetype.ValidationHash,
-                    archetype.Projections,
-                    archetype.ControlTriggerBindings,
-                    archetype.EntryNodeId,
-                    archetype.Notes,
-                    owner),
-                cancellationToken),
-            SharedEntityKind.Instance => PublishEntityAsync(
-                _registry.GetInstanceStore(userId),
-                userId,
-                id,
-                Path.Combine(_layout.InstancesRoot(userId), $"{id}.json"),
-                Path.Combine(_layout.SharedInstancesRoot, $"{id}.json"),
-                static instance => FindClientPoolRefs(instance.Profile),
-                static (instance, owner) => new Instance(
-                    instance.Id,
-                    instance.Name,
-                    instance.ArchetypeRef,
-                    instance.Profile,
-                    isPublic: true,
-                    instance.Description,
-                    instance.Category,
-                    instance.Tags,
-                    instance.StreamFolders,
-                    owner),
-                cancellationToken),
+            SharedEntityKind.Archetype => await PublishCoreAsync(userId, id, [], cancellationToken),
+            SharedEntityKind.Instance => await PublishCoreAsync(userId, null, [id], cancellationToken),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown shared entity kind."),
         };
+
+        return outcome switch
+        {
+            PublishCoreOutcome.Published published => published.Archetype is not null
+                ? new PublishResult.Published(published.Archetype)
+                : new PublishResult.Published(published.Instances[0]),
+            PublishCoreOutcome.Refused refused => refused.Kind switch
+            {
+                PublishFailureKind.NotFound => new PublishResult.NotFound(),
+                PublishFailureKind.NotOwner => new PublishResult.NotOwner(),
+                PublishFailureKind.PoolRefs => new PublishResult.RefusedLocalPoolRefs(refused.OffendingKeys),
+                _ => throw new InvalidOperationException("Unknown publish refusal kind."),
+            },
+            PublishCoreOutcome.RolledBack rolledBack => new PublishResult.Failed(rolledBack.Reason),
+            PublishCoreOutcome.RollbackFailed rolledBack => new PublishResult.Failed(rolledBack.Reason),
+            _ => throw new InvalidOperationException("Unknown publish outcome."),
+        };
+    }
+
+    /// <summary>Publishes an archetype and its instances as one unit.</summary>
+    /// <remarks>
+    /// Everything is validated before anything moves: every entity must exist, be owned by the caller or
+    /// unowned, and carry no client-scope pool reference. A failure moved nothing.
+    /// <para>
+    /// The commit moves the archetype first and then each instance. If any move fails, every move already made
+    /// is undone in reverse order: each shared file is moved back to the caller's private store and rewritten
+    /// with the original owner. A rollback that itself fails is reported with the names of the entities left
+    /// behind; nothing ever stays published silently.
+    /// </para>
+    /// </remarks>
+    /// <param name="userId">Id of the publishing user.</param>
+    /// <param name="archetypeId">Id of the archetype to publish.</param>
+    /// <param name="instanceIds">Ids of the instances to publish with it. Duplicates are ignored.</param>
+    /// <param name="cancellationToken">Cancels the publish.</param>
+    /// <returns>The outcome of the publish. Never null.</returns>
+    internal async ValueTask<PublishBundleResult> PublishBundleAsync(
+        string userId,
+        string archetypeId,
+        IReadOnlyList<string> instanceIds,
+        CancellationToken cancellationToken)
+    {
+        PublishCoreOutcome outcome = await PublishCoreAsync(userId, archetypeId, instanceIds, cancellationToken);
+
+        return outcome switch
+        {
+            PublishCoreOutcome.Published published => new PublishBundleResult.Published(published.Archetype!, published.Instances),
+            PublishCoreOutcome.Refused refused => new PublishBundleResult.Refused(refused.Reason),
+            PublishCoreOutcome.RolledBack rolledBack => new PublishBundleResult.RolledBack(rolledBack.Reason),
+            PublishCoreOutcome.RollbackFailed rolledBack => new PublishBundleResult.RollbackFailed(rolledBack.Reason),
+            _ => throw new InvalidOperationException("Unknown publish outcome."),
+        };
+    }
+
+    /// <summary>Validates and publishes a set of entities as one unit, rolling back on failure.</summary>
+    /// <remarks>
+    /// Validation is two-phase: everything is read and checked before anything moves, so a refusal leaves the
+    /// stores untouched. The archetype moves first, then the instances in the order given. Any failure commits
+    /// nothing: the commit session replays its undo steps in reverse.
+    /// </remarks>
+    /// <param name="userId">Id of the publishing user.</param>
+    /// <param name="archetypeId">Id of the archetype to publish, or null to publish only instances.</param>
+    /// <param name="instanceIds">Ids of the instances to publish. Duplicates are ignored.</param>
+    /// <param name="cancellationToken">Cancels the publish.</param>
+    /// <returns>The outcome, before mapping to the caller's result type. Never null.</returns>
+    private async ValueTask<PublishCoreOutcome> PublishCoreAsync(
+        string userId,
+        string? archetypeId,
+        IReadOnlyList<string> instanceIds,
+        CancellationToken cancellationToken)
+    {
+        // Validate everything before anything moves. A refusal here leaves the stores untouched.
+        Archetype? archetype = null;
+        if (archetypeId is not null)
+        {
+            archetype = await _registry.GetArchetypeStore(userId).ReadAsync(archetypeId, cancellationToken);
+
+            if (archetype is null)
+                return new PublishCoreOutcome.Refused(PublishFailureKind.NotFound, [], $"No archetype with id '{archetypeId}' exists in this account.");
+
+            if (archetype.OwnerId is not null && archetype.OwnerId != userId)
+                return new PublishCoreOutcome.Refused(PublishFailureKind.NotOwner, [], $"The archetype '{archetype.Name ?? archetypeId}' carries an owner id naming another user.");
+        }
+
+        List<Instance> instances = [];
+        foreach (string instanceId in instanceIds.Distinct(StringComparer.Ordinal))
+        {
+            Instance? instance = await _registry.GetInstanceStore(userId).ReadAsync(instanceId, cancellationToken);
+
+            if (instance is null)
+                return new PublishCoreOutcome.Refused(PublishFailureKind.NotFound, [], $"No instance with id '{instanceId}' exists in this account.");
+
+            if (instance.OwnerId is not null && instance.OwnerId != userId)
+                return new PublishCoreOutcome.Refused(PublishFailureKind.NotOwner, [], $"The instance '{instance.Name ?? instanceId}' carries an owner id naming another user.");
+
+            IReadOnlyList<string> offendingKeys = FindClientPoolRefs(instance.Profile);
+
+            if (offendingKeys.Count > 0)
+                return new PublishCoreOutcome.Refused(
+                    PublishFailureKind.PoolRefs,
+                    offendingKeys,
+                    $"The instance '{instance.Name ?? instanceId}' profile references client-scope pool entries: {string.Join(", ", offendingKeys)}. Replace them with server-scope entries before publishing.");
+
+            instances.Add(instance);
+        }
+
+        CommitSession session = new();
+
+        try
+        {
+            Archetype? stampedArchetype = null;
+            if (archetype is not null)
+            {
+                stampedArchetype = StampArchetype(archetype, userId);
+                await CommitStampedAsync(
+                    _registry.GetArchetypeStore(userId),
+                    archetype,
+                    stampedArchetype,
+                    Path.Combine(_layout.ArchetypesRoot(userId), $"{archetype.Id}.json"),
+                    Path.Combine(_layout.SharedArchetypesRoot, $"{archetype.Id}.json"),
+                    archetype.Name ?? archetype.Id,
+                    session,
+                    cancellationToken);
+            }
+
+            List<Instance> stampedInstances = [];
+            foreach (Instance instance in instances)
+            {
+                Instance stamped = StampInstance(instance, userId);
+                await CommitStampedAsync(
+                    _registry.GetInstanceStore(userId),
+                    instance,
+                    stamped,
+                    Path.Combine(_layout.InstancesRoot(userId), $"{instance.Id}.json"),
+                    Path.Combine(_layout.SharedInstancesRoot, $"{instance.Id}.json"),
+                    instance.Name ?? instance.Id,
+                    session,
+                    cancellationToken);
+                stampedInstances.Add(stamped);
+            }
+
+            if (stampedArchetype is not null)
+                _logger.LogInformation("Published archetype {ArchetypeId} for user {UserId}", stampedArchetype.Id, userId);
+
+            foreach (Instance stamped in stampedInstances)
+                _logger.LogInformation("Published instance {InstanceId} for user {UserId}", stamped.Id, userId);
+
+            return new PublishCoreOutcome.Published(stampedArchetype, stampedInstances);
+        }
+        catch (Exception ex)
+        {
+            IReadOnlyList<string> stuck = await session.RollbackAsync(_logger);
+
+            if (stuck.Count > 0)
+            {
+                _logger.LogError(ex, "Publish failed and rollback did not complete for {Stuck}", string.Join(", ", stuck));
+                return new PublishCoreOutcome.RollbackFailed($"The publish did not complete, and these entities may still be shared: {string.Join(", ", stuck)}. Move them back or archive them from the shared catalog, then try again.");
+            }
+
+            _logger.LogError(ex, "Publish failed; everything was rolled back");
+            return new PublishCoreOutcome.RolledBack("The publish did not complete, so nothing was shared. Open the server log for the underlying error and try again.");
+        }
+    }
+
+    /// <summary>Stamps one entity, persists the stamp, and moves the file to the shared store, recording the undo step.</summary>
+    private static async Task CommitStampedAsync<T>(
+        IEntityStore<T> store,
+        T original,
+        T stamped,
+        string privatePath,
+        string sharedPath,
+        string name,
+        CommitSession session,
+        CancellationToken cancellationToken) where T : class, IOwnedEntity
+    {
+        await store.UpdateAsync(stamped, cancellationToken);
+
+        try
+        {
+            await FileMover.MoveAsync(privatePath, sharedPath, cancellationToken);
+        }
+        catch
+        {
+            // The file never moved, so only the stamp needs undoing.
+            session.Record(name, rollbackCt => store.UpdateAsync(original, rollbackCt).AsTask());
+            throw;
+        }
+
+        session.Record(name, async rollbackCt =>
+        {
+            await FileMover.MoveAsync(sharedPath, privatePath, rollbackCt);
+            await store.UpdateAsync(original, rollbackCt);
+        });
+    }
+
+    /// <summary>The publish-side stamp for an archetype: the owner id only.</summary>
+    private static Archetype StampArchetype(Archetype archetype, string userId) => new(
+        archetype.Id,
+        archetype.Name,
+        archetype.Graph,
+        archetype.Layout,
+        archetype.ValidationHash,
+        archetype.Projections,
+        archetype.ControlTriggerBindings,
+        archetype.EntryNodeId,
+        archetype.Notes,
+        userId);
+
+    /// <summary>The publish-side stamp for an instance: owner id and public flag.</summary>
+    private static Instance StampInstance(Instance instance, string userId) => new(
+        instance.Id,
+        instance.Name,
+        instance.ArchetypeRef,
+        instance.Profile,
+        isPublic: true,
+        instance.Description,
+        instance.Category,
+        instance.Tags,
+        instance.StreamFolders,
+        userId);
 
     /// <summary>Copies a shared entity into the caller's private store.</summary>
     /// <remarks>
@@ -233,52 +420,6 @@ internal sealed class SharingService
         return archived;
     }
 
-    /// <summary>Publishes one entity of a given kind.</summary>
-    /// <remarks>
-    /// The owner id is stamped and persisted before the file moves to the shared store. The stamp is what lets a
-    /// reader authorize against the shared copy without consulting any index.
-    /// </remarks>
-    /// <typeparam name="T">The entity type to publish.</typeparam>
-    /// <param name="userStore">The caller's private store.</param>
-    /// <param name="userId">Id of the publishing user.</param>
-    /// <param name="id">Id of the entity to publish.</param>
-    /// <param name="privatePath">Path of the entity file in the private store.</param>
-    /// <param name="sharedPath">Path the entity file moves to in the shared store.</param>
-    /// <param name="findClientPoolRefs">Returns the client-scope pool references in the entity, or an empty list when none apply.</param>
-    /// <param name="stamp">Produces the stamped copy to persist before the move.</param>
-    /// <param name="cancellationToken">Cancels the publish.</param>
-    /// <returns>The outcome of the publish. Never null.</returns>
-    private async ValueTask<PublishResult> PublishEntityAsync<T>(
-        IEntityStore<T> userStore,
-        string userId,
-        string id,
-        string privatePath,
-        string sharedPath,
-        Func<T, IReadOnlyList<string>> findClientPoolRefs,
-        Func<T, string, T> stamp,
-        CancellationToken cancellationToken) where T : class, IOwnedEntity
-    {
-        T? entity = await userStore.ReadAsync(id, cancellationToken);
-
-        if (entity is null)
-            return new PublishResult.NotFound();
-
-        if (entity.OwnerId is not null && entity.OwnerId != userId)
-            return new PublishResult.NotOwner();
-
-        IReadOnlyList<string> offendingKeys = findClientPoolRefs(entity);
-
-        if (offendingKeys.Count > 0)
-            return new PublishResult.RefusedLocalPoolRefs(offendingKeys);
-
-        T stamped = stamp(entity, userId);
-        await userStore.UpdateAsync(stamped, cancellationToken);
-        await FileMover.MoveAsync(privatePath, sharedPath, cancellationToken);
-
-        _logger.LogInformation("Published {EntityType} {EntityId} for user {UserId}", typeof(T).Name, id, userId);
-        return new PublishResult.Published(stamped);
-    }
-
     /// <summary>Collects the profile keys whose values reference client-scope pool entries.</summary>
     /// <remarks>
     /// Pool references reach the profile as strings carrying the scope prefix, either directly or nested inside
@@ -337,4 +478,64 @@ internal sealed class SharingService
     private static bool IsClientScopeRef(string? value)
         => value is not null
             && value.StartsWith(PoolReferenceId.ScopeToken(ComponentScope.Client) + PoolReferenceId.Separator, StringComparison.Ordinal);
+
+    /// <summary>Why a publish was refused, for mapping to the caller's result type.</summary>
+    private enum PublishFailureKind
+    {
+        NotFound,
+        NotOwner,
+        PoolRefs,
+    }
+
+    /// <summary>The internal result of the shared publish core, mapped to each caller's public result type.</summary>
+    private abstract record PublishCoreOutcome
+    {
+        /// <summary>Everything was validated and committed.</summary>
+        public sealed record Published(Archetype? Archetype, IReadOnlyList<Instance> Instances) : PublishCoreOutcome;
+
+        /// <summary>Validation refused the publish before anything moved. Nothing was shared.</summary>
+        public sealed record Refused(PublishFailureKind Kind, IReadOnlyList<string> OffendingKeys, string Reason) : PublishCoreOutcome;
+
+        /// <summary>The publish failed partway and everything that had moved was moved back.</summary>
+        public sealed record RolledBack(string Reason) : PublishCoreOutcome;
+
+        /// <summary>The publish failed partway and rolling back did not complete; some entities may still be shared.</summary>
+        public sealed record RollbackFailed(string Reason) : PublishCoreOutcome;
+    }
+
+    /// <summary>Tracks the undo steps of a commit in order, and replays them in reverse on failure.</summary>
+    private sealed class CommitSession
+    {
+        private readonly List<(string Name, Func<CancellationToken, Task> Undo)> _committed = [];
+
+        /// <summary>Records a completed commit step.</summary>
+        /// <param name="name">Display name of the entity, for logs and failure reports.</param>
+        /// <param name="undo">The action that undoes the step.</param>
+        public void Record(string name, Func<CancellationToken, Task> undo)
+            => _committed.Add((name, undo));
+
+        /// <summary>Undoes every recorded step in reverse order.</summary>
+        /// <remarks>Undo runs uncancelled: a partly shared set is worse than one kept a moment longer.</remarks>
+        /// <param name="logger">The logger for rollback failures.</param>
+        /// <returns>The names whose undo failed. Empty when everything was rolled back.</returns>
+        public async Task<IReadOnlyList<string>> RollbackAsync(ILogger logger)
+        {
+            List<string> stuck = [];
+
+            for (int i = _committed.Count - 1; i >= 0; i--)
+            {
+                try
+                {
+                    await _committed[i].Undo(CancellationToken.None);
+                }
+                catch (Exception rollbackEx)
+                {
+                    logger.LogError(rollbackEx, "Rolling back the shared {Name} failed", _committed[i].Name);
+                    stuck.Add(_committed[i].Name);
+                }
+            }
+
+            return stuck;
+        }
+    }
 }

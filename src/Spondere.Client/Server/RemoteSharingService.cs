@@ -48,6 +48,24 @@ internal sealed class RemoteSharingService
         return ReplyJson.Read<Archetype>(ServerReplyGuard.EnsureSuccess(reply));
     }
 
+    /// <summary>Publishes an archetype and its instances as one bundle.</summary>
+    /// <remarks>The bundle is all-or-nothing: on refusal the exception carries the server's reason and nothing was published; on a rollback failure it names the entities left shared.</remarks>
+    /// <param name="archetypeId">Id of the archetype to publish.</param>
+    /// <param name="instanceIds">Ids of the instances to publish with it. May be empty.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The published bundle, as the server stored it.</returns>
+    /// <exception cref="ServerRefusedException">The server refused the bundle and said why.</exception>
+    /// <exception cref="HttpRequestException">The response reports a failure status with no readable reason.</exception>
+    public async Task<PublishBundleOutcome> PublishBundleAsync(string archetypeId, IReadOnlyList<string> instanceIds, CancellationToken cancellationToken)
+    {
+        string body = JsonSerializer.Serialize(new PublishBundleRequest(archetypeId, instanceIds), SpondereJson.Options);
+
+        ServerReply reply = await _transport.SendForStatusAsync(
+            HttpMethod.Post, "/shared/bundles/publish", body, cancellationToken);
+
+        return ReplyJson.Read<PublishBundleOutcome>(ServerReplyGuard.EnsureSuccess(reply));
+    }
+
     /// <summary>Copies a shared instance into the caller's private store.</summary>
     /// <param name="id">Id of the shared instance to copy.</param>
     /// <param name="copyArchetype">Whether the referenced archetype is copied as well and the instance points at the copy.</param>
@@ -103,4 +121,12 @@ internal sealed class RemoteSharingService
 
     /// <summary>Request body for copying a shared instance into the caller's private store.</summary>
     private sealed record CopyToPrivateRequest(bool CopyArchetype);
+
+    /// <summary>Request body for publishing a bundle.</summary>
+    private sealed record PublishBundleRequest(string ArchetypeId, IReadOnlyList<string> InstanceIds);
 }
+
+/// <summary>The published bundle, as the server stored it.</summary>
+/// <param name="Archetype">The published archetype, with its owner stamped.</param>
+/// <param name="Instances">The published instances, with their owners stamped.</param>
+internal sealed record PublishBundleOutcome(Archetype Archetype, IReadOnlyList<Instance> Instances);

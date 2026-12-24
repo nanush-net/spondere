@@ -9,11 +9,14 @@ import { TabComponents } from './tabComponents';
 
 // =========================================================================
 // Outer FlexLayout model: roster (left border) + viewport tabsets (center)
-// Starts empty - viewports are added dynamically when a stream is opened.
+// The factory center holds the Instances tab; viewports are added dynamically
+// when a stream is opened.
 // =========================================================================
 
 // The factory's model: the global flags the shell is built against, the roster
-// border, and one empty tabset for viewports.
+// border, and a tabset holding the Instances catalog - the surface a fresh
+// sign-in has nothing else to open, and the shared templates the admin seeded
+// land in.
 function factoryJson(): IJsonModel {
   return {
     global: {
@@ -57,7 +60,14 @@ function factoryJson(): IJsonModel {
         {
           type: 'tabset',
           weight: 100,
-          children: [],
+          children: [
+            {
+              type: 'tab',
+              name: 'Instances',
+              component: TabComponents.catalogInstances,
+              id: TabComponents.catalogInstances,
+            },
+          ],
         },
       ],
     },
@@ -70,7 +80,10 @@ function factoryJson(): IJsonModel {
 //
 // A saved layout this build cannot build is a cache miss, not a failure. The
 // editor is a surface, not a data store, so it opens on the factory layout
-// rather than refusing to start.
+// rather than refusing to start. A saved layout whose center holds no tabs is
+// the same case: closing every tab is an empty desk, and the factory tab opens
+// instead of a blank one. The saved borders are still restored, so the sidebar
+// keeps its size and selection.
 export function createOuterModel(saved?: IJsonModel): Model {
   const factory = factoryJson();
 
@@ -80,11 +93,23 @@ export function createOuterModel(saved?: IJsonModel): Model {
     return Model.fromJson({
       ...factory,
       borders: mergeBorders(factory, saved),
-      layout: saved.layout,
+      layout: hasCenterTab(saved.layout) ? saved.layout : factory.layout,
     });
   } catch {
     return Model.fromJson(factory);
   }
+}
+
+// Whether the saved center layout holds any tab. The borders always hold the
+// roster and the projects tab, so they are not what "empty" means.
+function hasCenterTab(node: unknown): boolean {
+  if (typeof node !== 'object' || node === null) return false;
+  if (Array.isArray(node)) return node.some(hasCenterTab);
+
+  const record = node as Record<string, unknown>;
+  if (record.type === 'tab') return true;
+
+  return Object.values(record).some(hasCenterTab);
 }
 
 // The borders to restore: the saved ones, with any factory tab they do not name

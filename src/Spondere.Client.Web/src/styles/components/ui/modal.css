@@ -76,6 +76,33 @@
 /* The action row's buttons are the shared Button primitive - the modal owns
    only their arrangement, not their look. */
 
+/* Template share failure list: one row per template the first-run share could not publish. */
+.template-share-failures {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  margin-bottom: var(--space-4xl);
+}
+
+.template-share-failures__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  padding-top: var(--space-s);
+  border-top: 1px solid var(--color-hairline);
+}
+
+.template-share-failures__name {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+}
+
+.template-share-failures__reason {
+  font-size: var(--font-size-s);
+  color: var(--color-text-muted);
+}
+
 /* Crash draft recovery list: one row per draft (name + saved time).
    The per-draft actions live in the modal's single action row, not here. */
 .crash-recovery {
