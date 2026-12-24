@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Spondere.Abstractions.Infrastructure;
 using Spondere.Abstractions.Types;
+using Spondere.Client.Auth;
 using Spondere.Client.Config;
 using Spondere.Client.Services;
 using Spondere.Client.Services.Config;
@@ -15,10 +16,12 @@ namespace Spondere.Client.Hubs;
 public sealed class ConfigHub : Hub
 {
     private readonly ConfigService _configService;
+    private readonly AuthService _auth;
 
-    public ConfigHub(ConfigService configService)
+    public ConfigHub(ConfigService configService, AuthService auth)
     {
         _configService = configService;
+        _auth = auth;
     }
 
     /// <summary>Gets an archetype's config surface.</summary>
@@ -79,8 +82,12 @@ public sealed class ConfigHub : Hub
 
     /// <summary>Updates an instance's profile.</summary>
     /// <remarks>The profile is persisted whether or not validation passes; the result's success flag reflects validity, not persistence.</remarks>
-    public Task<UpdateProfileResult> UpdateInstanceProfile(string instanceId, Profile profile)
-        => _configService.UpdateInstanceProfileAsync(instanceId, profile, Context.ConnectionAborted);
+    public async Task<UpdateProfileResult> UpdateInstanceProfile(string instanceId, Profile profile)
+    {
+        InstanceProfileOutcome outcome = await _configService.UpdateInstanceProfileAsync(instanceId, profile, Context.ConnectionAborted);
+        InstanceView? view = outcome.Instance is null ? null : InstanceViewMapper.From(outcome.Instance, ViewerContext.From(_auth));
+        return new UpdateProfileResult(outcome.Success, view, outcome.Issues);
+    }
 
     /// <summary>Validates an instance's stored profile.</summary>
     public Task<IReadOnlyList<ConfigIssue>> ValidateInstanceProfile(string instanceId)

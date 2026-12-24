@@ -36,7 +36,8 @@ public sealed partial class EntityService // Stream folders
             existing.Description,
             existing.Category,
             existing.Tags,
-            [.. existing.StreamFolders, trimmed]);
+            [.. existing.StreamFolders, trimmed],
+            existing.OwnerId);
 
         return await UpdateInstanceAsync(updated, cancellationToken);
     }
@@ -77,7 +78,8 @@ public sealed partial class EntityService // Stream folders
             existing.Tags,
             existing.StreamFolders
                 .Where(folder => !string.Equals(folder, name, StringComparison.OrdinalIgnoreCase))
-                .ToList());
+                .ToList(),
+            existing.OwnerId);
 
         return await UpdateInstanceAsync(updated, cancellationToken);
     }

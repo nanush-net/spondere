@@ -14,4 +14,9 @@ public interface IOwnedEntity : ISpondereEntity
 
     /// <summary>The id of the user who published the entity, or null when the entity is private.</summary>
     string? OwnerId { get; }
+
+    /// <summary>Creates a copy of the entity with the owner id replaced.</summary>
+    /// <param name="ownerId">The owner id to stamp, or null to clear it.</param>
+    /// <returns>A copy carrying the new owner id. Never null.</returns>
+    IOwnedEntity WithOwnerId(string? ownerId);
 }

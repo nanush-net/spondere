@@ -24,6 +24,15 @@ export interface Instance {
   // The instance's folder registry: names in creation order. Includes folders
   // with no streams filed under them. Empty when the instance has no folders.
   streamFolders: string[];
+  // Shared-catalog flags stamped by the client process. The browser renders
+  // them and never derives them. Absent on payloads that predate the flags.
+  isShared?: boolean;
+  // Whether the caller may edit. False for shared entities the caller does not own.
+  canEdit?: boolean;
+  // Whether the caller may archive a shared entity. Admin only.
+  canArchive?: boolean;
+  // The id of the user who published a shared entity. Null on private ones.
+  ownerId?: string | null;
 }
 
 export interface EventStream {
@@ -129,6 +138,15 @@ export interface Archetype {
   // entry payloads. One node serves dispatch and reply alike. Absent or null
   // when the archetype declares no entry node.
   entryNodeId?: string | null;
+  // Shared-catalog flags stamped by the client process. The browser renders
+  // them and never derives them. Absent on payloads that predate the flags.
+  isShared?: boolean;
+  // Whether the caller may edit. False for shared entities the caller does not own.
+  canEdit?: boolean;
+  // Whether the caller may archive a shared entity. Admin only.
+  canArchive?: boolean;
+  // The id of the user who published a shared entity. Null on private ones.
+  ownerId?: string | null;
 }
 
 export interface ControlTriggerBindings {

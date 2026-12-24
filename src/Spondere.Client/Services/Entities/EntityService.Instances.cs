@@ -86,7 +86,8 @@ public sealed partial class EntityService // Instance
             existing.Description,
             existing.Category,
             existing.Tags,
-            existing.StreamFolders);
+            existing.StreamFolders,
+            existing.OwnerId);
 
         return await UpdateInstanceAsync(renamed, cancellationToken);
     }
@@ -115,7 +116,8 @@ public sealed partial class EntityService // Instance
             description,
             existing.Category,
             existing.Tags,
-            existing.StreamFolders);
+            existing.StreamFolders,
+            existing.OwnerId);
 
         return await UpdateInstanceAsync(updated, cancellationToken);
     }

@@ -82,4 +82,10 @@ public sealed record Instance : IOwnedEntity
         StreamFolders = streamFolders ?? [];
         OwnerId = ownerId;
     }
+
+    /// <summary>Creates a copy with the owner id replaced.</summary>
+    /// <param name="ownerId">The owner id to stamp, or null to clear it.</param>
+    /// <returns>The copy. Never null.</returns>
+    public IOwnedEntity WithOwnerId(string? ownerId)
+        => new Instance(Id, Name, ArchetypeRef, Profile, IsPublic, Description, Category, Tags, StreamFolders, ownerId);
 }

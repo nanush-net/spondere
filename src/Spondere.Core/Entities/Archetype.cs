@@ -88,6 +88,12 @@ public sealed record Archetype : IOwnedEntity
         Notes = notes;
         OwnerId = ownerId;
     }
+
+    /// <summary>Creates a copy with the owner id replaced.</summary>
+    /// <param name="ownerId">The owner id to stamp, or null to clear it.</param>
+    /// <returns>The copy. Never null.</returns>
+    public IOwnedEntity WithOwnerId(string? ownerId)
+        => new Archetype(Id, Name, Graph, Layout, ValidationHash, Projections, ControlTriggerBindings, EntryNodeId, Notes, ownerId);
 }
 
 /// <summary>The archetype's structural bindings from projection input controls to trigger nodes.</summary>

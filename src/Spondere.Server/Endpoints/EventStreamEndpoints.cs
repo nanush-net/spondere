@@ -20,7 +20,8 @@ internal static class EventStreamEndpoints
     /// <summary>Maps the event stream endpoints.</summary>
     /// <param name="app">The application to map onto.</param>
     /// <param name="service">The service that owns event stream lifecycle.</param>
-    internal static void MapEventStreamEndpoints(this WebApplication app, EventStreamService service)
+    /// <param name="users">The user records, the authority for the admin role.</param>
+    internal static void MapEventStreamEndpoints(this WebApplication app, EventStreamService service, UserStore users)
     {
         app.MapPost("/streams", CreateAsync);
         app.MapPost("/instances/{instanceId}/folders/rename", RenameFolderAsync);
@@ -101,17 +102,27 @@ internal static class EventStreamEndpoints
         string instanceId,
         RenameFolderRequest request,
         StreamFolderService folders,
+        UserStore users,
         HttpContext context,
         CancellationToken cancellationToken)
     {
         string userId = AuthTokenValidator.UserIdOf(context);
-        FolderRenameResult result = await folders.RenameAsync(userId, instanceId, request.From, request.To, cancellationToken);
-        return result.Outcome switch
+        bool isAdmin = users.IsAdmin(userId);
+
+        try
         {
-            FolderRenameOutcome.Renamed => Results.Json(result.Instance),
-            FolderRenameOutcome.InvalidName => Results.BadRequest(),
-            _ => Results.NotFound(),
-        };
+            FolderRenameResult result = await folders.RenameAsync(userId, instanceId, request.From, request.To, isAdmin, cancellationToken);
+            return result.Outcome switch
+            {
+                FolderRenameOutcome.Renamed => Results.Json(result.Instance),
+                FolderRenameOutcome.InvalidName => Results.BadRequest(),
+                _ => Results.NotFound(),
+            };
+        }
+        catch (SharedEntityForbiddenException ex)
+        {
+            return Results.Json(new SharedEndpoints.SharedError(ex.Message), statusCode: StatusCodes.Status403Forbidden);
+        }
     }
 
     private static async Task<IResult> SetUnreadAsync(

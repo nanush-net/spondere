@@ -172,7 +172,7 @@ app.MapAuthEndpoints(
     loginThrottle,
     app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("AuthEndpoints"));
 
-app.MapEventStreamEndpoints(app.Services.GetRequiredService<EventStreamService>());
+app.MapEventStreamEndpoints(app.Services.GetRequiredService<EventStreamService>(), userStore);
 app.MapContentStoreEndpoints();
 app.MapInferenceEndpoints();
 app.MapStoreEndpoints(app.Services.GetRequiredService<StoreRegistry>(), userStore);

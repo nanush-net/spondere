@@ -8,6 +8,9 @@ namespace Spondere.Server.Stores;
 /// A folder is named in two places: the instance's registry holds the name, and each filed stream carries it.
 /// A rename has to rewrite both, so it runs here as one server-side operation rather than as two client-side
 /// calls that can drift apart.
+/// The instance is read and written through the layered store, so a folder rename on a shared instance works
+/// for its owner or an admin and is refused for anyone else. Streams are per-user, so the stream sweep rewrites
+/// only the caller's streams; other users' streams keep the old folder name.
 /// </remarks>
 internal sealed class StreamFolderService
 {
@@ -33,19 +36,26 @@ internal sealed class StreamFolderService
     /// <param name="instanceId">Id of the instance whose registry holds the folder.</param>
     /// <param name="from">The current folder name, as it appears in the registry.</param>
     /// <param name="to">The new folder name. Trimmed, non-empty, at most 64 characters, and not a case-insensitive duplicate of another entry.</param>
+    /// <param name="isAdmin">Whether the caller holds the admin role. Required to rename a folder on a shared instance the caller does not own.</param>
     /// <param name="cancellationToken">Cancels the read and the writes.</param>
     /// <returns>The outcome of the rename, carrying the updated instance when one was written or found.</returns>
+    /// <exception cref="SharedEntityForbiddenException">The instance lives in the shared store and the caller is neither its owner nor an admin.</exception>
     internal async ValueTask<FolderRenameResult> RenameAsync(
         string userId,
         string instanceId,
         string from,
         string to,
+        bool isAdmin,
         CancellationToken cancellationToken)
     {
         string fromName = (from ?? string.Empty).Trim();
         string toTrimmed = (to ?? string.Empty).Trim();
 
-        IEntityStore<Instance> instanceStore = _storeRegistry.GetInstanceStore(userId);
+        IEntityStore<Instance> instanceStore = new LayeredEntityStore<Instance>(
+            _storeRegistry.GetInstanceStore(userId),
+            _storeRegistry.GetSharedInstanceStore(),
+            userId,
+            isAdmin);
         Instance? instance = await instanceStore.ReadAsync(instanceId, cancellationToken);
 
         if (instance is null)
@@ -148,7 +158,8 @@ internal sealed class StreamFolderService
             instance.Description,
             instance.Category,
             instance.Tags,
-            folders);
+            folders,
+            instance.OwnerId);
 }
 
 /// <summary>The outcome of renaming a folder.</summary>

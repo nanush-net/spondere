@@ -11,6 +11,11 @@ namespace Spondere.Server.Stores;
 /// shared archive mirror and are admin-only. Creates land in the user's store and are refused when the id exists
 /// in either store, so a crafted id cannot shadow a shared entity.
 /// <para>
+/// The owner id is pinned on every write. An incoming null keeps the stored owner id, so a client that round-trips
+/// an entity without one cannot strip ownership. A non-admin caller keeps the stored owner id whatever they send.
+/// Only an admin may set or change it, and no update may clear it.
+/// </para>
+/// <para>
 /// The locate-then-write window between a read and an update is accepted: an entity can move stores between the
 /// two, the failure mode is a refused write, and closing the window would require locking across both stores.
 /// </para>
@@ -64,7 +69,7 @@ internal sealed class LayeredEntityStore<T> : IEntityStore<T> where T : class, I
         if (sharedEntity is not null)
             throw new InvalidOperationException($"Entity '{id}' already exists.");
 
-        return await _userStore.CreateAsync(entity, cancellationToken);
+        return await _userStore.CreateAsync(PinOwner(entity, storedOwner: null), cancellationToken);
     }
 
     /// <summary>Reads an entity by id.</summary>
@@ -108,20 +113,21 @@ internal sealed class LayeredEntityStore<T> : IEntityStore<T> where T : class, I
     {
         string id = entity.Id;
         (EntityLocation location, T? existing) = await LocateAsync(id, cancellationToken);
+        T pinned = PinOwner(entity, existing?.OwnerId);
 
         if (location == EntityLocation.Private)
-            return await _userStore.UpdateAsync(entity, cancellationToken);
+            return await _userStore.UpdateAsync(pinned, cancellationToken);
 
         if (location == EntityLocation.Shared && existing is not null)
         {
             if (existing.OwnerId != _userId && !_isAdmin)
                 throw new SharedEntityForbiddenException($"Entity '{id}' is shared and may only be modified by its owner or an admin.");
 
-            return await _sharedStore.UpdateAsync(entity, cancellationToken);
+            return await _sharedStore.UpdateAsync(pinned, cancellationToken);
         }
 
         // The id is nowhere: fall back to the user store so it reports the not-found the way it always has.
-        return await _userStore.UpdateAsync(entity, cancellationToken);
+        return await _userStore.UpdateAsync(pinned, cancellationToken);
     }
 
     /// <summary>Archives an entity by id.</summary>
@@ -165,6 +171,25 @@ internal sealed class LayeredEntityStore<T> : IEntityStore<T> where T : class, I
         List<T> combined = new(privateEntities);
         combined.AddRange(sharedEntities);
         return combined;
+    }
+
+    /// <summary>Pins the owner id an update is allowed to carry.</summary>
+    /// <remarks>
+    /// An incoming null keeps the stored owner id, so a client that round-trips an entity without one cannot
+    /// strip ownership. A non-admin keeps the stored owner id whatever the incoming value says. An admin may set
+    /// or change the owner id to a non-null value; clearing it is not possible through an update.
+    /// </remarks>
+    /// <param name="entity">The entity to pin.</param>
+    /// <param name="storedOwner">The owner id on the stored entity, or null when there is none or the id is unclaimed.</param>
+    /// <returns>The entity to persist. The original when the pinned owner id matches the incoming one.</returns>
+    private T PinOwner(T entity, string? storedOwner)
+    {
+        string? pinned = entity.OwnerId;
+
+        if (pinned is null || (!_isAdmin && pinned != storedOwner))
+            pinned = storedOwner;
+
+        return pinned == entity.OwnerId ? entity : (T)entity.WithOwnerId(pinned);
     }
 
     /// <summary>Where an id lives.</summary>

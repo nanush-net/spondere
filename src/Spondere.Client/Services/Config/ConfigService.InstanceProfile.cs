@@ -1,5 +1,4 @@
 using Spondere.Client.Config;
-using Spondere.Client.Hubs;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
@@ -33,18 +32,18 @@ public sealed partial class ConfigService // Instance Profile
     /// <param name="profile">The profile to validate and save.</param>
     /// <param name="cancellationToken">Cancels the reads and the write.</param>
     /// <returns>The saved instance and any issue found. Never null.</returns>
-    public async Task<UpdateProfileResult> UpdateInstanceProfileAsync(
+    internal async Task<InstanceProfileOutcome> UpdateInstanceProfileAsync(
         string instanceId,
         Profile profile,
         CancellationToken cancellationToken)
     {
         Instance? instance = await _entityService.GetInstanceAsync(instanceId, cancellationToken);
         if (instance is null)
-            return UpdateProfileResult.WithIssues([InstanceNotFoundIssue(instanceId)]);
+            return InstanceProfileOutcome.Unsaved([InstanceNotFoundIssue(instanceId)]);
 
         Archetype? archetype = await _entityService.GetArchetypeAsync(instance.ArchetypeRef, cancellationToken);
         if (archetype is null)
-            return UpdateProfileResult.WithIssues([ArchetypeNotFoundIssue(instance.ArchetypeRef)]);
+            return InstanceProfileOutcome.Unsaved([ArchetypeNotFoundIssue(instance.ArchetypeRef)]);
 
         IReadOnlyList<ConfigIssue> issues = await ValidateProfileAsync(archetype, profile, cancellationToken);
 
@@ -57,14 +56,15 @@ public sealed partial class ConfigService // Instance Profile
             instance.Description,
             instance.Category,
             instance.Tags,
-            instance.StreamFolders);
+            instance.StreamFolders,
+            instance.OwnerId);
 
         Instance updated = await _entityService.UpdateInstanceAsync(updatedInstance, cancellationToken);
         _logger.LogInformation("Updated profile for instance {InstanceId}", updated.Id);
 
         return issues.Count > 0
-            ? UpdateProfileResult.Invalid(updated, issues)
-            : UpdateProfileResult.Updated(updated);
+            ? InstanceProfileOutcome.Invalid(updated, issues)
+            : InstanceProfileOutcome.Valid(updated);
     }
 
     /// <summary>Removes profile keys that no longer match the archetype's config surface.</summary>
@@ -140,7 +140,8 @@ public sealed partial class ConfigService // Instance Profile
                 instance.Description,
                 instance.Category,
                 instance.Tags,
-                instance.StreamFolders);
+                instance.StreamFolders,
+                instance.OwnerId);
 
             try
             {

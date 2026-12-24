@@ -2,11 +2,13 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Spondere.Abstractions.Infrastructure;
+using Spondere.Client.Auth;
 using Spondere.Client.Services;
 using Spondere.Client.Services.Editor;
 using Spondere.Client.Services.Config;
 using Spondere.Client.Services.Entities;
 using Spondere.Client.Services.Runs;
+using Spondere.Client.Server;
 using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
@@ -22,6 +24,7 @@ public sealed class EntityHub : Hub
     private readonly CrashDraftService _crashDraftService;
     private readonly ConfigService _configService;
     private readonly ArchetypeImportService _archetypeImportService;
+    private readonly AuthService _auth;
     private readonly ILogger<EntityHub> _logger;
 
     public EntityHub(
@@ -30,6 +33,7 @@ public sealed class EntityHub : Hub
         CrashDraftService crashDraftService,
         ConfigService configService,
         ArchetypeImportService archetypeImportService,
+        AuthService auth,
         ILogger<EntityHub> logger)
     {
         _entityService = entityService;
@@ -37,8 +41,12 @@ public sealed class EntityHub : Hub
         _crashDraftService = crashDraftService;
         _configService = configService;
         _archetypeImportService = archetypeImportService;
+        _auth = auth;
         _logger = logger;
     }
+
+    /// <summary>The caller the current invocation acts for.</summary>
+    private ViewerContext Viewer => ViewerContext.From(_auth);
 
     /// <summary>Fetches the whole roster in one call.</summary>
     public async Task<RosterDto> GetRoster()
@@ -64,8 +72,11 @@ public sealed class EntityHub : Hub
     }
 
     /// <summary>Gets an archetype.</summary>
-    public Task<Archetype?> GetArchetype(string id)
-        => _entityService.GetArchetypeAsync(id, Context.ConnectionAborted);
+    public async Task<ArchetypeView?> GetArchetype(string id)
+    {
+        Archetype? archetype = await _entityService.GetArchetypeAsync(id, Context.ConnectionAborted);
+        return archetype is null ? null : ArchetypeViewMapper.From(archetype, Viewer);
+    }
 
     /// <summary>Exports an archetype in the storage format.</summary>
     public async Task<ExportArchetypeResult?> ExportArchetype(string archetypeId)
@@ -87,34 +98,46 @@ public sealed class EntityHub : Hub
     }
 
     /// <summary>Creates an archetype with an empty graph.</summary>
-    public Task<Archetype> CreateArchetype(string name)
-        => _entityService.CreateArchetypeAsync(
+    public async Task<ArchetypeView> CreateArchetype(string name)
+    {
+        Archetype created = await _entityService.CreateArchetypeAsync(
             name,
             new ArchetypeGraph([], [], string.Empty),
             new ConfigPageLayout([]),
             Context.ConnectionAborted);
+        return ArchetypeViewMapper.From(created, Viewer);
+    }
 
     /// <summary>Saves an archetype from the editor.</summary>
     /// <remarks>The crash draft rotates into the backup set on success, so the browser needs no knowledge of drafts.</remarks>
-    public async Task<Archetype> UpdateArchetype(Archetype archetype)
+    public async Task<ArchetypeView> UpdateArchetype(Archetype archetype)
     {
         Archetype updated = await _entityService.UpdateArchetypeAsync(archetype, Context.ConnectionAborted);
         await _configService.PruneStaleProfileKeysAsync(updated.Graph, updated.Id, Context.ConnectionAborted);
         _crashDraftService.RenameToBackup(archetype.Id);
-        return updated;
+        return ArchetypeViewMapper.From(updated, Viewer);
     }
 
     /// <summary>Gets an instance.</summary>
-    public Task<Instance?> GetInstance(string id)
-        => _entityService.GetInstanceAsync(id, Context.ConnectionAborted);
+    public async Task<InstanceView?> GetInstance(string id)
+    {
+        Instance? instance = await _entityService.GetInstanceAsync(id, Context.ConnectionAborted);
+        return instance is null ? null : InstanceViewMapper.From(instance, Viewer);
+    }
 
     /// <summary>Lists every instance.</summary>
-    public Task<IReadOnlyList<Instance>> ListInstances()
-        => _entityService.ListInstancesAsync(Context.ConnectionAborted);
+    public async Task<IReadOnlyList<InstanceView>> ListInstances()
+    {
+        IReadOnlyList<Instance> instances = await _entityService.ListInstancesAsync(Context.ConnectionAborted);
+        return instances.Select(instance => InstanceViewMapper.From(instance, Viewer)).ToList();
+    }
 
     /// <summary>Lists every archetype.</summary>
-    public Task<IReadOnlyList<Archetype>> ListArchetypes()
-        => _entityService.ListArchetypesAsync(Context.ConnectionAborted);
+    public async Task<IReadOnlyList<ArchetypeView>> ListArchetypes()
+    {
+        IReadOnlyList<Archetype> archetypes = await _entityService.ListArchetypesAsync(Context.ConnectionAborted);
+        return archetypes.Select(archetype => ArchetypeViewMapper.From(archetype, Viewer)).ToList();
+    }
 
     /// <summary>Creates a stream.</summary>
     public Task<EventStream> CreateStream(string name, string instanceRef, string projectRef)
@@ -165,16 +188,53 @@ public sealed class EntityHub : Hub
     }
 
     /// <summary>Creates an instance from an archetype and a profile.</summary>
-    public Task<Instance> CreateInstance(string archetypeRef, Profile profile, string? name)
-        => _entityService.CreateInstanceAsync(name, archetypeRef, profile, null, Context.ConnectionAborted);
+    public async Task<InstanceView> CreateInstance(string archetypeRef, Profile profile, string? name)
+    {
+        Instance created = await _entityService.CreateInstanceAsync(name, archetypeRef, profile, null, Context.ConnectionAborted);
+        return InstanceViewMapper.From(created, Viewer);
+    }
 
     /// <summary>Renames an instance.</summary>
-    public Task<Instance?> RenameInstance(string instanceId, string name)
-        => _entityService.RenameInstanceAsync(instanceId, name, Context.ConnectionAborted);
+    public async Task<InstanceView?> RenameInstance(string instanceId, string name)
+    {
+        Instance? renamed = await _entityService.RenameInstanceAsync(instanceId, name, Context.ConnectionAborted);
+        return renamed is null ? null : InstanceViewMapper.From(renamed, Viewer);
+    }
 
     /// <summary>Sets an instance's description.</summary>
-    public Task<Instance?> UpdateInstanceDescription(string instanceId, string? description)
-        => _entityService.UpdateInstanceDescriptionAsync(instanceId, description, Context.ConnectionAborted);
+    public async Task<InstanceView?> UpdateInstanceDescription(string instanceId, string? description)
+    {
+        Instance? updated = await _entityService.UpdateInstanceDescriptionAsync(instanceId, description, Context.ConnectionAborted);
+        return updated is null ? null : InstanceViewMapper.From(updated, Viewer);
+    }
+
+    /// <summary>Publishes an instance to the shared store.</summary>
+    /// <remarks>Refused with the server's message when the instance's profile references client-scope pool entries.</remarks>
+    public Task<HubResult<InstanceView>> PublishInstance(string instanceId)
+        => HubCalls.TryAsync(async () => InstanceViewMapper.From(
+            await _entityService.PublishInstanceAsync(instanceId, Context.ConnectionAborted), Viewer));
+
+    /// <summary>Publishes an archetype to the shared store.</summary>
+    public Task<HubResult<ArchetypeView>> PublishArchetype(string archetypeId)
+        => HubCalls.TryAsync(async () => ArchetypeViewMapper.From(
+            await _entityService.PublishArchetypeAsync(archetypeId, Context.ConnectionAborted), Viewer));
+
+    /// <summary>Copies a shared instance into the caller's private store.</summary>
+    /// <param name="instanceId">Id of the shared instance to copy.</param>
+    /// <param name="copyArchetype">Whether the referenced archetype is copied as well and the instance points at the copy.</param>
+    public Task<HubResult<InstanceView>> CopyInstanceToPrivate(string instanceId, bool copyArchetype)
+        => HubCalls.TryAsync(async () => InstanceViewMapper.From(
+            await _entityService.CopyInstanceToPrivateAsync(instanceId, copyArchetype, Context.ConnectionAborted), Viewer));
+
+    /// <summary>Copies a shared archetype into the caller's private store.</summary>
+    public Task<HubResult<ArchetypeView>> CopyArchetypeToPrivate(string archetypeId)
+        => HubCalls.TryAsync(async () => ArchetypeViewMapper.From(
+            await _entityService.CopyArchetypeToPrivateAsync(archetypeId, Context.ConnectionAborted), Viewer));
+
+    /// <summary>Archives a shared entity into the shared archive mirror.</summary>
+    /// <remarks>Admin-only; the server re-reads the caller's role per request.</remarks>
+    public Task<HubResult<bool>> ArchiveShared(SharedEntityKind kind, string id)
+        => HubCalls.TryAsync(() => _entityService.ArchiveSharedAsync(kind, id, Context.ConnectionAborted));
 
     /// <summary>Adds an instance to the current user's roster.</summary>
     public Task<Promoted> CreatePromoted(string instanceRef)
@@ -209,15 +269,24 @@ public sealed class EntityHub : Hub
         => _entityService.SetStreamFolderAsync(streamId, folder, Context.ConnectionAborted);
 
     /// <summary>Adds a folder to an instance's registry.</summary>
-    public Task<Instance?> AddStreamFolder(string instanceId, string name)
-        => _entityService.AddStreamFolderAsync(instanceId, name, Context.ConnectionAborted);
+    public async Task<InstanceView?> AddStreamFolder(string instanceId, string name)
+    {
+        Instance? updated = await _entityService.AddStreamFolderAsync(instanceId, name, Context.ConnectionAborted);
+        return updated is null ? null : InstanceViewMapper.From(updated, Viewer);
+    }
 
     /// <summary>Removes a folder from an instance's registry. Refuses while a stream is filed under it.</summary>
-    public Task<Instance?> RemoveStreamFolder(string instanceId, string name)
-        => _entityService.RemoveStreamFolderAsync(instanceId, name, Context.ConnectionAborted);
+    public async Task<InstanceView?> RemoveStreamFolder(string instanceId, string name)
+    {
+        Instance? updated = await _entityService.RemoveStreamFolderAsync(instanceId, name, Context.ConnectionAborted);
+        return updated is null ? null : InstanceViewMapper.From(updated, Viewer);
+    }
 
     /// <summary>Renames a folder and rewrites every stream filed under it.</summary>
     /// <remarks>The rename is one server-side operation. The calling browser invalidates the roster and the instance; other browsers pick the change up on their next refetch.</remarks>
-    public Task<Instance?> RenameStreamFolder(string instanceId, string from, string to)
-        => _entityService.RenameStreamFolderAsync(instanceId, from, to, Context.ConnectionAborted);
+    public async Task<InstanceView?> RenameStreamFolder(string instanceId, string from, string to)
+    {
+        Instance? updated = await _entityService.RenameStreamFolderAsync(instanceId, from, to, Context.ConnectionAborted);
+        return updated is null ? null : InstanceViewMapper.From(updated, Viewer);
+    }
 }

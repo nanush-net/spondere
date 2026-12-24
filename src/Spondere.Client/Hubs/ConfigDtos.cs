@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Spondere.Client.Config;
 using Spondere.Core.Config;
-using Spondere.Core.Entities;
 
 namespace Spondere.Client.Hubs;
 
@@ -57,31 +56,12 @@ public sealed record ConfigSurfaceDto(
     IReadOnlyList<ConfigInputDto> Inputs,
     IReadOnlyList<ConfigIssue> Issues);
 
-/// <summary>The outcome of updating an instance's profile.</summary>
+/// <summary>The outcome of updating an instance's profile on the wire.</summary>
+/// <remarks>The instance is the wire view, not the entity: the caller stamps the viewer's capabilities onto it.</remarks>
 public sealed record UpdateProfileResult(
     bool Success,
-    Instance? Instance,
-    IReadOnlyList<ConfigIssue> Issues)
-{
-    /// <summary>Creates the result for a valid profile.</summary>
-    /// <param name="instance">The saved instance.</param>
-    /// <returns>A successful result carrying the instance and no issue. Never null.</returns>
-    public static UpdateProfileResult Updated(Instance instance) => new(true, instance, []);
-
-    /// <summary>Creates the result for an invalid profile that was saved anyway.</summary>
-    /// <remarks>The issues surface in the form.</remarks>
-    /// <param name="instance">The saved instance.</param>
-    /// <param name="issues">The issues found.</param>
-    /// <returns>An unsuccessful result carrying the instance and the issues. Never null.</returns>
-    public static UpdateProfileResult Invalid(Instance instance, IReadOnlyList<ConfigIssue> issues) =>
-        new(false, instance, issues);
-
-    /// <summary>Creates the result for an update that saved nothing.</summary>
-    /// <remarks>The instance or its archetype could not be resolved, so there was nothing to persist. The instance stays null, unlike the invalid case.</remarks>
-    /// <param name="issues">The issues found.</param>
-    /// <returns>An unsuccessful result carrying no instance and the issues. Never null.</returns>
-    public static UpdateProfileResult WithIssues(IReadOnlyList<ConfigIssue> issues) => new(false, null, issues);
-}
+    InstanceView? Instance,
+    IReadOnlyList<ConfigIssue> Issues);
 
 /// <summary>A stream's base and effective profiles on the wire.</summary>
 public sealed record StreamConfigDto(

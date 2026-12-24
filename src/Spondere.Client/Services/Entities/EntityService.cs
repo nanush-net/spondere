@@ -17,6 +17,7 @@ public sealed partial class EntityService
     private readonly IEntityStore<Project> _projects;
     private readonly RemoteEventStreamService _eventStreamService;
     private readonly RemoteStreamFolders _streamFolders;
+    private readonly RemoteSharingService _sharing;
     private readonly Func<Guid?> _userIdProvider;
 
     /// <summary>Raised after an entity is created.</summary>
@@ -80,6 +81,7 @@ public sealed partial class EntityService
         IEntityStore<Project> projects,
         RemoteEventStreamService eventStreamService,
         RemoteStreamFolders streamFolders,
+        RemoteSharingService sharing,
         Func<Guid?> userIdProvider)
     {
         _archetypes = archetypes;
@@ -88,6 +90,7 @@ public sealed partial class EntityService
         _projects = projects;
         _eventStreamService = eventStreamService;
         _streamFolders = streamFolders;
+        _sharing = sharing;
         _userIdProvider = userIdProvider;
     }
 }

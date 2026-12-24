@@ -281,11 +281,6 @@ internal sealed class SharingService
 
     /// <summary>Collects the profile keys whose values reference client-scope pool entries.</summary>
     /// <remarks>
-    /// Pool references reach the profile as strings carrying the scope prefix, either directly or nested one
-    /// level inside an object value. A deeper nesting does not name a pool and is not scanned.
-    /// </remarks>
-    /// <summary>Collects the profile keys whose values reference client-scope pool entries.</summary>
-    /// <remarks>
     /// Pool references reach the profile as strings carrying the scope prefix, either directly or nested inside
     /// an object value. Object nesting is followed up to <see cref="MaxScanDepth"/> levels.
     /// </remarks>
