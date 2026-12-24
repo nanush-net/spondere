@@ -2,6 +2,40 @@
 
 All notable changes to Spondere are recorded here.
 
+## [0.3.1] - 2026-12-23
+
+### Added
+
+- Multi-user support. Admins can manage users, sessions, and pairing tokens
+  from an admin viewport. Users can change their own profile and password
+  from a user viewport. Roles are looked up on sign-in and surfaced through
+  `/auth/status`.
+- Shared archetypes and instances. An owner or an admin can publish an
+  archetype or instance to a shared store. Shared entries show a badge with
+  the owner's name in the catalog and in the instance config header. Viewers
+  see shared archetypes read-only with a clone action.
+- Copy a shared instance or archetype into your private store with a fresh
+  id. Copying an instance can also copy its archetype.
+- Publishing an instance is refused when its profile references client-scope
+  pool entries.
+- Archiving a shared entity is admin-only. Shared entities are archived,
+  never deleted.
+- The bootstrap publishes the built-in template bundles as shared on the
+  admin's first sign-in. Share failures are reported in a modal.
+- Client secrets are sealed with vault-key envelope encryption.
+
+### Changed
+
+- Client auth reworked: role lookup on sign-in, and 401 responses sign the
+  client out.
+- The instances tab opens in the factory layout, with a fallback when the
+  saved layout has no center tabs.
+- Creating an entity with an existing id returns 409.
+
+### Fixed
+
+- Sign-in order, so `/auth/me` carries the new token.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added

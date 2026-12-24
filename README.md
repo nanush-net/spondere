@@ -127,6 +127,7 @@ Spondere ships with Ollama endpoints pre-defined, see [first run with Ollama](ht
 - Pools for parameters and resources access control
 - Every agent action passes through a hard gate that denies by default unless you define it as allowed
 - Guardrails, access rules, and budgets per user, team, and agent, with policy authored centrally and enforced structurally
+- Multi-user support, an admin can create and connect new users and clients & instances and archetypes can be shared across users
 - Agent to agent messages & sub-agents dispatching.
 - Vision models support
 - Agents templates with self-managed context, context compaction and context truncation
@@ -148,12 +149,11 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full project layout and dependenc
 
 ## Roadmap
 
-- Notification system for user feedback - toaster and log pane
 - External triggers
-- More nodes: compression, memory nudge, logical units etc...
 - Memory system
 - Knowledge base systems
 - Agents Evaluation suite
+- Notification system for user feedback - toaster and log pane
 - built-in sandboxing (dedicated OS user or internal containers) for agents actions and tools
 - Projections authoring UI pane & Projections primitives for live data visualization & controls
 - Standalone builds (self-contained runnable files)
