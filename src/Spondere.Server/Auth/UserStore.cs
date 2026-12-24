@@ -146,6 +146,12 @@ internal sealed class UserStore
         }
     }
 
+    /// <summary>Reports whether the user holds the admin role.</summary>
+    /// <param name="userId">The id to look up, as it arrives from a request. A malformed id reports false.</param>
+    /// <returns>True when the user's record exists and names the admin role.</returns>
+    internal bool IsAdmin(string userId)
+        => Guid.TryParse(userId, out Guid id) && FindById(id)?.Role == UserRoles.Admin;
+
     /// <summary>Adds the first user as the admin.</summary>
     /// <remarks>Onboarding is the only creation path, so the first record is the admin.</remarks>
     /// <param name="username">The display name.</param>

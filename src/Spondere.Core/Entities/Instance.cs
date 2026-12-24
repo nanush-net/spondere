@@ -10,7 +10,7 @@ namespace Spondere.Core.Entities;
 /// without promotion metadata: it is usable through the file surface, and does not appear in a
 /// catalog.
 /// </remarks>
-public sealed record Instance : ISpondereEntity
+public sealed record Instance : IOwnedEntity
 {
     /// <summary>The store-assigned entity id.</summary>
     public string Id { get; }
@@ -44,6 +44,10 @@ public sealed record Instance : ISpondereEntity
     /// <value>Empty when the instance has no folders. Names are unique case-insensitively, in creation order, and include folders with no streams filed under them.</value>
     public IReadOnlyList<string> StreamFolders { get; }
 
+    /// <summary>The id of the user who published the instance, or null when the instance is private.</summary>
+    /// <value>Null for a private instance. Never null on an instance in the shared store.</value>
+    public string? OwnerId { get; }
+
     /// <summary>Creates an instance.</summary>
     /// <param name="id">Store-assigned entity id.</param>
     /// <param name="name">Instance name, or null.</param>
@@ -54,6 +58,7 @@ public sealed record Instance : ISpondereEntity
     /// <param name="category">Author-set category, or null.</param>
     /// <param name="tags">Author-set tags.</param>
     /// <param name="streamFolders">The folder registry, or null for an empty registry.</param>
+    /// <param name="ownerId">The id of the user who published the instance, or null for a private instance.</param>
     public Instance(
         string id,
         string? name,
@@ -63,7 +68,8 @@ public sealed record Instance : ISpondereEntity
         string? description,
         string? category,
         IReadOnlyList<string> tags,
-        IReadOnlyList<string>? streamFolders = null)
+        IReadOnlyList<string>? streamFolders = null,
+        string? ownerId = null)
     {
         Id = id;
         Name = name;
@@ -74,5 +80,6 @@ public sealed record Instance : ISpondereEntity
         Category = category;
         Tags = tags;
         StreamFolders = streamFolders ?? [];
+        OwnerId = ownerId;
     }
 }

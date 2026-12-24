@@ -13,7 +13,7 @@ namespace Spondere.Core.Entities;
 /// The config surface is not stored here; it is derived from the topology and the type registry on the
 /// receiving machine.
 /// </remarks>
-public sealed record Archetype : ISpondereEntity
+public sealed record Archetype : IOwnedEntity
 {
     /// <summary>The store-assigned entity id.</summary>
     public string Id { get; }
@@ -50,6 +50,10 @@ public sealed record Archetype : ISpondereEntity
     /// <summary>The graph's validation hash.</summary>
     public string ValidationHash { get; }
 
+    /// <summary>The id of the user who published the archetype, or null when the archetype is private.</summary>
+    /// <value>Null for a private archetype. Never null on an archetype in the shared store.</value>
+    public string? OwnerId { get; }
+
     /// <summary>Creates an archetype.</summary>
     /// <param name="id">Store-assigned entity id.</param>
     /// <param name="name">Archetype name, or null.</param>
@@ -60,6 +64,7 @@ public sealed record Archetype : ISpondereEntity
     /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
     /// <param name="entryNodeId">The entry node's trigger node id, or null when the archetype declares none.</param>
     /// <param name="notes">Author-placed canvas notes, or null when the archetype carries none.</param>
+    /// <param name="ownerId">The id of the user who published the archetype, or null for a private archetype.</param>
     public Archetype(
         string id,
         string? name,
@@ -69,7 +74,8 @@ public sealed record Archetype : ISpondereEntity
         IReadOnlyList<string>? projections = null,
         ControlTriggerBindings? controlTriggerBindings = null,
         string? entryNodeId = null,
-        IReadOnlyList<ArchetypeNote>? notes = null)
+        IReadOnlyList<ArchetypeNote>? notes = null,
+        string? ownerId = null)
     {
         Id = id;
         Name = name;
@@ -80,6 +86,7 @@ public sealed record Archetype : ISpondereEntity
         ControlTriggerBindings = controlTriggerBindings;
         EntryNodeId = entryNodeId;
         Notes = notes;
+        OwnerId = ownerId;
     }
 }
 

@@ -33,6 +33,7 @@ internal sealed class ServerDataLayout
     private const string SequenceCursorFileName = "seq.cursor";
     private const string ArchiveFolderName = "archive";
     private const string DumpsFolderName = "dumps";
+    private const string SharedFolderName = "shared";
 
     private readonly string _root;
 
@@ -117,6 +118,24 @@ internal sealed class ServerDataLayout
 
     /// <summary>Directory holding diagnostic request-body dumps.</summary>
     internal string DumpsRoot => Path.Combine(_root, DumpsFolderName);
+
+    /// <summary>Directory holding the entities published to the whole installation.</summary>
+    internal string SharedRoot => Path.Combine(_root, SharedFolderName);
+
+    /// <summary>Directory holding the shared archetype entities.</summary>
+    internal string SharedArchetypesRoot => Path.Combine(SharedRoot, ArchetypesFolderName);
+
+    /// <summary>Directory holding the shared instance entities.</summary>
+    internal string SharedInstancesRoot => Path.Combine(SharedRoot, InstancesFolderName);
+
+    /// <summary>Directory holding the archive mirror of the shared entities.</summary>
+    internal string SharedArchiveRoot => Path.Combine(ArchiveRoot(), SharedFolderName);
+
+    /// <summary>Directory holding the archived shared archetype entities.</summary>
+    internal string ArchiveSharedArchetypesRoot => Path.Combine(SharedArchiveRoot, ArchetypesFolderName);
+
+    /// <summary>Directory holding the archived shared instance entities.</summary>
+    internal string ArchiveSharedInstancesRoot => Path.Combine(SharedArchiveRoot, InstancesFolderName);
 
     /// <summary>Gets the root of the archive.</summary>
     /// <remarks>

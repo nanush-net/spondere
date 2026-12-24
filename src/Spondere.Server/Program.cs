@@ -118,6 +118,11 @@ builder.Services.AddSingleton(sp => new ArchiveService(
     sp.GetRequiredService<EventStreamService>(),
     sp.GetRequiredService<ILogger<ArchiveService>>()));
 
+builder.Services.AddSingleton(sp => new SharingService(
+    sp.GetRequiredService<StoreRegistry>(),
+    sp.GetRequiredService<ServerDataLayout>(),
+    sp.GetRequiredService<ILogger<SharingService>>()));
+
 // Inference dispatch hosting. The provider, the endpoint, and the credential all
 // come from the request's resolved references, looked up in this server's
 // own pool. Nothing on the wire supplies a URL.
@@ -170,7 +175,10 @@ app.MapAuthEndpoints(
 app.MapEventStreamEndpoints(app.Services.GetRequiredService<EventStreamService>());
 app.MapContentStoreEndpoints();
 app.MapInferenceEndpoints();
-app.MapStoreEndpoints(app.Services.GetRequiredService<StoreRegistry>());
+app.MapStoreEndpoints(app.Services.GetRequiredService<StoreRegistry>(), userStore);
+app.MapSharedEndpoints(
+    app.Services.GetRequiredService<SharingService>(),
+    userStore);
 app.MapPolicyEndpoints(app.Services.GetRequiredService<PolicyStoreRegistry>());
 app.MapArchiveEndpoints(app.Services.GetRequiredService<ArchiveService>());
 app.MapPoolEndpoints(poolStore);

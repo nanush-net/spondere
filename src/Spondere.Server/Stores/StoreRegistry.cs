@@ -16,6 +16,9 @@ namespace Spondere.Server.Stores;
 /// </remarks>
 internal sealed class StoreRegistry
 {
+    // The shared stores are installation-scope, so they are keyed under a sentinel user that no real user id collides with.
+    private const string SharedStoreKey = "";
+
     private readonly ServerDataLayout _layout;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ConcurrentDictionary<(string user, Type entityType), object> _stores = new();
@@ -42,6 +45,24 @@ internal sealed class StoreRegistry
     {
         return (IEntityStore<Instance>)_stores.GetOrAdd((userId, typeof(Instance)), _ =>
             CreateStore<Instance>(_layout.InstancesRoot(userId), _layout.ArchiveInstancesRoot(userId), new InstanceTypeInfo()));
+    }
+
+    /// <summary>Gets the shared archetype store.</summary>
+    /// <remarks>One store serves the whole installation. Its archive mirror sits under the shared archive root.</remarks>
+    /// <returns>The shared archetype store. Never null.</returns>
+    internal IEntityStore<Archetype> GetSharedArchetypeStore()
+    {
+        return (IEntityStore<Archetype>)_stores.GetOrAdd((SharedStoreKey, typeof(Archetype)), _ =>
+            CreateStore<Archetype>(_layout.SharedArchetypesRoot, _layout.ArchiveSharedArchetypesRoot, new ArchetypeTypeInfo()));
+    }
+
+    /// <summary>Gets the shared instance store.</summary>
+    /// <remarks>One store serves the whole installation. Its archive mirror sits under the shared archive root.</remarks>
+    /// <returns>The shared instance store. Never null.</returns>
+    internal IEntityStore<Instance> GetSharedInstanceStore()
+    {
+        return (IEntityStore<Instance>)_stores.GetOrAdd((SharedStoreKey, typeof(Instance)), _ =>
+            CreateStore<Instance>(_layout.SharedInstancesRoot, _layout.ArchiveSharedInstancesRoot, new InstanceTypeInfo()));
     }
 
     /// <summary>Gets the promotion store for a user.</summary>
