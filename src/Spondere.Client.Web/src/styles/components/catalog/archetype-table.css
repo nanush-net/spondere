@@ -79,7 +79,7 @@
   --archetype-main-grid:
     minmax(0, 1fr)          /* archetype name */
     5rem                    /* nodes */
-    8rem;                   /* status */
+    11rem;                  /* status */
 
   --archetype-main-gap: var(--space-m);
 

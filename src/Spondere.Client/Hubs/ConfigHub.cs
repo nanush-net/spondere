@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
 using Spondere.Abstractions.Infrastructure;
+using Spondere.Client.Server;
 using Spondere.Abstractions.Types;
 using Spondere.Client.Auth;
 using Spondere.Client.Config;
@@ -17,11 +19,15 @@ public sealed class ConfigHub : Hub
 {
     private readonly ConfigService _configService;
     private readonly AuthService _auth;
+    private readonly UserDirectoryClient _directory;
+    private readonly ILogger<ConfigHub> _logger;
 
-    public ConfigHub(ConfigService configService, AuthService auth)
+    public ConfigHub(ConfigService configService, AuthService auth, UserDirectoryClient directory, ILogger<ConfigHub> logger)
     {
         _configService = configService;
         _auth = auth;
+        _directory = directory;
+        _logger = logger;
     }
 
     /// <summary>Gets an archetype's config surface.</summary>
@@ -85,7 +91,13 @@ public sealed class ConfigHub : Hub
     public async Task<UpdateProfileResult> UpdateInstanceProfile(string instanceId, Profile profile)
     {
         InstanceProfileOutcome outcome = await _configService.UpdateInstanceProfileAsync(instanceId, profile, Context.ConnectionAborted);
-        InstanceView? view = outcome.Instance is null ? null : InstanceViewMapper.From(outcome.Instance, ViewerContext.From(_auth));
+        InstanceView? view = null;
+        if (outcome.Instance is not null)
+        {
+            IReadOnlyDictionary<string, string> ownerNames = await OwnerNameResolution.ResolveAsync(
+                _directory, [outcome.Instance.OwnerId], _logger, Context.ConnectionAborted);
+            view = InstanceViewMapper.From(outcome.Instance, ViewerContext.From(_auth), ownerNames);
+        }
         return new UpdateProfileResult(outcome.Success, view, outcome.Issues);
     }
 

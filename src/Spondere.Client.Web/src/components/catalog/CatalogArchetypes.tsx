@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ArrowRight, Copy, Download, Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import { Archive, ArrowRight, Copy, Download, Pencil, Plus, Share2, Trash2, Upload } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { IconButton } from '../ui/IconButton';
 import { Badge } from '../ui/Badge';
@@ -16,6 +16,9 @@ import { useEditorStore } from '../../store/editorStore';
 import { useInstances } from '../../queries/useInstances';
 import { useExportArchetype } from '../../queries/useExportArchetype';
 import { useImportArchetype } from '../../queries/useImportArchetype';
+import { useArchiveShared, useCopyArchetypeToPrivate, usePublishArchetype } from '../../queries/useSharing';
+import { ArchiveSharedModal, ShareErrorModal } from './SharingModals';
+import { SharedBadge } from '../ui/SharedBadge';
 import type { Archetype, Instance } from '../../types/entities';
 
 interface CatalogArchetypesProps {
@@ -192,6 +195,9 @@ function CatalogArchetypeRow({
   const displayName = archetype.name ?? archetype.id.slice(0, 8);
   const nodeCount = archetype.graph?.nodes.length ?? 0;
   const instanceCount = instances.length;
+  const isShared = archetype.isShared === true;
+  const canEdit = archetype.canEdit ?? true;
+  const canArchiveShared = archetype.canArchive === true;
   // The stored validation hash is the one honest signal of state the entity
   // carries: empty means it has never passed validation, or was edited since.
   const validated = archetype.validationHash.length > 0;
@@ -200,12 +206,18 @@ function CatalogArchetypeRow({
   const createArchetype = useCreateArchetype();
   const saveArchetype = useSaveArchetype();
   const exportArchetype = useExportArchetype();
+  const publishArchetype = usePublishArchetype();
+  const copyToPrivate = useCopyArchetypeToPrivate();
+  const archiveShared = useArchiveShared();
   const { editor } = useHubs();
   // The confirmation is open, and the outcome of a refused delete. A refusal is
   // not a dialog failure: the archetype is still there and the user has to act
   // on the instances first, so it reports in place of the confirmation body.
   const [confirming, setConfirming] = useState(false);
   const [refusal, setRefusal] = useState<string[] | null>(null);
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
+  const [shareError, setShareError] = useState<string | null>(null);
 
   const openEditor = () => onOpenArchetypeEditor(archetype.id, displayName);
 
@@ -256,6 +268,34 @@ function CatalogArchetypeRow({
     exportArchetype.mutate(archetype.id);
   };
 
+  // Publishing is the server's decision: a refusal comes back as the server's
+  // message, shown verbatim in a modal.
+  const handlePublish = async () => {
+    const result = await publishArchetype.mutateAsync(archetype.id);
+    if (!result.ok) setShareError(result.error ?? 'The archetype could not be published.');
+  };
+
+  // Copies this archetype into the caller's private store. The refusal message
+  // renders in the shared error modal.
+  const handleCopyToPrivate = async () => {
+    const result = await copyToPrivate.mutateAsync(archetype.id);
+    if (!result.ok) setShareError(result.error ?? 'The archetype could not be copied.');
+  };
+
+  const closeArchiveConfirm = () => {
+    setConfirmArchive(false);
+    setArchiveError(null);
+  };
+
+  const handleConfirmArchive = async () => {
+    const result = await archiveShared.mutateAsync({ kind: 'Archetype', id: archetype.id });
+    if (!result.ok) {
+      setArchiveError(result.error ?? 'The archetype could not be archived.');
+      return;
+    }
+    closeArchiveConfirm();
+  };
+
   // Controls own their own gesture; the row opens the editor.
   const stopRowClick = (event: { stopPropagation: () => void }) => event.stopPropagation();
 
@@ -281,6 +321,7 @@ function CatalogArchetypeRow({
           <span className="archetype-row-name">{displayName}</span>
           <span className="archetype-row-count">{nodeCount}</span>
           <div className="archetype-row-cell">
+            {isShared && <SharedBadge ownerName={archetype.ownerName} />}
             {validated ? (
               <Badge tone="primary" shape="tag" tooltip="The graph passed validation and has not changed since.">
                 Validated
@@ -309,23 +350,58 @@ function CatalogArchetypeRow({
 
       <div className="archetype-row-actions" onClick={stopRowClick}>
         <IconButton icon={Plus} tooltip="New instance" size={22} iconSize={13} onClick={openInstances} />
-        <IconButton icon={Pencil} tooltip="Edit graph" size={22} iconSize={13} onClick={openEditor} />
-        <IconButton
-          icon={Copy}
-          tooltip="Duplicate archetype"
-          size={22}
-          iconSize={13}
-          disabled={createArchetype.isPending}
-          onClick={() => void handleDuplicate()}
-        />
+        {canEdit && (
+          <IconButton icon={Pencil} tooltip="Edit graph" size={22} iconSize={13} onClick={openEditor} />
+        )}
+        {isShared ? (
+          <IconButton
+            icon={Copy}
+            tooltip="Copy to private"
+            size={22}
+            iconSize={13}
+            disabled={copyToPrivate.isPending}
+            onClick={() => void handleCopyToPrivate()}
+          />
+        ) : (
+          <>
+            <IconButton
+              icon={Share2}
+              tooltip="Publish to shared catalog"
+              size={22}
+              iconSize={13}
+              disabled={publishArchetype.isPending}
+              onClick={() => void handlePublish()}
+            />
+            <IconButton
+              icon={Copy}
+              tooltip="Duplicate archetype"
+              size={22}
+              iconSize={13}
+              disabled={createArchetype.isPending}
+              onClick={() => void handleDuplicate()}
+            />
+          </>
+        )}
         <IconButton icon={Upload} tooltip="Export JSON" size={22} iconSize={13} onClick={handleExport} />
-        <IconButton
-          icon={Trash2}
-          tooltip="Delete archetype"
-          size={22}
-          iconSize={13}
-          onClick={() => setConfirming(true)}
-        />
+        {isShared ? (
+          canArchiveShared && (
+            <IconButton
+              icon={Archive}
+              tooltip="Archive shared archetype"
+              size={22}
+              iconSize={13}
+              onClick={() => setConfirmArchive(true)}
+            />
+          )
+        ) : (
+          <IconButton
+            icon={Trash2}
+            tooltip="Delete archetype"
+            size={22}
+            iconSize={13}
+            onClick={() => setConfirming(true)}
+          />
+        )}
       </div>
 
       <Modal
@@ -365,6 +441,18 @@ function CatalogArchetypeRow({
           </div>
         )}
       </Modal>
+
+      <ArchiveSharedModal
+        open={confirmArchive}
+        kind="archetype"
+        name={displayName}
+        isPending={archiveShared.isPending}
+        error={archiveError}
+        onCancel={closeArchiveConfirm}
+        onConfirm={() => void handleConfirmArchive()}
+      />
+
+      <ShareErrorModal error={shareError} onClose={() => setShareError(null)} />
     </div>
   );
 }

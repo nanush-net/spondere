@@ -1,4 +1,5 @@
 import { PromotedBadge } from "../ui/PromotedBadge";
+import { SharedBadge } from "../ui/SharedBadge";
 import { EditableName } from "../ui/EditableName";
 import { Button } from "../ui/Button";
 
@@ -11,6 +12,10 @@ interface ConfigHeaderProps {
   saving: boolean;
   dirty: boolean;
   promoted?: boolean;
+  // Instance config only: the instance is shared, so the header marks it like
+  // it does on the roster. Stream config has no shared state and omits this.
+  shared?: boolean;
+  ownerName?: string | null;
   // Instance config only: open this instance's archetype editor (find-or-select
   // its viewport tab). Absent for stream config, which has no archetype tab.
   onOpenArchetype?: () => void;
@@ -22,7 +27,8 @@ interface ConfigHeaderProps {
 // Header bar shared by both config contexts: label + title on one row at the
 // left, the actions at the right. Same visual structure as ViewportHeader. Save is
 // disabled while saving or when nothing has changed (dirty). The promoted badge
-// shows on the instance config viewport when the instance is on the roster.
+// shows on the instance config viewport when the instance is on the roster; the
+// shared badge shows next to it when the instance is in the shared catalog.
 // "Open Archetype" (instance config only) opens the archetype editor tab.
 // When onRenameTitle is given the title is editable in place;
 // otherwise it is static text.
@@ -34,6 +40,8 @@ export function ConfigHeader({
   saving,
   dirty,
   promoted = false,
+  shared = false,
+  ownerName = null,
   onOpenArchetype,
   onRenameTitle,
 }: ConfigHeaderProps) {
@@ -58,6 +66,7 @@ export function ConfigHeader({
           <span className="config-header-name">{title}</span>
         )}
       </div>
+      {shared && <SharedBadge ownerName={ownerName} />}
       {promoted && <PromotedBadge />}
       <span className="config-header-divider" />
       {onOpenArchetype && (

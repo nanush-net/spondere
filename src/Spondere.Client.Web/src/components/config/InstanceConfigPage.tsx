@@ -143,6 +143,8 @@ export function InstanceConfigPage({
         saving={updateProfile.isPending || toolSaving || dispatchSaving}
         dirty={dirty}
         promoted={promoted}
+        shared={instance?.isShared === true}
+        ownerName={instance?.ownerName}
         onOpenArchetype={() => openArchetypeEditor(archetypeId, archetype?.name ?? "Untitled")}
         onRenameTitle={(next) => renameInstance.mutate({ instanceId, name: next })}
       />

@@ -7,6 +7,9 @@ import {
   BookmarkMinus,
   Trash2,
   WorkflowIcon,
+  Share2,
+  Copy,
+  Archive,
 } from 'lucide-react';
 import { IconButton } from '../ui/IconButton';
 import { Button } from '../ui/Button';
@@ -17,11 +20,16 @@ import { StreamRow } from '../roster/StreamRow';
 import { useEnsurePromoted } from '../roster/useEnsurePromoted';
 import { useHubs } from '../../connection/HubContext';
 import { useInstanceProfileIssues } from '../../queries/useInstanceProfileIssues';
+import { useArchetypes } from '../../queries/useArchetypes';
+import { useArchiveShared, useCopyInstanceToPrivate, usePublishInstance, usePublishArchetype } from '../../queries/useSharing';
 import { PromotedBadge } from '../ui/PromotedBadge';
 import { ConfigIssueBadge } from '../ui/ConfigIssueBadge';
 import { Modal } from '../ui/Modal';
 import { NewStreamModal } from '../roster/NewStreamModal';
 import { GroupedStreamList } from '../roster/GroupedStreamList';
+import { CopyToPrivateModal } from './CopyToPrivateModal';
+import { ArchiveSharedModal, ShareErrorModal } from './SharingModals';
+import { SharedBadge } from '../ui/SharedBadge';
 import type { Promoted, EventStream, Instance } from '../../types/entities';
 
 interface CatalogInstanceCardProps {
@@ -70,6 +78,25 @@ export function CatalogInstanceCard({
   const cardRef = useRef<HTMLDivElement>(null);
 
   const displayName = instance.name ?? 'Unnamed instance';
+  const isShared = instance.isShared === true;
+  const canEdit = instance.canEdit ?? true;
+  const canArchiveShared = instance.canArchive === true;
+
+  const publishInstance = usePublishInstance();
+  const publishArchetype = usePublishArchetype();
+  const copyInstanceToPrivate = useCopyInstanceToPrivate();
+  const archiveShared = useArchiveShared();
+  // The archetypes list is already loaded by the catalog, so this is a lookup,
+  // not a fetch. It tells the publish flow whether the archetype this instance
+  // runs on is shared.
+  const { data: archetypes } = useArchetypes();
+  const referencedArchetype = archetypes?.find((archetype) => archetype.id === instance.archetypeRef);
+  const [publishError, setPublishError] = useState<string | null>(null);
+  const [confirmPublishArchetype, setConfirmPublishArchetype] = useState(false);
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
 
   // A blink from the search autocomplete or a cross-pane jump: bring the row
   // into view so the highlight is actually seen. Without this the row can blink
@@ -113,6 +140,63 @@ export function CatalogInstanceCard({
     setConfirmDelete(false);
   };
 
+  // Publish to the shared catalog. A refusal is the server's answer, shown verbatim.
+  const publishInstanceOnly = async (): Promise<boolean> => {
+    const result = await publishInstance.mutateAsync(instance.id);
+    if (!result.ok) {
+      setPublishError(result.error ?? 'The instance could not be published.');
+      return false;
+    }
+    return true;
+  };
+
+  // A shared instance whose archetype stayed private is unusable for everyone
+  // else, so an unshared archetype turns the publish click into a question.
+  const handlePublish = () => {
+    if (referencedArchetype && referencedArchetype.isShared !== true) {
+      setConfirmPublishArchetype(true);
+      return;
+    }
+    void publishInstanceOnly();
+  };
+
+  // Instance first: a refusal there (client-scope pool references) leaves the
+  // archetype private instead of sharing it for nothing.
+  const handlePublishWithArchetype = async () => {
+    setConfirmPublishArchetype(false);
+    if (!(await publishInstanceOnly())) return;
+    const result = await publishArchetype.mutateAsync(instance.archetypeRef);
+    if (!result.ok) {
+      setPublishError(
+        `The instance was published, but its archetype could not be shared: ${result.error ?? 'unknown error'}. Publish it from the archetypes list.`,
+      );
+    }
+  };
+
+  // Copy into the caller's private store. The modal stays open and shows the
+  // server's refusal, if any, so the user can act on it or cancel.
+  const handleCopyToPrivate = async (copyArchetype: boolean) => {
+    const result = await copyInstanceToPrivate.mutateAsync({ instanceId: instance.id, copyArchetype });
+    if (!result.ok) {
+      setCopyError(result.error ?? 'The instance could not be copied.');
+      return;
+    }
+    setCopyOpen(false);
+    setCopyError(null);
+  };
+
+  // Archive a shared instance. Admin-only; the button only renders when the
+  // server stamped canArchive, and the server re-checks on the call.
+  const handleConfirmArchive = async () => {
+    const result = await archiveShared.mutateAsync({ kind: 'Instance', id: instance.id });
+    if (!result.ok) {
+      setArchiveError(result.error ?? 'The instance could not be archived.');
+      return;
+    }
+    setConfirmArchive(false);
+    setArchiveError(null);
+  };
+
   // Header children that own their own gesture opt out of the toggle.
   const stopToggle = (event: MouseEvent) => event.stopPropagation();
 
@@ -140,17 +224,22 @@ export function CatalogInstanceCard({
 
         {/* The name is the editable cell. Only the name text itself stops the
             header toggle, so a double-click enters rename while the empty space
-            to its right still expands the row. */}
+            to its right still expands the row. A shared instance the caller
+            cannot edit is not renamable. */}
         <span className="instance-card-name-cell">
           <span onClick={stopToggle}>
-            <EditableName
-              value={displayName}
-              className="instance-card-name"
-              tooltip="Double-click to rename"
-              onCommit={(next) => {
-                void entity.invoke('RenameInstance', instance.id, next);
-              }}
-            />
+            {canEdit ? (
+              <EditableName
+                value={displayName}
+                className="instance-card-name"
+                tooltip="Double-click to rename"
+                onCommit={(next) => {
+                  void entity.invoke('RenameInstance', instance.id, next);
+                }}
+              />
+            ) : (
+              <span className="instance-card-name">{displayName}</span>
+            )}
           </span>
         </span>
 
@@ -170,6 +259,7 @@ export function CatalogInstanceCard({
         </div>
 
         <div className="instance-card-cell">
+          {isShared && <SharedBadge ownerName={instance.ownerName} />}
           {promoted && <PromotedBadge shape="tag" className="instance-card-badge" />}
           <ConfigIssueBadge issues={profileIssues ?? []} />
         </div>
@@ -178,10 +268,21 @@ export function CatalogInstanceCard({
           {actions.promote && (
             <IconButton icon={promoted ? BookmarkMinus : BookmarkPlus} tooltip={promoted ? 'Un-promote' : 'Promote'} size={20} iconSize={13} onClick={promoted ? handleUnpromote : handlePromote} />
           )}
-          <IconButton icon={Settings} tooltip="Instance settings" size={20} iconSize={13} onClick={handleOpenConfig} />
-          {actions.archive && (
-            <IconButton icon={Trash2} tooltip="Archive instance" size={20} iconSize={13} onClick={() => setConfirmDelete(true)} />
+          {canEdit && (
+            <IconButton icon={Settings} tooltip="Instance settings" size={20} iconSize={13} onClick={handleOpenConfig} />
           )}
+          {isShared ? (
+            <IconButton icon={Copy} tooltip="Copy to private" size={20} iconSize={13} disabled={copyInstanceToPrivate.isPending} onClick={() => setCopyOpen(true)} />
+          ) : (
+            <IconButton icon={Share2} tooltip="Publish to shared catalog" size={20} iconSize={13} disabled={publishInstance.isPending || publishArchetype.isPending} onClick={handlePublish} />
+          )}
+          {isShared
+            ? actions.archive && canArchiveShared && (
+                <IconButton icon={Archive} tooltip="Archive shared instance" size={20} iconSize={13} onClick={() => setConfirmArchive(true)} />
+              )
+            : actions.archive && (
+                <IconButton icon={Trash2} tooltip="Archive instance" size={20} iconSize={13} onClick={() => setConfirmDelete(true)} />
+              )}
           <IconButton icon={WorkflowIcon} tooltip="Jump to archetype" size={20} iconSize={13} onClick={onOpenArchetype} />
         </div>
       </div>
@@ -223,6 +324,49 @@ export function CatalogInstanceCard({
           { label: 'Cancel', onClick: () => setConfirmDelete(false) },
           { label: 'Archive', tone: 'danger', onClick: () => void handleDeleteInstance() },
         ]}
+      />
+
+      <ArchiveSharedModal
+        open={confirmArchive}
+        kind="instance"
+        name={displayName}
+        isPending={archiveShared.isPending}
+        error={archiveError}
+        onCancel={() => {
+          setConfirmArchive(false);
+          setArchiveError(null);
+        }}
+        onConfirm={() => void handleConfirmArchive()}
+      />
+
+      <ShareErrorModal error={publishError} onClose={() => setPublishError(null)} />
+
+      <Modal
+        open={confirmPublishArchetype}
+        onClose={() => setConfirmPublishArchetype(false)}
+        title="Share the archetype too?"
+        wide
+        buttons={[
+          { label: 'Cancel', onClick: () => setConfirmPublishArchetype(false) },
+          { label: 'Share archetype & instance', tone: 'primary', onClick: () => void handlePublishWithArchetype() },
+        ]}
+      >
+        <p className="modal-message">
+          {displayName} runs on &ldquo;{referencedArchetype?.name ?? archetypeName ?? 'its archetype'}&rdquo;, which is not
+          shared yet. Other people cannot open this instance without the archetype.
+        </p>
+      </Modal>
+
+      <CopyToPrivateModal
+        open={copyOpen}
+        instanceName={displayName}
+        isPending={copyInstanceToPrivate.isPending}
+        error={copyError}
+        onClose={() => {
+          setCopyOpen(false);
+          setCopyError(null);
+        }}
+        onConfirm={(copyArchetype) => void handleCopyToPrivate(copyArchetype)}
       />
 
       <NewStreamModal

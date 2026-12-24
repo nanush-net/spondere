@@ -4,6 +4,10 @@
 import type { ArchetypeGraph } from "./graph";
 import type { ValidationIssueDto } from "./editor";
 
+// The kind of shared entity a sharing operation targets. Mirrors the client's
+// SharedEntityKind; the wire value is the enum name.
+export type SharedEntityKind = "Archetype" | "Instance";
+
 // A per-user roster entry referencing an instance. Carries no display name -
 // the instance's own Name is the single shared label.
 export interface Promoted {
@@ -31,8 +35,8 @@ export interface Instance {
   canEdit?: boolean;
   // Whether the caller may archive a shared entity. Admin only.
   canArchive?: boolean;
-  // The id of the user who published a shared entity. Null on private ones.
-  ownerId?: string | null;
+  // The display name of the user who published a shared entity. Null on private ones.
+  ownerName?: string | null;
 }
 
 export interface EventStream {
@@ -145,8 +149,8 @@ export interface Archetype {
   canEdit?: boolean;
   // Whether the caller may archive a shared entity. Admin only.
   canArchive?: boolean;
-  // The id of the user who published a shared entity. Null on private ones.
-  ownerId?: string | null;
+  // The display name of the user who published a shared entity. Null on private ones.
+  ownerName?: string | null;
 }
 
 export interface ControlTriggerBindings {

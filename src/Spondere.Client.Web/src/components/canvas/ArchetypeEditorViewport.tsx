@@ -16,7 +16,9 @@ import {
   type ClipboardPayload,
 } from "../../lib/editorClipboard";
 import { ArchetypeEditorHeader } from "./ArchetypeEditorHeader";
+import { ReadOnlyArchetypeEditor } from "./ReadOnlyArchetypeEditor";
 import { edgeKey, waypointNodeId } from "../../lib/graphTranslate";
+import type { Archetype } from "../../types/entities";
 import { NodePalette } from "./NodePalette";
 import { GraphCanvas, type CanvasSelection, type PaneContextMenuInfo } from "./GraphCanvas";
 import { NodeInspector } from "./NodeInspector";
@@ -66,11 +68,31 @@ function sameSelection(a: CanvasSelection, b: CanvasSelection): boolean {
   return b.waypoints.every((ref) => waypointKeys.has(waypointNodeId(ref.edgeId, ref.index)));
 }
 
-// Archetype editor viewport (outer tab). Fixed flex layout: a header bar, a
-// docked palette (left), the canvas filling the rest, and a docked inspector
-// (right). Seeds the edit store from the fetched archetype and renders
-// from the store, not the query.
+// Archetype editor viewport (outer tab). A shared archetype the caller may not
+// edit opens read-only instead of seeding an editing session: the canvas
+// renders the stored graph and the header offers a clone into the caller's
+// private catalog.
 export function ArchetypeEditorViewport({ archetypeId }: ArchetypeEditorViewportProps) {
+  const { data: archetype } = useArchetype(archetypeId);
+
+  if (archetype && archetype.canEdit === false) {
+    return <ReadOnlyArchetypeEditor archetype={archetype} />;
+  }
+
+  return <EditableArchetypeEditor archetypeId={archetypeId} archetype={archetype ?? null} />;
+}
+
+// The editing viewport. Fixed flex layout: a header bar, a docked palette
+// (left), the canvas filling the rest, and a docked inspector (right). Seeds
+// the edit store from the fetched archetype and renders from the store, not
+// the query.
+function EditableArchetypeEditor({
+  archetypeId,
+  archetype,
+}: {
+  archetypeId: string;
+  archetype: Archetype | null;
+}) {
   const { openArchetypeEditor } = useNavigation();
   const [paletteVisible, setPaletteVisible] = useState(true);
   const [inspectorVisible, setInspectorVisible] = useState(true); // open by default
@@ -98,8 +120,6 @@ export function ArchetypeEditorViewport({ archetypeId }: ArchetypeEditorViewport
   const [paneMenu, setPaneMenu] = useState<PaneContextMenuInfo | null>(null);
 
   const openEditor = useEditorStore((s) => s.openEditor);
-
-  const { data: archetype } = useArchetype(archetypeId);
 
   // Real-time checks: the one wiring point watches the document and fires the
   // granular checks on structural changes.

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { PanelLeft, PanelLeftClose, PanelRight, PanelRightClose, Check, Save, Download, Upload } from "lucide-react";
+import { PanelLeft, PanelLeftClose, PanelRight, PanelRightClose, Check, Save, Download, Upload, Copy } from "lucide-react";
 import { IconButton } from "../ui/IconButton";
 import { EditableName } from "../ui/EditableName";
 import { useEditorStore } from "../../store/editorStore";
@@ -19,6 +19,15 @@ interface ArchetypeEditorHeaderProps {
   onToggleInspector: () => void;
   // Open the editor for a newly imported archetype (its server-minted id).
   onImported: (archetypeId: string, name: string) => void;
+  // Read-only mode: the caller may not edit this archetype (a shared archetype
+  // owned by someone else). No rename, no counts, no validate/save - a clone
+  // action takes their place.
+  readOnly?: boolean;
+  // The name to show when no editor document exists (read-only mode).
+  fallbackName?: string;
+  // Clone this archetype into the caller's private catalog. readOnly only.
+  onClone?: () => void;
+  clonePending?: boolean;
 }
 
 // Archetype editor header: the editable name, live node count, trigger count,
@@ -33,6 +42,10 @@ export function ArchetypeEditorHeader({
   onTogglePalette,
   onToggleInspector,
   onImported,
+  readOnly = false,
+  fallbackName,
+  onClone,
+  clonePending = false,
 }: ArchetypeEditorHeaderProps) {
   const editorDoc = useEditorStore((s) => s.editors[editorKey]);
   const saveArchetype = useSaveArchetype();
@@ -49,7 +62,7 @@ export function ArchetypeEditorHeader({
     openFromNotice,
   } = useImportArchetype(onImported);
 
-  const name = editorDoc?.name ?? "";
+  const name = editorDoc?.name ?? fallbackName ?? "";
   const nodeCount = editorDoc?.nodes.length ?? 0;
 
   const commit = (next: string) => {
@@ -57,6 +70,11 @@ export function ArchetypeEditorHeader({
   };
 
   const handleExport = () => {
+    if (readOnly) {
+      // Nothing is open to save; export the stored graph as-is.
+      exportArchetype.mutate(editorKey);
+      return;
+    }
     if (!editorDoc) return;
     if (editorDoc.isDirty) {
       setExportPrompt(true);
@@ -87,35 +105,57 @@ export function ArchetypeEditorHeader({
 
   return (
     <div className="archetype-editor-header">
-      <IconButton icon={paletteVisible ? PanelLeftClose : PanelLeft} tooltip="Toggle palette" framed active={paletteVisible} onClick={onTogglePalette} />
+      {!readOnly && (
+        <IconButton icon={paletteVisible ? PanelLeftClose : PanelLeft} tooltip="Toggle palette" framed active={paletteVisible} onClick={onTogglePalette} />
+      )}
 
-      <EditableName
-        value={name}
-        onCommit={commit}
-        className="archetype-editor-header__name"
-        tooltip="Double-click to rename"
-      />
+      {readOnly ? (
+        <span className="archetype-editor-header__name">{name}</span>
+      ) : (
+        <EditableName
+          value={name}
+          onCommit={commit}
+          className="archetype-editor-header__name"
+          tooltip="Double-click to rename"
+        />
+      )}
 
-      <span className="archetype-editor-header__count">{nodeCount} nodes</span>
-      <span className="archetype-editor-header__count">0 triggers</span>
+      {!readOnly && (
+        <>
+          <span className="archetype-editor-header__count">{nodeCount} nodes</span>
+          <span className="archetype-editor-header__count">0 triggers</span>
+        </>
+      )}
 
       <div className="archetype-editor-header__actions">
         <IconButton icon={Upload} tooltip="Export JSON" framed onClick={handleExport} />
         <IconButton icon={Download} tooltip="Import JSON" framed onClick={() => fileInputRef.current?.click()} />
-        <IconButton
-          icon={Check}
-          tooltip={validateGraph.isPending ? "Validating…" : "Validate"}
-          framed
-          disabled={validateGraph.isPending}
-          onClick={() => validateGraph.mutate()}
-        />
-        <IconButton
-          icon={Save}
-          tooltip="Save"
-          framed
-          disabled={saveArchetype.isPending}
-          onClick={() => saveArchetype.mutate(editorKey)}
-        />
+        {readOnly ? (
+          <IconButton
+            icon={Copy}
+            tooltip="Clone into a private archetype you can edit. To clone a working instance, copy it from the catalog instead."
+            framed
+            disabled={clonePending}
+            onClick={onClone}
+          />
+        ) : (
+          <>
+            <IconButton
+              icon={Check}
+              tooltip={validateGraph.isPending ? "Validating…" : "Validate"}
+              framed
+              disabled={validateGraph.isPending}
+              onClick={() => validateGraph.mutate()}
+            />
+            <IconButton
+              icon={Save}
+              tooltip="Save"
+              framed
+              disabled={saveArchetype.isPending}
+              onClick={() => saveArchetype.mutate(editorKey)}
+            />
+          </>
+        )}
         <input
           ref={fileInputRef}
           type="file"
@@ -129,9 +169,11 @@ export function ArchetypeEditorHeader({
         />
       </div>
 
-      <ValidationBadge editorKey={editorKey} />
+      {!readOnly && <ValidationBadge editorKey={editorKey} />}
 
-      <IconButton icon={inspectorVisible ? PanelRightClose : PanelRight} tooltip="Toggle inspector" framed active={inspectorVisible} className="archetype-editor-header__inspector-toggle" onClick={onToggleInspector} />
+      {!readOnly && (
+        <IconButton icon={inspectorVisible ? PanelRightClose : PanelRight} tooltip="Toggle inspector" framed active={inspectorVisible} className="archetype-editor-header__inspector-toggle" onClick={onToggleInspector} />
+      )}
 
       <Modal
         open={exportPrompt}

@@ -23,6 +23,41 @@
   max-width: 560px;
 }
 
+/* The copy-to-private choice: a stack of radio rows inside the modal body. */
+.copy-shared-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+.copy-shared-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-s);
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.copy-shared-option input[type="radio"] {
+  margin-top: 2px;
+  accent-color: var(--color-primary);
+}
+
+.copy-shared-option-hint {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.copy-shared-error {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--font-size-s);
+  color: var(--color-danger);
+}
+
 /* New-archetype action at the top of the list. Framed, dashed to read as an
    add affordance rather than an existing row. */
 .catalog-new-archetype {

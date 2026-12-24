@@ -194,6 +194,7 @@ app.MapUserEndpoints(
     authTokenRegistry,
     passwordThrottle,
     app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("UserEndpoints"));
+app.MapUserDirectoryEndpoints(userStore);
 app.MapSecretEndpoints(secretStore, userStore);
 app.MapProviderEndpoints(app.Services.GetRequiredService<ServerProviderModelService>());
 

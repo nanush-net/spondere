@@ -696,6 +696,7 @@ internal static class ClientServiceCollectionExtensions
     {
         services.AddSingleton(sp => new AdminClient(sp.GetRequiredService<ServerTransport>()));
         services.AddSingleton(sp => new UserClient(sp.GetRequiredService<ServerTransport>()));
+        services.AddSingleton(sp => new UserDirectoryClient(sp.GetRequiredService<ServerTransport>()));
     }
 
     /// <summary>Registers the MCP server stores and the client manager.</summary>

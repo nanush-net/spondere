@@ -25,6 +25,7 @@ public sealed class EntityHub : Hub
     private readonly ConfigService _configService;
     private readonly ArchetypeImportService _archetypeImportService;
     private readonly AuthService _auth;
+    private readonly UserDirectoryClient _directory;
     private readonly ILogger<EntityHub> _logger;
 
     public EntityHub(
@@ -34,6 +35,7 @@ public sealed class EntityHub : Hub
         ConfigService configService,
         ArchetypeImportService archetypeImportService,
         AuthService auth,
+        UserDirectoryClient directory,
         ILogger<EntityHub> logger)
     {
         _entityService = entityService;
@@ -42,11 +44,23 @@ public sealed class EntityHub : Hub
         _configService = configService;
         _archetypeImportService = archetypeImportService;
         _auth = auth;
+        _directory = directory;
         _logger = logger;
     }
 
     /// <summary>The caller the current invocation acts for.</summary>
     private ViewerContext Viewer => ViewerContext.From(_auth);
+
+    /// <summary>Resolves the display name for one or more owner ids.</summary>
+    /// <param name="ownerIds">The ids to resolve; nulls and duplicates are fine.</param>
+    /// <returns>The names that could be resolved. Empty when there is nothing to resolve or the directory fails.</returns>
+    private Task<IReadOnlyDictionary<string, string>> OwnerNamesAsync(params string?[] ownerIds)
+        => OwnerNameResolution.ResolveAsync(_directory, ownerIds, _logger, Context.ConnectionAborted);
+
+    /// <summary>Resolves the display names for the given owner ids.</summary>
+    /// <param name="ownerIds">The ids to resolve; nulls and duplicates are fine.</param>
+    private Task<IReadOnlyDictionary<string, string>> OwnerNamesAsync(IEnumerable<string?> ownerIds)
+        => OwnerNameResolution.ResolveAsync(_directory, ownerIds, _logger, Context.ConnectionAborted);
 
     /// <summary>Fetches the whole roster in one call.</summary>
     public async Task<RosterDto> GetRoster()
@@ -75,7 +89,9 @@ public sealed class EntityHub : Hub
     public async Task<ArchetypeView?> GetArchetype(string id)
     {
         Archetype? archetype = await _entityService.GetArchetypeAsync(id, Context.ConnectionAborted);
-        return archetype is null ? null : ArchetypeViewMapper.From(archetype, Viewer);
+        if (archetype is null)
+            return null;
+        return ArchetypeViewMapper.From(archetype, Viewer, await OwnerNamesAsync(archetype.OwnerId));
     }
 
     /// <summary>Exports an archetype in the storage format.</summary>
@@ -105,7 +121,7 @@ public sealed class EntityHub : Hub
             new ArchetypeGraph([], [], string.Empty),
             new ConfigPageLayout([]),
             Context.ConnectionAborted);
-        return ArchetypeViewMapper.From(created, Viewer);
+        return ArchetypeViewMapper.From(created, Viewer, await OwnerNamesAsync(created.OwnerId));
     }
 
     /// <summary>Saves an archetype from the editor.</summary>
@@ -115,28 +131,32 @@ public sealed class EntityHub : Hub
         Archetype updated = await _entityService.UpdateArchetypeAsync(archetype, Context.ConnectionAborted);
         await _configService.PruneStaleProfileKeysAsync(updated.Graph, updated.Id, Context.ConnectionAborted);
         _crashDraftService.RenameToBackup(archetype.Id);
-        return ArchetypeViewMapper.From(updated, Viewer);
+        return ArchetypeViewMapper.From(updated, Viewer, await OwnerNamesAsync(updated.OwnerId));
     }
 
     /// <summary>Gets an instance.</summary>
     public async Task<InstanceView?> GetInstance(string id)
     {
         Instance? instance = await _entityService.GetInstanceAsync(id, Context.ConnectionAborted);
-        return instance is null ? null : InstanceViewMapper.From(instance, Viewer);
+        if (instance is null)
+            return null;
+        return InstanceViewMapper.From(instance, Viewer, await OwnerNamesAsync(instance.OwnerId));
     }
 
     /// <summary>Lists every instance.</summary>
     public async Task<IReadOnlyList<InstanceView>> ListInstances()
     {
         IReadOnlyList<Instance> instances = await _entityService.ListInstancesAsync(Context.ConnectionAborted);
-        return instances.Select(instance => InstanceViewMapper.From(instance, Viewer)).ToList();
+        IReadOnlyDictionary<string, string> names = await OwnerNamesAsync(instances.Select(instance => instance.OwnerId));
+        return instances.Select(instance => InstanceViewMapper.From(instance, Viewer, names)).ToList();
     }
 
     /// <summary>Lists every archetype.</summary>
     public async Task<IReadOnlyList<ArchetypeView>> ListArchetypes()
     {
         IReadOnlyList<Archetype> archetypes = await _entityService.ListArchetypesAsync(Context.ConnectionAborted);
-        return archetypes.Select(archetype => ArchetypeViewMapper.From(archetype, Viewer)).ToList();
+        IReadOnlyDictionary<string, string> names = await OwnerNamesAsync(archetypes.Select(archetype => archetype.OwnerId));
+        return archetypes.Select(archetype => ArchetypeViewMapper.From(archetype, Viewer, names)).ToList();
     }
 
     /// <summary>Creates a stream.</summary>
@@ -191,45 +211,57 @@ public sealed class EntityHub : Hub
     public async Task<InstanceView> CreateInstance(string archetypeRef, Profile profile, string? name)
     {
         Instance created = await _entityService.CreateInstanceAsync(name, archetypeRef, profile, null, Context.ConnectionAborted);
-        return InstanceViewMapper.From(created, Viewer);
+        return InstanceViewMapper.From(created, Viewer, await OwnerNamesAsync(created.OwnerId));
     }
 
     /// <summary>Renames an instance.</summary>
     public async Task<InstanceView?> RenameInstance(string instanceId, string name)
     {
         Instance? renamed = await _entityService.RenameInstanceAsync(instanceId, name, Context.ConnectionAborted);
-        return renamed is null ? null : InstanceViewMapper.From(renamed, Viewer);
+        return renamed is null ? null : InstanceViewMapper.From(renamed, Viewer, await OwnerNamesAsync(renamed.OwnerId));
     }
 
     /// <summary>Sets an instance's description.</summary>
     public async Task<InstanceView?> UpdateInstanceDescription(string instanceId, string? description)
     {
         Instance? updated = await _entityService.UpdateInstanceDescriptionAsync(instanceId, description, Context.ConnectionAborted);
-        return updated is null ? null : InstanceViewMapper.From(updated, Viewer);
+        return updated is null ? null : InstanceViewMapper.From(updated, Viewer, await OwnerNamesAsync(updated.OwnerId));
     }
 
     /// <summary>Publishes an instance to the shared store.</summary>
     /// <remarks>Refused with the server's message when the instance's profile references client-scope pool entries.</remarks>
     public Task<HubResult<InstanceView>> PublishInstance(string instanceId)
-        => HubCalls.TryAsync(async () => InstanceViewMapper.From(
-            await _entityService.PublishInstanceAsync(instanceId, Context.ConnectionAborted), Viewer));
+        => HubCalls.TryAsync(async () =>
+        {
+            Instance published = await _entityService.PublishInstanceAsync(instanceId, Context.ConnectionAborted);
+            return InstanceViewMapper.From(published, Viewer, await OwnerNamesAsync(published.OwnerId));
+        });
 
     /// <summary>Publishes an archetype to the shared store.</summary>
     public Task<HubResult<ArchetypeView>> PublishArchetype(string archetypeId)
-        => HubCalls.TryAsync(async () => ArchetypeViewMapper.From(
-            await _entityService.PublishArchetypeAsync(archetypeId, Context.ConnectionAborted), Viewer));
+        => HubCalls.TryAsync(async () =>
+        {
+            Archetype published = await _entityService.PublishArchetypeAsync(archetypeId, Context.ConnectionAborted);
+            return ArchetypeViewMapper.From(published, Viewer, await OwnerNamesAsync(published.OwnerId));
+        });
 
     /// <summary>Copies a shared instance into the caller's private store.</summary>
     /// <param name="instanceId">Id of the shared instance to copy.</param>
     /// <param name="copyArchetype">Whether the referenced archetype is copied as well and the instance points at the copy.</param>
     public Task<HubResult<InstanceView>> CopyInstanceToPrivate(string instanceId, bool copyArchetype)
-        => HubCalls.TryAsync(async () => InstanceViewMapper.From(
-            await _entityService.CopyInstanceToPrivateAsync(instanceId, copyArchetype, Context.ConnectionAborted), Viewer));
+        => HubCalls.TryAsync(async () =>
+        {
+            Instance copy = await _entityService.CopyInstanceToPrivateAsync(instanceId, copyArchetype, Context.ConnectionAborted);
+            return InstanceViewMapper.From(copy, Viewer, await OwnerNamesAsync(copy.OwnerId));
+        });
 
     /// <summary>Copies a shared archetype into the caller's private store.</summary>
     public Task<HubResult<ArchetypeView>> CopyArchetypeToPrivate(string archetypeId)
-        => HubCalls.TryAsync(async () => ArchetypeViewMapper.From(
-            await _entityService.CopyArchetypeToPrivateAsync(archetypeId, Context.ConnectionAborted), Viewer));
+        => HubCalls.TryAsync(async () =>
+        {
+            Archetype copy = await _entityService.CopyArchetypeToPrivateAsync(archetypeId, Context.ConnectionAborted);
+            return ArchetypeViewMapper.From(copy, Viewer, await OwnerNamesAsync(copy.OwnerId));
+        });
 
     /// <summary>Archives a shared entity into the shared archive mirror.</summary>
     /// <remarks>Admin-only; the server re-reads the caller's role per request.</remarks>
@@ -272,14 +304,14 @@ public sealed class EntityHub : Hub
     public async Task<InstanceView?> AddStreamFolder(string instanceId, string name)
     {
         Instance? updated = await _entityService.AddStreamFolderAsync(instanceId, name, Context.ConnectionAborted);
-        return updated is null ? null : InstanceViewMapper.From(updated, Viewer);
+        return updated is null ? null : InstanceViewMapper.From(updated, Viewer, await OwnerNamesAsync(updated.OwnerId));
     }
 
     /// <summary>Removes a folder from an instance's registry. Refuses while a stream is filed under it.</summary>
     public async Task<InstanceView?> RemoveStreamFolder(string instanceId, string name)
     {
         Instance? updated = await _entityService.RemoveStreamFolderAsync(instanceId, name, Context.ConnectionAborted);
-        return updated is null ? null : InstanceViewMapper.From(updated, Viewer);
+        return updated is null ? null : InstanceViewMapper.From(updated, Viewer, await OwnerNamesAsync(updated.OwnerId));
     }
 
     /// <summary>Renames a folder and rewrites every stream filed under it.</summary>
@@ -287,6 +319,6 @@ public sealed class EntityHub : Hub
     public async Task<InstanceView?> RenameStreamFolder(string instanceId, string from, string to)
     {
         Instance? updated = await _entityService.RenameStreamFolderAsync(instanceId, from, to, Context.ConnectionAborted);
-        return updated is null ? null : InstanceViewMapper.From(updated, Viewer);
+        return updated is null ? null : InstanceViewMapper.From(updated, Viewer, await OwnerNamesAsync(updated.OwnerId));
     }
 }
