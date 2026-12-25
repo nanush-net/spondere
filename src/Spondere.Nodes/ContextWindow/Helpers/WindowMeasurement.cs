@@ -83,6 +83,39 @@ internal sealed class WindowMeasurement
             _removedSinceReport += applied;
     }
 
+    /// <summary>Merges absorbed items into the kept item, summing costs and dropping the absorbed seqs.</summary>
+    /// <remarks>
+    /// Absorbed seqs leave the unmeasured and pending sets without touching the removed-since-report
+    /// accumulator: their content is not gone, it moved into the kept item. The kept item stays pending when
+    /// it or any absorbed item was pending, so a later measured report attributes the merged cost across the
+    /// absorbed members' merged seq rather than dropping it. Note the trade-off: when the kept item had already
+    /// settled but an absorbed member had not, the absorbed member's cost is folded into an already-settled
+    /// entry and the kept item becomes pending again with the summed cost, so that portion is attributed again
+    /// by the next report instead of being treated as settled.
+    /// </remarks>
+    /// <param name="keptSeq">The seq that survives the merge. Its pending/settled status is preserved, extended by any absorbed pending member.</param>
+    /// <param name="absorbedSeqs">The seqs merged into <paramref name="keptSeq"/>. Seqs that are not live are ignored.</param>
+    public void MergeItems(int keptSeq, IReadOnlyList<int> absorbedSeqs)
+    {
+        long total = _costs.TryGetValue(keptSeq, out long keptCost) ? keptCost : 0;
+        bool pending = _pending.Contains(keptSeq);
+
+        foreach (int seq in absorbedSeqs)
+        {
+            if (!_costs.Remove(seq, out long cost))
+                continue;
+
+            total += cost;
+            _unmeasured.Remove(seq);
+            if (_pending.Remove(seq))
+                pending = true;
+        }
+
+        _costs[keptSeq] = total;
+        if (pending && !_pending.Contains(keptSeq))
+            _pending.Add(keptSeq);
+    }
+
     /// <summary>Reads the cost attributed to a live item.</summary>
     /// <exception cref="KeyNotFoundException">The seq is not live.</exception>
     public long CostOf(int seq)

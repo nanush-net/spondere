@@ -23,9 +23,15 @@ namespace Spondere.Nodes.ContextWindow.Helpers;
 /// fails the build rather than skipping the item.
 /// The newest user input item in the working set (the anchor) is never removed, stripped, or replaced; an
 /// operation targeting it is recorded as a context extraction issue and skipped.
+/// A replacement is never placed inside a tool group's span; it moves to just after the group's last item.
+/// After the walk, adjacent items that serialize to the same provider role are merged into one item: user with
+/// user, assistant with assistant (a replacement summary included). Tool and thinking items never merge.
 /// </remarks>
 internal sealed class SupersedeWalk
 {
+    private const string ReplacementStartStamp = "[replacement start]";
+    private const string ReplacementEndStamp = "[replacement end]";
+
     private readonly IEventEmitter _emitter;
     private readonly WindowMeasurement _measurement;
     private readonly Dictionary<int, WorkingItem> _workingSet = [];
@@ -72,6 +78,8 @@ internal sealed class SupersedeWalk
 
             AddItem(envelope, item);
         }
+
+        MergeAdjacentSameRoleItems();
 
         return BuildResult();
     }
@@ -579,10 +587,11 @@ internal sealed class SupersedeWalk
         }
     }
 
-    /// <summary>Applies one replacement entry: removes the resolved range and inserts the replacement item at the tail seq.</summary>
+    /// <summary>Applies one replacement entry: removes the resolved range and inserts the replacement item at the tail seq, or just after a tool group's span when the tail falls inside one.</summary>
     /// <remarks>
     /// The target range is resolved against the working set; seqs absent from the working set are skipped.
-    /// The replacement item is placed at the last targeted seq. A range whose seqs are all absent still produces
+    /// The replacement item is placed at the last targeted seq, moved past any tool group's span when the tail
+    /// falls inside one. A range whose seqs are all absent still produces
     /// the replacement item. A replacement entry carries exactly one contiguous range.
     /// When the replacement's content reference is missing or does not resolve, the replacement is skipped
     /// entirely: the targeted items stay in the working set and the issue is recorded on the tape.
@@ -633,6 +642,8 @@ internal sealed class SupersedeWalk
 
         await ApplyItemRemovalsAsync(targetSeqs, anchor, "replacements", envelope, cancellationToken);
 
+        int placementSeq = ClampOutOfToolGroup(tailSeq);
+
         string text = Encoding.UTF8.GetString(bytes.Value.Span);
         InferenceContentPart contentPart = new()
         {
@@ -643,13 +654,13 @@ internal sealed class SupersedeWalk
         LlmContextItem item = new()
         {
             Type = LlmContextItemTypes.SupersededContext,
-            Seq = tailSeq,
+            Seq = placementSeq,
             Content = [contentPart],
             Properties = new Dictionary<string, object?> { ["seq_range"] = replacement.Targets },
             TokenCost = ClampCost(estimated)
         };
-        _workingSet[tailSeq] = new WorkingItem(item, runId);
-        _measurement.AddItem(tailSeq, estimated);
+        _workingSet[placementSeq] = new WorkingItem(item, runId);
+        _measurement.AddItem(placementSeq, estimated);
     }
 
     /// <summary>Resolves the run a replacement item belongs to.</summary>
@@ -677,6 +688,149 @@ internal sealed class SupersedeWalk
         }
 
         return preceding is null ? null : _workingSet[preceding.Value].RunId;
+    }
+
+    /// <summary>Moves a replacement's placement seq out of a tool group's span.</summary>
+    /// <remarks>
+    /// A replacement must never land between a tool-calls assistant message and its tool results. A maximal run
+    /// of consecutive tool-call and tool-result items is one group's span; a placement strictly inside a span is
+    /// moved to the smallest free seq above the group's last item. A placement before a group's first item or
+    /// after its last is kept as is.
+    /// </remarks>
+    /// <param name="placementSeq">The tail seq the replacement would occupy.</param>
+    /// <returns>The seq the replacement is placed at, which is <paramref name="placementSeq"/> when it is not inside a group.</returns>
+    private int ClampOutOfToolGroup(int placementSeq)
+    {
+        List<int> ordered = [.. _workingSet.Keys.OrderBy(seq => seq)];
+        int index = 0;
+        while (index < ordered.Count)
+        {
+            if (!IsToolItem(ordered[index]))
+            {
+                index++;
+                continue;
+            }
+
+            int end = index;
+            while (end + 1 < ordered.Count && IsToolItem(ordered[end + 1]))
+                end++;
+
+            if (ordered[index] < placementSeq && placementSeq <= ordered[end])
+                return NextFreeSeq(ordered[end] + 1);
+
+            index = end + 1;
+        }
+
+        return placementSeq;
+    }
+
+    /// <summary>Whether the item at <paramref name="seq"/> is a tool-call or tool-result item.</summary>
+    private bool IsToolItem(int seq)
+        => _workingSet.TryGetValue(seq, out WorkingItem? item)
+            && item.Item.Type is LlmContextItemTypes.ToolCall or LlmContextItemTypes.ToolResult;
+
+    /// <summary>Returns the smallest seq at or above <paramref name="start"/> that is free in the working set.</summary>
+    private int NextFreeSeq(int start)
+    {
+        int seq = start;
+        while (_workingSet.ContainsKey(seq))
+            seq++;
+        return seq;
+    }
+
+    /// <summary>Merges adjacent items that serialize to the same provider role.</summary>
+    /// <remarks>
+    /// User-role items merge with each other, and assistant-role items merge with each other (an assistant
+    /// response and a replacement summary are both assistant role). Tool items and thinking items never merge;
+    /// they break the adjacency chain. A merged item keeps the max seq and the run of its max-seq member,
+    /// sums the members' token costs (reconciled with the measurement), and concatenates content in order.
+    /// Replacement summary segments wrapped in a merged item are delimited by
+    /// <c>[replacement start]</c> / <c>[replacement end]</c>; one pair per replacement segment.
+    /// </remarks>
+    private void MergeAdjacentSameRoleItems()
+    {
+        if (_workingSet.Count < 2)
+            return;
+
+        List<WorkingItem> ordered = [.. _workingSet.Values.OrderBy(item => item.Item.Seq)];
+        List<WorkingItem> merged = new(ordered.Count);
+        WorkingItem current = ordered[0];
+
+        foreach (WorkingItem next in ordered.Skip(1))
+        {
+            string? role = MergeRole(current.Item.Type);
+            if (role is not null && MergeRole(next.Item.Type) == role)
+                current = MergeWorkingItems(current, next);
+            else
+            {
+                merged.Add(current);
+                current = next;
+            }
+        }
+
+        merged.Add(current);
+
+        _workingSet.Clear();
+        foreach (WorkingItem item in merged)
+            _workingSet[item.Item.Seq!.Value] = item;
+    }
+
+    /// <summary>The merge class of an item type, or null when the type never merges.</summary>
+    private static string? MergeRole(string type) => type switch
+    {
+        LlmContextItemTypes.UserInput => "user",
+        LlmContextItemTypes.AssistantResponse or LlmContextItemTypes.SupersededContext => "assistant",
+        _ => null
+    };
+
+    /// <summary>Merges two adjacent same-role items into the later one, per the merge rules.</summary>
+    /// <remarks><paramref name="later"/> holds the higher seq; it survives as the merged item. <paramref name="earlier"/> is absorbed.</remarks>
+    private WorkingItem MergeWorkingItems(WorkingItem earlier, WorkingItem later)
+    {
+        List<InferenceContentPart> content = new(earlier.Item.Content.Count + later.Item.Content.Count);
+        AppendMergedParts(content, earlier.Item);
+        AppendMergedParts(content, later.Item);
+
+        string type;
+        if (MergeRole(later.Item.Type) == "user")
+            type = LlmContextItemTypes.UserInput;
+        else if (earlier.Item.Type == LlmContextItemTypes.SupersededContext && later.Item.Type == LlmContextItemTypes.SupersededContext)
+            type = LlmContextItemTypes.SupersededContext;
+        else
+            type = LlmContextItemTypes.AssistantResponse;
+
+        LlmContextItem merged = new()
+        {
+            Type = type,
+            Seq = later.Item.Seq,
+            Content = content,
+            LoopIteration = later.Item.LoopIteration ?? earlier.Item.LoopIteration,
+            Properties = later.Item.Properties ?? earlier.Item.Properties,
+            TokenCost = ClampCost((long)earlier.Item.TokenCost + later.Item.TokenCost)
+        };
+
+        _measurement.MergeItems(later.Item.Seq!.Value, [earlier.Item.Seq!.Value]);
+        return new WorkingItem(merged, later.RunId);
+    }
+
+    /// <summary>Appends an item's parts to a merged content list, wrapping replacement summary segments in boundary stamps.</summary>
+    /// <remarks>A part already carrying the start stamp is left alone, so repeated merges do not double-wrap a segment.</remarks>
+    private static void AppendMergedParts(List<InferenceContentPart> content, LlmContextItem item)
+    {
+        bool isReplacement = item.Type == LlmContextItemTypes.SupersededContext;
+        foreach (InferenceContentPart part in item.Content)
+        {
+            if (!isReplacement || part.Entry.Text is not { } text || text.StartsWith(ReplacementStartStamp, StringComparison.Ordinal))
+            {
+                content.Add(part);
+                continue;
+            }
+
+            content.Add(part with
+            {
+                Entry = ContentEntry.FromText($"{ReplacementStartStamp}\n{text}\n{ReplacementEndStamp}", part.Entry.ContentInfo.FileName)
+            });
+        }
     }
 
     /// <summary>Clamps an estimated cost to the <see cref="LlmContextItem.TokenCost"/> range.</summary>
