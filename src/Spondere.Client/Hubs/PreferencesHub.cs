@@ -24,7 +24,7 @@ public sealed class PreferencesHub : Hub
     }
 
     /// <summary>Lists every selectable theme.</summary>
-    /// <returns>The two built-in themes, then one entry per user theme file found on this device, ordered by file name.</returns>
+    /// <returns>The built-in themes, then one entry per user theme file found on this device, ordered by file name.</returns>
     public async Task<IReadOnlyList<ThemeDto>> ListThemes()
     {
         IReadOnlyList<ThemeInfo> themes = await _preferences.ListThemesAsync(Context.ConnectionAborted);

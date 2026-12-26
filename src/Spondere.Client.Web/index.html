@@ -20,8 +20,10 @@
           link.rel = 'stylesheet';
           link.href = '/user-themes/' + encodeURIComponent(id.slice(5));
           document.head.appendChild(link);
+        } else if (id === 'light' || id === 'dark-gray') {
+          root.setAttribute('data-theme', id);
         } else {
-          root.setAttribute('data-theme', id === 'light' ? 'light' : 'dark');
+          root.setAttribute('data-theme', 'dark');
         }
       })();
     </script>

@@ -10,6 +10,7 @@ import { applyAndCacheTheme, storedTheme } from "../../lib/theme";
 const FALLBACK_THEMES: ThemeDto[] = [
   { id: "dark", displayName: "Dark", builtIn: true },
   { id: "light", displayName: "Light", builtIn: true },
+  { id: "dark-gray", displayName: "Dark Gray", builtIn: true },
 ];
 
 export function ThemeMenu() {

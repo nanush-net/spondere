@@ -6,7 +6,7 @@ export interface PreferencesDto {
 }
 
 export interface ThemeDto {
-  id: string; // "dark" | "light" | "user:<file name>.css"
+  id: string; // "dark" | "light" | "dark-gray" | "user:<file name>.css"
   displayName: string;
   builtIn: boolean;
 }

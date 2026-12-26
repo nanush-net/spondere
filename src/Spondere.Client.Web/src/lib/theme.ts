@@ -6,6 +6,8 @@
 export const THEME_STORAGE_KEY = "spondere-theme";
 export const DEFAULT_THEME = "dark";
 
+const BUILT_IN_THEMES = new Set(["dark", "light", "dark-gray"]);
+
 // Returns the cached theme id, or the default when nothing usable is stored.
 export function storedTheme(): string {
   try {
@@ -53,7 +55,7 @@ export function applyTheme(id: string): void {
   }
 
   existing?.remove();
-  root.setAttribute("data-theme", id === "light" ? "light" : "dark");
+  root.setAttribute("data-theme", BUILT_IN_THEMES.has(id) ? id : DEFAULT_THEME);
 }
 
 // Applies a theme and caches it for the next first paint.

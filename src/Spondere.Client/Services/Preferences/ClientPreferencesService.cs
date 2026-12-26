@@ -11,7 +11,7 @@ namespace Spondere.Client.Services.Preferences;
 public sealed record PreferencesFile(string? Theme);
 
 /// <summary>One selectable theme.</summary>
-/// <param name="Id">Stable identifier. Built-ins are <c>dark</c> and <c>light</c>; a user theme is <c>user:</c> followed by its file name.</param>
+/// <param name="Id">Stable identifier. Built-ins are <c>dark</c>, <c>light</c> and <c>dark-gray</c>; a user theme is <c>user:</c> followed by its file name.</param>
 /// <param name="DisplayName">Name shown in the picker.</param>
 /// <param name="BuiltIn">True for the themes that ship with the client.</param>
 public sealed record ThemeInfo(string Id, string DisplayName, bool BuiltIn);
@@ -25,7 +25,7 @@ public sealed record SetThemeResult(bool Accepted, string? Reason);
 /// <remarks>
 /// The preferences file is a single JSON object in the device root. A missing or unreadable file
 /// yields the defaults rather than an error: the preferences are conveniences, and a corrupt file
-/// must not block the client from starting. The theme catalog is the two built-in themes plus one
+/// must not block the client from starting. The theme catalog is the built-in themes plus one
 /// entry per <c>.css</c> file in the themes directory. A user theme file declares its display name
 /// with a <c>/* @name: ... */</c> comment near the top; the file name without extension is the fallback.
 /// </remarks>
@@ -33,6 +33,7 @@ public sealed partial class ClientPreferencesService
 {
     private const string DarkThemeId = "dark";
     private const string LightThemeId = "light";
+    private const string DarkGrayThemeId = "dark-gray";
     private const string UserThemePrefix = "user:";
     private const int HeaderScanBytes = 2048;
 
@@ -72,6 +73,7 @@ public sealed partial class ClientPreferencesService
         [
             new ThemeInfo(DarkThemeId, "Dark", BuiltIn: true),
             new ThemeInfo(LightThemeId, "Light", BuiltIn: true),
+            new ThemeInfo(DarkGrayThemeId, "Dark Gray", BuiltIn: true),
         ];
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -142,7 +144,7 @@ public sealed partial class ClientPreferencesService
 
     private bool IsKnownTheme(string themeId)
     {
-        if (themeId is DarkThemeId or LightThemeId)
+        if (themeId is DarkThemeId or LightThemeId or DarkGrayThemeId)
             return true;
 
         if (!themeId.StartsWith(UserThemePrefix, StringComparison.Ordinal))
