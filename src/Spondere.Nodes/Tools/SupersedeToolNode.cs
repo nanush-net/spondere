@@ -33,11 +33,9 @@ namespace Spondere.Nodes.Tools;
 /// A call whose gate outcome is not success applies no edits and contributes no references for replacement
 /// correlation. The failure persists on the tape as the call's ToolCallCompleted event; the directive does not
 /// repeat it. The directive carries only errors arising from the edits themselves.
-/// One directive is built from all supersede_context calls in the inference result. The directive's clean references
-/// are the content references of every entry this node emitted, failed calls included, so the supersede node removes
-/// this node's own tool-result events from the window; the walk's pair rule removes the matching tool-call requests
-/// with them. The content that reaches the window is the replacement content; the process of managing the context
-/// never enters it.
+/// One directive is built from all supersede_context calls in the inference result. The calls' own events follow the
+/// tag of their emitting inference: tag the compaction turn's events and the context-window builder excludes them
+/// with the rest of the pass.
 /// The node does not need the run-control capability: the compaction flow does not stop runs.
 /// </remarks>
 public sealed class SupersedeToolNode : INode
@@ -87,7 +85,6 @@ public sealed class SupersedeToolNode : INode
             .Where(call => call.Name == ToolNames.SupersedeContext)
             .ToList();
 
-        List<string> emittedRefs = [];
         List<(ToolCall Call, List<string> ContentRefs)> dispatched = [];
         foreach (ToolCall call in calls)
         {
@@ -107,7 +104,6 @@ public sealed class SupersedeToolNode : INode
                 .Where(contentRef => contentRef is not null)
                 .Select(contentRef => contentRef!)
                 .ToList();
-            emittedRefs.AddRange(callRefs);
 
             await context.EventEmitter.EmitAsync(
                 SemanticEventTypes.ToolCallCompleted,
@@ -126,7 +122,7 @@ public sealed class SupersedeToolNode : INode
             dispatched.Add((call, succeeded ? callRefs : []));
         }
 
-        return NodeResult.SetOutputPort(Directive, BuildDirective(dispatched, emittedRefs)).Complete();
+        return NodeResult.SetOutputPort(Directive, BuildDirective(dispatched)).Complete();
     }
 
     /// <summary>Builds the directive from the dispatched calls and the content references they produced.</summary>
@@ -140,9 +136,8 @@ public sealed class SupersedeToolNode : INode
     /// the call's ToolCallCompleted event.
     /// </remarks>
     /// <param name="dispatched">The dispatched calls and their content references, in dispatch order.</param>
-    /// <param name="emittedRefs">The content references of every entry this node emitted, in emission order, including entries from failed calls.</param>
-    /// <returns>The assembled directive. The clean list carries the deduplicated emitted references.</returns>
-    private static SupersedeTargetingDirective BuildDirective(List<(ToolCall Call, List<string> ContentRefs)> dispatched, IReadOnlyList<string> emittedRefs)
+    /// <returns>The assembled directive.</returns>
+    private static SupersedeTargetingDirective BuildDirective(List<(ToolCall Call, List<string> ContentRefs)> dispatched)
     {
         List<SupersedeReplacement> replacements = [];
         List<string> removals = [];
@@ -218,17 +213,9 @@ public sealed class SupersedeToolNode : INode
             Replacements = replacements,
             Removals = removals,
             PartRemovals = [],
-            CleanRefs = BuildCleanRefs(emittedRefs),
             Errors = errors
         };
     }
-
-    /// <summary>Builds the directive's cleanup references from the references this node emitted.</summary>
-    /// <remarks>The clean list carries every emitted reference, deduplicated, in emission order.</remarks>
-    /// <param name="emittedRefs">The emitted references, in emission order.</param>
-    /// <returns>The deduplicated references.</returns>
-    private static List<string> BuildCleanRefs(IReadOnlyList<string> emittedRefs)
-        => [.. emittedRefs.Distinct(StringComparer.Ordinal)];
 
     /// <summary>Parses the edits array from a tool call's arguments.</summary>
     /// <param name="argumentsJson">The tool call's arguments, or null when the call carries none.</param>

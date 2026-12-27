@@ -11,12 +11,10 @@ using Spondere.Nodes.StreamOperations;
 
 namespace Spondere.Nodes.ContextWindow;
 
-/// <summary>Checks the merged supersede directive, removes the current run's events marked for cleanup, and writes one supersede event.</summary>
+/// <summary>Checks the merged supersede directive, applies judgement, and writes one supersede event.</summary>
 /// <remarks>
 /// The walk applies what it is given without judging it. This node is the one place that judges. An entry it
 /// cannot validate is moved to the event's errors list; the rest are applied.
-/// The directive's clean references are matched against the events the current run wrote; the matches ride in the
-/// event's cleanups. Events from other runs never match.
 /// Every wired directive source must deliver before the node fires. A source that delivers on only some passes
 /// needs its own instance of this node.
 /// An empty merged directive (no operations and no errors) is thrown away without a trace; <c>superseded</c> is
@@ -84,7 +82,6 @@ public sealed class SupersedeNode : EventStreamReaderNode
         EmittedEvents: [SemanticEventTypes.Describe(SemanticEventTypes.ContentSuperseded)]);
 
     /// <summary>Selects every event.</summary>
-    /// <remarks>The self-clean scans content references, which ride events of any type.</remarks>
     /// <param name="context">The node's execution context.</param>
     /// <param name="filter">The populated filter.</param>
     /// <returns>Null; the filter matches every event.</returns>
@@ -100,15 +97,15 @@ public sealed class SupersedeNode : EventStreamReaderNode
     /// <list type="number">
     /// <item>Read the wired directives and the condition (default true).</item>
     /// <item>Merge the directives (<see cref="DirectiveMerge.Merge"/>, in wiring order).</item>
-    /// <item>Empty fold: no replacements, removals, part removals, cleanup references, or errors. No event is written; <c>superseded</c> is false. The gate is not consulted.</item>
+    /// <item>Empty fold: no replacements, removals, part removals, or errors. No event is written; <c>superseded</c> is false. The gate is not consulted.</item>
     /// <item>Gate: a <see cref="Condition"/> that is false applies nothing and delivers <c>superseded</c> false with no activation. When <see cref="WriteRefusal"/> is true (default), an errors-only event is recorded; otherwise nothing is written.</item>
-    /// <item>Otherwise: validate (never rejects; failures ride errors), resolve the cleanup references against the current run, write one <see cref="SemanticEventTypes.ContentSuperseded"/> event, deliver the activation and <c>superseded</c> true.</item>
+    /// <item>Otherwise: validate (never rejects; failures ride errors), write one <see cref="SemanticEventTypes.ContentSuperseded"/> event, deliver the activation and <c>superseded</c> true.</item>
     /// </list>
     /// A fold with errors but no operations still writes the errors-only event.
     /// </remarks>
     /// <param name="context">The node's execution context. Carries the directives, the flags, and the run's identity.</param>
     /// <param name="events">The events on the tape, in append order.</param>
-    /// <param name="access">The stream access the node read with. Unused: the self-clean reads only what the events carry.</param>
+    /// <param name="access">The stream access the node read with. Unused.</param>
     /// <param name="cancellationToken">Cancels the run.</param>
     /// <returns>A completed result carrying the activation (only when the event was written) and the superseded flag, or a failed result when an input cannot be read.</returns>
     protected override async Task<NodeResult> BuildResultAsync(
@@ -140,8 +137,7 @@ public sealed class SupersedeNode : EventStreamReaderNode
         }
 
         SupersedeTargetingDirective validated = ValidateDirective(merged);
-        IReadOnlyList<int> cleanupSeqs = FindCleanupSeqs(events, context.RunId, validated.CleanRefs);
-        await EmitAsync(context, BuildEventData(validated, cleanupSeqs), cancellationToken);
+        await EmitAsync(context, BuildEventData(validated), cancellationToken);
 
         return NodeResult.SetOutputPort(ActivationOut, new ActivationSignal())
             .Set(Superseded, new BoolFlag { Value = true })
@@ -154,7 +150,6 @@ public sealed class SupersedeNode : EventStreamReaderNode
         Replacements = [],
         Removals = [],
         PartRemovals = [],
-        Cleanups = [],
         Errors = [new SupersedeError("(condition)", "the condition evaluated to false; nothing was superseded")]
     };
 
@@ -165,7 +160,6 @@ public sealed class SupersedeNode : EventStreamReaderNode
         => directive.Replacements.Count == 0
             && directive.Removals.Count == 0
             && directive.PartRemovals.Count == 0
-            && directive.CleanRefs.Count == 0
             && directive.Errors.Count == 0;
 
     /// <summary>Writes the ContentSuperseded event.</summary>
@@ -178,15 +172,15 @@ public sealed class SupersedeNode : EventStreamReaderNode
 
     /// <summary>Validates the directive and moves the failures to its errors list.</summary>
     /// <remarks>
-    /// The directive arrives complete: replacements carry their content references, removals and clean references
-    /// are already formed. Validation never rejects the directive.
+    /// The directive arrives complete: replacements carry their content references, removals are already formed.
+    /// Validation never rejects the directive.
     /// <list type="bullet">
     /// <item>A replacement whose targets do not parse moves to errors.</item>
     /// <item>A replacement without a content reference moves to errors.</item>
     /// <item>A removal that does not parse moves to errors.</item>
     /// <item>A removal seq inside a replacement's target range moves to errors with the reason "seq overlaps with replacement range, replacement takes priority".</item>
     /// </list>
-    /// The remaining removals are repacked; clean references pass through untouched.
+    /// The remaining removals are repacked; replacements pass through with their content references.
     /// </remarks>
     /// <param name="directive">The directive to validate.</param>
     /// <returns>The validated directive. Never null.</returns>
@@ -239,53 +233,16 @@ public sealed class SupersedeNode : EventStreamReaderNode
         return directive with { Replacements = replacements, Removals = removals, Errors = errors };
     }
 
-    /// <summary>Finds the seqs of the current run's events whose content references appear in <paramref name="cleanRefs"/>.</summary>
-    /// <remarks>An event matches when any of its content entries carries a reference in <paramref name="cleanRefs"/>. The returned seqs are distinct and ascending.</remarks>
-    /// <param name="events">The events on the tape, in append order.</param>
-    /// <param name="runId">The id of the run whose events self-clean.</param>
-    /// <param name="cleanRefs">The content references whose events are to be superseded.</param>
-    /// <returns>The matching seqs, distinct and ascending.</returns>
-    private static IReadOnlyList<int> FindCleanupSeqs(IReadOnlyList<EventEnvelope> events, Guid runId, IReadOnlyList<string> cleanRefs)
-    {
-        if (cleanRefs.Count == 0)
-            return [];
-
-        HashSet<string> wanted = new(cleanRefs, StringComparer.Ordinal);
-        SortedSet<int> seqs = [];
-
-        foreach (EventEnvelope envelope in events)
-        {
-            if (envelope.RunId != runId)
-                continue;
-
-            if (envelope.Seq is not long seq || envelope.ContentInfos is null)
-                continue;
-
-            foreach (ContentInfo info in envelope.ContentInfos)
-            {
-                if (wanted.Contains(info.ContentRef))
-                {
-                    seqs.Add((int)seq);
-                    break;
-                }
-            }
-        }
-
-        return [.. seqs];
-    }
-
-    /// <summary>Builds the event payload from the validated directive and the resolved cleanup seqs.</summary>
-    /// <remarks>Removals are compact range strings already; cleanups are one range string, omitted when empty. Part-removals pass through untouched — the supersede node has no walk state and validates them nowhere; the walk reports unresolvable ones at application time.</remarks>
+    /// <summary>Builds the event payload from the validated directive.</summary>
+    /// <remarks>Removals are compact range strings already. Part-removals pass through untouched — the supersede node has no walk state and validates them nowhere; the walk reports unresolvable ones at application time.</remarks>
     /// <param name="validated">The validated directive.</param>
-    /// <param name="cleanupSeqs">The self-clean seqs, distinct and ascending.</param>
     /// <returns>The payload for the ContentSuperseded event.</returns>
-    private static ContentSupersededData BuildEventData(SupersedeTargetingDirective validated, IReadOnlyList<int> cleanupSeqs)
+    private static ContentSupersededData BuildEventData(SupersedeTargetingDirective validated)
         => new()
         {
             Replacements = validated.Replacements,
             Removals = validated.Removals,
             PartRemovals = validated.PartRemovals,
-            Cleanups = cleanupSeqs.Count > 0 ? [SeqRange.Format(cleanupSeqs)] : [],
             Errors = validated.Errors
         };
 

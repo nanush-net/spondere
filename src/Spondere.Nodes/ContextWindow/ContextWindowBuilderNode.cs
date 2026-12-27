@@ -18,6 +18,8 @@ namespace Spondere.Nodes.ContextWindow;
 /// adapter can rebuild the provider's tool-calling shape.
 /// The window's items, costs, and token count are built by <see cref="SupersedeWalk"/>; InferenceCompleted
 /// reports on the tape feed the walk's window measurement.
+/// Events whose tags intersect the <see cref="ExcludeTags"/> list never enter the window. A tool call and its result
+/// are excluded as a pair when either carries an excluded tag. Supersede control events are never excluded.
 /// </remarks>
 public sealed class ContextWindowBuilderNode : EventStreamReaderNode
 {
@@ -35,17 +37,22 @@ public sealed class ContextWindowBuilderNode : EventStreamReaderNode
         required: false,
         tooltip: "Whether the conversation's tool call and tool result items enter the context window; defaults to true");
 
+    /// <summary>The input port listing the tags whose events are excluded from the context window.</summary>
+    public static readonly InputPort<StringValue> ExcludeTags = new("exclude_tags",
+        required: false,
+        tooltip: "Comma-separated tags; events carrying any of them, and their paired tool call/result events, are excluded from the window. Defaults to \"compaction\"");
+
     /// <summary>The output port carrying the produced context window.</summary>
     public static readonly OutputPort<LlmContext> Context = new("context",
         tooltip: "The conversation's Llm Context window, grouped into runs and ordered by sequence");
 
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares three input ports, one output port, and the stream-access capability. Never null.</value>
+    /// <value>Declares four input ports, one output port, and the stream-access capability. Never null.</value>
     public override NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Context Window",
         Description: "Reads the Event Stream and produces the Llm Context window.",
-        InputPorts: [Activation.ToDescriptor(), IncludeThinking.ToDescriptor(), IncludeToolCalls.ToDescriptor()],
+        InputPorts: [Activation.ToDescriptor(), IncludeThinking.ToDescriptor(), IncludeToolCalls.ToDescriptor(), ExcludeTags.ToDescriptor()],
         OutputPorts: [Context.ToDescriptor()],
         Capabilities: Capability.Use<IEventStreamAccess>(),
         EmittedEvents:
@@ -53,11 +60,12 @@ public sealed class ContextWindowBuilderNode : EventStreamReaderNode
             SemanticEventTypes.Describe(SemanticEventTypes.ContextExtractionIssue)
         ]);
 
-    /// <summary>The node author's default values for the inclusion flags.</summary>
-    /// <value>The inclusion flags default to true, so an unset flag keeps its item type. The input reader applies the defaults; the node never passes them.</value>
+    /// <summary>The node author's default values for the inclusion flags and the tag exclusion.</summary>
+    /// <value>The inclusion flags default to true, so an unset flag keeps its item type. The tag exclusion defaults to "compaction", so the compaction pass's events never enter the window. The input reader applies the defaults; the node never passes them.</value>
     public override NodeDefaults? Defaults { get; } = NodeDefaults.Create()
         .SetDefault(IncludeThinking, new BoolFlag { Value = true })
         .SetDefault(IncludeToolCalls, new BoolFlag { Value = true })
+        .SetDefault(ExcludeTags, new StringValue { Text = "compaction" })
         .Build();
 
     /// <summary>Selects the event types to read from the conversation.</summary>
@@ -123,7 +131,14 @@ public sealed class ContextWindowBuilderNode : EventStreamReaderNode
         IEventStreamAccess access,
         CancellationToken cancellationToken)
     {
-        SupersedeWalk walk = new(context.EventEmitter);
+        InputReader inputReader = this.ReadInputs(context)
+            .GetFirst(ExcludeTags, out StringValue? excludeTags);
+
+        if (inputReader.Fail is { } fail)
+            return fail;
+
+        IReadOnlyList<string> excludedTags = EventTags.Parse(excludeTags?.Text);
+        SupersedeWalk walk = new(context.EventEmitter, excludedTags);
         WindowBuildResult result = await walk.ExecuteWalkAsync(events, access, cancellationToken);
         if (result.Failure is not null)
             return NodeResult.Fail(result.Failure);

@@ -93,7 +93,6 @@ internal static class RemovalPass
         Replacements = [],
         Removals = outcome.DroppedSeqs.Count > 0 ? [SeqRange.Format(outcome.DroppedSeqs)] : [],
         PartRemovals = outcome.PartRemovals,
-        CleanRefs = [],
         Errors = []
     };
 

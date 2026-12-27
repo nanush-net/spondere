@@ -31,9 +31,6 @@ public sealed record ContentSupersededData
     /// <summary>The part-level removals to apply to surviving items. Each entry strips the listed content parts from the item at the entry's seq.</summary>
     public required IReadOnlyList<SupersedePartRemoval> PartRemovals { get; init; }
 
-    /// <summary>The seqs to remove that belong to the run that wrote the event. Separate from <see cref="Removals"/> for traceability.</summary>
-    public required IReadOnlyList<string> Cleanups { get; init; }
-
     /// <summary>The targets that failed validation. Reported, not applied.</summary>
     public required IReadOnlyList<SupersedeError> Errors { get; init; }
 }

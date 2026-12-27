@@ -6,7 +6,7 @@ namespace Spondere.Nodes.ContextWindow.Helpers;
 /// <summary>Merges supersede directives into one.</summary>
 /// <remarks>
 /// One merge, shared by every directive-converging node. Removals union by seq and reformat compactly.
-/// Part removals union by seq, then by content ref. Clean references union in first-appearance order.
+/// Part removals union by seq, then by content ref.
 /// Errors and replacements keep input order. An empty input yields an empty directive.
 /// A removal range that does not parse fails loud. Producers format their own removals, so a malformed range is a defect.
 /// </remarks>
@@ -21,8 +21,6 @@ internal static class DirectiveMerge
         List<SupersedeReplacement> replacements = [];
         List<SupersedeError> errors = [];
         SortedSet<int> removalSeqs = [];
-        HashSet<string> cleanRefs = [];
-        List<string> orderedCleanRefs = [];
         Dictionary<int, List<string>> partRefs = [];
         HashSet<(int Seq, string ContentRef)> seenPartRefs = [];
 
@@ -34,12 +32,6 @@ internal static class DirectiveMerge
             foreach (string removal in directive.Removals)
                 foreach (int seq in SeqRange.Parse(removal))
                     removalSeqs.Add(seq);
-
-            foreach (string cleanRef in directive.CleanRefs)
-            {
-                if (cleanRefs.Add(cleanRef))
-                    orderedCleanRefs.Add(cleanRef);
-            }
 
             foreach (SupersedePartRemoval partRemoval in directive.PartRemovals)
             {
@@ -67,7 +59,6 @@ internal static class DirectiveMerge
             Replacements = replacements,
             Removals = removalSeqs.Count > 0 ? [SeqRange.Format(removalSeqs)] : [],
             PartRemovals = partRemovals,
-            CleanRefs = orderedCleanRefs,
             Errors = errors
         };
     }

@@ -47,7 +47,7 @@ public static class SemanticEventTypes
     public const string VariableRead = "Spondere.VariableRead";
 
     /// <summary>Emitted when content is superseded in the context window.</summary>
-    /// <remarks>Carries the replacements, removals, part-removals, cleanups, and errors of one supersede operation. The tape is unchanged; the extractor applies the operations while walking.</remarks>
+    /// <remarks>Carries the replacements, removals, part-removals, and errors of one supersede operation. The tape is unchanged; the extractor applies the operations while walking.</remarks>
     public const string ContentSuperseded = "Spondere.ContentSuperseded";
 
     /// <summary>Emitted when an instruction turn is recorded to the tape.</summary>
@@ -109,7 +109,7 @@ public static class SemanticEventTypes
         [ThinkingPartial] = "Thinking content that streamed before an abort or a failure.",
         [VariableWritten] = "A named variable was written; carries the value's content.",
         [VariableRead] = "A named variable was read; carries the write's sequence number and content.",
-        [ContentSuperseded] = "Content was superseded in the context window; carries the replacements, removals, part-removals, cleanups, and errors of the operation.",
+        [ContentSuperseded] = "Content was superseded in the context window; carries the replacements, removals, part-removals, and errors of the operation.",
         [InstructionInserted] = "An instruction turn was recorded to the tape; it enters the context window as a user-role item.",
         [EphemeralInstructionInserted] = "An ephemeral instruction turn was inserted into the context window; it never enters the window.",
         [ContextExtractionIssue] = "The context extractor skipped an operation it could not apply; carries the reason as content.",

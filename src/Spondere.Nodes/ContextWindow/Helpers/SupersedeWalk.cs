@@ -16,7 +16,10 @@ namespace Spondere.Nodes.ContextWindow.Helpers;
 /// The walk owns the whole read-to-window algorithm: it maps content-bearing events to items, applies
 /// ContentSuperseded events against the working set, measures per-item token costs against the stream's
 /// InferenceCompleted reports, and hands back the runs and the window's token count.
-/// Operations apply in order — removals, part-removals, cleanups, replacements — each against the working set
+/// Events whose tags match the excluded tag set are skipped entirely: they produce no items, no measurement,
+/// and no supersede operations, and nothing they carry reaches the window. An excluded tool-call event takes
+/// its pair partner with it, so a pair is never half-excluded.
+/// Operations apply in order — removals, part-removals, replacements — each against the working set
 /// as left by the ones before it. An operation that cannot be parsed or applied is skipped and recorded on the
 /// tape as a <see cref="SemanticEventTypes.ContextExtractionIssue"/> event; the walk continues. A content
 /// reference that does not resolve is a defect: content is content-addressed and append-only, so the walk
@@ -34,16 +37,19 @@ internal sealed class SupersedeWalk
 
     private readonly IEventEmitter _emitter;
     private readonly WindowMeasurement _measurement;
+    private readonly HashSet<string> _excludedTags;
     private readonly Dictionary<int, WorkingItem> _workingSet = [];
     private readonly Dictionary<string, ToolCallPair> _callIndex = [];
     private readonly Dictionary<string, int> _openToolCalls = [];
 
     /// <summary>Creates a walk that records extraction issues through <paramref name="emitter"/>.</summary>
     /// <param name="emitter">The emitter for the run's stream, used to record skipped operations.</param>
-    public SupersedeWalk(IEventEmitter emitter)
+    /// <param name="excludedTags">Tags whose events never reach the window; an excluded tool-call event excludes its pair partner too. Null or empty excludes nothing.</param>
+    public SupersedeWalk(IEventEmitter emitter, IReadOnlyList<string>? excludedTags = null)
     {
         _emitter = emitter;
         _measurement = new WindowMeasurement();
+        _excludedTags = excludedTags is null ? [] : new HashSet<string>(excludedTags, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>Walks the events in order and builds the window.</summary>
@@ -56,8 +62,13 @@ internal sealed class SupersedeWalk
         IEventStreamAccess access,
         CancellationToken cancellationToken)
     {
+        HashSet<int> excludedSeqs = FindExcludedSeqs(events);
+
         foreach (EventEnvelope envelope in events)
         {
+            if (IsExcluded(envelope, excludedSeqs))
+                continue;
+
             if (envelope.Type == SemanticEventTypes.InferenceCompleted)
             {
                 _measurement.MeasureInferenceCompleted(envelope);
@@ -225,7 +236,7 @@ internal sealed class SupersedeWalk
     /// <returns>The context item, or null when the event contributes nothing to the context window.</returns>
     private LlmContextItem? BuildItem(EventEnvelope envelope, IReadOnlyList<InferenceContentPart> parts, string? text)
     {
-        string? itemType = GetItemType(envelope);
+        string? itemType = ItemType(envelope);
         if (itemType is null)
             return null;
 
@@ -308,21 +319,10 @@ internal sealed class SupersedeWalk
     /// <remarks>
     /// A trigger event contributes only when its trigger key names the chat projection's message input or an
     /// agent instance message; a trigger from any other control or source contributes nothing.
-    /// Tagged thinking content and tagged partial events contribute nothing to the window. Tagged settled
-    /// content maps to its item type as usual.
+    /// Tag-based exclusion happens before this point; this maps event type to item type only.
     /// </remarks>
     /// <param name="envelope">The event to resolve.</param>
     /// <returns>The conventional item type, or null when the event contributes nothing to the context window.</returns>
-    private static string? GetItemType(EventEnvelope envelope)
-    {
-        if (envelope.Type is SemanticEventTypes.ThinkingContent or SemanticEventTypes.ThinkingPartial or SemanticEventTypes.InferencePartial
-            && EventDataReader.ReadTags(envelope).Count > 0)
-            return null;
-
-        return ItemType(envelope);
-    }
-
-    /// <summary>Maps the event to its conventional item type, without the tag exclusion.</summary>
     private static string? ItemType(EventEnvelope envelope) => envelope.Type switch
     {
         SemanticEventTypes.TriggerInputReceived => GetUserInputType(envelope),
@@ -350,7 +350,7 @@ internal sealed class SupersedeWalk
 
     /// <summary>Applies one ContentSuperseded event to the working set.</summary>
     /// <remarks>
-    /// Operations apply in order: removals, then part-removals, then cleanups, then replacements. Every operation resolves against
+    /// Operations apply in order: removals, then part-removals, then replacements. Every operation resolves against
     /// the working set as left by the operations before it. A seq that is not in the working set is a no-op.
     /// The errors field of the payload is reported data and is not applied. An operation that cannot be parsed
     /// or applied is skipped and recorded on the tape as a context extraction issue; the walk continues.
@@ -382,13 +382,6 @@ internal sealed class SupersedeWalk
         }
 
         await ApplyPartRemovals(data.PartRemovals, anchor, envelope, cancellationToken);
-
-        foreach (string compact in data.Cleanups)
-        {
-            List<int>? seqs = await TryParseSeqsAsync(compact, "cleanups", envelope, cancellationToken);
-            if (seqs is not null)
-                await ApplyItemRemovalsAsync(seqs, anchor, "cleanups", envelope, cancellationToken);
-        }
 
         foreach (SupersedeReplacement replacement in data.Replacements)
             await ApplyReplacementAsync(replacement, anchor, envelope, access, cancellationToken);
@@ -441,6 +434,62 @@ internal sealed class SupersedeWalk
         }
     }
 
+    /// <summary>Collects the seqs of events whose tags match the excluded set, plus the untagged pair partners of excluded tool-call events.</summary>
+    /// <remarks>
+    /// Exclusion is pair-atomic for tool calls: a call and its result are removed together even when only one
+    /// of them carries an excluded tag. ContentSuperseded events are never excluded, whatever their tags, so a
+    /// directive written by an excluded pass still applies. Events without a seq cannot be matched and are kept.
+    /// </remarks>
+    /// <param name="events">The events to scan, in append order.</param>
+    /// <returns>The seqs to skip during the walk.</returns>
+    private HashSet<int> FindExcludedSeqs(IReadOnlyList<EventEnvelope> events)
+    {
+        HashSet<int> excluded = [];
+        if (_excludedTags.Count == 0)
+            return excluded;
+
+        Dictionary<string, List<int>> toolEventSeqs = new(StringComparer.Ordinal);
+
+        foreach (EventEnvelope envelope in events)
+        {
+            if (envelope.Seq is not long seq)
+                continue;
+
+            if (envelope.Type == SemanticEventTypes.ToolCallRequested || envelope.Type == SemanticEventTypes.ToolCallCompleted)
+            {
+                string? callId = EventStreamReaderNode.ReadEnvelopeDataField(envelope, EventDataFields.ToolCallId);
+                if (callId is not null)
+                {
+                    if (!toolEventSeqs.TryGetValue(callId, out List<int>? list))
+                    {
+                        list = [];
+                        toolEventSeqs[callId] = list;
+                    }
+                    list.Add((int)seq);
+                }
+            }
+
+            if (envelope.Type == SemanticEventTypes.ContentSuperseded)
+                continue;
+
+            if (EventDataReader.ReadTags(envelope).Any(_excludedTags.Contains))
+                excluded.Add((int)seq);
+        }
+
+        foreach (List<int> pair in toolEventSeqs.Values)
+        {
+            if (pair.Count > 1 && pair.Any(excluded.Contains))
+                foreach (int seq in pair)
+                    excluded.Add(seq);
+        }
+
+        return excluded;
+    }
+
+    /// <summary>Whether an envelope is skipped for carrying an excluded tag.</summary>
+    private bool IsExcluded(EventEnvelope envelope, HashSet<int> excludedSeqs)
+        => envelope.Seq is long seq && excludedSeqs.Contains((int)seq);
+
     /// <summary>Resolves the anchor: the newest user-input item in the working set.</summary>
     /// <remarks>The anchor is the newest user input item; removing or rewriting it leaves the window with no instruction. Null when the working set carries no user input.</remarks>
     /// <returns>The seq of the newest user-input item, or null when there is none.</returns>
@@ -459,7 +508,7 @@ internal sealed class SupersedeWalk
     }
 
     /// <summary>Removes whole items from the working set, taking each removed tool item's pair partner with it.</summary>
-    /// <remarks>Used for both removals and cleanups; the two differ only in where they come from, not in how they apply. The anchor, when one is set, is skipped and recorded as a context extraction issue; the rest apply.</remarks>
+    /// <remarks>The anchor, when one is set, is skipped and recorded as a context extraction issue; the rest apply.</remarks>
     /// <param name="seqs">The seqs to remove. Seqs absent from the working set are skipped.</param>
     /// <param name="anchor">The anchor seq, never removed. Null when the working set carries no user input.</param>
     /// <param name="source">The payload field the seqs came from, used in the recorded issue.</param>
@@ -730,6 +779,7 @@ internal sealed class SupersedeWalk
             && item.Item.Type is LlmContextItemTypes.ToolCall or LlmContextItemTypes.ToolResult;
 
     /// <summary>Returns the smallest seq at or above <paramref name="start"/> that is free in the working set.</summary>
+    /// <remarks>Seqs are tape positions and events are walked in append order, so a seq at or below the current event's seq is free forever once it is free now; no later event reuses it. When the first slots after a tool group are taken, the placement moves forward past them rather than disturb existing items.</remarks>
     private int NextFreeSeq(int start)
     {
         int seq = start;

@@ -19,8 +19,11 @@ namespace Spondere.Nodes.Inference;
 /// request and does not read config-surfaced inputs.
 /// The descriptor declares the inference and content-stream capabilities. A run that does not grant them
 /// fails the node.
-/// When the <see cref="Tags"/> port is wired, every event of the pass carries the parsed tags on its
-/// data payload, partials included.
+/// When the <see cref="Tags"/> port is wired, the tag-kind flags decide which of the pass's events carry the
+/// tags on their data payload: <see cref="TagThinking"/> covers the thinking events, <see cref="TagContent"/>
+/// the content events, and <see cref="TagToolCalls"/> the tool-call request. The inference-started and
+/// inference-completed events never carry tags. The flags default to true, so a wired tag string tags the
+/// thinking, content, and tool-call events unless a flag is set to false.
 /// References the abstractions assembly only.
 /// </remarks>
 public sealed class LlmNode : INode
@@ -36,23 +39,45 @@ public sealed class LlmNode : INode
     public static readonly OutputPort<BoolFlag> HasContent = new("has_content",
         tooltip: "True when the pass completed with at least one content part. False for tool-only passes, passes with no content, and passes cut short without a finish reason");
 
-    /// <summary>The input port carrying the comma-separated tags stamped on every event of this inference pass.</summary>
-    /// <remarks>When wired, every event of the pass carries the tags on its data payload. When unwired, no event carries a tags field.</remarks>
+    /// <summary>The input port carrying the comma-separated tags stamped on this pass's events.</summary>
+    /// <remarks>Which events carry the tags is decided by <see cref="TagThinking"/>, <see cref="TagContent"/>, and <see cref="TagToolCalls"/>. When unwired, no event carries a tags field.</remarks>
     public static readonly InputPort<StringValue> Tags = new("tags",
         required: false,
-        tooltip: "Comma-separated tags stamped on every event of this inference pass. empty entries are dropped");
+        tooltip: "Comma-separated tags stamped on this inference pass's events; see tag_thinking, tag_content, and tag_tool_calls");
+
+    /// <summary>The input port controlling whether this pass's thinking events carry the tags.</summary>
+    /// <remarks>Covers the thinking-content and thinking-partial events. Defaults to true.</remarks>
+    public static readonly InputPort<BoolFlag> TagThinking = new("tag_thinking",
+        required: false,
+        tooltip: "Whether this pass's thinking events carry the tags; defaults to true");
+
+    /// <summary>The input port controlling whether this pass's content events carry the tags.</summary>
+    /// <remarks>Covers the inference-content and inference-partial events. Defaults to true.</remarks>
+    public static readonly InputPort<BoolFlag> TagContent = new("tag_content",
+        required: false,
+        tooltip: "Whether this pass's content events carry the tags; defaults to true");
+
+    /// <summary>The input port controlling whether this pass's tool call requests carry the tags.</summary>
+    /// <remarks>Covers the tool-call-requested event. The tool node's tool-call-completed event is not emitted by this node and carries no tags; the context window pairs the two by tool call id. Defaults to true.</remarks>
+    public static readonly InputPort<BoolFlag> TagToolCalls = new("tag_tool_calls",
+        required: false,
+        tooltip: "Whether this pass's tool call requests carry the tags; defaults to true");
 
     /// <summary>The node author's default values for free-form inputs.</summary>
-    /// <value>Always null. The node takes no free-form inputs.</value>
-    public NodeDefaults? Defaults => null;
+    /// <value>The tag-kind flags default to true, so a wired tags string tags thinking, content, and tool-call events unless the flag is turned off. The input reader applies the defaults; the node never passes them.</value>
+    public NodeDefaults? Defaults { get; } = NodeDefaults.Create()
+        .SetDefault(TagThinking, new BoolFlag { Value = true })
+        .SetDefault(TagContent, new BoolFlag { Value = true })
+        .SetDefault(TagToolCalls, new BoolFlag { Value = true })
+        .Build();
 
     /// <summary>The node's descriptor.</summary>
-    /// <value>Declares two input ports, two output ports, the inference and content-stream capabilities, and the events on its surface. Never null.</value>
+    /// <value>Declares five input ports, two output ports, the inference and content-stream capabilities, and the events on its surface. Never null.</value>
     public NodeDescriptor Descriptor { get; } = new(
         NodeVersion: 1,
         Category: "Inference",
         Description: "Dispatches an inference request and streams the response.",
-        InputPorts: [InferenceRequest.ToDescriptor(), Tags.ToDescriptor()],
+        InputPorts: [InferenceRequest.ToDescriptor(), Tags.ToDescriptor(), TagThinking.ToDescriptor(), TagContent.ToDescriptor(), TagToolCalls.ToDescriptor()],
         OutputPorts: [InferenceResult.ToDescriptor(), HasContent.ToDescriptor()],
         Capabilities: Capability.Use<IInferenceDispatcher, IContentStream>(),
         EmittedEvents:
@@ -82,11 +107,17 @@ public sealed class LlmNode : INode
     {
         var inputReader = this.ReadInputs(context)
             .GetFirst(InferenceRequest, out LlmInferenceRequest request)
-            .GetFirst(Tags, out StringValue? tagsValue);
+            .GetFirst(Tags, out StringValue? tagsValue)
+            .GetFirst(TagThinking, out BoolFlag? tagThinking)
+            .GetFirst(TagContent, out BoolFlag? tagContent)
+            .GetFirst(TagToolCalls, out BoolFlag? tagToolCalls);
 
         if (inputReader.Fail is { } fail) return fail;
 
         IReadOnlyList<string> tags = EventTags.Parse(tagsValue?.Text);
+        IReadOnlyList<string> contentTags = tagContent?.Value == true ? tags : [];
+        IReadOnlyList<string> thinkingTags = tagThinking?.Value == true ? tags : [];
+        IReadOnlyList<string> toolTags = tagToolCalls?.Value == true ? tags : [];
 
         IInferenceDispatcher? dispatcher = context.GetCapability<IInferenceDispatcher>();
         if (dispatcher is null)
@@ -98,7 +129,6 @@ public sealed class LlmNode : INode
         {
             ["model"] = request.Model.ToString(),
         };
-        EventTags.Apply(startedData, tags);
 
         await context.EventEmitter.EmitAsync(
             SemanticEventTypes.InferenceStarted,
@@ -114,12 +144,12 @@ public sealed class LlmNode : INode
         }
         catch (OperationCanceledException)
         {
-            await EmitPartialContentAsync(context, contentStream, tags);
+            await EmitPartialContentAsync(context, contentStream, contentTags, thinkingTags);
             throw;
         }
         catch (Exception ex)
         {
-            await EmitPartialContentAsync(context, contentStream, tags);
+            await EmitPartialContentAsync(context, contentStream, contentTags, thinkingTags);
             return NodeResult.Fail($"Inference failed: {ex.Message}");
         }
 
@@ -137,15 +167,15 @@ public sealed class LlmNode : INode
             switch (part.Kind)
             {
                 case InferencePartKind.Content :
-                    await EmitContentPartEvent(SemanticEventTypes.InferenceContent, context, ((InferenceContentPart)part).Entry.Text!, llmModel, tags, cancellationToken);
+                    await EmitContentPartEvent(SemanticEventTypes.InferenceContent, context, ((InferenceContentPart)part).Entry.Text!, llmModel, contentTags, cancellationToken);
                     parts.Add(part);
                     break;
                 case InferencePartKind.Reasoning :
-                    await EmitContentPartEvent(SemanticEventTypes.ThinkingContent, context, ((InferenceContentPart)part).Entry.Text!, llmModel, tags, cancellationToken);
+                    await EmitContentPartEvent(SemanticEventTypes.ThinkingContent, context, ((InferenceContentPart)part).Entry.Text!, llmModel, thinkingTags, cancellationToken);
                     parts.Add(part);
                     break;
                 case InferencePartKind.ToolCall :
-                    parts.Add(await EmitToolCallEvent(context, (ToolCall)part, llmModel, tags, cancellationToken));
+                    parts.Add(await EmitToolCallEvent(context, (ToolCall)part, llmModel, toolTags, cancellationToken));
                     break;
             }
         }
@@ -163,7 +193,6 @@ public sealed class LlmNode : INode
             [EventDataFields.OutputTokens] = result.Usage?.OutputTokens,
             [EventDataFields.CachedInputTokens] = result.Usage?.CachedInputTokens,
         };
-        EventTags.Apply(completedData, tags);
 
         await context.EventEmitter.EmitAsync(
             SemanticEventTypes.InferenceCompleted,
@@ -241,19 +270,20 @@ public sealed class LlmNode : INode
     /// the abort.
     /// </remarks>
     /// <param name="contentStream">The run's content stream. Null when the capability was not granted, in which case nothing is emitted.</param>
-    /// <param name="tags">The tags parsed from the tags port, stamped on the partial events when non-empty.</param>
-    private static async Task EmitPartialContentAsync(INodeContext context, IContentStream? contentStream, IReadOnlyList<string> tags)
+    /// <param name="contentTags">The tags stamped on the content partial event when non-empty.</param>
+    /// <param name="thinkingTags">The tags stamped on the thinking partial event when non-empty.</param>
+    private static async Task EmitPartialContentAsync(INodeContext context, IContentStream? contentStream, IReadOnlyList<string> contentTags, IReadOnlyList<string> thinkingTags)
     {
         if (contentStream is null)
             return;
 
         string response = contentStream.GetChannel("response").Content;
         if (response.Length > 0)
-            await EmitPartialAsync(context, SemanticEventTypes.InferencePartial, response, tags);
+            await EmitPartialAsync(context, SemanticEventTypes.InferencePartial, response, contentTags);
 
         string thinking = contentStream.GetChannel("thinking").Content;
         if (thinking.Length > 0)
-            await EmitPartialAsync(context, SemanticEventTypes.ThinkingPartial, thinking, tags);
+            await EmitPartialAsync(context, SemanticEventTypes.ThinkingPartial, thinking, thinkingTags);
     }
 
     /// <summary>Emits one partial-content event for a channel's accumulated text.</summary>

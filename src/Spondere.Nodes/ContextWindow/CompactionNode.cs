@@ -183,7 +183,7 @@ public sealed class CompactionNode : INode
 
     /// <summary>Builds this node's own directive for a compaction.</summary>
     /// <remarks>
-    /// The directive carries the removal range and no cleanup references. No replacement.
+    /// The directive carries the removal range and no replacement.
     /// </remarks>
     /// <param name="removalSeqs">The seqs to remove, ascending.</param>
     /// <returns>The directive to fold with the incoming directives.</returns>
@@ -193,7 +193,6 @@ public sealed class CompactionNode : INode
             Replacements = [],
             Removals = removalSeqs.Count > 0 ? [SeqRange.Format(removalSeqs)] : [],
             PartRemovals = [],
-            CleanRefs = [],
             Errors = []
         };
 
