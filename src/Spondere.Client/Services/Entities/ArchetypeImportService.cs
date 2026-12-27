@@ -4,6 +4,7 @@ using Spondere.Client.Projections;
 using Spondere.Client.Registries;
 using Spondere.Core.Entities;
 using Spondere.Core.Graphs;
+using Spondere.Core.Persistence;
 
 namespace Spondere.Client.Services.Entities;
 
@@ -12,7 +13,8 @@ namespace Spondere.Client.Services.Entities;
 /// The file is parsed, the graph is validated with the same validator the editor uses, and the archetype is
 /// created through <see cref="EntityService"/>. A file that fails validation is imported anyway, carrying an
 /// empty validation hash, so the issues can be fixed in the editor; a file that does not parse is rejected
-/// with nothing created.
+/// with nothing created. A file that carries an id keeps it; a file whose id is already taken is rejected,
+/// so an export round-trips under its own id instead of forking a copy.
 /// </remarks>
 public sealed class ArchetypeImportService
 {
@@ -64,17 +66,28 @@ public sealed class ArchetypeImportService
 
         bool passed = result.Graph is not null;
         ArchetypeGraph graph = passed ? result.Graph!.ArchetypeGraph : parsed.Graph;
+        string validationHash = passed ? result.Graph!.GraphHash : string.Empty;
 
-        Archetype created = await _entityService.CreateArchetypeAsync(
+        // A file that carries an id is refused when that id is taken; minting a fresh one would silently fork it.
+        if (!string.IsNullOrWhiteSpace(parsed.Id))
+        {
+            Archetype? existing = await _entityService.GetArchetypeAsync(parsed.Id, cancellationToken);
+            if (existing is not null)
+                return ArchetypeImportResult.Rejected($"An archetype with the id '{parsed.Id}' already exists.");
+        }
+
+        Archetype candidate = new(
+            EntityIds.EnsureId(parsed.Id),
             parsed.Name ?? "Imported",
             graph,
             parsed.Layout,
-            cancellationToken,
+            validationHash,
             parsed.Projections,
             parsed.ControlTriggerBindings,
             parsed.EntryNodeId,
-            parsed.Notes,
-            validationHash: passed ? result.Graph!.GraphHash : string.Empty);
+            parsed.Notes);
+
+        Archetype created = await _entityService.CreateArchetypeAsync(candidate, cancellationToken);
 
         return passed
             ? ArchetypeImportResult.Imported(created.Id, created.Name)

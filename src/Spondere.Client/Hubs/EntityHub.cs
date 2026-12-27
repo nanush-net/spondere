@@ -121,9 +121,12 @@ public sealed class EntityHub : Hub
     public async Task<ArchetypeView> CreateArchetype(string name)
     {
         Archetype created = await _entityService.CreateArchetypeAsync(
-            name,
-            new ArchetypeGraph([], [], string.Empty),
-            new ConfigPageLayout([]),
+            new Archetype(
+                string.Empty,
+                name,
+                new ArchetypeGraph([], [], string.Empty),
+                new ConfigPageLayout([]),
+                string.Empty),
             Context.ConnectionAborted);
         return ArchetypeViewMapper.From(created, Viewer, await OwnerNamesAsync(created.OwnerId));
     }
@@ -214,7 +217,9 @@ public sealed class EntityHub : Hub
     /// <summary>Creates an instance from an archetype and a profile.</summary>
     public async Task<InstanceView> CreateInstance(string archetypeRef, Profile profile, string? name)
     {
-        Instance created = await _entityService.CreateInstanceAsync(name, archetypeRef, profile, null, Context.ConnectionAborted);
+        Instance created = await _entityService.CreateInstanceAsync(
+            new Instance(string.Empty, name, archetypeRef, profile, isPublic: false, description: null, category: null, tags: []),
+            Context.ConnectionAborted);
         return InstanceViewMapper.From(created, Viewer, await OwnerNamesAsync(created.OwnerId));
     }
 

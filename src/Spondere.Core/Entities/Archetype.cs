@@ -15,7 +15,7 @@ namespace Spondere.Core.Entities;
 /// </remarks>
 public sealed record Archetype : IOwnedEntity
 {
-    /// <summary>The store-assigned entity id.</summary>
+    /// <summary>The store-assigned entity id. An empty id at creation is replaced with a minted one.</summary>
     public string Id { get; }
 
     /// <summary>The archetype's name.</summary>

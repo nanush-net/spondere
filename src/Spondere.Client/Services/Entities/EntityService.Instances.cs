@@ -1,4 +1,3 @@
-using Spondere.Core.Config;
 using Spondere.Core.Entities;
 using Spondere.Core.Persistence;
 
@@ -20,29 +19,26 @@ public sealed partial class EntityService // Instance
         _instances.ReadAsync(id, cancellationToken).AsTask();
 
     /// <summary>Creates an instance from an archetype and a profile.</summary>
-    /// <remarks>The client mints the id. The instance is private with no category or tags.</remarks>
-    /// <param name="name">The instance's name, or null.</param>
-    /// <param name="archetypeRef">Id of the archetype to build from.</param>
-    /// <param name="profile">The instance's config values.</param>
-    /// <param name="description">The instance's description, or null.</param>
+    /// <remarks>
+    /// An empty <paramref name="instance"/> id is minted; a non-empty id is kept as given, so a caller
+    /// seeding a known instance keeps its id. Visibility, category, tags and folders are whatever the caller set.
+    /// </remarks>
+    /// <param name="instance">The instance to create. An empty <see cref="Instance.Id"/> means mint a new one.</param>
     /// <param name="cancellationToken">Cancels the create.</param>
     /// <returns>The created instance. Never null.</returns>
-    public async Task<Instance> CreateInstanceAsync(
-        string? name,
-        string archetypeRef,
-        Profile profile,
-        string? description,
-        CancellationToken cancellationToken)
+    public async Task<Instance> CreateInstanceAsync(Instance instance, CancellationToken cancellationToken)
     {
-        Instance instance = new(
-            EntityIds.NewId(),
-            name,
-            archetypeRef,
-            profile,
-            isPublic: false,
-            description,
-            category: null,
-            tags: []);
+        instance = new Instance(
+            EntityIds.EnsureId(instance.Id),
+            instance.Name,
+            instance.ArchetypeRef,
+            instance.Profile,
+            instance.IsPublic,
+            instance.Description,
+            instance.Category,
+            instance.Tags,
+            instance.StreamFolders,
+            instance.OwnerId);
 
         instance = await _instances.CreateAsync(instance, cancellationToken).AsTask();
 
@@ -77,17 +73,7 @@ public sealed partial class EntityService // Instance
         if (existing is null)
             return null;
 
-        Instance renamed = new(
-            existing.Id,
-            name,
-            existing.ArchetypeRef,
-            existing.Profile,
-            existing.IsPublic,
-            existing.Description,
-            existing.Category,
-            existing.Tags,
-            existing.StreamFolders,
-            existing.OwnerId);
+        Instance renamed = CopyInstanceWithName(existing, name);
 
         return await UpdateInstanceAsync(renamed, cancellationToken);
     }
@@ -107,17 +93,7 @@ public sealed partial class EntityService // Instance
         if (existing is null)
             return null;
 
-        Instance updated = new(
-            existing.Id,
-            existing.Name,
-            existing.ArchetypeRef,
-            existing.Profile,
-            existing.IsPublic,
-            description,
-            existing.Category,
-            existing.Tags,
-            existing.StreamFolders,
-            existing.OwnerId);
+        Instance updated = CopyInstanceWithDescription(existing, description);
 
         return await UpdateInstanceAsync(updated, cancellationToken);
     }
@@ -145,4 +121,36 @@ public sealed partial class EntityService // Instance
             OnInstanceDeleted?.Invoke(instanceId);
         return deleted;
     }
+
+    /// <summary>Copies an instance with the given name, preserving every other field.</summary>
+    /// <param name="source">The instance to copy.</param>
+    /// <param name="name">The name the copy carries.</param>
+    private static Instance CopyInstanceWithName(Instance source, string name) =>
+        new(
+            source.Id,
+            name,
+            source.ArchetypeRef,
+            source.Profile,
+            source.IsPublic,
+            source.Description,
+            source.Category,
+            source.Tags,
+            source.StreamFolders,
+            source.OwnerId);
+
+    /// <summary>Copies an instance with the given description, preserving every other field.</summary>
+    /// <param name="source">The instance to copy.</param>
+    /// <param name="description">The description the copy carries, or null to clear it.</param>
+    private static Instance CopyInstanceWithDescription(Instance source, string? description) =>
+        new(
+            source.Id,
+            source.Name,
+            source.ArchetypeRef,
+            source.Profile,
+            source.IsPublic,
+            description,
+            source.Category,
+            source.Tags,
+            source.StreamFolders,
+            source.OwnerId);
 }

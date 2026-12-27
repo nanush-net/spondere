@@ -1,6 +1,4 @@
-using Spondere.Core.Config;
 using Spondere.Core.Entities;
-using Spondere.Core.Graphs;
 using Spondere.Core.Persistence;
 
 namespace Spondere.Client.Services.Entities;
@@ -21,38 +19,27 @@ public sealed partial class EntityService // Archetype
         _archetypes.ReadAsync(id, cancellationToken).AsTask();
 
     /// <summary>Creates an archetype.</summary>
-    /// <remarks>The client mints the id. The validation hash defaults to the graph's own hash and can be set when the caller knows better, for example an imported archetype that failed validation.</remarks>
-    /// <param name="name">The archetype's name, or null.</param>
-    /// <param name="graph">The graph topology.</param>
-    /// <param name="layout">The config page layout.</param>
+    /// <remarks>
+    /// An empty <paramref name="archetype"/> id is minted; a non-empty id is kept as given, so a caller
+    /// seeding a known archetype keeps its id. The validation hash is the caller's to set: an archetype that
+    /// has not been validated carries an empty hash and is validated at build time.
+    /// </remarks>
+    /// <param name="archetype">The archetype to create. An empty <see cref="Archetype.Id"/> means mint a new one.</param>
     /// <param name="cancellationToken">Cancels the create.</param>
-    /// <param name="projections">Projection ids the archetype uses, or null when it declares none.</param>
-    /// <param name="controlTriggerBindings">Control trigger bindings, or null when the archetype binds none.</param>
-    /// <param name="entryNodeId">The entry node's trigger node id, or null when the archetype declares none.</param>
-    /// <param name="notes">The author-placed notes to carry onto the new archetype, or null for none.</param>
-    /// <param name="validationHash">The validation hash to stamp, or null to use the graph's own hash.</param>
     /// <returns>The created archetype. Never null.</returns>
-    public async Task<Archetype> CreateArchetypeAsync(
-        string? name,
-        ArchetypeGraph graph,
-        ConfigPageLayout layout,
-        CancellationToken cancellationToken,
-        IReadOnlyList<string>? projections = null,
-        ControlTriggerBindings? controlTriggerBindings = null,
-        string? entryNodeId = null,
-        IReadOnlyList<ArchetypeNote>? notes = null,
-        string? validationHash = null)
+    public async Task<Archetype> CreateArchetypeAsync(Archetype archetype, CancellationToken cancellationToken)
     {
-        Archetype archetype = new(
-            EntityIds.NewId(),
-            name,
-            graph,
-            layout,
-            validationHash: validationHash ?? graph.GraphHash,
-            projections: projections,
-            controlTriggerBindings: controlTriggerBindings,
-            entryNodeId: entryNodeId,
-            notes: notes);
+        archetype = new Archetype(
+            EntityIds.EnsureId(archetype.Id),
+            archetype.Name,
+            archetype.Graph,
+            archetype.Layout,
+            archetype.ValidationHash,
+            archetype.Projections,
+            archetype.ControlTriggerBindings,
+            archetype.EntryNodeId,
+            archetype.Notes,
+            archetype.OwnerId);
 
         archetype = await _archetypes.CreateAsync(archetype, cancellationToken).AsTask();
         OnEntityCreated?.Invoke(archetype);
