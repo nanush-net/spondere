@@ -331,7 +331,7 @@ internal sealed class SupersedeWalk
 
         SemanticEventTypes.InferenceContent or SemanticEventTypes.InferencePartial => LlmContextItemTypes.AssistantResponse,
 
-        SemanticEventTypes.ThinkingContent or SemanticEventTypes.ThinkingPartial => LlmContextItemTypes.Thinking,
+        SemanticEventTypes.ThinkingContent or SemanticEventTypes.ThinkingPartial or SemanticEventTypes.ThinkingEncrypted => LlmContextItemTypes.Thinking,
 
         SemanticEventTypes.ToolCallRequested => LlmContextItemTypes.ToolCall,
 

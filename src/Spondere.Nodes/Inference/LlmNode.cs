@@ -87,6 +87,7 @@ public sealed class LlmNode : INode
             SemanticEventTypes.Describe(SemanticEventTypes.InferencePartial),
             SemanticEventTypes.Describe(SemanticEventTypes.ThinkingContent),
             SemanticEventTypes.Describe(SemanticEventTypes.ThinkingPartial),
+            SemanticEventTypes.Describe(SemanticEventTypes.ThinkingEncrypted),
             SemanticEventTypes.Describe(SemanticEventTypes.ToolCallRequested)
         ]);
 
@@ -171,7 +172,15 @@ public sealed class LlmNode : INode
                     parts.Add(part);
                     break;
                 case InferencePartKind.Reasoning :
-                    await EmitContentPartEvent(SemanticEventTypes.ThinkingContent, context, ((InferenceContentPart)part).Entry.Text!, llmModel, thinkingTags, cancellationToken);
+                    if (part is InferenceContentPart reasoningPart &&
+                        reasoningPart.Entry.ContentInfo.FileFormat == EncryptedReasoning.FileFormat)
+                    {
+                        await EmitEncryptedReasoningEvent(context, reasoningPart.Entry, llmModel, thinkingTags, cancellationToken);
+                    }
+                    else
+                    {
+                        await EmitContentPartEvent(SemanticEventTypes.ThinkingContent, context, ((InferenceContentPart)part).Entry.Text!, llmModel, thinkingTags, cancellationToken);
+                    }
                     parts.Add(part);
                     break;
                 case InferencePartKind.ToolCall :
@@ -203,6 +212,32 @@ public sealed class LlmNode : INode
         return NodeResult.SetOutputPort(InferenceResult, result)
             .Set(HasContent, new BoolFlag { Value = hasContent })
             .Complete();
+    }
+
+    /// <summary>Emits the encrypted-reasoning event for a provider-encrypted reasoning blob.</summary>
+    /// <remarks>
+    /// The entry travels with its content reference so the bytes land in the content store; only the
+    /// reference rides the envelope. The entry is carried as-is so the file format marker that identifies
+    /// the payload as encrypted reasoning survives the round trip through the tape.
+    /// </remarks>
+    /// <param name="context">The node's execution context.</param>
+    /// <param name="entry">The part's content entry, carrying the encrypted blob and its marker.</param>
+    /// <param name="model">The requesting model.</param>
+    /// <param name="tags">The tags parsed from the tags port, stamped on the event when non-empty.</param>
+    /// <param name="cancellationToken">Cancels the run.</param>
+    private static async Task EmitEncryptedReasoningEvent(INodeContext context, Spondere.Abstractions.Content.ContentEntry entry, string model, IReadOnlyList<string> tags, CancellationToken cancellationToken)
+    {
+        Dictionary<string, object?> data = new()
+        {
+            ["model"] = model,
+        };
+        EventTags.Apply(data, tags);
+
+        await context.EventEmitter.EmitAsync(
+            SemanticEventTypes.ThinkingEncrypted,
+            data,
+            [entry],
+            cancellationToken);
     }
 
     /// <summary>Emits one content or thinking event for a completed part.</summary>

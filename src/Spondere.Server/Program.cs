@@ -131,6 +131,7 @@ builder.Services.AddSingleton<IInferenceAdapterRegistry>(sp =>
 {
     InferenceAdapterRegistry registry = new();
     registry.Register("oai-v1-chat-completions", new OpenAIAdapter(sp.GetRequiredService<ILogger<OpenAIAdapter>>()));
+    registry.Register("oai-v1-responses", new OpenAIResponsesAdapter(sp.GetRequiredService<ILogger<OpenAIResponsesAdapter>>(), ResponsesApiProfile.Standard));
     return registry;
 });
 

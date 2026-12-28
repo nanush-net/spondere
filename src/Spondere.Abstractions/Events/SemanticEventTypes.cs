@@ -38,6 +38,10 @@ public static class SemanticEventTypes
     /// <summary>Emitted with the thinking content that streamed before an abort or a failure.</summary>
     public const string ThinkingPartial = "Spondere.ThinkingPartial";
 
+    /// <summary>Emitted when the provider returns encrypted reasoning for a completed pass.</summary>
+    /// <remarks>Carries the provider-encrypted reasoning blob as content. It is never shown to the user; it is replayed to the provider on later turns so the model can see its own prior reasoning. The blob is stored in the content store like any other content.</remarks>
+    public const string ThinkingEncrypted = "Spondere.ThinkingEncrypted";
+
     /// <summary>Emitted when a variable node writes a named value.</summary>
     /// <remarks>Carries the variable name and the written value's content reference. A later write of the same name supersedes it.</remarks>
     public const string VariableWritten = "Spondere.VariableWritten";
@@ -107,6 +111,7 @@ public static class SemanticEventTypes
         [ThinkingContent] = "Thinking trace completed; carries the reasoning content.",
         [InferencePartial] = "Response content that streamed before an abort or a failure.",
         [ThinkingPartial] = "Thinking content that streamed before an abort or a failure.",
+        [ThinkingEncrypted] = "Encrypted reasoning from the provider; stored for replay, never shown.",
         [VariableWritten] = "A named variable was written; carries the value's content.",
         [VariableRead] = "A named variable was read; carries the write's sequence number and content.",
         [ContentSuperseded] = "Content was superseded in the context window; carries the replacements, removals, part-removals, and errors of the operation.",

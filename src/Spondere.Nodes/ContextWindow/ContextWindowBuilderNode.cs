@@ -103,6 +103,7 @@ public sealed class ContextWindowBuilderNode : EventStreamReaderNode
         {
             eventTypes.Add(SemanticEventTypes.ThinkingContent);
             eventTypes.Add(SemanticEventTypes.ThinkingPartial);
+            eventTypes.Add(SemanticEventTypes.ThinkingEncrypted);
         }
 
         if (includeToolCalls.Value)

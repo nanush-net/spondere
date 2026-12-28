@@ -566,7 +566,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
         IContentStream? contentStream,
         CancellationToken cancellationToken)
     {
-        PartAccumulator parts = new();
+        StreamPartAccumulator parts = new();
         SortedDictionary<int, PendingToolCall> pendingToolCalls = new();
         string? finishReason = null;
         InferenceUsage? usage = null;
@@ -636,7 +636,7 @@ public sealed class OpenAIAdapter : IInferenceAdapter
 
         return new InferenceResult
         {
-            Parts = parts.Complete(toolCalls),
+            Parts = parts.Complete(toolCalls?.Cast<IInferencePart>().ToList()),
             FinishReason = finishReason,
             Usage = usage
         };
@@ -788,65 +788,6 @@ public sealed class OpenAIAdapter : IInferenceAdapter
 
         value = string.Empty;
         return false;
-    }
-
-    /// <summary>Accumulates streamed tokens into result parts, keeping the order they arrived in.</summary>
-    /// <remarks>
-    /// A token extends the part at the end of the list when that part carries the same kind, so a run of tokens
-    /// of one kind settles into a single part. A token of another kind starts a new part, which is what makes the
-    /// part list follow arrival order rather than grouping by kind.
-    /// </remarks>
-    private sealed class PartAccumulator
-    {
-        private readonly List<(InferencePartKind Kind, StringBuilder Text)> _runs = [];
-
-        /// <summary>Appends a streamed token to the part it belongs to, starting a part when the kind changes.</summary>
-        /// <remarks>
-        /// An empty token carries nothing and returns before it can start a part. Providers send an empty content
-        /// field on reasoning chunks, and a part boundary there would split one run into alternating parts.
-        /// </remarks>
-        /// <param name="kind">The kind of part the token belongs to.</param>
-        /// <param name="token">The token to append.</param>
-        public void AppendText(InferencePartKind kind, string token)
-        {
-            if (token.Length == 0)
-                return;
-
-            if (_runs.Count > 0 && _runs[^1].Kind == kind)
-            {
-                _runs[^1].Text.Append(token);
-                return;
-            }
-
-            StringBuilder text = new(token);
-            _runs.Add((kind, text));
-        }
-
-        /// <summary>Completes the accumulated parts, followed by the assembled tool calls.</summary>
-        /// <remarks>
-        /// Tool calls are the one part that cannot settle as it arrives: a call is only named once its last
-        /// fragment lands, so the calls follow the streamed text as one block.
-        /// </remarks>
-        /// <param name="toolCalls">The tool calls assembled from the stream, or null when it carried none.</param>
-        /// <returns>The result's parts in arrival order. Never null; empty when the stream carried no part.</returns>
-        public IReadOnlyList<IInferencePart> Complete(IReadOnlyList<ToolCall>? toolCalls)
-        {
-            List<IInferencePart> parts = new(_runs.Count + (toolCalls?.Count ?? 0));
-
-            foreach ((InferencePartKind kind, StringBuilder text) in _runs)
-            {
-                parts.Add(new InferenceContentPart
-                {
-                    Kind = kind,
-                    Entry = ContentEntry.FromText(text.ToString())
-                });
-            }
-
-            if (toolCalls is not null)
-                parts.AddRange(toolCalls);
-
-            return parts;
-        }
     }
 
     /// <summary>One tool call being assembled from stream fragments.</summary>
