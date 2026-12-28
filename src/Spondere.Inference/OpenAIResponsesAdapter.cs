@@ -155,7 +155,7 @@ public sealed class OpenAIResponsesAdapter : IInferenceAdapter
             _logger.LogDebug("Ignoring presence_penalty, frequency_penalty, and top_k: the Responses API has no equivalent parameter");
 
         if (parameters.Thinking is { } thinking)
-            root["reasoning"] = new JsonObject { ["effort"] = ThinkingEffort(thinking) };
+            root["reasoning"] = new JsonObject { ["effort"] = ThinkingEffort(thinking), ["summary"] = "detailed" };
     }
 
     /// <summary>Maps the canonical reasoning level onto the provider's effort values.</summary>
@@ -173,7 +173,8 @@ public sealed class OpenAIResponsesAdapter : IInferenceAdapter
     /// <remarks>
     /// One item per message, tool call, tool result, or reasoning blob. Thinking items contribute only their
     /// encrypted reasoning parts, emitted as <c>reasoning</c> input items ahead of the assistant message that
-    /// follows them; their summary text is not replayed.
+    /// follows them. A reasoning item carries the thinking run's summary text as its <c>summary</c> array,
+    /// which the provider requires; a blob with no summary text is dropped with a warning rather than sent.
     /// </remarks>
     private JsonArray SerializeInput(LlmInferenceRequest request)
     {
@@ -231,15 +232,18 @@ public sealed class OpenAIResponsesAdapter : IInferenceAdapter
                             }
                         }
 
-                        JsonObject reasoningItem = new()
+                        if (summary.Count == 0)
+                        {
+                            _logger.LogWarning("Dropping a reasoning input item at sequence {Seq}: the provider returned encrypted reasoning without summary text, and the Responses API requires 'summary' on reasoning input items.", item.Seq);
+                            continue;
+                        }
+
+                        input.Add(new JsonObject
                         {
                             ["type"] = "reasoning",
                             ["encrypted_content"] = blob,
-                        };
-                        if (summary.Count > 0)
-                            reasoningItem["summary"] = summary;
-
-                        input.Add(reasoningItem);
+                            ["summary"] = summary,
+                        });
                     }
                 }
                 break;
@@ -385,6 +389,11 @@ public sealed class OpenAIResponsesAdapter : IInferenceAdapter
     }
 
     /// <summary>Serializes one tool definition as a flat function tool.</summary>
+    /// <remarks>
+    /// The explicit <c>strict: false</c> opts out of the Responses API default, which attempts to normalize the
+    /// schema into strict mode and forces every property into <c>required</c>. Strict normalization would
+    /// corrupt the meaning of optional parameters.
+    /// </remarks>
     private static JsonNode SerializeTool(ToolDescriptor tool)
     {
         JsonObject function = new()
@@ -392,6 +401,7 @@ public sealed class OpenAIResponsesAdapter : IInferenceAdapter
             ["type"] = "function",
             ["name"] = tool.ToolName,
             ["description"] = tool.Description,
+            ["strict"] = false,
         };
 
         if (tool.Parameters is { Count: > 0 })
@@ -509,6 +519,33 @@ public sealed class OpenAIResponsesAdapter : IInferenceAdapter
         return $"{code}: {message}";
     }
 
+    /// <summary>Reads the joined summary text from a completed reasoning output item.</summary>
+    /// <param name="reasoningItem">The <c>item</c> payload of a <c>response.output_item.done</c> event whose type is <c>reasoning</c>.</param>
+    /// <param name="summary">The concatenated summary text when at least one summary part carries text.</param>
+    /// <returns>Whether any non-empty summary text was found.</returns>
+    private static bool TryReadReasoningSummary(JsonElement reasoningItem, out string? summary)
+    {
+        summary = null;
+        if (!reasoningItem.TryGetProperty("summary", out JsonElement summaryArray)
+            || summaryArray.ValueKind != JsonValueKind.Array)
+            return false;
+
+        StringBuilder text = new();
+        foreach (JsonElement part in summaryArray.EnumerateArray())
+        {
+            if (part.ValueKind == JsonValueKind.Object
+                && part.TryGetProperty("text", out JsonElement textElement)
+                && textElement.ValueKind == JsonValueKind.String)
+                text.Append(textElement.GetString());
+        }
+
+        if (text.Length == 0)
+            return false;
+
+        summary = text.ToString();
+        return true;
+    }
+
     /// <summary>Reads a string-valued property from a JSON object.</summary>
     private static bool TryReadText(JsonElement element, string propertyName, out string value)
     {
@@ -546,6 +583,7 @@ public sealed class OpenAIResponsesAdapter : IInferenceAdapter
         string? finishReason = null;
         InferenceUsage? usage = null;
         bool terminalSeen = false;
+        long reasoningCharsStreamed = 0;
 
         while (true)
         {
@@ -582,6 +620,7 @@ public sealed class OpenAIResponsesAdapter : IInferenceAdapter
                 case "response.reasoning_text.delta":
                     if (TryReadText(root, "delta", out string reasoningToken))
                     {
+                        reasoningCharsStreamed += reasoningToken.Length;
                         parts.AppendText(InferencePartKind.Reasoning, reasoningToken);
                         contentStream?.GetChannel("thinking").WriteToken(reasoningToken);
                     }
@@ -649,13 +688,28 @@ public sealed class OpenAIResponsesAdapter : IInferenceAdapter
                                 });
                             }
                         }
-                        else if (doneItemType == "reasoning" && root.TryGetProperty("item", out JsonElement reasoningItem)
-                            && reasoningItem.TryGetProperty("encrypted_content", out JsonElement encrypted)
-                            && encrypted.ValueKind == JsonValueKind.String && encrypted.GetString() is { Length: > 0 } blob)
+                        else if (doneItemType == "reasoning" && root.TryGetProperty("item", out JsonElement reasoningItem))
                         {
-                            ContentEntry entry = ContentEntry.FromText(blob);
-                            entry = entry with { ContentInfo = entry.ContentInfo with { FileFormat = EncryptedReasoning.FileFormat } };
-                            parts.AppendPart(new InferenceContentPart { Kind = InferencePartKind.Reasoning, Entry = entry });
+                            // Providers do not always stream summary deltas; some carry the summary only on the
+                            // completed reasoning item. Recover it there, but only when nothing streamed, so
+                            // the summary is not duplicated.
+                            if (reasoningCharsStreamed == 0 && TryReadReasoningSummary(reasoningItem, out string? summaryText) && summaryText is not null)
+                            {
+                                parts.AppendText(InferencePartKind.Reasoning, summaryText);
+                                contentStream?.GetChannel("thinking").WriteToken(summaryText);
+                            }
+
+                            if (reasoningItem.TryGetProperty("encrypted_content", out JsonElement encrypted)
+                                && encrypted.ValueKind == JsonValueKind.String && encrypted.GetString() is { Length: > 0 } blob)
+                            {
+                                ContentEntry entry = ContentEntry.FromText(blob);
+                                entry = entry with { ContentInfo = entry.ContentInfo with { FileFormat = EncryptedReasoning.FileFormat } };
+                                parts.AppendPart(new InferenceContentPart { Kind = InferencePartKind.Reasoning, Entry = entry });
+                            }
+                            else if (reasoningCharsStreamed == 0)
+                            {
+                                _logger.LogWarning("The provider returned a reasoning item with no streamed summary and no summary text on the completed item.");
+                            }
                         }
                     }
                     break;
