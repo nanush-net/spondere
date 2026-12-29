@@ -3,46 +3,98 @@
 ![License: AGPL-3.0](https://img.shields.io/badge/engine-AGPL--3.0-blue)
 ![License: Apache-2.0](https://img.shields.io/badge/plugins-Apache--2.0-green)
 
-**Spondere** is an open-source unified platform for building, using, and managing AI agents, it is built as an event-sourced system where every action passes through deterministic policy enforcement.
+**Spondere gives you the freedom to own and operate your AI infrastructure, without artificial usage limits or feature paywalls.**
+
+Spondere is an open-source engineering and operations platform for building, running, and managing AI agents and systems.
+
+The open-source core includes everything needed to build and operate these systems: runtime, authoring tools, observability, governance, policy enforcement, and multi-user administration. No metered traces, seat restrictions, or separate paid operations layer. No phone-home.
 
 ![Spondere](docs/images/readme-image.png)
 
 ---
 
-**Unified Platform**
+## What Spondere is for
 
-Instead of stitching together a fragile stack of single-purpose SaaS product and custom tools, Spondere handles the entire agent lifecycle in one product.
+- **Build** multiple systems on the same operational foundation, rather than assembling and maintaining a separate operational stack for each one.
 
-In Spondere each agent is a harness you can build, download or share, you then use and manage all your agents and automations from a single tool, with full observability and control.
+- **Operate** personal, shared, or client AI systems on infrastructure you control.
 
-**Deterministic Action Enforcement**
+- **Reuse and share** agents, graphs, components, archetypes, and configuration across projects and deployments.
 
-Every resource touching action is routed through a deterministic gate evaluating the actions based on user defined policies. if the action is not approved or listed it is rejected at the gate before it is routed to the tools and resources.
+- **Govern** agents access to files, tools, and external systems under explicit policies.
 
-**Graph Engine and Editor**
+- **Audit** what agents did and why actions were allowed or rejected.
 
-Build your own agents and automations as graphs with a visual editor or as data and the agent config UI builds itself automatically.
+- **Deploy** systems that others can run, configure, extend, and administer independently.
 
-**Fully Transparent and Observable**
+---
 
-As the engine walks the graph or you change the live config, everything is recorded into an event stream, a raw tape of every action, gate, and data mutation. Every other system in Spondere is built on top of it, which is what makes the platform flexible robust and transparent.
+## The Spondere environment
 
-**Customizable and Auto-Generated UIs**
+### One operational foundation
 
-The agent UI is a projection of the event stream tape, composed from building blocks.
-You decide what it is: a chat, a dashboard, a control panel, or anything else your agent or automation needs.
+Spondere unifies the runtime, agent logic, resource management, policies, governance, observability, and administration into one operational environment.
 
-**Open-Source**
+Multiple agent systems can run on the same foundation, sharing infrastructure, resources, and administration instead of requiring a separate operational stack for each system.
 
-Spondere is open source because AI tools are becoming fundamental infrastructure tools, and these tools should available to all, without model providers lock-in.
+### Agents as reusable data graphs
 
-> Spondere is in Alpha Development and testing
+Spondere treats agents as data. You can build graphs as JSON, in a visual editor, or let agents read, write, and validate graph data.
+
+Archetypes, instances, and other system components let you reuse and share that work across projects and deployments.
+
+Systems can be extended and configured without rebuilding their underlying infrastructure.
+
+![Graphs](docs/images/graphs.png)
+
+### APIs and plugins
+
+Spondere exposes APIs and plugin contracts for extending the environment. You can add custom nodes, tools, graph types, pool types, resources, and projections.
+
+The plugin layer lets you extend the system without modifying its core. Node and plugin authors can use the Apache 2.0 contracts assembly so they can own their code.
+
+![APIs](docs/images/apis.png)
+
+### Event stream, projections, and observability
+
+The event stream is the system's operational record. It records graph execution, configuration changes, policy decisions, and data mutations.
+
+The event stream is the system's single source of truth. The runtime derives the data it needs to operate graphs from this record, and projections use the same record to produce views of system state and activity.
+
+Projections turn the event stream into usable views of system state and activity. They can be used to inspect execution, present operational data, and build interfaces for working with the system. Projections are authored in code against an API that defines the projection rules.
+
+![Projections](docs/images/projections.png)
+
+### Governance and control
+
+Every action that touches a resource passes through a deterministic policy gate. Access is denied by default unless explicitly allowed by policy.
+
+Governance, observability, and multi-user administration are included in the open-source core.
+
+There are no metered traces, artificial run limits, or paywall gated operations layer.
+
+![Policy](docs/images/paths.png)
+
+### Deployment and handover
+
+Spondere runs on infrastructure you control.
+
+Deployments can be transferred to another operator, who can configure, inspect, and administer the system independently without relying on the original developer for daily operation.
+
+![Deployment](docs/images/reusable-deployment.png)
+
+> Spondere is in alpha development and testing.
 
 ---
 
 ## Getting Started
 
 If you are using Ollama, see [first run with Ollama](https://spondere.net/getting-started/first-run-with-ollama).
+
+> [!WARNING]
+> **Spondere does not ship as sandboxed software.** You are responsible for isolating the instance and its execution environment.
+>
+> Spondere's policy enforcement does not sandbox code execution. If you use shell-based MCP servers or run untrusted code, you should run the Spondere instance inside an appropriate sandbox.
 
 ### Install the released version
 
@@ -117,22 +169,39 @@ Spondere ships with Ollama endpoints pre-defined, see [first run with Ollama](ht
 
 ## Features
 
-- Agents and automations are built as a graph. they are full logical units and not just a system prompt telling the LLM how to behave.
-- Complete event stream record - every action, gate, and data mutation. It is the substrate every other system in Spondere is built on.
-- Data-driven execution - nodes fire when their inputs are ready, independent nodes run concurrently
-- Graphs are JSON you can export, import and share, and agents can read, write, and validate graphs
-- Works with any OpenAI-compatible endpoint, local or cloud, and is built to add more provider protocols easily
-- Simple C# API for custom nodes, tools, inference providers adapters with an Apache 2.0 contracts assembly so your code stays under your license.
-- Internal triggers exist now, with external triggers like cron and webhooks coming soon
-- Pools for parameters and resources access control
-- Every agent action passes through a hard gate that denies by default unless you define it as allowed
-- Guardrails, access rules, and budgets per user, team, and agent, with policy authored centrally and enforced structurally
-- Multi-user support, an admin can create and connect new users and clients & instances and archetypes can be shared across users
-- Agent to agent messages & sub-agents dispatching.
-- Vision models support
-- Agents templates with self-managed context, context compaction and context truncation
-- Grounding nudge template, to ground long-running agents on important directives and guidelines
-- MCP - stdio & HTTP with OAuth 2.0 flow
+- **Graph-based agents** - Agents and automations are logical graph systems, not just system prompts.
+
+- **Graph data** - Graphs are JSON you can export, import, share, and let agents read, write, and validate.
+
+- **Data-driven execution** - Nodes fire when their inputs are ready; independent nodes run concurrently.
+
+- **Event stream** - Complete operational record of graph execution, policy decisions, configuration changes, and data mutations.
+
+- **Projections** - Build views of system state and activity from the event stream through a code-based API.
+
+- **Policy enforcement** - Every action that touches a resource passes through a default-deny gate.
+
+- **Access control** - Centrally authored guardrails, access rules, and budgets.
+
+- **Resource pools** - Manage parameters and resource access through configurable pools.
+
+- **Multi-user support** - Administer users and share instances, and archetypes across users.
+
+- **Extensibility** - C# APIs and Apache 2.0 plugin contracts for custom nodes, tools, and inference provider adapters.
+
+- **Model providers** - Works with local and cloud OpenAI-compatible endpoints, with support for additional protocols.
+
+- **MCP** - Connect tools and services over stdio and HTTP, including OAuth 2.0.
+
+- **Agent collaboration** - Agent-to-agent messaging and sub-agent dispatching.
+
+- **Context management** - Agent templates with self-managed context, compaction, and truncation.
+
+- **Grounding** - Grounding nudge template for keeping long-running agents aligned with important directives.
+
+- **Vision** - Vision model support.
+
+- **Triggers** - Internal triggers are available, external triggers such as cron and webhooks are coming soon.
 
 ---
 
@@ -145,6 +214,8 @@ Two processes over localhost HTTP:
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the full project layout and dependency graph.
 
+![Architecture](docs/images/architecture.png)
+
 ---
 
 ## Roadmap
@@ -154,7 +225,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full project layout and dependenc
 - Knowledge base systems
 - Agents Evaluation suite
 - Notification system for user feedback - toaster and log pane
-- built-in sandboxing (dedicated OS user or internal containers) for agents actions and tools
+- built-in containment
 - Projections authoring UI pane & Projections primitives for live data visualization & controls
 - Standalone builds (self-contained runnable files)
 - File viewers - PDF, HTML, Code files, image

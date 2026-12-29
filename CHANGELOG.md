@@ -2,6 +2,40 @@
 
 All notable changes to Spondere are recorded here.
 
+## [0.3.2] - 2026-12-29
+
+### Added
+
+- OpenAI Responses API adapter (`oai-v1-responses`). Registers in the
+  Standard profile. The request streams with `store: false`, the system
+  prompt maps to `instructions`, and encrypted reasoning is captured and
+  replayed on later turns. Incomplete responses return the partial output
+  with the incomplete reason.
+- Reasoning summaries are requested from the provider, so they stream into
+  the thinking channel. When the provider does not stream them as deltas,
+  the summary is recovered from the completed reasoning item.
+- Tagged events can be excluded from the context window via the new
+  `exclude_tags` input, with tool-call pairs excluded atomically.
+- A dark gray theme. The light theme was polished.
+
+### Changed
+
+- Shipped templates carry a stable id. Archetype files are named after the
+  archetype and instance files after the identity or function. Archetypes
+  seed before instances and are wired by id. Import keeps the id and
+  refuses a file whose id is already taken.
+
+### Fixed
+
+- Supersede-context edits no longer break provider schema validation.
+  Adjacent same-role items are merged after removals, replacements stay
+  out of tool-call groups, and the clean-references self-clean step is
+  removed.
+- Replayed encrypted reasoning items with no summary text are dropped with a
+  warning instead of failing the request.
+- Function tools send `strict: false`, so the endpoint does not force every
+  property into `required`.
+
 ## [0.3.1] - 2026-12-23
 
 ### Added
