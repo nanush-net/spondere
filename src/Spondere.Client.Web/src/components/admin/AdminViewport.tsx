@@ -9,6 +9,7 @@ import {
   useAdminUsers,
   useCreateUser,
   useIssuePairingToken,
+  usePairingAddresses,
   usePairingTokens,
   useRemoveUser,
   useRevokePairingToken,
@@ -176,13 +177,24 @@ function UsersSection() {
 
 function PairingSection() {
   const tokens = usePairingTokens();
+  const addresses = usePairingAddresses();
   const issueToken = useIssuePairingToken();
   const revokeToken = useRevokePairingToken();
 
+  const [selectedAddress, setSelectedAddress] = useState<string | null>(null);
   const [issued, setIssued] = useState<IssuedPairingTokenDto | null>(null);
   const [copied, setCopied] = useState(false);
   const [issueError, setIssueError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+
+  // The admin picks the address the token carries. The default is the address
+  // this client is connected to, falling back to the first configured one.
+  const options = addresses.data?.addresses ?? [];
+  const connected = addresses.data?.connected ?? null;
+  const connectedMatch = connected
+    ? options.find((option) => option.toLowerCase() === connected.toLowerCase())
+    : undefined;
+  const selected = selectedAddress ?? connectedMatch ?? options[0] ?? null;
 
   // The countdown ticks only while an issued token is on screen.
   useEffect(() => {
@@ -194,9 +206,10 @@ function PairingSection() {
   const remainingMs = issued ? new Date(issued.expiresAt).getTime() - now : 0;
 
   const issue = async () => {
+    if (!selected) return;
     setIssueError(null);
     setCopied(false);
-    const result = await issueToken.mutateAsync();
+    const result = await issueToken.mutateAsync(selected);
     if (!result.ok || !result.value) {
       setIssueError(result.error ?? "The pairing token could not be issued.");
       return;
@@ -240,8 +253,23 @@ function PairingSection() {
       )}
       {issueError && <p className="account-error">{issueError}</p>}
 
+      {addresses.isError && <p className="account-error">Could not load the server addresses.</p>}
       <div className="account-form-actions">
-        <Button variant="solid" tone="primary" onClick={() => void issue()} disabled={issueToken.isPending}>
+        <select
+          className="select-input"
+          aria-label="Address the pairing token carries"
+          value={selected ?? ""}
+          onChange={(e) => setSelectedAddress(e.target.value)}
+          disabled={options.length === 0}
+        >
+          {options.length === 0 && <option value="">No addresses configured</option>}
+          {options.map((address) => (
+            <option key={address} value={address}>
+              {address}
+            </option>
+          ))}
+        </select>
+        <Button variant="solid" tone="primary" onClick={() => void issue()} disabled={issueToken.isPending || !selected}>
           Issue pairing token
         </Button>
       </div>

@@ -38,6 +38,12 @@ export interface IssuedPairingTokenDto {
   expiresAt: string;
 }
 
+/** The addresses an issued pairing token may carry, plus the one this client is connected to. */
+export interface PairingTargetsDto {
+  addresses: string[];
+  connected: string | null;
+}
+
 /** The caller's own identity, as the server reports it. */
 export interface AuthMeDto {
   userId: string;

@@ -29,6 +29,15 @@ public sealed record PairingTokenDto(string TokenId, DateTimeOffset CreatedAt, D
 /// <param name="ExpiresAt">When the token stops working.</param>
 public sealed record IssuedPairingTokenDto(string Token, DateTimeOffset ExpiresAt);
 
+/// <summary>The addresses an issued pairing token may carry, as host and port.</summary>
+/// <param name="Addresses">Every address the server is configured to listen on.</param>
+public sealed record PairingAddressesDto(IReadOnlyList<string> Addresses);
+
+/// <summary>The pairing addresses the admin may issue a token for, as the browser sees them.</summary>
+/// <param name="Addresses">Every address the server is configured to listen on.</param>
+/// <param name="Connected">The host and port this client is connected to, or null when it cannot be read.</param>
+public sealed record PairingTargetsDto(IReadOnlyList<string> Addresses, string? Connected);
+
 /// <summary>The caller's own identity, as the server reports it.</summary>
 /// <param name="UserId">The caller's id.</param>
 /// <param name="Username">The display name.</param>

@@ -104,15 +104,33 @@ public sealed class AdminClient
         ServerReplyGuard.EnsureSuccess(reply);
     }
 
+    /// <summary>Lists the addresses the server is configured to listen on.</summary>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The host and port of every configured address. Never null.</returns>
+    /// <exception cref="ServerRefusedException">The server refused the request, with the reason in the message.</exception>
+    /// <exception cref="HttpRequestException">The response reports a failure status with no readable reason.</exception>
+    internal async Task<PairingAddressesDto> GetPairingAddressesAsync(CancellationToken cancellationToken)
+    {
+        ServerReply reply = await _transport.SendForStatusAsync(
+            HttpMethod.Get, "/admin/pairing-addresses", null, cancellationToken);
+
+        return ReplyJson.Read<PairingAddressesDto>(ServerReplyGuard.EnsureSuccess(reply));
+    }
+
     /// <summary>Issues a pairing token.</summary>
+    /// <param name="address">The address the token should carry, one of <see cref="GetPairingAddressesAsync"/>'s results. Null to let the server use the address the request arrived on.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>The issued token. Returned exactly once; the server keeps only its hash.</returns>
     /// <exception cref="ServerRefusedException">The server refused the request, with the reason in the message.</exception>
     /// <exception cref="HttpRequestException">The response reports a failure status with no readable reason.</exception>
-    internal async Task<IssuedPairingTokenDto> IssuePairingTokenAsync(CancellationToken cancellationToken)
+    internal async Task<IssuedPairingTokenDto> IssuePairingTokenAsync(string? address, CancellationToken cancellationToken)
     {
+        string? body = address is null
+            ? null
+            : JsonSerializer.Serialize(new IssuePairingTokenBody(address), SpondereJson.Options);
+
         ServerReply reply = await _transport.SendForStatusAsync(
-            HttpMethod.Post, "/admin/pairing-tokens", null, cancellationToken);
+            HttpMethod.Post, "/admin/pairing-tokens", body, cancellationToken);
 
         return ReplyJson.Read<IssuedPairingTokenDto>(ServerReplyGuard.EnsureSuccess(reply));
     }
@@ -148,4 +166,8 @@ public sealed class AdminClient
     /// <param name="Password">The initial password.</param>
     /// <param name="Role">The role to assign.</param>
     private sealed record CreateUserBody(string Username, string Email, string Password, string Role);
+
+    /// <summary>Request body for issuing a pairing token.</summary>
+    /// <param name="Address">The address the token should carry, as host and port.</param>
+    private sealed record IssuePairingTokenBody(string Address);
 }

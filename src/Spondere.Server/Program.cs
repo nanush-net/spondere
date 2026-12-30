@@ -185,11 +185,16 @@ app.MapPolicyEndpoints(app.Services.GetRequiredService<PolicyStoreRegistry>(), u
 app.MapArchiveEndpoints(app.Services.GetRequiredService<ArchiveService>());
 app.MapPoolEndpoints(poolStore);
 app.MapPairingEndpoints(pairingTokens);
+// The listen addresses an admin may point a pairing token at: exactly what Kestrel binds, normalized to host:port.
+// Read from configuration rather than app.Urls, which is not guaranteed to be populated before the server starts.
+IReadOnlyList<string> serverAddresses = AdminEndpoints.NormalizeAddresses(ConfiguredListenAddresses(app));
+
 app.MapAdminEndpoints(
     userStore,
     authTokenRegistry,
     pairingTokens,
     serverCertificate,
+    serverAddresses,
     app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("AdminEndpoints"));
 app.MapUserEndpoints(
     userStore,
@@ -223,6 +228,17 @@ app.Lifetime.ApplicationStarted.Register(() =>
 });
 
 app.Run();
+
+// The listen addresses from configuration ("urls" carries the appsettings "Urls" value and the
+// ASPNETCORE_URLS / DOTNET_URLS environment variables). Falls back to app.Urls when unset.
+static IReadOnlyList<string> ConfiguredListenAddresses(WebApplication app)
+{
+    string? configured = app.Configuration["urls"];
+    if (!string.IsNullOrWhiteSpace(configured))
+        return configured.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    return [.. app.Urls];
+}
 
 // The address a client should reach this server on. The listener's own URL is authoritative; the fallback only
 // covers a host started with no explicit URL, where the default HTTPS port applies.

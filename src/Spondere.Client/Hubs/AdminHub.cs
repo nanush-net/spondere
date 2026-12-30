@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Spondere.Client.Configuration;
 using Spondere.Client.Server;
 
 namespace Spondere.Client.Hubs;
@@ -14,12 +15,15 @@ namespace Spondere.Client.Hubs;
 public sealed class AdminHub : Hub
 {
     private readonly AdminClient _admin;
+    private readonly ClientSettings _settings;
 
     /// <summary>Creates the hub over the admin proxy.</summary>
     /// <param name="admin">The proxy to the server's admin routes.</param>
-    public AdminHub(AdminClient admin)
+    /// <param name="settings">The client's settings, which name the server this client is connected to.</param>
+    public AdminHub(AdminClient admin, ClientSettings settings)
     {
         _admin = admin;
+        _settings = settings;
     }
 
     /// <summary>Creates a user.</summary>
@@ -62,10 +66,26 @@ public sealed class AdminHub : Hub
             return true;
         });
 
+    /// <summary>Lists the addresses an issued pairing token may carry, plus the one this client is connected to.</summary>
+    /// <returns>The configured listen addresses and the connected address.</returns>
+    /// <exception cref="ServerRefusedException">The server refused the read.</exception>
+    public async Task<PairingTargetsDto> GetPairingAddresses()
+    {
+        PairingAddressesDto server = await _admin.GetPairingAddressesAsync(Context.ConnectionAborted);
+        return new PairingTargetsDto(server.Addresses, HostPort(_settings.ServerUrl));
+    }
+
     /// <summary>Issues a pairing token.</summary>
+    /// <param name="address">The address the token should carry, as listed by <see cref="GetPairingAddresses"/>. Null lets the server use the address the request arrived on.</param>
     /// <returns>The token, shown once, or the server's refusal.</returns>
-    public Task<HubResult<IssuedPairingTokenDto>> IssuePairingToken()
-        => HubCalls.TryAsync(() => _admin.IssuePairingTokenAsync(Context.ConnectionAborted));
+    public Task<HubResult<IssuedPairingTokenDto>> IssuePairingToken(string? address)
+        => HubCalls.TryAsync(() => _admin.IssuePairingTokenAsync(address, Context.ConnectionAborted));
+
+    /// <summary>Reduces a server URL to its host and port, matching the server's normalization.</summary>
+    private static string? HostPort(string serverUrl)
+        => Uri.TryCreate(serverUrl, UriKind.Absolute, out Uri? uri) && !string.IsNullOrEmpty(uri.Host)
+            ? $"{uri.Host}:{uri.Port}"
+            : null;
 
     /// <summary>Lists the unexpired pairing tokens, metadata only.</summary>
     /// <returns>The issued, unexpired tokens. Never null.</returns>

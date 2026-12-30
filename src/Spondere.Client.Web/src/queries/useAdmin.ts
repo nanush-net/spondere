@@ -6,6 +6,7 @@ import type {
   AdminUserDto,
   HubResult,
   IssuedPairingTokenDto,
+  PairingTargetsDto,
   PairingTokenDto,
 } from "../types/admin";
 
@@ -98,6 +99,17 @@ export function usePairingTokens() {
   });
 }
 
+// The addresses an issued pairing token may carry, plus the one this client is
+// connected to. The admin picks one when issuing.
+export function usePairingAddresses() {
+  const { admin } = useHubs();
+
+  return useQuery<PairingTargetsDto>({
+    queryKey: queryKeys.adminPairingAddresses(),
+    queryFn: async () => await admin.invoke<PairingTargetsDto>("GetPairingAddresses"),
+  });
+}
+
 // Issues a pairing token. The token itself is returned exactly once, in the
 // mutation's result; it is never listed again.
 export function useIssuePairingToken() {
@@ -105,8 +117,8 @@ export function useIssuePairingToken() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (): Promise<HubResult<IssuedPairingTokenDto>> =>
-      await admin.invoke<HubResult<IssuedPairingTokenDto>>("IssuePairingToken"),
+    mutationFn: async (address: string): Promise<HubResult<IssuedPairingTokenDto>> =>
+      await admin.invoke<HubResult<IssuedPairingTokenDto>>("IssuePairingToken", address),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.adminPairingTokens() });
     },

@@ -61,7 +61,7 @@ The event stream is the system's operational record. It records graph execution,
 
 The event stream is the system's single source of truth. The runtime derives the data it needs to operate graphs from this record, and projections use the same record to produce views of system state and activity.
 
-Projections turn the event stream into usable views of system state and activity. They can be used to inspect execution, present operational data, and build interfaces for working with the system. Projections are authored in code against an API that defines the projection rules.
+Projections turn the event stream into usable views and control bindings. They can be used to inspect execution, present operational data, and build interfaces for working with the system. Projections are authored in code against an API that defines the projection rules.
 
 ![Projections](docs/images/projections.png)
 
@@ -93,7 +93,7 @@ If you are using Ollama, see [first run with Ollama](https://spondere.net/gettin
 
 > [!WARNING]
 > **Spondere does not ship as sandboxed software.** You are responsible for isolating the instance and its execution environment.
->
+> 
 > Spondere's policy enforcement does not sandbox code execution. If you use shell-based MCP servers or run untrusted code, you should run the Spondere instance inside an appropriate sandbox.
 
 ### Install the released version

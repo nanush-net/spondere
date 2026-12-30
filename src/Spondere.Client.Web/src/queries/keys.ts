@@ -75,4 +75,5 @@ export const queryKeys = {
   adminSessions: (userId?: string) =>
     userId ? (["admin", "sessions", userId] as const) : (["admin", "sessions"] as const),
   adminPairingTokens: () => ["admin", "pairingTokens"] as const,
+  adminPairingAddresses: () => ["admin", "pairingAddresses"] as const,
 };

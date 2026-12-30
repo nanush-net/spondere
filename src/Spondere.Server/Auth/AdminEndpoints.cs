@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
+using Spondere.Abstractions.Infrastructure;
 using Spondere.Core.Crypto;
 
 namespace Spondere.Server.Auth;
@@ -24,6 +26,7 @@ internal static class AdminEndpoints
     /// <param name="tokens">The auth token registry.</param>
     /// <param name="pairingTokens">The pairing token store.</param>
     /// <param name="serverCertificate">The certificate this server presents, whose fingerprint an issued pairing token carries.</param>
+    /// <param name="pairingAddresses">The host and port of every address the server is configured to listen on, normalized by <see cref="NormalizeAddresses"/>.</param>
     /// <param name="logger">The logger for admin lifecycle events.</param>
     internal static void MapAdminEndpoints(
         this WebApplication app,
@@ -31,6 +34,7 @@ internal static class AdminEndpoints
         AuthTokenRegistry tokens,
         PairingTokenStore pairingTokens,
         X509Certificate2 serverCertificate,
+        IReadOnlyList<string> pairingAddresses,
         ILogger logger)
     {
         app.MapPost("/admin/users", (CreateUserBody body, HttpContext context, CancellationToken ct) =>
@@ -48,8 +52,11 @@ internal static class AdminEndpoints
         app.MapDelete("/admin/sessions", (string id, HttpContext context, CancellationToken ct) =>
             RevokeSession(id, context, users, tokens, logger, ct));
 
+        app.MapGet("/admin/pairing-addresses", (Delegate)((HttpContext context) =>
+            ListPairingAddresses(context, users, pairingAddresses)));
+
         app.MapPost("/admin/pairing-tokens", (HttpContext context, CancellationToken ct) =>
-            IssuePairingToken(context, users, pairingTokens, serverCertificate, logger, ct));
+            IssuePairingToken(context, users, pairingTokens, serverCertificate, pairingAddresses, logger, ct));
 
         app.MapGet("/admin/pairing-tokens", (Delegate)((HttpContext context) =>
             ListPairingTokens(context, users, pairingTokens)));
@@ -205,12 +212,30 @@ internal static class AdminEndpoints
         return Results.NoContent();
     }
 
+    /// <summary>Lists the host and port of every address this server is configured to listen on. Refuses a non-admin caller with 403.</summary>
+    private static IResult ListPairingAddresses(
+        HttpContext context,
+        UserStore users,
+        IReadOnlyList<string> pairingAddresses)
+    {
+        if (CheckCallerIsAdmin(users, context) is null)
+            return Refused("Only an admin can list the pairing addresses.", StatusCodes.Status403Forbidden);
+
+        return Results.Json(new PairingAddressesBody(pairingAddresses));
+    }
+
     /// <summary>Issues a pairing token for this server. Refuses a non-admin caller with 403.</summary>
+    /// <remarks>
+    /// The address is optional. When the request carries one, it must name one of the configured listen addresses
+    /// after normalization; anything else is refused with 400. When the request carries none, the address falls
+    /// back to the one the request arrived on.
+    /// </remarks>
     private static async Task<IResult> IssuePairingToken(
         HttpContext context,
         UserStore users,
         PairingTokenStore pairingTokens,
         X509Certificate2 serverCertificate,
+        IReadOnlyList<string> pairingAddresses,
         ILogger logger,
         CancellationToken cancellationToken)
     {
@@ -218,8 +243,51 @@ internal static class AdminEndpoints
         if (admin is null)
             return Refused("Only an admin can issue pairing tokens.", StatusCodes.Status403Forbidden);
 
+        string raw = await new StreamReader(context.Request.Body).ReadToEndAsync(cancellationToken);
+
+        string? requested = null;
+        if (!string.IsNullOrWhiteSpace(raw))
+        {
+            IssuePairingTokenBody? body;
+            try
+            {
+                body = JsonSerializer.Deserialize<IssuePairingTokenBody>(raw, SpondereJson.Options);
+            }
+            catch (JsonException)
+            {
+                return Refused("The request body is not valid JSON.", StatusCodes.Status400BadRequest);
+            }
+
+            requested = body?.Address;
+            if (string.IsNullOrWhiteSpace(requested))
+                return Refused(
+                    "The address is required and must be a host and port, such as '192.168.1.10:9192'.",
+                    StatusCodes.Status400BadRequest);
+        }
+
+        string address;
+        if (requested is null)
+        {
+            address = ServerAddress(context);
+        }
+        else
+        {
+            string? normalized = NormalizeAddress(requested);
+            if (normalized is null)
+                return Refused(
+                    "The address is required and must be a host and port, such as '192.168.1.10:9192'.",
+                    StatusCodes.Status400BadRequest);
+
+            if (!pairingAddresses.Contains(normalized, StringComparer.OrdinalIgnoreCase))
+                return Refused(
+                    "The address is not one this server is configured to listen on. Pick one of the listed addresses.",
+                    StatusCodes.Status400BadRequest);
+
+            address = normalized;
+        }
+
         (string token, DateTimeOffset expiresAt) = await pairingTokens.IssueAsync(
-            ServerAddress(context),
+            address,
             CertificatePin.FingerprintOf(serverCertificate),
             cancellationToken);
 
@@ -227,6 +295,32 @@ internal static class AdminEndpoints
 
         return Results.Json(new PairingTokenIssuedBody(token, expiresAt));
     }
+
+    /// <summary>Normalizes a URL or host and port to <c>host:port</c>.</summary>
+    /// <param name="value">The address to normalize, with or without a scheme.</param>
+    /// <returns>The <c>host:port</c> form, to be compared case-insensitively, or null when the value cannot be read as an address.</returns>
+    internal static string? NormalizeAddress(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+
+        string candidate = value.Contains("://", StringComparison.Ordinal) ? value : "https://" + value.Trim();
+        return Uri.TryCreate(candidate, UriKind.Absolute, out Uri? uri) && !string.IsNullOrEmpty(uri.Host)
+            ? $"{uri.Host}:{uri.Port}"
+            : null;
+    }
+
+    /// <summary>Normalizes a configured listen address list.</summary>
+    /// <remarks>Entries that cannot be read as a host and port are dropped; a wildcard host is one such entry.</remarks>
+    /// <param name="urls">The configured listen addresses, as they appear in the settings.</param>
+    /// <returns>The distinct <c>host:port</c> addresses. Never null.</returns>
+    internal static IReadOnlyList<string> NormalizeAddresses(IEnumerable<string> urls)
+        => urls
+            .Select(NormalizeAddress)
+            .Where(address => address is not null)
+            .Select(address => address!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
     /// <summary>Lists the unexpired pairing tokens. Refuses a non-admin caller with 403.</summary>
     private static async Task<IResult> ListPairingTokens(
@@ -305,4 +399,12 @@ internal static class AdminEndpoints
 
     /// <summary>Response body carrying a newly issued pairing token.</summary>
     internal sealed record PairingTokenIssuedBody(string Token, DateTimeOffset ExpiresAt);
+
+    /// <summary>Response body listing the addresses an issued pairing token may carry.</summary>
+    /// <param name="Addresses">The host and port of every address this server listens on.</param>
+    internal sealed record PairingAddressesBody(IReadOnlyList<string> Addresses);
+
+    /// <summary>Request body for issuing a pairing token.</summary>
+    /// <param name="Address">The configured address the token should carry. Absent or null to use the address the request arrived on.</param>
+    internal sealed record IssuePairingTokenBody(string? Address);
 }
