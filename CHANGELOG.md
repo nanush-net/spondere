@@ -2,6 +2,23 @@
 
 All notable changes to Spondere are recorded here.
 
+## [0.3.3] - 2026-12-29
+
+### Added
+
+- Pairing tokens can be issued for a selected listen address. The admin
+  viewport lists the addresses the server is configured to listen on, and
+  the issued token carries the selected one.
+
+### Fixed
+
+- Publishing, copying, or archiving a shared instance now moves the
+  instance's tool and dispatch policy files with it, instead of leaving
+  them behind in the private store. The copy carries its policy; a failed
+  copy cleans up after itself.
+- Chat shows a pending message immediately on send, while the send is
+  still in flight.
+
 ## [0.3.2] - 2026-12-29
 
 ### Added
