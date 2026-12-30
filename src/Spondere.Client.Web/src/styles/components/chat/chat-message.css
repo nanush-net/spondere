@@ -201,3 +201,18 @@
     opacity: 0;
   }
 }
+
+/* Pending user message - shown from the moment a send is fired until the
+   projection confirms it. Same shape as a confirmed user message; the
+   blinking caret marks it as not yet confirmed. */
+.chat-message--pending .chat-message-bubble {
+  opacity: 0.85;
+}
+
+/* Attachment file-name chips inside a pending bubble. */
+.chat-pending-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}

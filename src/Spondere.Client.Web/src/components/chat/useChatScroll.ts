@@ -49,7 +49,13 @@ export interface ChatScroll {
 // bottom. The reserved blank area is the `chat-run--filling` class on the last
 // run (ChatView) - this hook only measures the pane, detects new runs, and owns
 // the scroll position.
-export function useChatScroll(timeline: RunTimeline[]): ChatScroll {
+//
+// pendingSendCount is the number of optimistic (not yet projection-confirmed)
+// user messages rendered below the timeline. When it grows and the view was
+// following the stream, the view scrolls to the bottom so the pending bubble
+// is visible; the run-based reposition below takes over once the projection
+// push creates the real run.
+export function useChatScroll(timeline: RunTimeline[], pendingSendCount: number): ChatScroll {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const [following, setFollowing] = useState(true);
   const [overflowing, setOverflowing] = useState(false);
@@ -89,6 +95,21 @@ export function useChatScroll(timeline: RunTimeline[]): ChatScroll {
     if (!el) return;
     applyFollowing(isFollowing(el));
   }, [applyFollowing]);
+
+  // A pending bubble grew the content below the fold. Scroll to the bottom
+  // when the view was following; never move a view the user scrolled up.
+  const prevPendingCountRef = useRef(pendingSendCount);
+  useLayoutEffect(() => {
+    const grew = pendingSendCount > prevPendingCountRef.current;
+    prevPendingCountRef.current = pendingSendCount;
+    const el = scrollerRef.current;
+    if (!el) return;
+    // The pending bubble grew the content; refresh the overflow flag and the
+    // reserved-area height even when the view was not following.
+    measure(el);
+    if (!grew || !followingRef.current) return;
+    el.scrollTop = el.scrollHeight;
+  }, [pendingSendCount, measure]);
 
   // Smooth, so the view glides to the bottom rather than popping. Following
   // re-arms from geometry as the scroll lands at the bottom (no flag set here).

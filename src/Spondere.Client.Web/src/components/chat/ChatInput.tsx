@@ -11,6 +11,8 @@ import { useFilePreview } from "../../queries/useFilePreview";
 import { ControlKinds, type FireControlReport } from "../../types/projections";
 import type { StreamTotals } from "../../domain/timelineModel";
 import { formatStreamTotals } from "../../lib/formatTokens";
+import { newPendingSendId, type PendingSend } from "./pendingSend";
+import { fileName } from "../../lib/fileName";
 
 interface ChatInputProps {
   streamId: string;
@@ -19,6 +21,12 @@ interface ChatInputProps {
   // Fired once per accepted send, before the control fires. The chat view
   // uses it to arm a reposition to the new message.
   onSend?: () => void;
+  // Fired synchronously when a send is accepted for dispatch, carrying the
+  // pending record the chat view renders as an unconfirmed bubble.
+  onPendingStart?: (pending: PendingSend) => void;
+  // Fired when the fire did not reach the trigger node; the chat view drops
+  // the pending bubble and the input restores the draft.
+  onPendingFailed?: (id: string) => void;
   // Stream-wide totals. Null when no iteration reported usage; the
   // footer is hidden.
   streamTotals: StreamTotals | null;
@@ -70,13 +78,6 @@ function parsePathLine(rawLine: string): string | null {
   return value.startsWith("/") || /^[A-Za-z]:[\\/]/.test(value) ? value : null;
 }
 
-// The file name shown on a chip before (or if) the preview resolves. Display
-// only - the client never works out a path from it.
-function displayName(path: string): string {
-  const segments = path.split(/[\\/]/);
-  return segments[segments.length - 1] || path;
-}
-
 // One attachment, waiting to be sent: its preview thumbnail (or a file glyph
 // for a text file), its name, and a remove button. The preview is built by
 // reading the file, the same bytes the send path sends.
@@ -84,7 +85,7 @@ function AttachmentChip({ path, onRemove }: { path: string; onRemove: () => void
   const { data, isError } = useFilePreview(path);
   const preview = data?.preview ?? null;
   const error = isError ? "The file could not be previewed." : (data?.error ?? null);
-  const name = preview?.fileName ?? displayName(path);
+  const name = preview?.fileName ?? fileName(path);
 
   return (
     <span className="chat-attachment" title={error ?? path}>
@@ -121,10 +122,13 @@ function AttachmentChip({ path, onRemove }: { path: string; onRemove: () => void
 // A null height means the textarea auto-sizes to its content (the default);
 // dragging switches to an explicit pixel height, double-clicking the handle
 // restores auto sizing.
-export function ChatInput({ streamId, controlId, runStatus, onSend, streamTotals, controlKind }: ChatInputProps) {
+export function ChatInput({ streamId, controlId, runStatus, onSend, onPendingStart, onPendingFailed, streamTotals, controlKind }: ChatInputProps) {
   const { stream, filesystem } = useHubs();
   const [text, setText] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+  // True from the moment a send is accepted for dispatch until the hub call
+  // settles. Blocks re-enters while the server is still on the other end.
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [inputHeight, setInputHeight] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -256,35 +260,62 @@ export function ChatInput({ streamId, controlId, runStatus, onSend, streamTotals
     }, 0);
   };
 
+  // Clears the field up front so the send feels instant; the pending bubble
+  // stands in for the message until the projection confirms it. If the fire
+  // does not reach the trigger node, the pending bubble is dropped and the
+  // draft is restored, unless the field already holds new input.
   const handleSend = async () => {
-    if (!canSend) return;
-    onSend?.();
+    if (!canSend || sending) return;
 
-    const result = canAttach
-      ? await stream.invoke<FireControlReport>(
-          "FireCompoundControl",
-          streamId,
-          controlId,
-          text,
-          attachments.map((attachment) => attachment.path),
-        )
-      : await stream.invoke<FireControlReport>(
-          "FireControl",
-          streamId,
-          controlId,
-          text,
-        );
+    const draftText = text;
+    const draftAttachments = attachments;
+    const pending: PendingSend = {
+      id: newPendingSendId(),
+      text: draftText,
+      attachments: draftAttachments.map((attachment) => ({ path: attachment.path })),
+      startedAt: new Date().toISOString(),
+    };
+
+    onSend?.();
+    onPendingStart?.(pending);
+    setText("");
+    setAttachments([]);
+    setError(null);
+    setSending(true);
+
+    let report: FireControlReport | null = null;
+    let invokeError: string | null = null;
+    try {
+      report = canAttach
+        ? await stream.invoke<FireControlReport>(
+            "FireCompoundControl",
+            streamId,
+            controlId,
+            draftText,
+            draftAttachments.map((attachment) => attachment.path),
+          )
+        : await stream.invoke<FireControlReport>(
+            "FireControl",
+            streamId,
+            controlId,
+            draftText,
+          );
+    } catch (err) {
+      invokeError = err instanceof Error ? err.message : String(err);
+    } finally {
+      setSending(false);
+    }
 
     // An expected failure is data, not an exception: the control did not reach
     // its trigger node, and the author needs to see why.
-    if (result.status === "Fired") {
-      setError(null);
-      setText("");
-      setAttachments([]);
-      return;
-    }
+    if (report?.status === "Fired") return;
 
-    setError(result.error ?? `The control did not fire (${result.status}).`);
+    onPendingFailed?.(pending.id);
+    setText((current) => (current === "" ? draftText : current));
+    setAttachments((current) => (current.length === 0 ? draftAttachments : current));
+    setError(
+      invokeError ?? report?.error ?? `The control did not fire (${report?.status ?? "unknown"}).`,
+    );
   };
 
   const handleStop = async () => {
@@ -392,7 +423,7 @@ export function ChatInput({ streamId, controlId, runStatus, onSend, streamTotals
           icon={SendHorizontal}
           tooltip="Send"
           onClick={() => void handleSend()}
-          disabled={!canSend}
+          disabled={!canSend || sending}
           tooltipSide="top"
           size={36}
           iconSize={20}

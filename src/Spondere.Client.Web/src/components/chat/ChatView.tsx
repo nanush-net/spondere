@@ -1,4 +1,4 @@
-import { Fragment, useMemo } from "react";
+import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import { useChatTimeline } from "../../queries/useChatTimeline";
 import { useRunStatus } from "../../queries/useRunStatus";
@@ -11,6 +11,8 @@ import { CompactionChip } from "./CompactionChip";
 import { NudgeChip } from "./NudgeChip";
 import { ToolCallChipGroup } from "./ToolCallChipGroup";
 import { ChatInput } from "./ChatInput";
+import { PendingMessage } from "./PendingMessage";
+import type { PendingSend } from "./pendingSend";
 import { IconButton } from "../ui/IconButton";
 import { Tooltip } from "../ui/Tooltip";
 import { useChatScroll } from "./useChatScroll";
@@ -162,8 +164,35 @@ export function ChatView({ streamId, projectionId, assistantName }: ChatViewProp
     [timeline],
   );
   const inputDeltas = useMemo(() => computeInputDeltas(timeline), [timeline]);
+
+  // Sends that have been fired but whose user messages have not come back
+  // through the projection yet. Rendered as pending bubbles below the last
+  // run; dropped FIFO as the projection confirms messages.
+  const [pendingSends, setPendingSends] = useState<PendingSend[]>([]);
+  const userMessageCount = useMemo(
+    () => timeline.reduce((count, run) => count + run.userMessages.length, 0),
+    [timeline],
+  );
+  const prevUserMessageCountRef = useRef(userMessageCount);
+  useLayoutEffect(() => {
+    const diff = userMessageCount - prevUserMessageCountRef.current;
+    prevUserMessageCountRef.current = userMessageCount;
+    if (diff > 0) {
+      setPendingSends((pending) => pending.slice(Math.min(diff, pending.length)));
+    }
+  }, [userMessageCount]);
+
+  const handlePendingStart = useCallback(
+    (pending: PendingSend) => setPendingSends((current) => [...current, pending]),
+    [],
+  );
+  const handlePendingFailed = useCallback(
+    (id: string) => setPendingSends((current) => current.filter((pending) => pending.id !== id)),
+    [],
+  );
+
   const { scrollerRef, following, hasOverflow, onScroll, jumpToBottom, requestYank } =
-    useChatScroll(timeline);
+    useChatScroll(timeline, pendingSends.length);
 
   return (
     <div className="chat-view">
@@ -211,6 +240,9 @@ export function ChatView({ streamId, projectionId, assistantName }: ChatViewProp
               )}
             </Fragment>
           ))}
+          {pendingSends.map((pending) => (
+            <PendingMessage key={pending.id} pending={pending} />
+          ))}
           <div className="chat-messages-end-spacer" aria-hidden="true" />
         </div>
         {hasOverflow && !following && (
@@ -227,6 +259,8 @@ export function ChatView({ streamId, projectionId, assistantName }: ChatViewProp
         controlId={CHAT_CONTROL_ID}
         runStatus={runStatus}
         onSend={requestYank}
+        onPendingStart={handlePendingStart}
+        onPendingFailed={handlePendingFailed}
         streamTotals={streamTotals}
         controlKind={controlKind}
       />

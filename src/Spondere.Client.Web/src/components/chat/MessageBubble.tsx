@@ -1,8 +1,7 @@
 import { memo } from "react";
-import { FileText } from "lucide-react";
 import { useResolveContent } from "../../queries/useResolveContent";
 import { MarkdownContent } from "./MarkdownContent";
-import { Chip } from "../ui/Chip";
+import { FileNameChip } from "./FileNameChip";
 import type { CollectionItem } from "../../types/projections";
 import { readStringField, readContentParts } from "../../types/fieldAccess";
 import type { ContentPart } from "../../types/content";
@@ -54,14 +53,7 @@ export const MessageBubble = memo(function MessageBubble({ item, kind }: Message
 // renders as markdown. Images render inline; anything else as a labelled line.
 function ContentPartView({ part }: { part: ContentPart }) {
   if (part.mediaType === "Text" && part.fileName) {
-    return (
-      <Chip className="chip--inline">
-        <span className="chip-header">
-          <FileText size={14} aria-hidden="true" />
-          <span className="chip-header-content">{part.fileName}</span>
-        </span>
-      </Chip>
-    );
+    return <FileNameChip name={part.fileName} />;
   }
   return <ResolvedPartView part={part} />;
 }
