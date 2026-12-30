@@ -116,6 +116,7 @@ internal sealed class PolicyProvider : IPolicyProvider
     /// Reads the instance tool rules from the tool policy store, merged with the tools the instance's archetype
     /// graph declares as provided. A locked provided tool takes its declared default rule and ignores any stored rule.
     /// An overridable provided tool takes the stored rule when one exists, and its declared default otherwise.
+    /// Tools this client cannot run are dropped from the effective set.
     /// Allow means the tool is assigned. Deny means it is not assigned to the instance. Hitl means it is assigned but needs supervision.
     /// The stream's tool policy override events are read from the tape in order and applied on top. A stream
     /// can only narrow (Deny or Hitl) or remove its own narrowing (null restriction reverts to the instance base).
@@ -149,9 +150,13 @@ internal sealed class PolicyProvider : IPolicyProvider
         Dictionary<string, PolicyRuleType> instanceBase = await GetInstanceToolAccess(instance, provided, cancellationToken);
         Dictionary<string, PolicyRuleType?> streamOverrides = await ReadToolPolicyOverridesAsync(streamId, cancellationToken);
         HashSet<string> lockedProvided = LockedProvidedToolNames(provided);
+        Dictionary<string, PolicyRuleType> availableBase = instanceBase
+            .Where(kvp => IsToolAvailable(kvp.Key))
+            .ToDictionary(kvp => kvp.Key, kvp => kvp.Value, StringComparer.Ordinal);
+
         Dictionary<string, PolicyRuleType> effectiveToolPolicies = new(StringComparer.Ordinal);
 
-        foreach ((string toolName, PolicyRuleType baseAccess) in instanceBase)
+        foreach ((string toolName, PolicyRuleType baseAccess) in availableBase)
         {
             // Tools denied at the instance level are not added to the stream effective tools list so the LLM cannot see them at all
             if (baseAccess == PolicyRuleType.Deny) continue;
@@ -172,20 +177,20 @@ internal sealed class PolicyProvider : IPolicyProvider
             d => !lockedProvided.Contains(d.ToolName),
             StringComparer.Ordinal);
 
-        return new StreamEffectiveToolsPolicy(descriptors, instanceBase, streamOverrides, effectiveToolPolicies, userOverridable);
+        return new StreamEffectiveToolsPolicy(descriptors, availableBase, streamOverrides, effectiveToolPolicies, userOverridable);
     }
 
-    /// <summary>Gathers the instance tool policy view: every registered tool with its effective rule.</summary>
+    /// <summary>Gathers the instance tool policy view: every stored, provided, or registered tool with its effective rule.</summary>
     /// <remarks>
-    /// The saved instance rules are intersected with the registry, so a rule for an unregistered tool is dropped.
     /// A tool with no saved rule carries Deny, except for a tool the instance's archetype graph declares as provided:
     /// a locked provided tool carries its declared default rule and ignores any saved rule, an overridable provided
-    /// tool carries the saved rule when one exists and its declared default otherwise.
+    /// tool carries the saved rule when one exists and its declared default otherwise. A saved rule for a tool this
+    /// client cannot run is kept in the output, so the surface can report it as unavailable.
     /// </remarks>
     /// <param name="instanceId">The instance whose tool rules are read.</param>
     /// <param name="cancellationToken">Cancels the gather.</param>
     /// <exception cref="InvalidOperationException">The instance does not exist.</exception>
-    /// <returns>The merged rules, one per registered tool, and the registry descriptors. Never null.</returns>
+    /// <returns>The merged rules (registered tools in registry order, then any unregistered stored or provided tools in name order) and the registry descriptors. Never null.</returns>
     public async Task<(IReadOnlyList<ToolRule> Rules, IReadOnlyList<ToolDescriptor> Descriptors)> GatherInstanceToolsPolicyAsync(string instanceId, CancellationToken cancellationToken)
     {
         IReadOnlyList<ToolDescriptor> toolDescriptors = _toolRegistry.GetAllDescriptors();
@@ -194,14 +199,21 @@ internal sealed class PolicyProvider : IPolicyProvider
         Dictionary<string, NodeProvidedToolDeclaration> providedByTool = provided.ToDictionary(p => p.ToolName, StringComparer.Ordinal);
         IReadOnlyList<ToolRule> currentPolicy = await _toolPolicyStore.ReadAsync(instanceId, cancellationToken);
 
-        currentPolicy = currentPolicy.IntersectBy(
-            toolDescriptors.Select(d => d.ToolName), r => r.ToolName).ToList();
-
-        Dictionary<string, ToolRule> currentByTool = currentPolicy.ToDictionary(r => r.ToolName);
+        Dictionary<string, ToolRule> currentByTool = currentPolicy
+            .ToDictionary(r => r.ToolName, StringComparer.Ordinal);
 
         List<ToolRule> mergedRules = toolDescriptors
             .Select(d => ResolveRule(d.ToolName, currentByTool, providedByTool))
             .ToList();
+
+        HashSet<string> covered = mergedRules.Select(r => r.ToolName).ToHashSet(StringComparer.Ordinal);
+        IEnumerable<string> uncovered = currentByTool.Keys
+            .Union(providedByTool.Keys, StringComparer.Ordinal)
+            .Where(name => !covered.Contains(name))
+            .OrderBy(name => name, StringComparer.Ordinal);
+
+        foreach (string toolName in uncovered)
+            mergedRules.Add(ResolveRule(toolName, currentByTool, providedByTool));
 
         return (mergedRules, toolDescriptors);
     }
@@ -303,6 +315,10 @@ internal sealed class PolicyProvider : IPolicyProvider
             ? new ToolRule(toolName, ResolveProvidedRule(declaration, stored?.PolicyRule))
             : stored ?? new ToolRule(toolName, PolicyRuleType.Deny);
     }
+
+    /// <summary>Reports whether this client can run the tool at all.</summary>
+    /// <remarks>Availability is the registry: built-in tools and the MCP tools of the servers configured and connected on this client.</remarks>
+    private bool IsToolAvailable(string toolName) => _toolRegistry.GetDescriptor(toolName) is not null;
 
     /// <summary>Collects the names of the provided tools the user may not override.</summary>
     private static HashSet<string> LockedProvidedToolNames(IReadOnlyList<NodeProvidedToolDeclaration> provided) =>

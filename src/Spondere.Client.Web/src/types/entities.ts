@@ -88,11 +88,21 @@ export interface DispatchRule {
   instanceId: string;
 }
 
+// One dispatch grant as the policy hub reports it: the grant plus whether this
+// client can resolve the target instance. An unavailable grant is still stored;
+// it is shown so the user can revoke it.
+export interface DispatchPolicyDto {
+  instanceId: string;
+  available: boolean;
+}
+
 // One tool's policy as the browser renders it. The instance surface reads
 // instancePolicyRule only. The stream surface reads all three: streamOverride is
 // null when the stream has no override for the tool, streamEffective is the
 // strictest of the instance base and the stream override. Tools the instance's
 // graph provides with userOverridable false render locked: visible, but not editable.
+// Tools this client cannot run (for example, an MCP tool served by another
+// machine) arrive with available false: visible, not editable, not counted.
 export interface ToolPolicyDto {
   toolName: string;
   displayName: string;
@@ -102,6 +112,7 @@ export interface ToolPolicyDto {
   streamOverride: ToolPolicyRuleType | null;
   streamEffective: ToolPolicyRuleType | null;
   userOverridable: boolean;
+  available: boolean;
 }
 
 // The outcome of a project archive request. Blocked names the streams whose runs

@@ -4,6 +4,7 @@ using Spondere.Abstractions.Policy;
 using Spondere.Abstractions.Tools;
 using Spondere.Client.Policy;
 using Spondere.Core.Content;
+using Spondere.Core.Entities;
 using Spondere.Core.Persistence;
 using Spondere.Core.Policy;
 
@@ -13,11 +14,11 @@ namespace Spondere.Client.Hubs;
 /// <remarks>
 /// Path rules read and write through the path policy store: <see cref="GetPathRules"/> reads a project's rules,
 /// <see cref="WritePathRules"/> replaces them.
-/// <see cref="GetInstanceToolPolicy"/> reads an instance's tool policy: every registered tool with its descriptor and current rule.
+/// <see cref="GetInstanceToolPolicy"/> reads an instance's tool policy: every stored, provided, or registered tool with its descriptor and current rule.
 /// <see cref="WriteInstanceToolRules"/> writes an instance's tool rules.
 /// <see cref="GetStreamToolPolicy"/> reads a stream's effective tool policy.
 /// <see cref="WriteStreamToolPolicyOverride"/> records a stream tool override on the stream tape.
-/// <see cref="GetInstanceDispatchPolicy"/> reads an instance's dispatch grants.
+/// <see cref="GetInstanceDispatchPolicy"/> reads an instance's dispatch grants, marking grants whose target instance this client cannot resolve as unavailable.
 /// <see cref="WriteInstanceDispatchPolicy"/> replaces an instance's dispatch grants.
 /// </remarks>
 [Authorize]
@@ -28,19 +29,22 @@ public sealed class PolicyHub : Hub
     private readonly IPolicyStore<DispatchRule> _dispatchPolicyStore;
     private readonly IPolicyProvider _policyProvider;
     private readonly NodeProvidedToolPolicy _nodeProvidedToolPolicy;
+    private readonly IEntityStore<Instance> _instances;
 
     public PolicyHub(
         IPolicyStore<PathRule> pathPolicyStore,
         IPolicyStore<ToolRule> toolPolicyStore,
         IPolicyStore<DispatchRule> dispatchPolicyStore,
         IPolicyProvider policyProvider,
-        NodeProvidedToolPolicy nodeProvidedToolPolicy)
+        NodeProvidedToolPolicy nodeProvidedToolPolicy,
+        IEntityStore<Instance> instances)
     {
         _pathPolicyStore = pathPolicyStore;
         _toolPolicyStore = toolPolicyStore;
         _dispatchPolicyStore = dispatchPolicyStore;
         _policyProvider = policyProvider;
         _nodeProvidedToolPolicy = nodeProvidedToolPolicy;
+        _instances = instances;
     }
 
     /// <summary>Reads a project's filesystem rules from the policy folder.</summary>
@@ -51,10 +55,16 @@ public sealed class PolicyHub : Hub
     public Task WritePathRules(string projectId, IReadOnlyList<PathRule> rules)
         => _pathPolicyStore.WriteAsync(projectId, rules, Context.ConnectionAborted);
 
-    /// <summary>Reads an instance's tool policy: every registered tool with its current rule and descriptor.</summary>
+    /// <summary>Reads an instance's tool policy: every stored, provided, or registered tool with its current rule and descriptor.</summary>
     /// <param name="instanceId">Id of the instance.</param>
     /// <exception cref="InvalidOperationException">The instance does not exist.</exception>
-    /// <returns>One entry per registered tool. A tool with no saved rule carries Deny, except a provided tool: a locked provided tool carries its declared default rule, an overridable provided tool carries the stored rule or its declared default. <see cref="ToolPolicyDto.UserOverridable"/> is false for provided tools the user may not edit. Never null.</returns>
+    /// <returns>One entry per tool. Never null.</returns>
+    /// <remarks>
+    /// A tool with no saved rule carries Deny, except a provided tool: a locked provided tool carries its declared
+    /// default rule, an overridable provided tool carries the stored rule or its declared default.
+    /// <see cref="ToolPolicyDto.UserOverridable"/> is false for provided tools the user may not edit.
+    /// <see cref="ToolPolicyDto.Available"/> is false when this client cannot run the tool; its rule round-trips so the save does not drop it.
+    /// </remarks>
     public async Task<IReadOnlyList<ToolPolicyDto>> GetInstanceToolPolicy(string instanceId)
     {
         (IReadOnlyList<ToolRule> rules, IReadOnlyList<ToolDescriptor> descriptors) =
@@ -71,13 +81,15 @@ public sealed class PolicyHub : Hub
             .Select(r =>
             {
                 ToolDescriptor? d = byName.GetValueOrDefault(r.ToolName);
+                (string displayName, string description, string category) = DescriptorFields(d, r.ToolName);
                 return new ToolPolicyDto(
                     r.ToolName,
-                    d?.DisplayName ?? r.ToolName,
-                    d?.Description ?? string.Empty,
-                    d?.Category ?? "Uncategorized",
+                    displayName,
+                    description,
+                    category,
                     r.PolicyRule,
-                    UserOverridable: userOverridable.GetValueOrDefault(r.ToolName, true));
+                    UserOverridable: userOverridable.GetValueOrDefault(r.ToolName, true),
+                    Available: d is not null);
             })
             .ToList();
     }
@@ -97,11 +109,12 @@ public sealed class PolicyHub : Hub
                 string toolName = kvp.Key;
                 ToolDescriptor? d = byName.GetValueOrDefault(toolName);
                 PolicyRuleType? streamOverride = policy.StreamOverrides.GetValueOrDefault(toolName);
+                (string displayName, string description, string category) = DescriptorFields(d, toolName);
                 return new ToolPolicyDto(
                     toolName,
-                    d?.DisplayName ?? toolName,
-                    d?.Description ?? string.Empty,
-                    d?.Category ?? "Uncategorized",
+                    displayName,
+                    description,
+                    category,
                     policy.InstanceBase.GetValueOrDefault(toolName, PolicyRuleType.Deny),
                     streamOverride,
                     kvp.Value,
@@ -162,12 +175,28 @@ public sealed class PolicyHub : Hub
             Context.ConnectionAborted);
 
     /// <summary>Reads an instance's dispatch grants: the targets the instance may dispatch to.</summary>
+    /// <remarks>Each grant carries whether this client can resolve the target instance, so the surface can show unresolvable grants as unavailable instead of hiding them. The stored grant is unchanged.</remarks>
     /// <param name="instanceId">Id of the instance.</param>
-    /// <returns>One grant per allowed target. Never null.</returns>
-    public Task<IReadOnlyList<DispatchRule>> GetInstanceDispatchPolicy(string instanceId)
-        => _dispatchPolicyStore.ReadAsync(instanceId, Context.ConnectionAborted);
+    /// <returns>One entry per grant. Never null.</returns>
+    public async Task<IReadOnlyList<DispatchPolicyDto>> GetInstanceDispatchPolicy(string instanceId)
+    {
+        IReadOnlyList<DispatchRule> grants = await _dispatchPolicyStore.ReadAsync(instanceId, Context.ConnectionAborted);
+
+        bool[] available = await Task.WhenAll(grants.Select(async grant =>
+            await _instances.ReadAsync(grant.InstanceId, Context.ConnectionAborted) is not null));
+
+        return grants
+            .Select((grant, index) => new DispatchPolicyDto(grant.InstanceId, available[index]))
+            .ToList();
+    }
 
     /// <summary>Replaces an instance's dispatch grants as one atomic write.</summary>
     public Task WriteInstanceDispatchPolicy(string instanceId, IReadOnlyList<DispatchRule> rules)
         => _dispatchPolicyStore.WriteAsync(instanceId, rules, Context.ConnectionAborted);
+
+    /// <summary>Maps a descriptor to the display fields the browser renders, falling back to the tool name when the tool is unknown to this client.</summary>
+    private static (string DisplayName, string Description, string Category) DescriptorFields(ToolDescriptor? descriptor, string toolName) =>
+        descriptor is null
+            ? (toolName, string.Empty, "Uncategorized")
+            : (descriptor.DisplayName, descriptor.Description, descriptor.Category);
 }

@@ -9,10 +9,11 @@ namespace Spondere.Server.Stores;
 
 /// <summary>Publishes, copies, and archives shared archetypes and instances.</summary>
 /// <remarks>
-/// Publishing moves the entity file from the caller's private store to the shared store. The move is the only
-/// ownership transfer: the entity's id, and everything referencing it, survives. The owner id is stamped before
-/// the move, so an interrupted publish leaves a private entity carrying an owner id rather than a shared file
-/// without one. A publish that fails partway through rolls back everything that already moved.
+/// Publishing moves the entity file from the caller's private store to the shared store, together with the
+/// instance's tool and dispatch policy files. The move is the only ownership transfer: the entity's id, and
+/// everything referencing it, survives. The owner id is stamped before the move, so an interrupted publish
+/// leaves a private entity carrying an owner id rather than a shared file without one. A publish that fails
+/// partway through rolls back everything that already moved.
 /// A bundle is an archetype and the instances that reference it, published as one unit so a shared instance never
 /// points at a private archetype. Single-entity publishes run the same machinery with one entity.
 /// <para>
@@ -205,6 +206,7 @@ internal sealed class SharingService
                     instance.Name ?? instance.Id,
                     session,
                     cancellationToken);
+                await CommitPolicyFilesAsync(userId, instance.Id, instance.Name ?? instance.Id, session, cancellationToken);
                 stampedInstances.Add(stamped);
             }
 
@@ -228,6 +230,26 @@ internal sealed class SharingService
 
             _logger.LogError(ex, "Publish failed; everything was rolled back");
             return new PublishCoreOutcome.RolledBack("The publish did not complete, so nothing was shared. Open the server log for the underlying error and try again.");
+        }
+    }
+
+    /// <summary>Moves an instance's policy files to the shared store, recording an undo step per file moved.</summary>
+    /// <remarks>
+    /// The instance is already shared when this runs, so the policy files follow it into the shared store.
+    /// Each move is recorded separately so a rollback returns exactly the files that moved.
+    /// </remarks>
+    private async Task CommitPolicyFilesAsync(string userId, string instanceId, string name, CommitSession session, CancellationToken cancellationToken)
+    {
+        string privateDir = _layout.InstancesRoot(userId);
+
+        foreach (string suffix in InstancePolicyFiles.Suffixes)
+        {
+            if (!File.Exists(InstancePolicyFiles.PathFor(privateDir, instanceId, suffix)))
+                continue;
+
+            await InstancePolicyFiles.MoveOneAsync(privateDir, _layout.SharedInstancesRoot, instanceId, suffix, cancellationToken);
+            session.Record($"{name} policy {suffix}", rollbackCt =>
+                InstancePolicyFiles.MoveOneAsync(_layout.SharedInstancesRoot, privateDir, instanceId, suffix, rollbackCt));
         }
     }
 
@@ -290,10 +312,12 @@ internal sealed class SharingService
 
     /// <summary>Copies a shared entity into the caller's private store.</summary>
     /// <remarks>
-    /// The copy gets a fresh id, a null owner id, and a cleared public flag. For an instance, <paramref name="alsoCopyArchetype"/>
-    /// first copies the referenced archetype under a fresh id and points the copied instance at the copy; otherwise
-    /// the copied instance keeps its reference to the shared archetype unchanged. When the referenced archetype is
-    /// not in the shared store, the copy is refused as a whole so the copy never points at a missing or archived archetype.
+    /// The copy gets a fresh id, a null owner id, and a cleared public flag. The instance's tool and dispatch
+    /// policy files are copied under the fresh id as well, so the copy carries its policy. For an instance,
+    /// <paramref name="alsoCopyArchetype"/> first copies the referenced archetype under a fresh id and points the
+    /// copied instance at the copy; otherwise the copied instance keeps its reference to the shared archetype
+    /// unchanged. When the referenced archetype is not in the shared store, the copy is refused as a whole so the
+    /// copy never points at a missing or archived archetype.
     /// </remarks>
     /// <param name="userId">Id of the copying user.</param>
     /// <param name="kind">The kind of entity to copy.</param>
@@ -336,21 +360,39 @@ internal sealed class SharingService
                     archetypeRef = createdReferenced.Id;
                 }
 
-                Instance instanceCopy = new(
-                    EntityIds.NewId(),
-                    sharedInstance.Name,
-                    archetypeRef,
-                    sharedInstance.Profile,
-                    isPublic: false,
-                    sharedInstance.Description,
-                    sharedInstance.Category,
-                    sharedInstance.Tags,
-                    sharedInstance.StreamFolders,
-                    ownerId: null);
+                string copyId = EntityIds.NewId();
+                string privateInstancesRoot = _layout.InstancesRoot(userId);
 
-                Instance createdInstance = await _registry.GetInstanceStore(userId).CreateAsync(instanceCopy, cancellationToken);
-                _logger.LogInformation("Copied shared instance {SourceId} to private instance {CopyId} for user {UserId}", id, createdInstance.Id, userId);
-                return new CopyEntityResult.Copied(createdInstance);
+                try
+                {
+                    // The policy files are copied before the entity exists so a failure here deletes only what it created.
+                    await InstancePolicyFiles.CopyAsAsync(_layout.SharedInstancesRoot, id, privateInstancesRoot, copyId, cancellationToken);
+
+                    Instance instanceCopy = new(
+                        copyId,
+                        sharedInstance.Name,
+                        archetypeRef,
+                        sharedInstance.Profile,
+                        isPublic: false,
+                        sharedInstance.Description,
+                        sharedInstance.Category,
+                        sharedInstance.Tags,
+                        sharedInstance.StreamFolders,
+                        ownerId: null);
+
+                    Instance createdInstance = await _registry.GetInstanceStore(userId).CreateAsync(instanceCopy, cancellationToken);
+                    _logger.LogInformation("Copied shared instance {SourceId} to private instance {CopyId} for user {UserId}", id, createdInstance.Id, userId);
+                    return new CopyEntityResult.Copied(createdInstance);
+                }
+                catch (Exception)
+                {
+                    // Removes policy files copied before a failure; DeleteQuietly ignores files that do not exist.
+                    IReadOnlyList<string> leftBehind = InstancePolicyFiles.DeleteQuietly(privateInstancesRoot, copyId);
+                    foreach (string path in leftBehind)
+                        _logger.LogError("Could not remove the copied policy file {Path} after a failed copy", path);
+
+                    throw;
+                }
 
             default:
                 throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown shared entity kind.");

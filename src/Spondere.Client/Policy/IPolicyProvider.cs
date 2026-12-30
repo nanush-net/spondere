@@ -48,7 +48,7 @@ public interface IPolicyProvider
     /// <param name="instanceId">Id of the instance whose tool rules are read.</param>
     /// <param name="cancellationToken">Cancels the gather.</param>
     /// <exception cref="InvalidOperationException">The instance does not exist.</exception>
-    /// <returns>The merged rules, one per registered tool, and the registry descriptors. Never null.</returns>
+    /// <returns>The merged rules (every registered tool, plus any stored or provided tool this client cannot run), and the registry descriptors. Never null.</returns>
     Task<(IReadOnlyList<ToolRule> Rules, IReadOnlyList<ToolDescriptor> Descriptors)> GatherInstanceToolsPolicyAsync(
         string instanceId,
         CancellationToken cancellationToken);

@@ -10,6 +10,8 @@ namespace Spondere.Client.Hubs;
 /// <see cref="StreamOverride"/> is null when the stream has no override for the tool.
 /// <see cref="StreamEffective"/> is the strictest of the instance base and the stream override.
 /// <see cref="UserOverridable"/> is false for tools the graph provides with overrides disabled.
+/// <see cref="Available"/> is false when this client cannot run the tool; the rule still round-trips on save,
+/// and the tool cannot be invoked here.
 /// </remarks>
 public sealed record ToolPolicyDto(
     string ToolName,
@@ -19,4 +21,5 @@ public sealed record ToolPolicyDto(
     PolicyRuleType InstancePolicyRule,
     PolicyRuleType? StreamOverride = null,
     PolicyRuleType? StreamEffective = null,
-    bool UserOverridable = true);
+    bool UserOverridable = true,
+    bool Available = true);

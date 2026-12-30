@@ -102,7 +102,8 @@ builder.Services.AddSingleton(contentStoreRegistry);
 builder.Services.AddSingleton(poolStore);
 builder.Services.AddSingleton(folderLayout);
 builder.Services.AddSingleton(sp => new PolicyStoreRegistry(
-    sp.GetRequiredService<ServerDataLayout>()));
+    sp.GetRequiredService<ServerDataLayout>(),
+    sp.GetRequiredService<StoreRegistry>()));
 builder.Services.AddSingleton(sp => new EventStreamService(
     sp.GetRequiredService<EventSequencer>(),
     sp.GetRequiredService<StoreRegistry>(),
@@ -180,7 +181,7 @@ app.MapStoreEndpoints(app.Services.GetRequiredService<StoreRegistry>(), userStor
 app.MapSharedEndpoints(
     app.Services.GetRequiredService<SharingService>(),
     userStore);
-app.MapPolicyEndpoints(app.Services.GetRequiredService<PolicyStoreRegistry>());
+app.MapPolicyEndpoints(app.Services.GetRequiredService<PolicyStoreRegistry>(), userStore);
 app.MapArchiveEndpoints(app.Services.GetRequiredService<ArchiveService>());
 app.MapPoolEndpoints(poolStore);
 app.MapPairingEndpoints(pairingTokens);

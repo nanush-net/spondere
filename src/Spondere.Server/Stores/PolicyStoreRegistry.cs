@@ -1,41 +1,58 @@
-using System.Collections.Concurrent;
 using Spondere.Core.Content;
+using Spondere.Core.Entities;
 using Spondere.Core.Persistence;
 using Spondere.Core.Policy;
 
 namespace Spondere.Server.Stores;
 
-/// <summary>Holds one policy store per user, per policy kind.</summary>
+/// <summary>Holds the policy stores and resolves the layered view for each caller.</summary>
 /// <remarks>
-/// A store is created on first access and cached. A user's policy files live under
-/// the user's own instance directory, so every user-scoped store on the server
-/// shares one layout. The user comes from the auth token at the endpoint, so the
-/// store has no path to another user.
+/// A policy that traveled with a published instance lives in the shared store; the owning user's private store
+/// still holds the policies of their unpublished instances. Reads therefore go through a layered store: the
+/// caller's private store first, the shared store as the fallback. Writes to a shared instance are restricted
+/// to its owner or an admin. The layered store locates where an id lives through the instance stores.
 /// </remarks>
 internal sealed class PolicyStoreRegistry
 {
     private readonly ServerDataLayout _layout;
-    private readonly ConcurrentDictionary<string, FileToolPolicyStore> _toolStores = new();
-    private readonly ConcurrentDictionary<string, FileDispatchPolicyStore> _dispatchStores = new();
+    private readonly StoreRegistry _instances;
 
-    internal PolicyStoreRegistry(ServerDataLayout layout)
+    internal PolicyStoreRegistry(ServerDataLayout layout, StoreRegistry instances)
     {
         _layout = layout;
+        _instances = instances;
     }
 
-    /// <summary>Gets the tool policy store for a user, creating it when it does not exist.</summary>
+    /// <summary>Gets the layered tool policy store for a caller.</summary>
     /// <param name="userId">Id of the user.</param>
-    /// <returns>The user's tool policy store. Never null.</returns>
-    internal IPolicyStore<ToolRule> GetOrAdd(string userId)
-    {
-        return _toolStores.GetOrAdd(userId, id => new FileToolPolicyStore(_layout.InstancesRoot(id)));
-    }
+    /// <param name="isAdmin">Whether the caller holds the admin role.</param>
+    /// <returns>The caller's layered tool policy store. Never null.</returns>
+    internal LayeredPolicyStore<ToolRule> GetToolStore(string userId, bool isAdmin)
+        => new(new FileToolPolicyStore(_layout.InstancesRoot(userId)),
+               new FileToolPolicyStore(_layout.SharedInstancesRoot),
+               (id, ct) => LocateAsync(userId, id, ct),
+               userId, isAdmin);
 
-    /// <summary>Gets the dispatch policy store for a user, creating it when it does not exist.</summary>
+    /// <summary>Gets the layered dispatch policy store for a caller.</summary>
     /// <param name="userId">Id of the user.</param>
-    /// <returns>The user's dispatch policy store. Never null.</returns>
-    internal IPolicyStore<DispatchRule> GetOrAddDispatch(string userId)
+    /// <param name="isAdmin">Whether the caller holds the admin role.</param>
+    /// <returns>The caller's layered dispatch policy store. Never null.</returns>
+    internal LayeredPolicyStore<DispatchRule> GetDispatchStore(string userId, bool isAdmin)
+        => new(new FileDispatchPolicyStore(_layout.InstancesRoot(userId)),
+               new FileDispatchPolicyStore(_layout.SharedInstancesRoot),
+               (id, ct) => LocateAsync(userId, id, ct),
+               userId, isAdmin);
+
+    /// <summary>Reports where an instance id lives, private first, matching the layered read order.</summary>
+    private async ValueTask<PolicyLocation> LocateAsync(string userId, string id, CancellationToken cancellationToken)
     {
-        return _dispatchStores.GetOrAdd(userId, id => new FileDispatchPolicyStore(_layout.InstancesRoot(id)));
+        Instance? mine = await _instances.GetInstanceStore(userId).ReadAsync(id, cancellationToken);
+        if (mine is not null)
+            return new PolicyLocation(IsShared: false, OwnerId: mine.OwnerId);
+
+        Instance? shared = await _instances.GetSharedInstanceStore().ReadAsync(id, cancellationToken);
+        return shared is null
+            ? new PolicyLocation(IsShared: false, OwnerId: null)
+            : new PolicyLocation(IsShared: true, OwnerId: shared.OwnerId);
     }
 }

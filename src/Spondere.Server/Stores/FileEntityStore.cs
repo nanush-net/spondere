@@ -106,8 +106,10 @@ internal sealed class FileEntityStore<T> : IEntityStore<T> where T : class
 
     /// <summary>Archives an entity by id, moving its file to the archive mirror.</summary>
     /// <remarks>
-    /// The store archives its one file and nothing else: cascades and content belong to the archive service. A
-    /// delete that removes a file would be a defect, so this moves rather than deletes.
+    /// The store archives its one file and the per-instance policy files that belong to it, and nothing else:
+    /// cascades and content belong to the archive service. A delete that removes a file would be a defect, so
+    /// this moves rather than deletes. The policy files move first; when the entity move then fails, they are
+    /// moved back so the live folder stays consistent.
     /// </remarks>
     /// <param name="id">The entity's id.</param>
     /// <param name="cancellationToken">Cancels the move.</param>
@@ -122,7 +124,29 @@ internal sealed class FileEntityStore<T> : IEntityStore<T> where T : class
             if (!File.Exists(path))
                 return false;
 
-            await FileMover.MoveAsync(path, ArchiveFilePath(id), cancellationToken);
+            IReadOnlyList<string> movedPolicies = await InstancePolicyFiles.MoveExistingAsync(_root, _archiveRoot, id, cancellationToken);
+
+            try
+            {
+                await FileMover.MoveAsync(path, ArchiveFilePath(id), cancellationToken);
+            }
+            catch
+            {
+                foreach (string suffix in movedPolicies)
+                {
+                    try
+                    {
+                        await InstancePolicyFiles.MoveOneAsync(_archiveRoot, _root, id, suffix, CancellationToken.None);
+                    }
+                    catch (Exception moveBack) when (moveBack is IOException or UnauthorizedAccessException)
+                    {
+                        _logger.LogError(moveBack, "Could not move the policy file {Suffix} for {Id} back after the archive of the entity failed", suffix, id);
+                    }
+                }
+
+                throw;
+            }
+
             return true;
         }
         finally

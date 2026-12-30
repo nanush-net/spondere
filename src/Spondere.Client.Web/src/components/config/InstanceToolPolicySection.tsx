@@ -13,11 +13,13 @@ interface InstanceToolPolicySectionProps {
   instanceId: string;
 }
 
-// The instance's tool policy: every registered tool with its rule. Rule edits
-// land in the tool draft and persist on the page's Save, which replaces the
-// whole rule set. The budget lives in the config draft (reserved budget key)
-// and rides the same Save. Tools the graph provides without user override
+// The instance's tool policy: every stored, provided, or registered tool with its
+// rule. Rule edits land in the tool draft and persist on the page's Save, which
+// replaces the whole rule set. The budget lives in the config draft (reserved budget
+// key) and rides the same Save. Tools the graph provides without user override
 // render locked: the row shows the declared rule and every control is disabled.
+// Tools this client cannot run render unavailable: visible, but their controls are
+// disabled and their rules still round-trip on save.
 export function InstanceToolPolicySection({ instanceId }: InstanceToolPolicySectionProps) {
   const { data: tools, isLoading } = useInstanceToolPolicy(instanceId);
   const initToolDraft = useConfigStore((s) => s.initInstanceToolDraft);
@@ -79,22 +81,29 @@ export function InstanceToolPolicySection({ instanceId }: InstanceToolPolicySect
                 const rule = shownRule(tool.toolName, tool.instancePolicyRule);
                 const channel = budget.tools[tool.toolName];
                 const locked = tool.userOverridable === false;
+                const unavailable = !tool.available;
+                const disabled = locked || unavailable;
                 return (
                   <div
                     key={tool.toolName}
-                    className={`tool-policy-row${locked ? " tool-policy-row--locked" : ""}`}
+                    className={`tool-policy-row${disabled ? " tool-policy-row--locked" : ""}`}
                   >
                     <div className="tool-policy-line1">
                       <span className="tool-policy-text">
                         <span className="tool-policy-name">{tool.displayName}</span>
                         <span className="tool-policy-description">{tool.description}</span>
+                        {unavailable && (
+                          <span className="tool-policy-description">Not available on this client.</span>
+                        )}
                       </span>
                       <label className="tool-access">
                         <Tooltip
                           content={
-                            locked
-                              ? "The graph provides this tool and it cannot be changed."
-                              : "What this tool may do. Deny blocks it entirely; HITL holds each call for approval."
+                            unavailable
+                              ? "This tool is not available on this client. The saved rule is kept but cannot take effect here."
+                              : locked
+                                ? "The graph provides this tool and it cannot be changed."
+                                : "What this tool may do. Deny blocks it entirely; HITL holds each call for approval."
                           }
                         >
                           <span className="tool-access-label">Tool Access</span>
@@ -102,7 +111,7 @@ export function InstanceToolPolicySection({ instanceId }: InstanceToolPolicySect
                         <select
                           className={`fs-access-select fs-access-select--${rule.toLowerCase()} tool-policy-select`}
                           value={rule}
-                          disabled={locked}
+                          disabled={disabled}
                           onChange={(event) =>
                             setToolRule("instance", instanceId, tool.toolName, event.target.value as ToolPolicyRuleType)
                           }
@@ -119,9 +128,11 @@ export function InstanceToolPolicySection({ instanceId }: InstanceToolPolicySect
                     <div className="tool-policy-line2">
                       <Tooltip
                         content={
-                          locked
-                            ? "The graph provides this tool and its budget cannot be changed."
-                            : "Per-run call budget for this tool. Unchecked, the tool draws from the total budget."
+                          unavailable
+                            ? "This tool is not available on this client."
+                            : locked
+                              ? "The graph provides this tool and its budget cannot be changed."
+                              : "Per-run call budget for this tool. Unchecked, the tool draws from the total budget."
                         }
                       >
                         <span className="tool-budget-label">Budget</span>
@@ -130,7 +141,7 @@ export function InstanceToolPolicySection({ instanceId }: InstanceToolPolicySect
                         idPrefix={`budget-tool-${tool.toolName}`}
                         kind="tool"
                         channel={channel}
-                        disabled={locked}
+                        disabled={disabled}
                         onChange={(next) => setTool(tool.toolName, next)}
                       />
                     </div>
